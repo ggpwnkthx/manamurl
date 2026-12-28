@@ -1114,3 +1114,31 @@ bun scripts/dev/demo-m4-s9.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows 403. Step 3 shows the error of the page with its file. Step 5 shows a path below `/home/agent/drops` and no new changed file. The last line is `M4-S9 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `browser-tests-puppeteer`, `fail-closed-results`, `react-function-components`, `embedded-preview`, `outside-text-safety`, `web-accessibility`, `bun-serve-http-websocket`, `secrets-and-credentials`, `port-forwards`, `e2e-engine-tests`, `message-link-protocol`, `zod-schemas`, `schedules-and-timers`, `react-unit-tests`, `idempotent-operations`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M4-S9-T01 | `bun-serve-http-websocket`, `embedded-preview` | Serves a preview proxy on loopback, inserts the script into documents and bundles it. |
+| M4-S9-T02 | `bun-serve-http-websocket`, `embedded-preview` | Streams responses, proxies WebSockets with backpressure and rewrites local redirects. |
+| M4-S9-T03 | `embedded-preview`, `browser-tests-puppeteer` | Adapts CSP and frame headers for the preview frame and tests policies in a browser. |
+| M4-S9-T04 | `port-forwards`, `fail-closed-results` | Forwards a loopback port over the workspace link and closes it on failure or loss. |
+| M4-S9-T04b | `secrets-and-credentials`, `fail-closed-results` | Uses secret host names, compares them before proxying and opens nothing after unknown. |
+| M4-S9-T04c | `e2e-engine-tests`, `fail-closed-results` | Exposes preview open and close in controller state and tests a real workspace server. |
+| M4-S9-T05 | `secrets-and-credentials`, `embedded-preview` | Protects preview cookies across sites and orders the secret check before proxy steps. |
+| M4-S9-T05b | `react-function-components`, `embedded-preview`, `browser-tests-puppeteer` | Draws the preview frame with fallback cookies and tests it in a browser. |
+| M4-S9-T06 | `message-link-protocol`, `embedded-preview`, `browser-tests-puppeteer` | Builds the frame bridge with origin checks, requests, cancels and silent-page timeouts. |
+| M4-S9-T07 | `outside-text-safety`, `zod-schemas`, `browser-tests-puppeteer` | Treats page messages as bounded claims, checks schemas and gates shortcuts on focus. |
+| M4-S9-T08 | `outside-text-safety`, `react-function-components`, `browser-tests-puppeteer` | Collects page and frame errors as data, lists them and tests them in a browser. |
+| M4-S9-T09 | `fail-closed-results`, `react-function-components`, `browser-tests-puppeteer` | Decodes source maps, limits fetches and links error places to workspace files. |
+| M4-S9-T10 | `outside-text-safety`, `schedules-and-timers`, `fail-closed-results` | Quotes page errors into messages and auto-sends on a debounced clock without resending. |
+| M4-S9-T11 | `web-accessibility`, `browser-tests-puppeteer` | Picks elements with mouse or keys, selects by role and name, and tests in a browser. |
+| M4-S9-T11b | `react-function-components`, `web-accessibility`, `outside-text-safety` | Adds the pick panel with polite announcements and quotes the picked element safely. |
+| M4-S9-T12 | `react-function-components`, `web-accessibility`, `react-unit-tests` | Builds the SVG shape editor with undo, redo, keyboard tools and accessible labels. |
+| M4-S9-T13 | `fail-closed-results`, `react-function-components` | Checks PNG headers and limits, renders blacked-out pictures and wires copy and download. |
+| M4-S9-T13b | `browser-tests-puppeteer`, `fail-closed-results` | Captures the page as a picture, falls back to display capture and handles timeouts. |
+| M4-S9-T14 | `outside-text-safety`, `idempotent-operations`, `react-function-components` | Describes the picture safely, saves then queues it once, and keeps state on retry. |
+| M4-S9-T15 | `browser-tests-puppeteer`, `demo-scripts`, `web-accessibility` | Tests the whole preview with keys and live regions and writes the demonstration script. |
