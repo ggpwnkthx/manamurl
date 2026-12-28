@@ -983,3 +983,30 @@ bun scripts/dev/demo-m5-s10.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows the field `what` and no workspace, step 3 shows the braces of the value, step 4 shows `5 lines omitted` and the code 7. The last line is `M5-S10 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `fail-closed-results`, `cli-design`, `idempotent-operations`, `pty-terminal`, `e2e-engine-tests`, `message-link-protocol`, `react-function-components`, `react-unit-tests`, `sqlite-bun`, `bun-serve-http-websocket`, `demo-fixtures`, `demo-scripts`, `outside-text-safety`, `secrets-and-credentials`, `task-orchestration`, `web-accessibility`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M5-S10-T01 | `sqlite-bun`, `fail-closed-results` | Validates names and template fields, then stores items with case-insensitive uniqueness in one transaction. |
+| M5-S10-T02 | `bun-serve-http-websocket`, `sqlite-bun` | Adds template and command server handlers, maps refusals and hides damaged records from state readers. |
+| M5-S10-T02b | `cli-design` | Adds template and command CLI commands with stdin input, confirmation and exit codes. |
+| M5-S10-T03 | `outside-text-safety`, `fail-closed-results` | Fills template fields in one left-to-right pass without re-reading values and names each failure field. |
+| M5-S10-T04 | `fail-closed-results`, `idempotent-operations` | Resolves and checks a template before workspace creation and stores the resolved prompt for restart. |
+| M5-S10-T04b | `task-orchestration`, `fail-closed-results` | Fills a template into an orchestrator goal, checks before start and deletes the goal when start fails. |
+| M5-S10-T04c | `cli-design`, `e2e-engine-tests` | Parses --set options and fills templates in new/send CLI before sending nothing on empty fields. |
+| M5-S10-T05 | `idempotent-operations`, `sqlite-bun` | Adds seeded templates once using a settings record transaction so deleted entries never return. |
+| M5-S10-T06 | `message-link-protocol`, `fail-closed-results` | Refuses term.type with savedCommand for the agent terminal in the supervisor before any write. |
+| M5-S10-T06b | `pty-terminal`, `secrets-and-credentials`, `e2e-engine-tests` | Opens a shell via the link with workspace secrets, types saved commands and tests on a real workspace. |
+| M5-S10-T07 | `pty-terminal`, `message-link-protocol` | Consumes terminal output chunks into last lines, waits for readiness and returns exit code and omissions. |
+| M5-S10-T07b | `cli-design`, `pty-terminal` | Run CLI attaches to the terminal or waits for output, reports omitted lines and exits with the command code. |
+| M5-S10-T08 | `fail-closed-results`, `idempotent-operations`, `message-link-protocol` | Stores the command operation, waits with the clock for a lost link, returns unknown and never reruns. |
+| M5-S10-T09 | `idempotent-operations`, `fail-closed-results`, `pty-terminal` | Runs start-marked commands once per workspace start by operation hash and stores terminal failures. |
+| M5-S10-T10 | `react-function-components`, `react-unit-tests` | Adds TemplatePicker list and field inputs in React, filling task prompt and draft before sending. |
+| M5-S10-T10b | `react-function-components`, `react-unit-tests` | Adds CommandMenu run and type actions and StartFailures output in the React agent page. |
+| M5-S10-T10c | `react-function-components`, `react-unit-tests`, `web-accessibility` | Adds settings forms and delete dialogs for templates and commands with validation errors. |
+| M5-S10-T11 | `e2e-engine-tests`, `cli-design` | Stores commands with the CLI helper and runs them on a real container, checking exit code 7. |
+| M5-S10-T12 | `demo-scripts`, `demo-fixtures` | Demonstration script uses CLI actions and fixtures to show templates, refusals and saved commands. |
