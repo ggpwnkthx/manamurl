@@ -876,3 +876,26 @@ bun scripts/dev/demo-m4-s2.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows "No contact with Manamurl. This data is old." Step 5 shows `manamurl.token` only in the session storage. The last line is `M4-S2 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `react-function-components`, `browser-tests-puppeteer`, `message-link-protocol`, `react-unit-tests`, `fail-closed-results`, `secrets-and-credentials`, `bun-serve-http-websocket`, `demo-scripts`, `idempotent-operations`, `performance-measurement`, `plain-css-tokens`, `web-accessibility`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M4-S2-T01 | `react-function-components` | Installs React tooling and builds the window entry, HTML page and CSS into one artifact. |
+| M4-S2-T01b | `bun-serve-http-websocket` | Embeds window assets in the program and serves them at fixed routes with a CSP header. |
+| M4-S2-T02 | `browser-tests-puppeteer`, `fail-closed-results` | Finds or refuses Chromium, opens a real browser target and skips or fails instead of falsely passing. |
+| M4-S2-T03 | `react-function-components`, `react-unit-tests`, `secrets-and-credentials` | Builds the sign-in screen, keeps the token in session storage and tests it with happy-dom. |
+| M4-S2-T04 | `react-function-components`, `message-link-protocol`, `react-unit-tests` | Builds the external-store client, state WebSocket protocol and stand-in server in React tests. |
+| M4-S2-T05 | `message-link-protocol`, `fail-closed-results`, `secrets-and-credentials` | Retries the state connection with generation guards, clears the token on 401 and restores sign-in. |
+| M4-S2-T06 | `message-link-protocol`, `react-function-components`, `react-unit-tests` | Shows lost, recovering and stale states, tracks recovery revisions and detects a silent socket. |
+| M4-S2-T07 | `message-link-protocol` | Adds periodic revision messages, bounded update history and full-state fallback for old revisions. |
+| M4-S2-T08 | `plain-css-tokens`, `web-accessibility`, `react-function-components` | Maps states to sign words and SVG shapes with theme tokens, contrast and accessible markup. |
+| M4-S2-T09 | `react-function-components`, `react-unit-tests` | Renders host and workspace state components and the first page, with happy-dom component tests. |
+| M4-S2-T10 | `fail-closed-results`, `idempotent-operations`, `react-function-components` | Maps call answers to action states, retries with one operation id and renders errors in place. |
+| M4-S2-T10b | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | Adds Stop and Start controls with action errors and a browser test for English formatting. |
+| M4-S2-T11 | `performance-measurement`, `browser-tests-puppeteer`, `message-link-protocol` | Measures reference state traffic and browser display and input times against fixed limits. |
+| M4-S2-T11b | `secrets-and-credentials`, `react-function-components`, `browser-tests-puppeteer` | Adds the show-stopped preference and browser test proving the token never enters local storage. |
+| M4-S2-T12 | `demo-scripts`, `browser-tests-puppeteer` | Demonstrates sign-in, server restart, stale mark and storage keys with a clean browser script. |
