@@ -703,3 +703,25 @@ bun scripts/dev/demo-m5-s12.ts
 ```
 
 Expected: one line `STEP <n> OK` for each delivery. The last line is `M5-S12 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `agent-skills-format`, `e2e-engine-tests`, `fail-closed-results`, `react-function-components`, `react-unit-tests`, `idempotent-operations`, `model-service-usage`, `secrets-and-credentials`, `task-orchestration`, `threat-model-tests`, `agent-harness-integration`, `browser-tests-puppeteer`, `bun-serve-http-websocket`, `cli-design`, `demo-fixtures`, `demo-scripts`, `message-link-protocol`, `search-and-timeline`, `sqlite-bun`, `web-accessibility`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M5-S12-T01 | `fail-closed-results`, `threat-model-tests` | Blocks person-only methods from agents through own-key dispatch and tests attempts leave store unchanged. |
+| M5-S12-T02 | `threat-model-tests`, `fail-closed-results`, `secrets-and-credentials` | Rejects forged boolean authorizations and dangerous loss, delete and host requests from agents in tests. |
+| M5-S12-T03 | `secrets-and-credentials`, `agent-skills-format`, `e2e-engine-tests` | Reports secret names without values and delivers real --skill files into the spawned agent workspace in e2e. |
+| M5-S12-T04 | `agent-harness-integration`, `fail-closed-results`, `model-service-usage` | Reads agent state, source and age from agentView, shows unknown last state and provider limit waits. |
+| M5-S12-T05 | `e2e-engine-tests`, `idempotent-operations`, `task-orchestration` | Real-container tests check single orchestrator adoption, project removal with agents and link ownership. |
+| M5-S12-T06 | `fail-closed-results`, `model-service-usage`, `bun-serve-http-websocket` | Caps provider answers by bytes and time, closes endless responses and maps to three results with tests. |
+| M5-S12-T07 | `agent-skills-format`, `cli-design`, `e2e-engine-tests` | CLI approve shows full skill contents and sends the shown revision, refusing changed skills in e2e tests. |
+| M5-S12-T08 | `agent-skills-format`, `message-link-protocol`, `idempotent-operations` | Embeds two SKILL.md files and serves skill.guide through supervisor SkillCopies with idempotent revisions. |
+| M5-S12-T08b | `agent-skills-format`, `task-orchestration`, `e2e-engine-tests` | Delivers guide skills only to orchestrator workspaces over skill.guide and verifies a real orchestrator reads them. |
+| M5-S12-T09 | `search-and-timeline`, `sqlite-bun` | Calls keepText in the same transaction as questions, answers, reports and tasks so search finds them. |
+| M5-S12-T10 | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | Board view shows dependency, full host, offline host and limit waits, with React unit and browser tests. |
+| M5-S12-T11 | `agent-skills-format`, `react-function-components`, `react-unit-tests` | Shows delivered skills and exceptions in React Environment view and gives or takes skills through state APIs. |
+| M5-S12-T12 | `web-accessibility`, `react-function-components`, `react-unit-tests` | Usage chart DataText mirrors figures with not known, and settings table requires a component for each part. |
+| M5-S12-T13 | `demo-scripts`, `demo-fixtures` | Demonstration script drives skill give/take, usage, orchestrator ask/spawn/search and the M5 demo. |
