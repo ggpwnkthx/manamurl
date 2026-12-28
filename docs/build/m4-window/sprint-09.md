@@ -1118,27 +1118,27 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows 403. Step 3 shows the error o
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `browser-tests-puppeteer`, `fail-closed-results`, `react-function-components`, `embedded-preview`, `outside-text-safety`, `web-accessibility`, `bun-serve-http-websocket`, `secrets-and-credentials`, `port-forwards`, `e2e-engine-tests`, `message-link-protocol`, `zod-schemas`, `schedules-and-timers`, `react-unit-tests`, `idempotent-operations`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M4-S9-T01 | `bun-serve-http-websocket`, `embedded-preview` | Serves a preview proxy on loopback, inserts the script into documents and bundles it. |
-| M4-S9-T02 | `bun-serve-http-websocket`, `embedded-preview` | Streams responses, proxies WebSockets with backpressure and rewrites local redirects. |
-| M4-S9-T03 | `embedded-preview`, `browser-tests-puppeteer` | Adapts CSP and frame headers for the preview frame and tests policies in a browser. |
-| M4-S9-T04 | `port-forwards`, `fail-closed-results` | Forwards a loopback port over the workspace link and closes it on failure or loss. |
-| M4-S9-T04b | `secrets-and-credentials`, `fail-closed-results` | Uses secret host names, compares them before proxying and opens nothing after unknown. |
-| M4-S9-T04c | `e2e-engine-tests`, `fail-closed-results` | Exposes preview open and close in controller state and tests a real workspace server. |
-| M4-S9-T05 | `secrets-and-credentials`, `embedded-preview` | Protects preview cookies across sites and orders the secret check before proxy steps. |
-| M4-S9-T05b | `react-function-components`, `embedded-preview`, `browser-tests-puppeteer` | Draws the preview frame with fallback cookies and tests it in a browser. |
-| M4-S9-T06 | `message-link-protocol`, `embedded-preview`, `browser-tests-puppeteer` | Builds the frame bridge with origin checks, requests, cancels and silent-page timeouts. |
-| M4-S9-T07 | `outside-text-safety`, `zod-schemas`, `browser-tests-puppeteer` | Treats page messages as bounded claims, checks schemas and gates shortcuts on focus. |
-| M4-S9-T08 | `outside-text-safety`, `react-function-components`, `browser-tests-puppeteer` | Collects page and frame errors as data, lists them and tests them in a browser. |
-| M4-S9-T09 | `fail-closed-results`, `react-function-components`, `browser-tests-puppeteer` | Decodes source maps, limits fetches and links error places to workspace files. |
-| M4-S9-T10 | `outside-text-safety`, `schedules-and-timers`, `fail-closed-results` | Quotes page errors into messages and auto-sends on a debounced clock without resending. |
-| M4-S9-T11 | `web-accessibility`, `browser-tests-puppeteer` | Picks elements with mouse or keys, selects by role and name, and tests in a browser. |
-| M4-S9-T11b | `react-function-components`, `web-accessibility`, `outside-text-safety` | Adds the pick panel with polite announcements and quotes the picked element safely. |
-| M4-S9-T12 | `react-function-components`, `web-accessibility`, `react-unit-tests` | Builds the SVG shape editor with undo, redo, keyboard tools and accessible labels. |
-| M4-S9-T13 | `fail-closed-results`, `react-function-components` | Checks PNG headers and limits, renders blacked-out pictures and wires copy and download. |
-| M4-S9-T13b | `browser-tests-puppeteer`, `fail-closed-results` | Captures the page as a picture, falls back to display capture and handles timeouts. |
-| M4-S9-T14 | `outside-text-safety`, `idempotent-operations`, `react-function-components` | Describes the picture safely, saves then queues it once, and keeps state on retry. |
-| M4-S9-T15 | `browser-tests-puppeteer`, `demo-scripts`, `web-accessibility` | Tests the whole preview with keys and live regions and writes the demonstration script. |
+| M4-S9-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Serves a preview proxy over real sockets and defines the PreviewProxy seam later cards build on. |
+| M4-S9-T02 | `mattpocock/skills/tdd` | Streams responses, proxies WebSockets and rewrites redirects over real sockets. |
+| M4-S9-T03 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design` | Adapts page policies, defines WindowAddresses and tests policies in a real browser. |
+| M4-S9-T04 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Opens a real local forward over sockets and defines the LocalForward seam later cards use. |
+| M4-S9-T04b | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Stores secret preview hosts across restarts and defines Previews and PreviewState for later cards. |
+| M4-S9-T04c | `mattpocock/skills/tdd` | Exposes preview open and close and tests them end to end with a real workspace server. |
+| M4-S9-T05 | `mattpocock/skills/tdd` | Protects preview cookies across sites and tests the real proxy handshake. |
+| M4-S9-T05b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design` | Draws the preview frame and defines openPreviewPage; tests fallback cookies in a real browser. |
+| M4-S9-T06 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design` | Builds the preview bridge protocol and tests cross-origin messages in a real browser. |
+| M4-S9-T07 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Checks page message claims and limits, with tests in a real browser. |
+| M4-S9-T08 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Collects page and frame errors as data, lists them and tests in a real browser. |
+| M4-S9-T09 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Decodes source maps, limits map fetches and tests error places in a real browser. |
+| M4-S9-T10 | none | Quotes page errors into bounded messages and sends them on a clock in unit tests. |
+| M4-S9-T11 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Picks elements with mouse or keys and tests selection in a real browser. |
+| M4-S9-T11b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Adds the pick panel and tests picked element quotes in a real browser. |
+| M4-S9-T12 | `mattpocock/skills/codebase-design` | Defines the shape, step and drawing types of the screenshot editor that later cards use. |
+| M4-S9-T13 | none | Checks PNG limits, blacks out boxes and renders shapes in plain unit tests. |
+| M4-S9-T13b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Captures pages as pictures and tests capture and fallback in a real browser. |
+| M4-S9-T14 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Describes pictures safely, sends them once and tests the flow in a real browser. |
+| M4-S9-T15 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging` | Adds the preview demonstration and browser task tests; traces failures in this exit card. |
