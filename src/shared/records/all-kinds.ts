@@ -42,6 +42,14 @@ import { OPERATION } from "./operation";
 import { projectKind, workspaceKind } from "./projects";
 import type { RecordKind } from "./record-kind";
 import { agentRunKind, auditResultKind, failedStartKind, removalKind } from "./runs";
+import {
+  assessmentKind,
+  givenSkillKind,
+  keptSkillKind,
+  librarySkillKind,
+  skillDecisionKind,
+  skillRepositoryKind,
+} from "./skills";
 import { attemptKind, goalKind, taskEventKind, taskKind } from "./tasks";
 
 export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
@@ -86,4 +94,10 @@ export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   credentialCopyKind,
   usageKind,
   usageInterfaceKind,
+  librarySkillKind,
+  skillRepositoryKind,
+  keptSkillKind,
+  skillDecisionKind,
+  givenSkillKind,
+  assessmentKind,
 ];
