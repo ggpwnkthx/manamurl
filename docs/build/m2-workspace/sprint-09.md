@@ -1031,3 +1031,28 @@ bun scripts/dev/demo-m2-s9.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 3 shows a refusal with the owner. Step 6 shows two results of one command. The last line is `M2-S9 DEMO PASSED`.
+
+## Skills
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `fail-closed-results`, `idempotent-operations`, `message-link-protocol`, `zod-schemas`, `container-engine-cli`, `secrets-and-credentials`, `e2e-engine-tests`, `schedules-and-timers`, `structured-logs-diagnostics`, `git-cli`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M2-S9-T01 | `zod-schemas`, `container-engine-cli`, `idempotent-operations` | Writes an ownership record through a helper container with flock, revision checks and a strict zod schema. |
+| M2-S9-T02 | `zod-schemas`, `idempotent-operations`, `fail-closed-results` | Decides controller identity between store and file, writes store first, and refuses start on a bad identity file. |
+| M2-S9-T02b | `secrets-and-credentials`, `fail-closed-results` | Reads machine value and writes a private random file, hashes them and never logs the machine value. |
+| M2-S9-T02c | `idempotent-operations`, `container-engine-cli`, `fail-closed-results` | Ensures the owner volume and writes the ownership record before creating a workspace's containers. |
+| M2-S9-T03 | `fail-closed-results`, `secrets-and-credentials` | Refuses copied directories by comparing machine and path, stopping start without leaking machine identifiers. |
+| M2-S9-T04 | `message-link-protocol`, `zod-schemas`, `fail-closed-results` | Gates supervisor requests by ownership, validates hello schema and refuses unknown or missing owner ids. |
+| M2-S9-T04b | `message-link-protocol`, `fail-closed-results` | Sends controllerId in hello, marks refused links, stops retry and passes own identity into links. |
+| M2-S9-T05 | `fail-closed-results`, `idempotent-operations` | Checks ownership under the workspace lock so commands refuse adopted, foreign or unknown workspaces. |
+| M2-S9-T06 | `idempotent-operations`, `fail-closed-results`, `e2e-engine-tests` | Takes over a workspace with revision check, recovers a lost write answer and runs an ownership e2e test. |
+| M2-S9-T07 | `message-link-protocol`, `fail-closed-results` | Plans takeover by connecting the owner link to learn whether the owner is connected. |
+| M2-S9-T08 | `message-link-protocol`, `schedules-and-timers`, `fail-closed-results` | Pushes an ownership event on other controller links, closes them and polls the owner record on the clock. |
+| M2-S9-T08b | `message-link-protocol`, `idempotent-operations`, `structured-logs-diagnostics` | Handles link refusal by marking adoption once, closing the link and raising one not-owner problem. |
+| M2-S9-T08c | `zod-schemas`, `idempotent-operations` | Validates rename name, records the change and writes the workspace name file atomically for hello. |
+| M2-S9-T09 | `idempotent-operations`, `git-cli`, `container-engine-cli` | Recovers records from container labels, refreshes or makes the project mirror and keeps the base commit. |
+| M2-S9-T10 | `idempotent-operations`, `fail-closed-results` | Claims legacy ownership only after a successful absent read and safe made mark, refusing failed reads. |
+| M2-S9-T11 | `fail-closed-results` | Reads workspace owners into the view, keeping failures and unknowns distinct from null or own id. |
+| M2-S9-T12 | `idempotent-operations`, `fail-closed-results` | Plans and runs parallel takeovers with per-host gaps, unknown owners and repeat after interruption. |
+| M2-S9-T13 | `demo-scripts`, `e2e-engine-tests` | Adds a two-controller takeover demo and an ownership test on one host with engine cleanup. |
