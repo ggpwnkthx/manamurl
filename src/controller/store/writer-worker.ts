@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { assertNever } from "../../shared/bug";
+import type { StoreFaults } from "./faults";
 import type { FromWorker, StoreRow, StoreWrite, ToWorker } from "./messages";
 
 declare var self: Worker;
@@ -31,9 +32,23 @@ function openDatabase(path: string, version: number): FromWorker {
         .run(String(version));
     }
 
+    const revisionRow = opened.query("SELECT value FROM meta WHERE name = 'revision'").get() as {
+      value: string;
+    } | null;
+    let revision: number;
+    if (revisionRow === null) {
+      const highestRow = opened.query("SELECT MAX(revision) AS highest FROM records").get() as {
+        highest: number | null;
+      };
+      revision = highestRow.highest ?? 0;
+      opened.query("INSERT INTO meta(name, value) VALUES ('revision', ?)").run(String(revision));
+    } else {
+      revision = Number(revisionRow.value);
+    }
+
     database = opened;
     const rows = opened.query("SELECT kind, key, value, revision FROM records").all() as StoreRow[];
-    return { type: "opened", rows };
+    return { type: "opened", rows, revision };
   } catch (error) {
     if (opened !== null) {
       opened.close();
@@ -42,7 +57,11 @@ function openDatabase(path: string, version: number): FromWorker {
   }
 }
 
-function commitWrites(id: number, writes: StoreWrite[]): FromWorker {
+function commitWrites(
+  id: number,
+  writes: StoreWrite[],
+  faults: StoreFaults | undefined,
+): FromWorker {
   if (database === null) {
     return { type: "refused", id, message: "store is not open" };
   }
@@ -51,14 +70,31 @@ function commitWrites(id: number, writes: StoreWrite[]): FromWorker {
     const save = database.query(
       "INSERT INTO records(kind, key, value, revision) VALUES (?, ?, ?, ?) ON CONFLICT(kind, key) DO UPDATE SET value = excluded.value, revision = excluded.revision",
     );
+    const updateRevision = database.query("UPDATE meta SET value = ? WHERE name = 'revision'");
     const run = database.transaction((batch: StoreWrite[]) => {
-      for (const write of batch) {
+      let highest = 0;
+      for (let index = 0; index < batch.length; index++) {
+        const write = batch[index];
+        if (write === undefined) {
+          continue;
+        }
+        const writeNumber = index + 1;
+        if (faults?.failAtWrite === writeNumber) {
+          throw new Error("test fault");
+        }
+        if (faults?.killAtWrite === writeNumber) {
+          process.kill(process.pid, "SIGKILL");
+        }
         if (write.value === null) {
           remove.run(write.kind, write.key);
         } else {
           save.run(write.kind, write.key, write.value, write.revision);
         }
+        if (write.revision > highest) {
+          highest = write.revision;
+        }
       }
+      updateRevision.run(String(highest));
     });
     run(writes);
     return { type: "committed", id };
@@ -82,7 +118,7 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
       self.postMessage(openDatabase(message.path, message.version));
       break;
     case "commit":
-      self.postMessage(commitWrites(message.id, message.writes));
+      self.postMessage(commitWrites(message.id, message.writes, message.faults));
       break;
     case "close":
       self.postMessage(closeDatabase());
