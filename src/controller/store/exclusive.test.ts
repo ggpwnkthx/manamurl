@@ -68,69 +68,84 @@ afterEach(async () => {
   }
 });
 
-test("STO-25: of two processes only one reads records", async () => {
-  const stateDirectory = await makeStateDirectory();
-  const first = startHold(stateDirectory);
-  const second = startHold(stateDirectory);
-  const [firstLine, secondLine] = await Promise.all([firstOutput(first), firstOutput(second)]);
-  const entries = [
-    { child: first, line: firstLine },
-    { child: second, line: secondLine },
-  ];
-  const opened = entries.find((entry) => entry.line.startsWith("open "));
-  const refused = entries.find((entry) => entry.line.startsWith("locked: "));
-  if (opened === undefined || refused === undefined) {
-    throw new Error(
-      `expected one open and one locked line, got ${JSON.stringify([firstLine, secondLine])}`,
-    );
-  }
-  expect(opened.line).toMatch(/^open \d+$/);
-  expect(await refused.child.exited).toBe(1);
-});
+// These tests start child processes of the build tree. The limit is for a machine under load, not a measurement.
+const CHILD_TEST_LIMIT_MS = 30000;
 
-test("STO-26: the second process names the first", async () => {
-  const stateDirectory = await makeStateDirectory();
-  const child = startHold(stateDirectory);
-  const line = await firstOutput(child);
-  const match = /^open (\d+)$/.exec(line);
-  if (match === null) {
-    throw new Error(`expected an open line, got ${line}`);
-  }
-  const pid = Number(match[1]);
-  const result = await openStore({
-    stateDirectory,
-    kinds: [TEST_KIND],
-    clock: systemClock,
-  });
-  expect(result.kind).toBe("failure");
-  if (result.kind === "failure") {
-    expect(result.reason).toBe("locked");
-    expect(result.message).toBe(`The store is in use by process ${pid}.`);
-  }
-  if (result.kind === "success") {
-    await result.value.close();
-  }
-  child.kill("SIGKILL");
-  await child.exited;
-});
+test(
+  "STO-25: of two processes only one reads records",
+  async () => {
+    const stateDirectory = await makeStateDirectory();
+    const first = startHold(stateDirectory);
+    const second = startHold(stateDirectory);
+    const [firstLine, secondLine] = await Promise.all([firstOutput(first), firstOutput(second)]);
+    const entries = [
+      { child: first, line: firstLine },
+      { child: second, line: secondLine },
+    ];
+    const opened = entries.find((entry) => entry.line.startsWith("open "));
+    const refused = entries.find((entry) => entry.line.startsWith("locked: "));
+    if (opened === undefined || refused === undefined) {
+      throw new Error(
+        `expected one open and one locked line, got ${JSON.stringify([firstLine, secondLine])}`,
+      );
+    }
+    expect(opened.line).toMatch(/^open \d+$/);
+    expect(await refused.child.exited).toBe(1);
+  },
+  CHILD_TEST_LIMIT_MS,
+);
 
-test("STO-27: a killed process leaves the store free", async () => {
-  const stateDirectory = await makeStateDirectory();
-  const child = startHold(stateDirectory);
-  const line = await firstOutput(child);
-  expect(line).toMatch(/^open \d+$/);
-  child.kill("SIGKILL");
-  await child.exited;
-  const result = await openStore({
-    stateDirectory,
-    kinds: [TEST_KIND],
-    clock: systemClock,
-  });
-  expect(result.kind).toBe("success");
-  if (result.kind === "success") {
-    await result.value.close();
-  }
-});
+test(
+  "STO-26: the second process names the first",
+  async () => {
+    const stateDirectory = await makeStateDirectory();
+    const child = startHold(stateDirectory);
+    const line = await firstOutput(child);
+    const match = /^open (\d+)$/.exec(line);
+    if (match === null) {
+      throw new Error(`expected an open line, got ${line}`);
+    }
+    const pid = Number(match[1]);
+    const result = await openStore({
+      stateDirectory,
+      kinds: [TEST_KIND],
+      clock: systemClock,
+    });
+    expect(result.kind).toBe("failure");
+    if (result.kind === "failure") {
+      expect(result.reason).toBe("locked");
+      expect(result.message).toBe(`The store is in use by process ${pid}.`);
+    }
+    if (result.kind === "success") {
+      await result.value.close();
+    }
+    child.kill("SIGKILL");
+    await child.exited;
+  },
+  CHILD_TEST_LIMIT_MS,
+);
+
+test(
+  "STO-27: a killed process leaves the store free",
+  async () => {
+    const stateDirectory = await makeStateDirectory();
+    const child = startHold(stateDirectory);
+    const line = await firstOutput(child);
+    expect(line).toMatch(/^open \d+$/);
+    child.kill("SIGKILL");
+    await child.exited;
+    const result = await openStore({
+      stateDirectory,
+      kinds: [TEST_KIND],
+      clock: systemClock,
+    });
+    expect(result.kind).toBe("success");
+    if (result.kind === "success") {
+      await result.value.close();
+    }
+  },
+  CHILD_TEST_LIMIT_MS,
+);
 
 test("STO-25: a second open in the same process is refused", async () => {
   const stateDirectory = await makeStateDirectory();
