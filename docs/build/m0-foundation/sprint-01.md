@@ -118,7 +118,6 @@ Expected: the install exits with 0; `same`; the count `0` (each version is exact
 | `TST-29: an unchecked index access fails the type check` | same | The run for `index.ts` has an exit code that is not 0. |
 | `TST-29: a case that falls through fails the type check` | same | The output for `fallthrough.ts` contains `TS7029`. |
 | `TST-29: a method without override fails the type check` | same | The output for `override.ts` contains `TS4114`. |
-| `TST-28: the tree passes the type check` | same | `bun x tsc --noEmit` at the root exits with 0. |
 
 **Acceptance**
 
@@ -127,7 +126,7 @@ bun run typecheck
 bun test src/testing/typecheck.test.ts
 ```
 
-Expected: exit code 0; `5 pass`, `0 fail`.
+Expected: exit code 0; `4 pass`, `0 fail`.
 
 **Done when**
 - [ ] `tsconfig.json` has the six options of step 1 with the value `true`.
@@ -237,7 +236,7 @@ Expected: `0.1.0`; `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Create `bunfig.toml` with `[test]` and `preload = ["./src/testing/isolation.ts"]`.
-2. In `src/testing/isolation.ts`, export `setUpIsolation(): string`. It makes a new directory `manamurl-test-<random>` in `/dev/shm` if that exists and has 256 MiB free, else in `os.tmpdir()`, and returns its path.
+2. In `src/testing/isolation.ts`, export `setUpIsolation(): string`. It makes a new directory `manamurl-test-<random>` in `/dev/shm`, or in `/tmp`, if that is a file system in memory with 256 MiB free, else in `os.tmpdir()`, sets `TMPDIR` to the place that it chose (conventions section 6.2), and returns its path.
 3. `setUpIsolation` sets in `process.env`: `MANAMURL_HOME=<dir>/manamurl`, `HOME=<dir>/home`, `XDG_RUNTIME_DIR=<dir>/runtime`, `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_CONFIG_SYSTEM=/dev/null`. It deletes `XDG_CONFIG_HOME`, `XDG_STATE_HOME` and `XDG_DATA_HOME`. It makes the three directories.
 4. `setUpIsolation` makes `<dir>/bin/podman` and `<dir>/bin/docker`. Each is a shell script that appends its arguments as one line to `<dir>/engine-calls.log` and exits with 127. It puts `<dir>/bin` first in `PATH`.
 5. Export `tearDownIsolation(dir: string): void`. It throws an `Error` that names the first line if `engine-calls.log` exists, then removes `<dir>` with all contents.
@@ -507,7 +506,6 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 | `R2 refuses a switched-off type check` | same | Each of the three texts gives one R2 finding. |
 | `R3 refuses a skipped test` | same | `test.skip(` in `src/a.test.ts` gives R3. The same text in `src/a.ts` gives none. |
 | `R6 and R8 refuse their names` | same | `unwrapOr(` gives R6. `export default` gives R8. `console.log` in `src/controller/a.ts` gives R8, in `src/cli/a.ts` none. |
-| `the tree has no finding` | same | `bun scripts/check-rules.ts` exits with 0 and prints `0 findings`. |
 
 **Acceptance**
 
@@ -517,7 +515,7 @@ bun run lint
 bun run check
 ```
 
-Expected: `5 pass`, `0 fail`; `0 findings`; exit code 0.
+Expected: `4 pass`, `0 fail`; `0 findings`; exit code 0.
 
 **Done when**
 - [ ] `checkSource` reads no file and is tested with text only.
@@ -567,7 +565,7 @@ bun test scripts/check-rules.test.ts
 bun run check
 ```
 
-Expected: `10 pass`, `0 fail`; exit code 0 with `0 findings`.
+Expected: `9 pass`, `0 fail`; exit code 0 with `0 findings`.
 
 **Done when**
 - [ ] The import table in the code has the same rows as conventions.md section 3.

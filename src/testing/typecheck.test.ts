@@ -68,8 +68,3 @@ test("TST-29: a method without override fails the type check", async () => {
   const { output } = await runFixture("override.ts");
   expect(output).toContain("TS4114");
 });
-
-test("TST-28: the tree passes the type check", async () => {
-  const { exitCode } = await runTsc(["--noEmit"], root);
-  expect(exitCode).toBe(0);
-});

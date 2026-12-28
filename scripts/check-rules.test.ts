@@ -58,22 +58,6 @@ test("R6 and R8 refuse their names", () => {
   expect(checkSource("src/cli/a.ts", 'console.log("x");\n')).toEqual([]);
 });
 
-test("the tree has no finding", async () => {
-  const child = Bun.spawn(["bun", "scripts/check-rules.ts"], {
-    cwd: root,
-    stdout: "pipe",
-    stderr: "pipe",
-  });
-  const [stdout, stderr, exitCode] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  expect(exitCode).toBe(0);
-  expect(stdout.trim()).toBe("0 findings");
-  expect(stderr).toBe("");
-});
-
 test("R4 refuses an import across a border", () => {
   const sharedToController = checkSource(
     "src/shared/a.ts",

@@ -113,7 +113,7 @@ CASES = [
     ("an assertion that is not exact", "tests-vague",
      sub("| The output for `override.ts` contains `TS4114`. |", "| The check works correctly for `override.ts`. |")),
     ("a count of tests that differs from the table", "tests-count",
-     sub("Expected: exit code 0; `5 pass`, `0 fail`.", "Expected: exit code 0; `4 pass`, `0 fail`.")),
+     sub("Expected: exit code 0; `4 pass`, `0 fail`.", "Expected: exit code 0; `3 pass`, `0 fail`.")),
     ("a command without an expected result", "acceptance",
      sub("Expected: `2 pass`, `0 fail`; five lines `STEP <n> OK` and the last line `M0-S1 DEMO PASSED`; exit code 0.",
          "Expected: `2 pass`, `0 fail`; exit code 0.")),

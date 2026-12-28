@@ -27,6 +27,10 @@ async function openOk(options: StoreOptions): Promise<Store> {
   return opened.value;
 }
 
+// The verification of STO-28 asks for 1,000 writes with a delay of 20 ms: that is 20 s. The usual
+// run does 100 writes (2 s). With MANAMURL_TEST_FULL=1, as in the workflow check.yml, it does 1,000.
+const STO_28_WRITES = process.env.MANAMURL_TEST_FULL === "1" ? 1000 : 100;
+
 test("STO-28: a slow disk does not block other work", async () => {
   // This test measures real time on purpose (conventions section 6.2):
   // it is the only test of this file that does.
@@ -41,10 +45,10 @@ test("STO-28: a slow disk does not block other work", async () => {
       faults,
     });
 
-    // A write that blocks the other work would give one gap of 20 ms or more for each of the
-    // 1000 writes. The scheduler of a busy machine gives a few gaps above the limit that no write
-    // causes, and the test cannot tell the two apart for one gap. So it permits 10 gaps above the
-    // limit in the run (1 for each 100 writes) and none for a quiet machine is expected.
+    // A write that blocks the other work would give one gap of 20 ms or more for each write.
+    // The scheduler of a busy machine gives a few gaps above the limit that no write causes, and
+    // the test cannot tell the two apart for one gap. So it permits 1 gap above the limit for
+    // each 100 writes.
     let measuring = true;
     let aboveLimit = 0;
     let last = performance.now();
@@ -61,7 +65,7 @@ test("STO-28: a slow disk does not block other work", async () => {
     };
     setImmediate(measure);
 
-    for (let index = 0; index < 1000; index++) {
+    for (let index = 0; index < STO_28_WRITES; index++) {
       const result = await store.put(TEST_KIND, {
         id: `record-${index}`,
         text: "value",
@@ -72,7 +76,7 @@ test("STO-28: a slow disk does not block other work", async () => {
       }
     }
     measuring = false;
-    expect(aboveLimit).toBeLessThanOrEqual(10);
+    expect(aboveLimit).toBeLessThanOrEqual(STO_28_WRITES / 100);
   } finally {
     if (store !== null) {
       await store.close();

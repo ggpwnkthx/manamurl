@@ -15,11 +15,22 @@ import { join } from "node:path";
 const MINIMUM_FREE_BYTES = 256 * 1024 * 1024;
 const SHARED_MEMORY_DIRECTORY = "/dev/shm";
 
+// The type number that statfs gives for a file system in memory (tmpfs).
+const MEMORY_FILE_SYSTEM_TYPE = 0x01021994;
+
+// The store syncs each write. On a disk that costs some milliseconds for each write, in memory
+// nearly nothing: the unit suite is about 7 times faster (conventions section 6.2).
 function chooseBaseDirectory(): string {
-  if (existsSync(SHARED_MEMORY_DIRECTORY)) {
-    const stats = statfsSync(SHARED_MEMORY_DIRECTORY);
-    if (stats.bavail * stats.bsize >= MINIMUM_FREE_BYTES) {
-      return SHARED_MEMORY_DIRECTORY;
+  for (const candidate of [SHARED_MEMORY_DIRECTORY, "/tmp"]) {
+    if (!existsSync(candidate)) {
+      continue;
+    }
+    const stats = statfsSync(candidate);
+    if (
+      Number(stats.type) === MEMORY_FILE_SYSTEM_TYPE &&
+      stats.bavail * stats.bsize >= MINIMUM_FREE_BYTES
+    ) {
+      return candidate;
     }
   }
   return tmpdir();
@@ -48,6 +59,8 @@ export function setUpIsolation(): string {
   process.env.MANAMURL_HOME = manamurlHome;
   process.env.HOME = home;
   process.env.XDG_RUNTIME_DIR = runtime;
+  // Each os.tmpdir() of a test and of its child processes is in memory too, if there is such a place.
+  process.env.TMPDIR = chooseBaseDirectory();
   process.env.GIT_CONFIG_GLOBAL = "/dev/null";
   process.env.GIT_CONFIG_SYSTEM = "/dev/null";
   delete process.env.XDG_CONFIG_HOME;
