@@ -6,6 +6,7 @@ import { formatLogEntry } from "../../shared/log/log-entry";
 import { TestClock } from "../../testing/test-clock";
 import { pruneLogs } from "./log-files";
 import { createLogger } from "./logger";
+import { createSecretRegistry } from "./redact";
 
 const directories: string[] = [];
 
@@ -28,6 +29,8 @@ test("DGN-45: 12 MiB of entries give three files of at most 5 MiB", () => {
     file: join(directory, "controller.log"),
     component: "controller",
     clock,
+    registry: createSecretRegistry(),
+    onLogFailure: () => undefined,
   });
   const time = new Date(clock.now()).toISOString();
   const base = {
@@ -116,6 +119,8 @@ test("DGN-9: a file with only old entries goes after 15 days", () => {
     file: join(directory, "controller.log"),
     component: "controller",
     clock,
+    registry: createSecretRegistry(),
+    onLogFailure: () => undefined,
   });
   logger.log({ level: "info", event: "test.event", message: "x" });
 
