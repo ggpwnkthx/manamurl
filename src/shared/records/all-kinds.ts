@@ -7,6 +7,14 @@ import {
   pullRequestKind,
 } from "./connections";
 import {
+  credentialCopyKind,
+  loginKind,
+  providerDefinitionKind,
+  secretKind,
+  usageInterfaceKind,
+  usageKind,
+} from "./credentials";
+import {
   controllerIdentityKind,
   harnessOnHostKind,
   harnessVersionKind,
@@ -72,4 +80,10 @@ export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   seenMarkKind,
   reviewNoteKind,
   testRunKind,
+  loginKind,
+  providerDefinitionKind,
+  secretKind,
+  credentialCopyKind,
+  usageKind,
+  usageInterfaceKind,
 ];
