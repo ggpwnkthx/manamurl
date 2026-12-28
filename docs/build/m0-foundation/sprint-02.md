@@ -761,16 +761,16 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 names a process identifier. Step 4 
 ## Skills
 
 Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `sqlite-bun`, `zod-schemas`, `child-process-cli`, `fail-closed-results`, `idempotent-operations`, `demo-scripts`
+Sprint list: `sqlite-bun`, `zod-schemas`, `child-process-cli`, `bun-worker-threads`, `fail-closed-results`, `idempotent-operations`, `demo-scripts`
 
 | Task | Skills | Why |
 | --- | --- | --- |
 | M0-S2-T01 | `zod-schemas` | Adds zod and defines RecordKind with key and refs functions and defineKind defaults. |
-| M0-S2-T01b | `sqlite-bun`, `zod-schemas` | Opens store.db with bun:sqlite WAL, commits rows through worker thread and validates with zod. |
-| M0-S2-T02 | `child-process-cli` | Compiles the writer worker with --root src and spawns the compiled program in tests. |
+| M0-S2-T01b | `bun-worker-threads`, `sqlite-bun`, `zod-schemas` | Opens store.db with bun:sqlite WAL, commits rows through worker thread and validates with zod. |
+| M0-S2-T02 | `bun-worker-threads`, `child-process-cli` | Compiles the writer worker with --root src and starts it in the compiled program, spawning bun build. |
 | M0-S2-T03 | `sqlite-bun`, `child-process-cli` | Adds transact atomic commits, revision counter and SIGKILL child recovery tests. |
 | M0-S2-T04 | `sqlite-bun` | Rolls back refused commits, keeps memory and reports not_writable to listeners. |
-| M0-S2-T05 | `sqlite-bun`, `fail-closed-results` | Limits write duration with SharedArrayBuffer atomics, injected clock and paused writer faults. |
+| M0-S2-T05 | `bun-worker-threads`, `fail-closed-results` | Limits write duration with SharedArrayBuffer atomics, injected clock and paused writer faults. |
 | M0-S2-T06 | `sqlite-bun`, `child-process-cli` | Uses SQLite exclusive locks, store.owner PID file and a child hold process. |
 | M0-S2-T07 | `sqlite-bun` | Implements transactional queue move and removal changes with a store-child remove mode. |
 | M0-S2-T08 | `sqlite-bun` | Copies older store with VACUUM INTO and runs SQL migrations in one transaction. |
