@@ -884,3 +884,27 @@ bun scripts/dev/demo-m2-s3.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. In step 2, only the port 443 succeeds. Step 3 fails to connect. In step 4, only `listed.test` succeeds. The last line is `M2-S3 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `container-network-gate`, `container-engine-cli`, `e2e-engine-tests`, `idempotent-operations`, `cli-design`, `install-and-upgrade`, `containerfile-images`, `outside-text-safety`, `structured-logs-diagnostics`, `fail-closed-results`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M2-S3-T01 | `container-engine-cli`, `e2e-engine-tests`, `container-network-gate` | It creates a bridge test destination container and proves curl reaches its public-looking address. |
+| M2-S3-T01b | `container-network-gate`, `container-engine-cli`, `e2e-engine-tests` | It creates a free subnet workspace bridge network and tests internal isolation on the engine. |
+| M2-S3-T02 | `container-network-gate`, `cli-design` | It adds the gate subcommand and starts a deny-all proxy listener on the gate address. |
+| M2-S3-T02b | `install-and-upgrade`, `containerfile-images`, `e2e-engine-tests` | It compiles the container program and installs it with modes into both test images. |
+| M2-S3-T03 | `container-network-gate`, `container-engine-cli`, `e2e-engine-tests` | It creates and connects the gate container with offsets, environment rules and limits. |
+| M2-S3-T04 | `container-network-gate` | It parses wildcard allowlist rules and matches names and ports in a pure function. |
+| M2-S3-T05 | `container-network-gate` | It decides public and allowlist destination permission and required refusal reasons. |
+| M2-S3-T06 | `container-network-gate` | It parses IPv4 text and rejects each excluded private and reserved address range. |
+| M2-S3-T07 | `container-network-gate` | It parses IPv6 text, maps IPv4-embedded forms and rejects excluded ranges. |
+| M2-S3-T08 | `container-network-gate`, `outside-text-safety`, `structured-logs-diagnostics` | It resolves once, connects only to checked addresses, strips control characters and logs refusals. |
+| M2-S3-T09 | `container-network-gate` | It merges workspace, harness, login and configuration rules into one validated allowlist. |
+| M2-S3-T10 | `container-network-gate`, `container-engine-cli`, `idempotent-operations` | It makes the network and gate for a mode and removes earlier labels-matching objects first. |
+| M2-S3-T10b | `container-network-gate`, `idempotent-operations`, `container-engine-cli` | It joins network and gate creation into workspace startup before the main container. |
+| M2-S3-T10c | `e2e-engine-tests`, `container-network-gate`, `container-engine-cli` | It tests on a real engine that proxied and direct routes hold for each network mode. |
+| M2-S3-T11 | `container-network-gate`, `fail-closed-results` | It refuses open network mode unless a person selected it and builds the allowlist offer. |
+| M2-S3-T12 | `demo-scripts`, `container-network-gate`, `container-engine-cli` | It writes the demo script showing allowed and refused routes in each network mode. |
