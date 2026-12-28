@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { UnknownCause } from "../outcome";
+import { OperationId } from "./identifiers";
 import { defineKind, type RecordKind } from "./record-kind";
 
 export type StoredOperation = {
@@ -29,7 +30,7 @@ const UNKNOWN_CAUSES = [
 ] as const satisfies readonly UnknownCause[];
 
 const operationSchema = z.strictObject({
-  id: z.string().regex(/^[0-9a-f]{32}$/),
+  id: OperationId,
   method: z.string(),
   object: z.string(),
   paramsHash: z.string(),
