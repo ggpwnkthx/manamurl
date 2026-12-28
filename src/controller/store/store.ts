@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
@@ -7,6 +7,7 @@ import { ABSENT, failure, found, success, unknown } from "../../shared/outcome";
 import type { RecordKey, RecordKind } from "../../shared/records/record-kind";
 import type { StoreFaults } from "./faults";
 import type { FromWorker, StoreWrite, ToWorker } from "./messages";
+import { MIGRATIONS, type Migration } from "./migrations";
 
 export const CONTROLLER_SCHEMA_VERSION = 1; // STO-12
 export const WRITE_BLOCK_LIMIT_MS = 10; // STO-28
@@ -21,6 +22,7 @@ export type StoreOptions = {
   kinds: readonly RecordKind<unknown>[];
   clock: Clock;
   faults?: StoreFaults;
+  migrations?: readonly Migration[];
 };
 
 export type StoredRecord<T> = {
@@ -47,6 +49,7 @@ export type Committed = {
 };
 
 export interface Store {
+  readonly migration?: { from: number; to: number };
   get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>;
   list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[];
   put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>>;
@@ -101,6 +104,41 @@ async function readOwnerMessage(ownerPath: string): Promise<string> {
   }
 }
 
+function schemaVersionFor(migrations: readonly Migration[]): number {
+  let highest: number | undefined;
+  for (const migration of migrations) {
+    if (highest === undefined || migration.to > highest) {
+      highest = migration.to;
+    }
+  }
+  return highest ?? CONTROLLER_SCHEMA_VERSION;
+}
+
+async function pruneStoreCopies(stateDirectory: string): Promise<void> {
+  const names = await readdir(stateDirectory);
+  const copies: { name: string; time: number }[] = [];
+  for (const name of names) {
+    const match = /^store-copy-(-?\d+)-v\d+\.db$/.exec(name);
+    if (match === null) {
+      continue;
+    }
+    const timeText = match[1];
+    if (timeText === undefined) {
+      continue;
+    }
+    copies.push({ name, time: Number(timeText) });
+  }
+  copies.sort((left, right) => {
+    if (left.time !== right.time) {
+      return right.time - left.time;
+    }
+    return left.name < right.name ? -1 : left.name > right.name ? 1 : 0;
+  });
+  for (const old of copies.slice(3)) {
+    await unlink(join(stateDirectory, old.name));
+  }
+}
+
 export async function openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>> {
   // a compiled program finds the worker by its path below --root
   const worker = new Worker(
@@ -112,6 +150,8 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
   const ownerPath = join(options.stateDirectory, "store.owner");
   const faults = options.faults;
   const clock = options.clock;
+  const migrations = options.migrations ?? MIGRATIONS;
+  const version = schemaVersionFor(migrations);
 
   const first = await new Promise<FromWorker>((resolve) => {
     worker.onmessage = (event: MessageEvent<FromWorker>) => {
@@ -120,7 +160,10 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     const message: ToWorker = {
       type: "open",
       path: databasePath,
-      version: CONTROLLER_SCHEMA_VERSION,
+      version,
+      migrations,
+      time: clock.now(),
+      ...(faults === undefined ? {} : { faults }),
     };
     worker.postMessage(message);
   });
@@ -138,6 +181,11 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
   }
 
   await writeFile(ownerPath, JSON.stringify({ pid: process.pid }), { mode: 0o600 });
+
+  const migration = first.migration;
+  if (migration !== undefined) {
+    await pruneStoreCopies(options.stateDirectory);
+  }
 
   const records = new Map<string, Map<string, MemoryRecord>>();
   for (const row of first.rows) {
@@ -189,7 +237,13 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
   ): Promise<FromWorker> {
     return new Promise<FromWorker>((resolve) => {
       pendingCommits.set(id, resolve);
-      const message: ToWorker = { type: "commit", id, writes, faults: currentFaults, flag };
+      const message: ToWorker = {
+        type: "commit",
+        id,
+        writes,
+        flag,
+        ...(currentFaults === undefined ? {} : { faults: currentFaults }),
+      };
       worker.postMessage(message);
     });
   }
@@ -475,5 +529,14 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     await worker.terminate();
   }
 
-  return success({ get, list, put, transact, onWriteFailure, close });
+  const store: Store = {
+    get,
+    list,
+    put,
+    transact,
+    onWriteFailure,
+    close,
+    ...(migration === undefined ? {} : { migration }),
+  };
+  return success(store);
 }

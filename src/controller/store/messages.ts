@@ -1,4 +1,5 @@
 import type { StoreFaults } from "./faults";
+import type { Migration } from "./migrations";
 import type { OpenRefusal } from "./store";
 
 export type StoreRow = {
@@ -16,18 +17,30 @@ export type StoreWrite = {
 };
 
 export type ToWorker =
-  | { type: "open"; path: string; version: number }
+  | {
+      type: "open";
+      path: string;
+      version: number;
+      migrations: readonly Migration[];
+      time: number;
+      faults?: StoreFaults;
+    }
   | {
       type: "commit";
       id: number;
       writes: StoreWrite[];
-      faults: StoreFaults | undefined;
+      faults?: StoreFaults;
       flag: SharedArrayBuffer;
     }
   | { type: "close" };
 
 export type FromWorker =
-  | { type: "opened"; rows: StoreRow[]; revision: number }
+  | {
+      type: "opened";
+      rows: StoreRow[];
+      revision: number;
+      migration?: { from: number; to: number };
+    }
   | { type: "open_refused"; reason: OpenRefusal; message: string }
   | { type: "committed"; id: number }
   | { type: "cancelled"; id: number }
