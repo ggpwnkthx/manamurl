@@ -1291,31 +1291,31 @@ Expected: `STEP 1 OK` to `STEP 5 OK` and the last line `M6 DEMO PASSED`. The lin
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `child-process-cli`, `cli-design`, `technical-writing`, `screen-reader-tests`, `e2e-engine-tests`, `install-and-upgrade`, `git-cli`, `release-signing`, `github-actions`, `zod-schemas`, `containerfile-images`, `web-accessibility`, `model-service-usage`, `agent-skills-format`, `agent-harness-integration`, `demo-fixtures`, `xterm-browser`, `schedules-and-timers`, `bun-serve-http-websocket`, `ssh-cli`, `sqlite-bun`, `git-hosting-pull-requests`, `performance-measurement`, `demo-scripts`, `backup-age-encryption`
+Sprint list: `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-noslop`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/research`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M6-S9-T01 | `install-and-upgrade`, `child-process-cli`, `git-cli` | Builds versioned platform program files with git tag checks, checksums, cleanup and package script. |
-| M6-S9-T02 | `containerfile-images`, `fail-closed-results` | Scans image build files for downloaded parts, requires license texts and writes NOTICE and LICENSE steps. |
-| M6-S9-T03 | `git-cli`, `fail-closed-results`, `technical-writing` | Compares changed schema, protocol, settings and security commits with CHANGES.md and writes interface docs. |
-| M6-S9-T03b | `zod-schemas`, `fail-closed-results` | Walks zod JSON schema fields to detect removed JSON output fields and refuses without change list line. |
-| M6-S9-T04 | `fail-closed-results`, `child-process-cli`, `zod-schemas` | Runs suite commands into revision results, requires exact pass suites and validates result files in gate. |
-| M6-S9-T04b | `fail-closed-results`, `git-cli`, `child-process-cli` | Adds level, limit, license and status-page gate checks and writes automatic level result records. |
-| M6-S9-T04c | `child-process-cli`, `fail-closed-results` | Runs guide evaluation command with timeout, parses RELEASE OK and fractions, records guide output. |
-| M6-S9-T04d | `agent-skills-format`, `web-accessibility`, `agent-harness-integration` | Checks status fixtures, skill assessment dates and accessibility exams and WCAG rows in gate. |
-| M6-S9-T05 | `release-signing`, `child-process-cli`, `technical-writing` | Signs SHA256SUMS with cosign and verifies identity, checks missing files, renders release text and publishes. |
-| M6-S9-T05b | `github-actions`, `release-signing`, `e2e-engine-tests` | Writes release workflow with pinned actions, suite matrix, SSH setup, result upload and publish permissions. |
-| M6-S9-T06 | `containerfile-images`, `fail-closed-results`, `cli-design` | Fetches registry digest, records pinned base image, updates pins and checks end-to-end results digest. |
-| M6-S9-T07 | `screen-reader-tests`, `demo-fixtures`, `child-process-cli` | Builds screen reader session and transcript files with demo serve child and node-only imports. |
-| M6-S9-T07b | `screen-reader-tests`, `child-process-cli` | Creates separate exact-version screen reader package wrapping NVDA, VoiceOver and Orca with Playwright. |
-| M6-S9-T08 | `screen-reader-tests`, `github-actions` | Adds Playwright reader projects, search transcripts and GitHub workflow jobs uploading transcripts. |
-| M6-S9-T08b | `screen-reader-tests`, `web-accessibility`, `xterm-browser` | Runs accessibility tasks and terminal and preview speech checks with each screen reader and keyboard. |
-| M6-S9-T09 | `github-actions`, `fail-closed-results`, `child-process-cli` | Reruns failed screen reader tests once, writes results, updates workflows and gate required suites. |
-| M6-S9-T10 | `install-and-upgrade`, `schedules-and-timers`, `bun-serve-http-websocket` | Tests release check clock against local server and unchanged program file attributes and permissions. |
-| M6-S9-T11 | `cli-design` | Reads command catalog tables, maps server methods to commands and tests both directions. |
-| M6-S9-T12 | `e2e-engine-tests`, `cli-design`, `ssh-cli` | Runs host, project and workspace catalog commands as real processes with hosts, git, harness and checks. |
-| M6-S9-T12b | `e2e-engine-tests`, `cli-design`, `model-service-usage` | Runs work and service catalog commands with agents, git host, devices, providers and skill repositories. |
-| M6-S9-T12c | `e2e-engine-tests`, `cli-design`, `sqlite-bun` | Runs decision and maintenance commands, edits a store row with sqlite, and checks complete catalog coverage. |
-| M6-S9-T13 | `technical-writing`, `git-hosting-pull-requests`, `model-service-usage` | Writes manual real-model and git-host test procedures with commands, expectations and record JSON blocks. |
-| M6-S9-T13b | `technical-writing`, `release-signing`, `performance-measurement` | Writes release checklist with person checks, records commands, signatures and release steps. |
-| M6-S9-T14 | `demo-scripts`, `install-and-upgrade`, `backup-age-encryption` | Builds milestone demo script: machine checks, release install, forward, backup, upgrade and suites. |
+| M6-S9-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds buildRelease and its release steps seam, with tests for real git tags and built files. |
+| M6-S9-T02 | `EveryInc/compound-engineering-plugin/ce-noslop` | Renders license notices and adds a build step that collects license texts and stops unknown ones. |
+| M6-S9-T03 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-noslop` | Adds change-list comparison and git security check, and documents the change list and interface records. |
+| M6-S9-T03b | none | Adds JSON field paths and refuses renamed or removed output fields in change comparison. |
+| M6-S9-T04 | `mattpocock/skills/codebase-design` | Adds releaseGate and the GATE_CHECKS seam that later cards add checks to. |
+| M6-S9-T04b | `mattpocock/skills/tdd` | Adds record, measurement, license and status-page gate checks, tested in real git repositories. |
+| M6-S9-T04c | none | Adds the guide evidence gate check that reads trial output and writes guide.txt. |
+| M6-S9-T04d | none | Adds status fixture, skill assessment and accessibility gate checks over temporary record roots. |
+| M6-S9-T05 | `EveryInc/compound-engineering-plugin/ce-noslop` | Signs checksum files, checks release files and renders release text, tested with stand-in cosign. |
+| M6-S9-T05b | none | Adds the release workflow with suite result jobs, gate, build, sign and publish. |
+| M6-S9-T06 | `mattpocock/skills/research`, `mattpocock/skills/tdd` | Adds registry digest lookup and pinned digest check, finding registry API facts and testing over HTTP. |
+| M6-S9-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the screen reader suite window starter and transcript format, tested with the real demo server. |
+| M6-S9-T07b | `mattpocock/skills/research`, `mattpocock/skills/codebase-design` | Adds the screen reader package and Reader wrapper, using guidepup and Orca interface details. |
+| M6-S9-T08 | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds screen reader browser specs for search and first page, projects and workflow. |
+| M6-S9-T08b | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds screen reader browser tests for nine accessibility tasks and terminal and preview speech. |
+| M6-S9-T09 | none | Adds runWithRepeat for screen reader suites and requires four project results in the gate. |
+| M6-S9-T10 | `mattpocock/skills/tdd` | Tests that a newer release is shown and the built program file stays unchanged after use. |
+| M6-S9-T11 | none | Adds command catalog reader and tests command and method coverage against the command-line spec. |
+| M6-S9-T12 | `mattpocock/skills/tdd` | Adds command run helpers and runs host, project and workspace commands as real processes. |
+| M6-S9-T12b | `mattpocock/skills/tdd` | Runs message, review, port, device, usage, login, skill and harness commands as real processes. |
+| M6-S9-T12c | `mattpocock/skills/tdd` | Runs decision and maintenance commands as real processes, including store copy, recovery and restart. |
+| M6-S9-T13 | `EveryInc/compound-engineering-plugin/ce-noslop` | Writes real-model and git-host test procedure guides with expected results and record blocks. |
+| M6-S9-T13b | `EveryInc/compound-engineering-plugin/ce-noslop` | Writes the release checklist guide covering person checks, records and release steps. |
+| M6-S9-T14 | `obra/superpowers/systematic-debugging` | Adds the milestone exit demonstration script and tests its machine check, failure path and cleanup. |
