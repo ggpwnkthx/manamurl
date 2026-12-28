@@ -1228,28 +1228,28 @@ The last line is `M3-S7 DEMO PASSED`.
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `secrets-and-credentials`, `e2e-engine-tests`, `idempotent-operations`, `fail-closed-results`, `container-engine-cli`, `container-network-gate`, `git-cli`, `message-link-protocol`, `cli-design`, `zod-schemas`, `containerfile-images`, `bun-serve-http-websocket`, `schedules-and-timers`, `structured-logs-diagnostics`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research`, `mattpocock/skills/wizard`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S7-T01 | `container-engine-cli`, `secrets-and-credentials` | It inspects Claude Code in a container and records its credential file fields without a real login. |
-| M3-S7-T02 | `secrets-and-credentials`, `idempotent-operations` | It opens private login and key files with modes, orders writes and redacts secrets from logs. |
-| M3-S7-T03 | `secrets-and-credentials`, `zod-schemas` | It stores a provider key through a typed API and returns login views that never contain the value. |
-| M3-S7-T03b | `secrets-and-credentials`, `e2e-engine-tests` | It passes stored keys through the link into harness env and tests that the engine never sees them. |
-| M3-S7-T03c | `containerfile-images`, `fail-closed-results` | It selects or ensures workspace and helper images for a harness and maps failures to `no_image`. |
-| M3-S7-T04 | `bun-serve-http-websocket`, `secrets-and-credentials` | It serves a test account token endpoint and defines scripted sign-in and account files. |
-| M3-S7-T04b | `container-network-gate`, `container-engine-cli`, `schedules-and-timers` | It opens a no-data room with an internal network and allowlist gate and closes it after 30 minutes. |
-| M3-S7-T04c | `secrets-and-credentials`, `fail-closed-results` | It drives the room sign-in over the link, reads the account file and stores it under its provider. |
-| M3-S7-T05 | `secrets-and-credentials`, `fail-closed-results` | It selects logins and keys for a harness and reports each omitted login with its cause. |
-| M3-S7-T06 | `secrets-and-credentials` | It makes workspace credential copies without refresh tokens and asserts none leak into files. |
-| M3-S7-T07 | `secrets-and-credentials`, `idempotent-operations`, `git-cli` | It installs login copies atomically with a hash record, removes stale ones and sets the git credential helper. |
-| M3-S7-T08 | `secrets-and-credentials`, `git-cli`, `e2e-engine-tests` | It builds login copies and git credential lines, sends them before start and tests the transfer. |
-| M3-S7-T08b | `secrets-and-credentials`, `idempotent-operations`, `message-link-protocol` | It resends login lists after changes and lost links, with login update methods and bounded concurrency. |
-| M3-S7-T09 | `secrets-and-credentials`, `idempotent-operations`, `e2e-engine-tests` | It removes installed login copies on stop, keeps leftovers in the record and tests the stop. |
-| M3-S7-T10 | `secrets-and-credentials`, `structured-logs-diagnostics` | It reads named credential files safely, reports changed hashes and logs paths without contents. |
-| M3-S7-T10b | `secrets-and-credentials`, `e2e-engine-tests`, `fail-closed-results` | It imports a workspace sign-in for a person without exposing tokens to records and tests the flow. |
-| M3-S7-T11 | `cli-design`, `secrets-and-credentials` | It asks and prints the host login policy in host and status commands and stores the default off. |
-| M3-S7-T12 | `secrets-and-credentials`, `e2e-engine-tests` | It omits account and project logins on hosts with the policy off while keeping keys, with tests. |
-| M3-S7-T12b | `secrets-and-credentials`, `idempotent-operations`, `message-link-protocol` | It applies policy changes by resending logins and closing agent terminals, with retries on later links. |
-| M3-S7-T13 | `cli-design`, `secrets-and-credentials`, `demo-scripts` | It adds login, logout and renewal CLI commands with secret input and writes the sprint demonstration. |
-| M3-S7-T14 | `container-network-gate`, `secrets-and-credentials`, `e2e-engine-tests` | It feeds harness domains and login hosts into gate allowlist rules and tests the permitted hosts. |
+| M3-S7-T01 | `mattpocock/skills/research` | Finds Claude Code sign-in commands, credential fields and renewal from its output. |
+| M3-S7-T02 | `mattpocock/skills/codebase-design` | Adds the private CredentialStore seam and login record fields used by later cards. |
+| M3-S7-T03 | `mattpocock/skills/codebase-design` | Defines the Login client API, views and login.token handler used by later cards. |
+| M3-S7-T03b | `mattpocock/skills/tdd` | Sends stored keys to the harness link without leaking them, tested end to end. |
+| M3-S7-T03c | none | Finds versioned or base images for a harness room on its host. |
+| M3-S7-T04 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds account and sign-in definition elements and the account-server stand-in, tested over HTTP. |
+| M3-S7-T04b | `mattpocock/skills/tdd` | Opens isolated temporary sign-in rooms with gate and cleanup, tested in real containers. |
+| M3-S7-T04c | `mattpocock/skills/tdd` | Adds sign-in room API and provider storage, tested end to end in a real room. |
+| M3-S7-T05 | none | Selects keys and logins for a harness with reasons for omitted logins. |
+| M3-S7-T06 | none | Builds workspace copy content without refresh tokens and asserts their absence. |
+| M3-S7-T07 | `mattpocock/skills/codebase-design` | Adds the login.put link protocol and supervisor login copy install seam. |
+| M3-S7-T08 | `mattpocock/skills/tdd` | Sends the selected login copy list over the link before harness start, tested end to end. |
+| M3-S7-T08b | `mattpocock/skills/tdd` | Resends login lists to running workspaces on changes and link opens, tested end to end. |
+| M3-S7-T09 | `mattpocock/skills/tdd` | Removes installed login copies at workspace stop, tested end to end with a helper container. |
+| M3-S7-T10 | none | Supervisor reads sign-in files inside home and reports changed copies. |
+| M3-S7-T10b | `mattpocock/skills/tdd` | Imports a workspace sign-in into the controller while keeping originals safe, tested end to end. |
+| M3-S7-T11 | none | Adds host login policy storage, interactive host add prompt and status column. |
+| M3-S7-T12 | `mattpocock/skills/tdd` | Filters account and project logins by host policy, tested end to end in a workspace. |
+| M3-S7-T12b | `mattpocock/skills/tdd` | Stops affected agents and resends login lists when host policy changes, tested end to end. |
+| M3-S7-T13 | `mattpocock/skills/wizard`, `obra/superpowers/systematic-debugging` | Adds the sign-in CLI flow for a person plus the sprint demo script. |
+| M3-S7-T14 | `mattpocock/skills/tdd` | Adds harness and login domains to allowlist gate rules, tested end to end with curl. |
