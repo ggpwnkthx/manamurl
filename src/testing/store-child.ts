@@ -1,8 +1,9 @@
+import { removeWithRecord } from "../controller/store/changes";
 import type { StoreFaults } from "../controller/store/faults";
 import { openStore } from "../controller/store/store";
 import { systemClock } from "../shared/clock";
 import { success } from "../shared/outcome";
-import { TEST_KIND } from "./test-kind";
+import { TEST_KIND, TEST_REMOVAL_KIND } from "./test-kind";
 
 function printMessageAndExit(message: string): never {
   process.stderr.write(`${message}\n`);
@@ -14,14 +15,14 @@ const action = process.argv[3];
 const parameterText = process.argv[4];
 if (stateDirectory === undefined || action === undefined) {
   printMessageAndExit(
-    "usage: store-child.ts <state directory> write <n> | change <killAtWrite> | hold",
+    "usage: store-child.ts <state directory> write <n> | change <killAtWrite> | hold | remove <killAtWrite>",
   );
 }
 let parameter = 0;
 if (action !== "hold") {
   if (parameterText === undefined) {
     printMessageAndExit(
-      "usage: store-child.ts <state directory> write <n> | change <killAtWrite> | hold",
+      "usage: store-child.ts <state directory> write <n> | change <killAtWrite> | hold | remove <killAtWrite>",
     );
   }
   parameter = Number(parameterText);
@@ -32,9 +33,16 @@ if (action !== "hold") {
 
 const faults: StoreFaults = {};
 const opened = await openStore(
-  action === "change"
-    ? { stateDirectory, kinds: [TEST_KIND], clock: systemClock, faults }
-    : { stateDirectory, kinds: [TEST_KIND], clock: systemClock },
+  action === "remove"
+    ? {
+        stateDirectory,
+        kinds: [TEST_KIND, TEST_REMOVAL_KIND],
+        clock: systemClock,
+        faults,
+      }
+    : action === "change"
+      ? { stateDirectory, kinds: [TEST_KIND], clock: systemClock, faults }
+      : { stateDirectory, kinds: [TEST_KIND], clock: systemClock },
 );
 if (opened.kind === "failure") {
   printMessageAndExit(`${opened.reason}: ${opened.message}`);
@@ -80,6 +88,27 @@ if (action === "hold") {
     printMessageAndExit(changed.message);
   }
   process.stdout.write("changed\n");
+  await store.close();
+} else if (action === "remove") {
+  for (const id of ["a", "b", "c"]) {
+    const result = await store.put(TEST_KIND, { id, text: "old", count: 0 });
+    if (result.kind !== "success") {
+      printMessageAndExit(result.message);
+    }
+  }
+  if (parameter !== 0) {
+    faults.killAtWrite = parameter;
+  }
+  const removed = await removeWithRecord(
+    store,
+    ["a", "b", "c"].map((id) => ({ kind: TEST_KIND.name, parts: [id] })),
+    TEST_REMOVAL_KIND,
+    { id: "x" },
+  );
+  if (removed.kind !== "success") {
+    printMessageAndExit(removed.message);
+  }
+  process.stdout.write("removed\n");
   await store.close();
 } else {
   printMessageAndExit(`unknown action: ${action}`);
