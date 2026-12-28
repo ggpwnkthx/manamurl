@@ -42,6 +42,7 @@ test("DAT-9: the records of skills keep their contents", async () => {
   try {
     const librarySkill: LibrarySkillRecord = {
       name: "skill-one",
+      description: { text: "# Skill one", source: "skill" },
       source: "https://example.test/skills/skill-one",
       revision: "r1",
       projects: ["aaaaaaaaaa", "bbbbbbbbbb"],

@@ -87,7 +87,7 @@ test("DAT-9: the records of messages keep their contents", async () => {
     const agentMessage: AgentMessageRecord = {
       receiverId: "bbbbbbbbbb",
       id: "33333333333333333333333333333333",
-      text: "The build finished.",
+      text: { text: "The build finished.", source: "agent" },
       source,
       at: 4000,
       group: "news",
@@ -95,7 +95,7 @@ test("DAT-9: the records of messages keep their contents", async () => {
     const question: QuestionRecord = {
       senderId: "cccccccccc",
       id: "44444444444444444444444444444444",
-      text: "Should I continue?",
+      text: { text: "Should I continue?", source: "agent" },
       receiverId: "dddddddddd",
       at: 5000,
       answer: "Yes, continue.",
@@ -104,7 +104,7 @@ test("DAT-9: the records of messages keep their contents", async () => {
     const report: ReportRecord = {
       senderId: "eeeeeeeeee",
       number: 3,
-      text: "The work is ready.",
+      text: { text: "The work is ready.", source: "agent" },
       receiverId: "ffffffffff",
       at: 6000,
       received: true,
