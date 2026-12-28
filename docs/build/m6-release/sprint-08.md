@@ -1283,31 +1283,31 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 prints each item with its level. St
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `cli-design`, `e2e-engine-tests`, `react-function-components`, `browser-tests-puppeteer`, `react-unit-tests`, `fail-closed-results`, `container-engine-cli`, `technical-writing`, `task-orchestration`, `idempotent-operations`, `web-accessibility`, `structured-logs-diagnostics`, `zod-schemas`, `performance-measurement`, `git-cli`, `port-forwards`, `ssh-cli`, `serial-devices-ffi`, `embedded-preview`, `agent-harness-integration`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-noslop`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M6-S8-T01 | `cli-design` | Builds SUPPORT_ITEMS and level tests, then shows each harness level in CLI table and JSON. |
-| M6-S8-T01b | `container-engine-cli` | Derives minimum engine versions and platform levels from table and tests old engine start refusal. |
-| M6-S8-T02 | `react-function-components`, `react-unit-tests` | Shows experimental labels in React harness, engine and git host selects and tests rendered options. |
-| M6-S8-T02b | `react-function-components`, `react-unit-tests` | Shows cost notices in React host and login forms and tests notices by rendered component. |
-| M6-S8-T02c | `cli-design` | Prints experimental and cost notes to stderr before CLI selections, including engine mode and logins. |
-| M6-S8-T03 | `container-engine-cli`, `structured-logs-diagnostics` | Detects OS and engine mode, then raises an experimental platform problem with cause and next step. |
-| M6-S8-T03b | `cli-design`, `react-function-components`, `react-unit-tests` | Shows host platform and engine levels in CLI status columns, JSON and React host settings. |
-| M6-S8-T04 | `browser-tests-puppeteer`, `react-function-components` | Compares browser versions, shows unsupported browser message after sign-in and tests CDP user agent. |
-| M6-S8-T05 | `task-orchestration`, `fail-closed-results` | Permits supported harnesses by default and holds experimental tasks without person permission. |
-| M6-S8-T06 | `browser-tests-puppeteer`, `cli-design` | Tests English-only CLI help and window text across system and browser languages and scans locale calls. |
-| M6-S8-T07 | `fail-closed-results`, `cli-design` | Checks dependency and external part licenses from node_modules and metadata, refusing unknown ones. |
-| M6-S8-T08 | `zod-schemas`, `technical-writing`, `cli-design` | Reads LevelResult records with strict schema, reports missing level tests and documents record format. |
-| M6-S8-T09 | `technical-writing`, `performance-measurement`, `fail-closed-results` | Renders status page from records, limits, support levels and stand-ins, and checks it in CLI. |
-| M6-S8-T10 | `cli-design` | Builds use-case table of commands, methods, pages and agent commands and compares it with specs. |
-| M6-S8-T11 | `e2e-engine-tests`, `cli-design`, `git-cli` | Runs first CLI use cases with runCli JSON, waits for agents, creates project and starts servers. |
-| M6-S8-T11b | `e2e-engine-tests`, `cli-design`, `port-forwards` | Runs follow, ask, answer, review, test, notes and forward commands with JSON checks in real workspaces. |
-| M6-S8-T11c | `e2e-engine-tests`, `cli-design`, `ssh-cli` | Publishes via git host, adds SSH host, uses nested engine and allowlist with CLI commands. |
-| M6-S8-T12 | `e2e-engine-tests`, `cli-design`, `idempotent-operations` | Leads orchestrator, restarts server, takes over in second home and removes workspace with CLI. |
-| M6-S8-T12b | `e2e-engine-tests`, `cli-design`, `serial-devices-ffi` | Runs skill, template, serial device, backup, uninstall and usage CLI cases with completeness test. |
-| M6-S8-T13 | `browser-tests-puppeteer`, `web-accessibility`, `embedded-preview` | Drives window use cases by role and label: projects, agents, inbox, changes, preview and settings. |
-| M6-S8-T13b | `browser-tests-puppeteer`, `web-accessibility` | Drives window orchestrator, SSH host, device, mobile layout, reopen, usage and error use cases by role. |
-| M6-S8-T14 | `e2e-engine-tests`, `agent-harness-integration`, `task-orchestration` | Runs agent command use cases with scripted harness, orchestrator prompts and nested containers, checks logs. |
-| M6-S8-T14b | `e2e-engine-tests`, `container-engine-cli`, `idempotent-operations` | Runs two controllers on one engine and checks containers, volumes, networks and cleanup stay separate. |
-| M6-S8-T15 | `demo-scripts` | Prints support items, old engine wording, missing records and licenses in sprint demonstration script. |
+| M6-S8-T01 | `mattpocock/skills/codebase-design` | Defines SUPPORT_ITEMS and the support-level functions that later cards build on. |
+| M6-S8-T01b | none | Exports minimumVersion and replaces duplicated engine version and level lists with the support table. |
+| M6-S8-T02 | none | Adds itemLabel and shows experimental labels in harness, engine and git host selects. |
+| M6-S8-T02b | none | Adds costNotice and shows cost notices for remote hosts, model services and git hosts. |
+| M6-S8-T02c | none | Adds experimentalNote and cost notes on stderr for CLI selections, including engine mode. |
+| M6-S8-T03 | `mattpocock/skills/codebase-design` | Adds platformItem, engineItem and reportPlatform for the controller platform check, used later. |
+| M6-S8-T03b | none | Shows platform and engine levels in status columns, JSON, host add output and host settings. |
+| M6-S8-T04 | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds browser level detection and message and tests the unsupported browser in a real browser. |
+| M6-S8-T05 | none | Adds acceptTaskHarness and refuses unpermitted experimental harnesses in plan and task queue. |
+| M6-S8-T06 | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Tests locale-independent CLI help output and German and English window text in a real browser. |
+| M6-S8-T07 | none | Adds the license inventory, allow list check and prints license problems and an MIT LICENSE. |
+| M6-S8-T08 | `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-noslop` | Adds the level-results reader and renderer and documents the release record format. |
+| M6-S8-T09 | `EveryInc/compound-engineering-plugin/ce-noslop` | Renders the status page and its text file from records, limits and stand-ins with --check. |
+| M6-S8-T10 | none | Defines the use-case catalog table and compares it with specification tables and product. |
+| M6-S8-T11 | `mattpocock/skills/tdd` | Adds CLI use-case helpers and runs start, project add, login and agent start end to end. |
+| M6-S8-T11b | `mattpocock/skills/tdd` | Tests follow, ask, answer, review, test, notes and port forward through the real CLI. |
+| M6-S8-T11c | `mattpocock/skills/tdd` | Tests publish, SSH host add, nested containers and network allowlist through the real CLI. |
+| M6-S8-T12 | `mattpocock/skills/tdd` | Tests orchestrator leading, server restart, takeover in a second home and workspace removal. |
+| M6-S8-T12b | `mattpocock/skills/tdd` | Tests instruction storage, serial devices, backup, uninstall and usage through the real CLI. |
+| M6-S8-T13 | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Drives work use cases in a real browser by role and label through a window-control helper. |
+| M6-S8-T13b | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Drives orchestrator, SSH host, device, mobile, reopen, usage and error use cases in a browser. |
+| M6-S8-T14 | `mattpocock/skills/tdd` | Tests agent and orchestrator use cases with scripted workspaces, containers and request logs. |
+| M6-S8-T14b | `mattpocock/skills/tdd` | Starts two controllers on one engine and checks their containers, volumes and networks stay apart. |
+| M6-S8-T15 | `obra/superpowers/systematic-debugging` | Adds the sprint demonstration script for support levels, records, status page and licenses. |
