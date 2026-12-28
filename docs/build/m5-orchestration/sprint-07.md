@@ -1176,29 +1176,29 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 shows the bad definition with its e
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `agent-harness-integration`, `cli-design`, `outside-text-safety`, `model-service-usage`, `idempotent-operations`, `e2e-engine-tests`, `schedules-and-timers`, `container-engine-cli`, `react-function-components`, `react-unit-tests`, `zod-schemas`, `secrets-and-credentials`, `pty-terminal`, `message-link-protocol`, `fail-closed-results`, `search-and-timeline`, `web-accessibility`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S7-T01 | `zod-schemas`, `agent-harness-integration`, `schedules-and-timers` | It validates each harness definition entry and polls harnesses.json with an injected clock. |
-| M5-S7-T01b | `cli-design`, `e2e-engine-tests`, `outside-text-safety` | It prints refused harness definitions in the CLI and tests a custom harness on a real engine. |
-| M5-S7-T02 | `agent-harness-integration`, `secrets-and-credentials` | It blocks starts for missing definitions and stores merged definitions that hold only credential names. |
-| M5-S7-T03 | `model-service-usage`, `outside-text-safety`, `schedules-and-timers` | It fetches the public model catalog with byte and time limits and marks descriptions as outside text. |
-| M5-S7-T04 | `model-service-usage` | It joins model facts, release notes and provider definitions with their sources into state. |
-| M5-S7-T04b | `cli-design`, `outside-text-safety`, `model-service-usage` | It adds the manamurl model command and quotes model descriptions for the orchestrator. |
-| M5-S7-T05 | `cli-design`, `model-service-usage` | It explains the chosen provider and model before a start and prints or emits them with --json. |
-| M5-S7-T06 | `agent-harness-integration`, `idempotent-operations`, `model-service-usage` | It switches a scripted harness model and restarts an idle agent in an operation to continue conversation. |
-| M5-S7-T06b | `cli-design`, `e2e-engine-tests`, `agent-harness-integration` | It adds workspace.model and manamurl model with provider-change confirmation and an engine test. |
-| M5-S7-T07 | `idempotent-operations`, `agent-harness-integration`, `outside-text-safety` | It handles interrupted turns, fallback starts after a refused model and exposes quoted terminal output. |
-| M5-S7-T07b | `cli-design`, `outside-text-safety`, `e2e-engine-tests` | It asks before interrupting a turn in manamurl model and quotes the cause of a refused model. |
-| M5-S7-T08 | `pty-terminal`, `message-link-protocol` | It tracks terminal last-input times in the supervisor and sends the age in the link others answer. |
-| M5-S7-T08b | `agent-harness-integration`, `fail-closed-results` | It evaluates move conditions, where unknown facts deny the move, and collects facts from agent status. |
-| M5-S7-T09 | `idempotent-operations`, `agent-harness-integration` | It atomically saves and restores harness record copies through the supervisor record command. |
-| M5-S7-T09b | `container-engine-cli`, `idempotent-operations`, `agent-harness-integration` | It moves an agent by saving its record in the container, restarting and restoring on failure. |
-| M5-S7-T09c | `e2e-engine-tests`, `agent-harness-integration`, `container-engine-cli` | It adds a real-engine end-to-end test of a move that keeps and restores an agent conversation. |
-| M5-S7-T10 | `schedules-and-timers`, `agent-harness-integration` | It adds a clock-driven move timer that automatically moves idle agents and reports wait conditions. |
-| M5-S7-T10b | `cli-design`, `agent-harness-integration` | It moves idle agents on request through workspace.renew and adds manamurl restart --idle. |
-| M5-S7-T10c | `search-and-timeline` | It records move and rollback events in the agent activity timeline with a stable key. |
-| M5-S7-T11 | `react-function-components`, `react-unit-tests`, `web-accessibility` | It builds an accessible radiogroup model picker and change dialog with happy-dom tests. |
-| M5-S7-T11b | `react-function-components`, `react-unit-tests` | It extends settings pages to show refused harnesses, move waits, model facts and move controls. |
-| M5-S7-T12 | `demo-scripts` | It writes the numbered M5-S7 demonstration script for definitions, models and a move with cleanup. |
+| M5-S7-T01 | none | Checks harness definition entries, ids, duplicates and watched file changes in unit tests. |
+| M5-S7-T01b | `mattpocock/skills/tdd` | Adds a custom harness CLI flow and a real-engine end-to-end test of the refused file. |
+| M5-S7-T02 | none | Blocks starts for missing definitions and stores merged definitions holding only credential names. |
+| M5-S7-T03 | `mattpocock/skills/tdd` | Fetches the public model catalog over HTTP with clock, byte and description limits, keeping last facts. |
+| M5-S7-T04 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Joins model facts with sources into new state types and lists models over the controller server. |
+| M5-S7-T04b | `mattpocock/skills/tdd` | Adds manamurl model listing and quotes catalog text, tested through a running controller and provider server. |
+| M5-S7-T05 | none | Names provider and model source before a start, checked with pure choice texts and a CLI bench. |
+| M5-S7-T06 | `mattpocock/skills/tdd` | Changes an idle agent model with continuation or refusal fallback, tested with bench and real scripted harness. |
+| M5-S7-T06b | `mattpocock/skills/tdd` | Adds workspace.model and manamurl model confirmation, with an engine end-to-end change test. |
+| M5-S7-T07 | `mattpocock/skills/tdd` | Interrupts a turn after approval or rolls back a refused model, tested on the controller server. |
+| M5-S7-T07b | `mattpocock/skills/tdd` | Asks before interrupting in the CLI and checks a refused model on a real engine. |
+| M5-S7-T08 | none | Tracks last terminal input in the supervisor and returns its age in the others answer. |
+| M5-S7-T08b | `mattpocock/skills/codebase-design` | Defines move facts, conditions and the move decision seam used by later move cards. |
+| M5-S7-T09 | none | Saves and restores harness record copies atomically in the home volume through test processes. |
+| M5-S7-T09b | none | Moves an agent by saving its record, restarting, and restoring the earlier version on failure. |
+| M5-S7-T09c | `mattpocock/skills/tdd` | Adds a real-engine end-to-end test that a move keeps the conversation and rolls back a damaged version. |
+| M5-S7-T10 | none | Adds a clock-driven move timer that moves idle agents and reports wait conditions in unit tests. |
+| M5-S7-T10b | none | Moves idle agents on workspace.renew and adds manamurl restart --idle with bench tests. |
+| M5-S7-T10c | none | Records move and rollback activity events with stable keys in the timeline. |
+| M5-S7-T11 | none | Adds the accessible model picker and change dialog with React page tests. |
+| M5-S7-T11b | none | Shows refused harnesses, move waits, model facts and move controls in the settings pages. |
+| M5-S7-T12 | `obra/superpowers/systematic-debugging` | Writes the numbered M5-S7 demonstration script for definitions, models and a move with cleanup. |
