@@ -150,25 +150,31 @@ test(
 test(
   "STO-25: two processes that start at the same moment give one open store",
   async () => {
-    for (let round = 0; round < 20; round++) {
+    // 20 rounds, 5 at the same time: the time of the test is that of 4 rounds, not of 20.
+    const oneRound = async (round: number): Promise<void> => {
       const stateDirectory = await makeStateDirectory();
       const first = startHold(stateDirectory);
       const second = startHold(stateDirectory);
-      const [firstLine, secondLine] = await Promise.all([firstOutput(first), firstOutput(second)]);
-      const lines = [firstLine, secondLine];
-      const opened = lines.filter((line) => line.startsWith("open "));
-      const locked = lines.filter((line) => line.startsWith("locked: "));
-      if (opened.length !== 1 || locked.length !== 1) {
-        throw new Error(
-          `round ${round + 1}: expected one open and one locked line, got ${JSON.stringify(lines)}`,
-        );
+      try {
+        const lines = await Promise.all([firstOutput(first), firstOutput(second)]);
+        const opened = lines.filter((line) => line.startsWith("open "));
+        const locked = lines.filter((line) => line.startsWith("locked: "));
+        if (opened.length !== 1 || locked.length !== 1) {
+          throw new Error(
+            `round ${round + 1}: expected one open and one locked line, got ${JSON.stringify(lines)}`,
+          );
+        }
+        expect(opened[0]).toMatch(/^open \d+$/);
+        const refused = lines[0]?.startsWith("locked: ") ? first : second;
+        expect(await refused.exited).toBe(1);
+      } finally {
+        first.kill("SIGKILL");
+        second.kill("SIGKILL");
+        await Promise.all([first.exited, second.exited]);
       }
-      expect(opened[0]).toMatch(/^open \d+$/);
-      const refused = firstLine.startsWith("locked: ") ? first : second;
-      expect(await refused.exited).toBe(1);
-      first.kill("SIGKILL");
-      second.kill("SIGKILL");
-      await Promise.all([first.exited, second.exited]);
+    };
+    for (let batch = 0; batch < 4; batch++) {
+      await Promise.all([0, 1, 2, 3, 4].map((index) => oneRound(batch * 5 + index)));
     }
   },
   CHILD_TEST_LIMIT_MS,
