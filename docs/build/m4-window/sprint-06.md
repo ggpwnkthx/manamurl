@@ -1161,9 +1161,9 @@ Sprint list: `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `Ever
 | M4-S6-T07 | none | Schedules chat looks by agent state and page visibility with clock unit tests. |
 | M4-S6-T08 | none | Catches up on chat pages with cursor rewinds and coverage changes in unit tests. |
 | M4-S6-T09 | `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-optimize` | Defines text block types and parser seams later chat cards use and measures linear parsing. |
-| M4-S6-T10 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design` | Defines safe link and visible text seams and tests harmful links in a real browser. |
-| M4-S6-T11 | `mattpocock/skills/codebase-design` | Defines row grouping and tool and message row seams that later row cards use. |
-| M4-S6-T12 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design` | Defines row heights and row list seams and tests virtualized rows in a real browser. |
-| M4-S6-T13 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design` | Defines anchor placement seams and tests scroll position in a real browser. |
-| M4-S6-T14 | `mattpocock/skills/codebase-design` | Defines hit search result types and matching seams used by the hit display card. |
+| M4-S6-T10 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Makes links and special characters safe, tested with harmful links in a real browser. |
+| M4-S6-T11 | none | Groups tool calls and long messages into rows in component unit tests. |
+| M4-S6-T12 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Draws only nearby rows with virtualized layout, tested in a real browser. |
+| M4-S6-T13 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Keeps the scroll place of the reader when rows change, tested in a real browser. |
+| M4-S6-T14 | none | Finds search hits in older history and matches them in unit tests. |
 | M4-S6-T15 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging` | Adds hit display and demo; tests in a real browser and traces failed steps of this exit card. |

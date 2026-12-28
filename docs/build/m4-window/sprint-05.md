@@ -830,10 +830,10 @@ Sprint list: `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-t
 | M4-S5-T03 | `mattpocock/skills/codebase-design` | Defines WindowTerminalConnection and TerminalDisplay seams later window cards use. |
 | M4-S5-T03b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Builds the TerminalView page and tests typing into a real shell in a browser. |
 | M4-S5-T04 | none | Handles connection loss, focus, retries and incomplete-input warning. |
-| M4-S5-T05 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Schedules output within a 4 ms frame budget, defines its seam and tests bursts in a browser. |
+| M4-S5-T05 | `EveryInc/compound-engineering-plugin/ce-optimize`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Schedules output within a 4 ms frame budget and tests bursts in a real browser. |
 | M4-S5-T06 | none | Reconnects after overflow, shows the gap mark and waits for a new screen. |
 | M4-S5-T07 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Builds the terminal text copy and tests it in a real browser with a real shell. |
-| M4-S5-T08 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Defines the Announcer seam used later and tests spoken output in a real browser. |
+| M4-S5-T08 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Speaks new terminal output and the loss of input, tested in a real browser. |
 | M4-S5-T09 | `mattpocock/skills/tdd` | Opens and closes shells in a real workspace and tests them end to end. |
 | M4-S5-T09b | `mattpocock/skills/tdd` | Adds file.write over the link and tests a real workspace file drop end to end. |
 | M4-S5-T09c | none | Implements terminal file drop uploads, conflict retries and the size limit in unit tests. |

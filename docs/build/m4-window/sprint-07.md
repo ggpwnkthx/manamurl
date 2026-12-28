@@ -1397,20 +1397,20 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `matt
 | --- | --- | --- |
 | M4-S7-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Lists changed files with real git commands and defines ChangeList and base seams for later cards. |
 | M4-S7-T01b | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds repo.diff controller calls and defines reviewHandlers and askWorkspace seams, tested end to end. |
-| M4-S7-T02 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Reads and parses file diffs with real git and defines DiffLine and DiffHunk seams later cards use. |
+| M4-S7-T02 | `mattpocock/skills/tdd` | Reads and parses file diffs with real git commands in supervisor tests. |
 | M4-S7-T03 | none | Shows changed files in ChangesView with reads, failures and cut counts in component tests. |
 | M4-S7-T04 | none | Draws file diff hunks, change signs and cut notices with VisibleText in component tests. |
-| M4-S7-T05 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Watches real git working tree changes and defines ChangeSummary and watchChanges seams. |
+| M4-S7-T05 | `mattpocock/skills/tdd` | Watches real git working tree changes on a clock and publishes summaries in unit tests. |
 | M4-S7-T05b | none | Connects change summaries, shows stale diff marks and stores viewed marks in unit tests. |
-| M4-S7-T06 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Hashes and undoes hunks in a real repository, defining undo types and seams. |
+| M4-S7-T06 | `mattpocock/skills/tdd` | Hashes and undoes hunks in a real repository, with undo point and SHA-256 checks. |
 | M4-S7-T06b | `mattpocock/skills/tdd` | Adds whole-file undo and restore and discard handlers tested on a real repository. |
-| M4-S7-T06c | `mattpocock/skills/codebase-design` | Defines changeWorkspace to send change calls and map undo error codes for later cards. |
+| M4-S7-T06c | none | Sends undo calls from the window and maps undo error codes in controller tests. |
 | M4-S7-T07 | `mattpocock/skills/tdd` | Adds undo controls and a restore-point dialog and tests a 45-turn undo on a real workspace. |
 | M4-S7-T08 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Defines ReviewNotes store seam, kept across a store restart, with note limits and statuses. |
 | M4-S7-T09 | none | Places notes on diff lines and builds the line note editor in component unit tests. |
-| M4-S7-T10 | `mattpocock/skills/codebase-design` | Defines quote blocks and note message types and composes notes within limits in unit tests. |
-| M4-S7-T10b | `mattpocock/skills/codebase-design` | Defines sendNotes and note status types and sends queued notes once in controller unit tests. |
-| M4-S7-T11 | `mattpocock/skills/codebase-design` | Defines the queue result listener seam and repairs note delivery states in unit tests. |
+| M4-S7-T10 | none | Builds the note message with quoted text and size limits in unit tests. |
+| M4-S7-T10b | none | Sends queued notes as one message and retries left notes in controller tests. |
+| M4-S7-T11 | none | Records note delivery results and repairs sending notes on controller start in unit tests. |
 | M4-S7-T11b | `mattpocock/skills/tdd` | Shows note delivery status and sends notes with one button, tested on a real workspace. |
 | M4-S7-T12 | none | Adds file list and read calls with exact file error mapping in controller unit tests. |
 | M4-S7-T12b | none | Builds the lazy file tree view with directory reads and failures in component tests. |
