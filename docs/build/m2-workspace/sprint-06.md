@@ -1327,7 +1327,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 prints the same process identifier 
 ## Skills
 
 Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `message-link-protocol`, `fail-closed-results`, `zod-schemas`, `port-forwards`, `idempotent-operations`, `pty-terminal`, `sqlite-bun`, `schedules-and-timers`, `e2e-engine-tests`, `outside-text-safety`, `demo-scripts`
+Sprint list: `message-link-protocol`, `fail-closed-results`, `zod-schemas`, `port-forwards`, `idempotent-operations`, `pty-terminal`, `e2e-engine-tests`, `sqlite-bun`, `safe-workspace-files`, `schedules-and-timers`, `outside-text-safety`, `demo-scripts`
 
 | Task | Skills | Why |
 | --- | --- | --- |
@@ -1348,8 +1348,8 @@ Sprint list: `message-link-protocol`, `fail-closed-results`, `zod-schemas`, `por
 | M2-S6-T08b | `message-link-protocol`, `fail-closed-results` | It detects event revision gaps and bad events and reopens the link for full status. |
 | M2-S6-T09 | `pty-terminal`, `message-link-protocol` | It limits terminal output queues, announces lag and returns reattach screens and cut reads. |
 | M2-S6-T09b | `message-link-protocol`, `pty-terminal` | It attaches terminal channels and reattaches after lag while ordering screen before output. |
-| M2-S6-T10 | `fail-closed-results`, `zod-schemas`, `message-link-protocol` | It opens workspace roots safely via file descriptors and exposes bounded fs read and list. |
-| M2-S6-T11 | `idempotent-operations`, `fail-closed-results`, `message-link-protocol` | It writes files atomically with version checks and refuses changes without an undo point. |
+| M2-S6-T10 | `safe-workspace-files`, `zod-schemas`, `fail-closed-results` | It opens workspace roots safely via file descriptors and exposes bounded fs read and list. |
+| M2-S6-T11 | `safe-workspace-files`, `idempotent-operations`, `fail-closed-results` | It writes files atomically with version checks and refuses changes without an undo point. |
 | M2-S6-T12 | `outside-text-safety`, `zod-schemas`, `fail-closed-results` | It marks agent text as outside data and accepts only a supervisor report it requested. |
 | M2-S6-T13 | `schedules-and-timers`, `message-link-protocol`, `zod-schemas` | It reports snapshot progress on a clock interval and sends one final snapshot result event. |
 | M2-S6-T13b | `schedules-and-timers`, `fail-closed-results`, `message-link-protocol` | It watches snapshot progress with a reset timer and link status changes. |
