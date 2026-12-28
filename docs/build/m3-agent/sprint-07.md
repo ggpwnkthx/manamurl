@@ -1227,7 +1227,7 @@ The last line is `M3-S7 DEMO PASSED`.
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `secrets-and-credentials`, `e2e-engine-tests`, `idempotent-operations`, `fail-closed-results`, `container-engine-cli`, `container-network-gate`, `git-cli`, `message-link-protocol`, `cli-design`, `zod-schemas`, `containerfile-images`, `bun-serve-http-websocket`, `schedules-and-timers`, `structured-logs-diagnostics`, `demo-scripts`
 
 | Task | Skills | Why |

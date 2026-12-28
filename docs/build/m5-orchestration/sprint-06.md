@@ -1374,32 +1374,32 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 shows 20 percent with its source an
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `model-service-usage`, `schedules-and-timers`, `agent-harness-integration`, `idempotent-operations`, `cli-design`, `secrets-and-credentials`, `zod-schemas`, `react-function-components`, `react-unit-tests`, `task-orchestration`, `bun-serve-http-websocket`, `e2e-engine-tests`, `sqlite-bun`, `message-link-protocol`, `fail-closed-results`, `structured-logs-diagnostics`, `web-accessibility`, `container-network-gate`, `demo-scripts`
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/writing-for-agents`, `mattpocock/skills/domain-modeling`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S6-T01 | `model-service-usage`, `bun-serve-http-websocket`, `zod-schemas` | It builds a provider usage server and reads provider answers with zod, timeouts and failures. |
-| M5-S6-T02 | `sqlite-bun`, `model-service-usage` | It stores usage figures transactionally and selects the effective figure and provider status. |
-| M5-S6-T03 | `bun-serve-http-websocket`, `model-service-usage` | It adds usage objects and refresh handlers to the server state and formats usage text. |
-| M5-S6-T03b | `cli-design`, `model-service-usage` | It adds the manamurl usage command with --now, JSON output and error handling. |
-| M5-S6-T04 | `schedules-and-timers`, `model-service-usage` | It builds the injected-clock question timer with intervals, backoff after failures and ask-now limits. |
-| M5-S6-T04b | `secrets-and-credentials`, `model-service-usage` | It selects the right provider credential, asks with it and watches login changes without logging secrets. |
-| M5-S6-T05 | `model-service-usage`, `secrets-and-credentials` | It gates undocumented provider questions behind a person's permission record and failure results. |
-| M5-S6-T05b | `cli-design`, `secrets-and-credentials` | It prints interface risk and asks confirmation before enabling an undocumented usage interface. |
-| M5-S6-T06 | `agent-harness-integration`, `zod-schemas`, `message-link-protocol` | It adds usage and refusal directives to the scripted harness and carries usage reports over link events. |
-| M5-S6-T06b | `model-service-usage`, `fail-closed-results`, `structured-logs-diagnostics` | It validates harness usage figures, rejects impossible or old-account values and logs refusals once. |
-| M5-S6-T07 | `agent-harness-integration` | It adds limitLeftMs to agent status signals and the status machine for limited refusals. |
-| M5-S6-T07b | `schedules-and-timers`, `idempotent-operations`, `model-service-usage` | It stores and ends provider usage limits with timers, subscriptions and limit text. |
-| M5-S6-T07c | `agent-harness-integration`, `idempotent-operations` | It watches agent status turns to set provider limits and sends orchestrators limit notices. |
-| M5-S6-T08 | `task-orchestration`, `model-service-usage` | It holds tasks of a limited provider in the task queue and shows the wait in board and state. |
-| M5-S6-T09 | `idempotent-operations`, `task-orchestration` | It probes after a limit with one interrupted agent or held task first and resumes the rest after an answer. |
-| M5-S6-T09b | `e2e-engine-tests`, `schedules-and-timers`, `agent-harness-integration` | It adds a jump clock and an engine end-to-end test with two scripted agents limited and resumed. |
-| M5-S6-T10 | `schedules-and-timers`, `idempotent-operations` | It schedules careful limit tries at growing intervals without an end time and stores nextTryAt. |
-| M5-S6-T11 | `react-function-components`, `react-unit-tests` | It renders usage-limit failure entries in the React needs list with happy-dom tests. |
-| M5-S6-T12 | `zod-schemas`, `task-orchestration` | It validates and stores usage preferences and adds preference advice to orchestrator news. |
-| M5-S6-T12b | `cli-design` | It adds manamurl usage bias with validation, reset and preference printing. |
-| M5-S6-T13 | `react-function-components`, `react-unit-tests` | It builds the React Usage page and money text with happy-dom component tests. |
-| M5-S6-T13b | `react-function-components`, `react-unit-tests`, `web-accessibility` | It adds accessible preference and permission controls and shows held-task reasons on the board. |
-| M5-S6-T13c | `e2e-engine-tests`, `container-network-gate`, `model-service-usage` | It extends engine end-to-end tests to check no usage question goes through the workspace gate. |
-| M5-S6-T14 | `demo-scripts` | It writes the numbered M5-S6 demonstration script with steps, cleanup and final pass line. |
+| M5-S6-T01 | `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Creates the provider interface and test server with a ten-second timeout, tested over HTTP. |
+| M5-S6-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the usage record kind and selection rules, tested across a stored store restart. |
+| M5-S6-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds usage text and state handlers, tested through the real server with stored figures. |
+| M5-S6-T03b | none | Adds the usage CLI command over existing state calls, covered by CLI tests. |
+| M5-S6-T04 | `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-optimize` | Builds the question timer with exact backoff intervals tested on a test clock. |
+| M5-S6-T04b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Connects stored credentials to provider usage requests, tested through a real controller and server. |
+| M5-S6-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the undocumented-interface permission gate and store record, tested with a provider server. |
+| M5-S6-T05b | none | Adds the usage interface confirmation prompts and risk texts, covered by CLI tests. |
+| M5-S6-T06 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the usage report protocol to the harness link, tested with real scripted-harness processes. |
+| M5-S6-T06b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Validates harness usage reports against the account and records them, tested with the store. |
+| M5-S6-T07 | `mattpocock/skills/domain-modeling`, `mattpocock/skills/codebase-design` | Adds the limited agent state and end signal across the shared status schema and state machine. |
+| M5-S6-T07b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds usage limit records and end-time logic, tested across a store restart. |
+| M5-S6-T07c | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the next-try sentence and connects agent status to limits, tested through the bench and store. |
+| M5-S6-T08 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Holds tasks of a limited provider with board state, tested through the bench store and queue. |
+| M5-S6-T09 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Selects first work after a limit and gates delivery, tested across controller restarts. |
+| M5-S6-T09b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds jump-clock and e2e target seams, then tests two real agents after a limit. |
+| M5-S6-T10 | `mattpocock/skills/writing-for-agents`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Adds limit retry times and next-try notices, tested across restarts on the bench clock. |
+| M5-S6-T11 | none | Builds limit entries and shows them in the needs list, covered by unit and page tests. |
+| M5-S6-T12 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Stores usage preferences in global settings, tested across restarts and spawn selection. |
+| M5-S6-T12b | `mattpocock/skills/tdd` | Adds the usage bias CLI commands, tested through a real server and credential store. |
+| M5-S6-T13 | none | Builds the usage page and money text, covered by page and unit tests. |
+| M5-S6-T13b | none | Adds the usage controls and board limit text, covered by page tests with a stand-in server. |
+| M5-S6-T13c | `mattpocock/skills/tdd` | Tests a provider refusal in a real workspace holding a task with no gate connection. |
+| M5-S6-T14 | `obra/superpowers/systematic-debugging` | Shows the usage sprint from a real workspace as the sprint demonstration. |

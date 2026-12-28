@@ -1110,7 +1110,7 @@ Expected: one line `STEP <n> OK` for each delivery. The last line is `M4-S12 DEM
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer`, `fail-closed-results`, `zod-schemas`, `container-engine-cli`, `container-network-gate`, `idempotent-operations`, `schedules-and-timers`, `secrets-and-credentials`, `demo-scripts`, `e2e-engine-tests`
 
 | Task | Skills | Why |

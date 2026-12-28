@@ -1358,7 +1358,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 1 shows nine checks. Step 2 shows sev
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `container-engine-cli`, `cli-design`, `structured-logs-diagnostics`, `idempotent-operations`, `e2e-engine-tests`, `secrets-and-credentials`, `tar-ustar`, `outside-text-safety`, `nested-container-engine`, `container-network-gate`, `sqlite-bun`, `schedules-and-timers`, `child-process-cli`, `threat-model-tests`, `bun-serve-http-websocket`, `browser-tests-puppeteer`, `demo-scripts`
 
 | Task | Skills | Why |

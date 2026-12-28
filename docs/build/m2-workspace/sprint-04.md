@@ -751,7 +751,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. In step 2, the two answers change places. 
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `container-network-gate`, `container-engine-cli`, `e2e-engine-tests`, `idempotent-operations`, `schedules-and-timers`, `sqlite-bun`, `zod-schemas`, `fail-closed-results`, `threat-model-tests`, `demo-scripts`
 
 | Task | Skills | Why |

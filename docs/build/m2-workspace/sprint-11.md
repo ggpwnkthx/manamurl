@@ -672,7 +672,7 @@ bun scripts/demo/m2.ts
 Expected: each script prints `STEP <n> OK` for each step. The last lines are `M2-S11 DEMO PASSED` and `M2 DEMO PASSED`.
 
 ## Skills
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `e2e-engine-tests`, `fail-closed-results`, `schedules-and-timers`, `container-engine-cli`, `settings-files`, `containerfile-images`, `git-cli`, `message-link-protocol`, `structured-logs-diagnostics`, `demo-scripts`
 
 | Task | Skills | Why |

@@ -819,7 +819,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `uid=59000`. Step 4 shows "Th
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `xterm-browser`, `e2e-engine-tests`, `react-function-components`, `browser-tests-puppeteer`, `bun-serve-http-websocket`, `react-unit-tests`, `web-accessibility`, `pty-terminal`, `message-link-protocol`, `performance-measurement`, `demo-scripts`
 
 | Task | Skills | Why |

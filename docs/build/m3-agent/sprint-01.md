@@ -981,7 +981,7 @@ Expected: `STEP 1 OK` to `STEP 7 OK`. Step 1 shows `manamurl` and the mode `0600
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `bun-serve-http-websocket`, `secrets-and-credentials`, `fail-closed-results`, `zod-schemas`, `idempotent-operations`, `structured-logs-diagnostics`, `sqlite-bun`, `demo-scripts`
 
 | Task | Skills | Why |

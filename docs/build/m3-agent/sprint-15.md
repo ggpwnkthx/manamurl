@@ -1178,7 +1178,7 @@ Expected: one line `STEP <n> OK` for each step of the last card. The last line i
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `cli-design`, `structured-logs-diagnostics`, `outside-text-safety`, `zod-schemas`, `e2e-engine-tests`, `fail-closed-results`, `git-cli`, `container-network-gate`, `child-process-cli`, `demo-scripts`
 
 | Task | Skills | Why |

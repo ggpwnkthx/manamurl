@@ -1161,7 +1161,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows `idle` with the source `event
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `zod-schemas`, `agent-harness-integration`, `e2e-engine-tests`, `cli-design`, `fail-closed-results`, `child-process-cli`, `message-link-protocol`, `pty-terminal`, `sqlite-bun`, `idempotent-operations`, `demo-scripts`
 
 | Task | Skills | Why |

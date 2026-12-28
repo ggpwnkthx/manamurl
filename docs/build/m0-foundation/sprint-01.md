@@ -755,7 +755,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `0.1.0`. Step 3 shows four pa
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `child-process-cli`, `cli-design`, `git-cli`, `fail-closed-results`, `secrets-and-credentials`, `outside-text-safety`, `github-actions`, `demo-scripts`
 
 | Task | Skills | Why |

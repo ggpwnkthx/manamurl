@@ -1286,30 +1286,30 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 3 shows a started test run, its resul
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `fail-closed-results`, `task-orchestration`, `git-cli`, `cli-design`, `idempotent-operations`, `e2e-engine-tests`, `zod-schemas`, `message-link-protocol`, `child-process-cli`, `outside-text-safety`, `container-engine-cli`, `demo-scripts`
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/writing-for-agents`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S4-T01 | `git-cli`, `fail-closed-results`, `task-orchestration` | Copies task commits into the orchestrator mirror with git fetch, push and rev-list, keeping unknown counts absent. |
-| M5-S4-T01b | `cli-design`, `fail-closed-results` | Prints take results and next steps from the command and routes failures and unknowns to printOutcome. |
-| M5-S4-T01c | `git-cli`, `zod-schemas`, `fail-closed-results` | Lists open files with git status and hash-object, extends the schema and never returns an empty list on error. |
-| M5-S4-T01d | `fail-closed-results`, `message-link-protocol` | Reads open files over the workspace link with retries and returns unknown for a broken link instead of empty. |
-| M5-S4-T02 | `git-cli`, `task-orchestration`, `idempotent-operations` | Checks candidate commits with rev-list, marks a task done in one transaction, and refuses changed heads. |
-| M5-S4-T03 | `git-cli`, `child-process-cli`, `fail-closed-results` | Runs git merge in a child process and tells merged, conflict, local changes and git failures apart. |
-| M5-S4-T03b | `cli-design`, `git-cli`, `fail-closed-results` | Runs accept with merge, retries once, and prints merge conflicts, local changes or next steps with exit code 1. |
-| M5-S4-T04 | `task-orchestration`, `fail-closed-results`, `git-cli` | Refuses acceptance with open work, treats unknown state as no answer, and compares open file blobs by ls-tree. |
-| M5-S4-T05 | `task-orchestration`, `outside-text-safety`, `fail-closed-results` | Gates acceptance on a passed test result for the exact candidate and quotes failed test names as escaped text. |
-| M5-S4-T06 | `idempotent-operations`, `task-orchestration`, `fail-closed-results` | Stores candidate test intention before starting, reuses one operation id, and removes it on failure. |
-| M5-S4-T06b | `task-orchestration`, `idempotent-operations`, `cli-design` | Watches candidate test runs, sends one result news item and removes the intention in a transaction. |
-| M5-S4-T07 | `task-orchestration`, `idempotent-operations`, `cli-design` | Records a person test exception as retained history, checks it on acceptance and adds the task except command. |
-| M5-S4-T07b | `task-orchestration`, `cli-design`, `fail-closed-results` | Sends the person acceptance to the orchestrator, records acceptedAt and adds the task accept command. |
-| M5-S4-T08 | `task-orchestration`, `cli-design`, `fail-closed-results` | Adds the retry handler with validated choices, retries a task, and prints attempts, keeps and skills. |
-| M5-S4-T09 | `e2e-engine-tests`, `container-engine-cli`, `idempotent-operations` | Tests failed and incomplete snapshots with real containers and volumes and corrects retry keeping the old workspace. |
-| M5-S4-T10 | `task-orchestration`, `idempotent-operations`, `cli-design` | Reports saved work and removal waits after a drop, posts one news item, and shows the drop reason in history. |
-| M5-S4-T11 | `git-cli`, `fail-closed-results`, `task-orchestration` | Requests publication from a workspace commit and branch, checks existing requests, and keeps denied or unknown answers. |
-| M5-S4-T11b | `cli-design`, `git-cli`, `fail-closed-results` | Prints publish decision, branch, open request and pull request through the command runner with proper exit codes. |
-| M5-S4-T11c | `idempotent-operations`, `git-cli`, `fail-closed-results` | Sends one publication decision news in the deciding transaction and sends nothing on refusal failure. |
-| M5-S4-T12 | `git-cli`, `cli-design`, `fail-closed-results` | Syncs origin/main with git fetch, reports missing commits as unknown and prints commit age with exit codes. |
-| M5-S4-T13 | `task-orchestration`, `idempotent-operations`, `fail-closed-results` | Runs every agent command per role, checks refusals change no records and dropped answers change each command once. |
-| M5-S4-T14 | `demo-scripts`, `e2e-engine-tests`, `git-cli` | Adds the real-workspace acceptance e2e with test runs and merge conflicts, and the numbered demonstration script. |
+| M5-S4-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds git handover operations to the workspace seam, tested on real git repositories. |
+| M5-S4-T01b | `mattpocock/skills/tdd` | Adds the take command output and tests it through the in-process route and real git. |
+| M5-S4-T01c | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds open-file reporting to the supervisor link, tested on real git repositories. |
+| M5-S4-T01d | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Forwards uncommitted files through the workspace link, tested on real git repositories. |
+| M5-S4-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds candidate acceptance seams and tests them with real git history and the CLI. |
+| M5-S4-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds merge handling and a result type with real git conflict cases for accept. |
+| M5-S4-T03b | `mattpocock/skills/tdd` | Merges and accepts through the CLI, tested against real git branches and conflicts. |
+| M5-S4-T04 | `mattpocock/skills/tdd` | Adds acceptance refusals for open work and uncommitted files, tested through CLI and git. |
+| M5-S4-T05 | `mattpocock/skills/tdd` | Adds candidate test verdicts and clean-tree checks, tested with the store and real git. |
+| M5-S4-T06 | `mattpocock/skills/codebase-design` | Adds the startTests operation and candidate test intention seam, tested through accept and the store. |
+| M5-S4-T06b | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Sends candidate test results as news and tells the orchestrator to wait, tested across the store. |
+| M5-S4-T07 | `mattpocock/skills/tdd` | Adds person test exceptions and candidate history checks, tested on real git and the store. |
+| M5-S4-T07b | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Sends the person's acceptance text to the orchestrator and adds task accept, tested via server. |
+| M5-S4-T08 | `mattpocock/skills/tdd` | Adds the retry command response and tests it through the in-process route and bench operations. |
+| M5-S4-T09 | `mattpocock/skills/tdd` | Tests workspace replacement and large snapshots in real containers end to end. |
+| M5-S4-T10 | `mattpocock/skills/tdd` | Reports removal state and later waits through rm, tested through the route and stored news. |
+| M5-S4-T11 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the publication request route and answer type, tested with real commits. |
+| M5-S4-T11b | `mattpocock/skills/tdd` | Adds publish command outputs and tests the route with a real process. |
+| M5-S4-T11c | `mattpocock/skills/writing-for-agents` | Sends the publication decision to the agent once through live news. |
+| M5-S4-T12 | `mattpocock/skills/tdd` | Syncs an origin reference in real git repositories and prints the result. |
+| M5-S4-T13 | `mattpocock/skills/tdd` | Runs every agent command in each role through the public route as an integration test. |
+| M5-S4-T14 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Accepts two tasks end to end in real workspaces and adds the sprint demonstration. |

@@ -642,7 +642,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 1 shows `docker` with a version of 27
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `container-engine-cli`, `e2e-engine-tests`, `container-network-gate`, `containerfile-images`, `zod-schemas`, `fail-closed-results`, `nested-container-engine`, `github-actions`, `demo-scripts`
 
 | Task | Skills | Why |

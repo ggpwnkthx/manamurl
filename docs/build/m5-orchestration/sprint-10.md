@@ -986,7 +986,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows the field `what` and no works
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `cli-design`, `idempotent-operations`, `pty-terminal`, `e2e-engine-tests`, `message-link-protocol`, `react-function-components`, `react-unit-tests`, `sqlite-bun`, `bun-serve-http-websocket`, `demo-fixtures`, `demo-scripts`, `outside-text-safety`, `secrets-and-credentials`, `task-orchestration`, `web-accessibility`
 
 | Task | Skills | Why |

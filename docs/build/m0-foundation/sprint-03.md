@@ -1370,7 +1370,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 names the first host. Step 4 shows 
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `zod-schemas`, `fail-closed-results`, `outside-text-safety`, `idempotent-operations`, `secrets-and-credentials`, `demo-scripts`, `sqlite-bun`
 
 | Task | Skills | Why |

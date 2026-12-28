@@ -1232,7 +1232,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows `uid=59000` and two refusals.
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `message-link-protocol`, `schedules-and-timers`, `zod-schemas`, `fail-closed-results`, `child-process-cli`, `e2e-engine-tests`, `pty-terminal`, `cli-design`, `container-engine-cli`, `outside-text-safety`, `demo-scripts`
 
 | Task | Skills | Why |

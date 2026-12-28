@@ -1471,32 +1471,32 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `protocol` as `started` and `
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `task-orchestration`, `fail-closed-results`, `idempotent-operations`, `cli-design`, `outside-text-safety`, `agent-harness-integration`, `bun-serve-http-websocket`, `message-link-protocol`, `demo-scripts`, `e2e-engine-tests`
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/writing-for-agents`, `EveryInc/compound-engineering-plugin/ce-optimize`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S2-T01 | `idempotent-operations`, `task-orchestration`, `fail-closed-results` | Stores the goal and reserves the orchestrator before start, keeping the reservation on unknown. |
-| M5-S2-T01b | `cli-design`, `bun-serve-http-websocket`, `task-orchestration` | Adds the orchestrator.begin server handler and the orchestrate command that starts the one orchestrator. |
-| M5-S2-T02 | `task-orchestration`, `idempotent-operations`, `fail-closed-results` | Writes the attempt before the start, ends it on failure, and leaves it open on unknown while the queue runs. |
-| M5-S2-T02b | `task-orchestration`, `cli-design`, `fail-closed-results` | Plans a task with validated options in one transaction and prints whether spawn starts or waits. |
-| M5-S2-T03 | `task-orchestration`, `idempotent-operations` | Resolves dependencies and cycles in the task queue and changes only the task and its events together. |
-| M5-S2-T04 | `task-orchestration`, `idempotent-operations`, `fail-closed-results` | Counts used places and crew limits, runs the queue in parallel, and does not free places of unknown state. |
-| M5-S2-T05 | `task-orchestration`, `idempotent-operations` | Counts attempts against the start limit, writes holds and renews the limit without deleting attempt history. |
-| M5-S2-T05b | `task-orchestration`, `idempotent-operations` | Tells the person once about the start limit, ends the notice on renewal, and adds orchestrator.pause. |
-| M5-S2-T06 | `idempotent-operations`, `fail-closed-results`, `task-orchestration` | Recovers open attempts after restart, repeating only on a known absent list and holding when the host is unknown. |
-| M5-S2-T07 | `idempotent-operations`, `task-orchestration`, `fail-closed-results` | Stores the retry intention, removes the old workspace before a new attempt, and keeps holds on failure or unknown. |
-| M5-S2-T08 | `idempotent-operations`, `task-orchestration`, `fail-closed-results` | Keeps the old workspace on an incomplete snapshot, stops it, tells the person and orchestrator, and starts a new one. |
-| M5-S2-T09 | `task-orchestration`, `idempotent-operations`, `cli-design` | Drops a task in one transaction with news of blocked tasks and reports the workspace removal in rm. |
-| M5-S2-T09b | `cli-design`, `task-orchestration`, `fail-closed-results` | Adds the task.drop effect and handler with loss confirmation and the CLI task drop command. |
-| M5-S2-T10 | `task-orchestration`, `outside-text-safety`, `fail-closed-results` | Renders board rows and task details, strips agent text, and returns unknown on a failed store read. |
-| M5-S2-T10b | `cli-design`, `outside-text-safety`, `task-orchestration` | Prints the orchestrator board, task prompt, quoted questions and report, and event history in ls and show. |
-| M5-S2-T11 | `fail-closed-results`, `message-link-protocol`, `task-orchestration` | Reads diff and terminal over the workspace link, finds the task target, and keeps broken links as unknown. |
-| M5-S2-T11b | `cli-design`, `outside-text-safety`, `fail-closed-results` | Prints diff and terminal commands with cut notices, usage checks, escaped text and outcome output. |
-| M5-S2-T12 | `task-orchestration`, `fail-closed-results`, `agent-harness-integration` | Sends text to a task agent, refuses a harness prompt without a person, and records the message event. |
-| M5-S2-T12b | `cli-design`, `fail-closed-results` | Prints sent, waiting or restarted texts from send and routes failures to printOutcome without resending. |
-| M5-S2-T13 | `task-orchestration`, `cli-design`, `outside-text-safety` | Adds goals from issues as quoted text, validates the crew and extends orchestrate with settings options. |
-| M5-S2-T13b | `cli-design`, `outside-text-safety`, `task-orchestration` | Prints the task table, problems and details, wrapping agent text with inlineOutside and offering JSON. |
-| M5-S2-T13c | `task-orchestration`, `idempotent-operations`, `cli-design` | Removes or resets an orchestrator with effects and loss confirmation after pausing starts and clearing goals. |
-| M5-S2-T14 | `task-orchestration`, `agent-harness-integration`, `fail-closed-results` | Builds the continuation text with goals and tasks and gives it to a new orchestrator conversation. |
-| M5-S2-T15 | `demo-scripts`, `e2e-engine-tests` | Adds the real-workspace orchestration e2e test and the numbered M5-S2 demonstration script. |
+| M5-S2-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds goal records and orchestrator start seams, tested across controller restarts. |
+| M5-S2-T01b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds orchestrate CLI and server handler seams, tested through a real server and CLI. |
+| M5-S2-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds task and attempt records and the start-before-operation seam, tested with store ordering. |
+| M5-S2-T02b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds task planning and spawn command options, tested through the in-process route and store. |
+| M5-S2-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds dependency resolution and cycle checks, tested through spawn, change and the task queue. |
+| M5-S2-T04 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds crew and place limits with parallel task starts, tested through spawn, queue and the store. |
+| M5-S2-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Counts attempts against the start limit across restarts, tested with paused tasks and questions. |
+| M5-S2-T05b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds person notices and the start-limit handler, tested through queue limits, inbox and calls. |
+| M5-S2-T06 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Recovers interrupted starts across restarts without duplicate attempts or workspaces, tested on the bench. |
+| M5-S2-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds retry intentions and workspace replacement across restarts, tested through store and operations. |
+| M5-S2-T08 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Keeps old workspaces and sends notice and news once, tested through removal operations. |
+| M5-S2-T09 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Drops and changes tasks with blocked-task notices, tested through dispatch and the task store. |
+| M5-S2-T09b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds task drop CLI commands and handlers, tested through a real server and effect confirmations. |
+| M5-S2-T10 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Builds the board and task details seams, tested with live state, unsafe text and stored history. |
+| M5-S2-T10b | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Prints the board and task details with quoted agent text, tested through the in-process commands. |
+| M5-S2-T11 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds diff and terminal operations with a 1000-line cap, tested through dispatch and the bench. |
+| M5-S2-T11b | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Adds diff and read commands with line limits and cut text, tested through the in-process route. |
+| M5-S2-T12 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds text delivery and one-time force permissions, tested through dispatch and workspace operations. |
+| M5-S2-T12b | `mattpocock/skills/tdd` | Prints send outcomes and refusals through the in-process agent command route, tested with bench results. |
+| M5-S2-T13 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds crew settings and goals CLI changes, tested through a real server and CLI. |
+| M5-S2-T13b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds task state objects and the tasks CLI, tested through a real server and CLI. |
+| M5-S2-T13c | `mattpocock/skills/tdd` | Resets and removes orchestrators with effect confirmation, tested through the real server and CLI. |
+| M5-S2-T14 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes the continuation prompt with goals and tasks, tested through stored goals and unknown board state. |
+| M5-S2-T15 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Runs dependent tasks and a retry in real workspaces end to end and adds the demonstration. |

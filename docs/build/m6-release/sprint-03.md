@@ -986,7 +986,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK` and `M6-S3 DEMO PASSED`. The last command p
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `demo-fixtures`, `fail-closed-results`, `browser-tests-puppeteer`, `bun-serve-http-websocket`, `cli-design`, `secrets-and-credentials`, `schedules-and-timers`, `pty-terminal`, `zod-schemas`, `idempotent-operations`, `react-function-components`, `threat-model-tests`, `child-process-cli`, `embedded-preview`, `demo-scripts`
 
 | Task | Skills | Why |

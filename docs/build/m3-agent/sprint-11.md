@@ -1386,7 +1386,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `incomplete` with one unreada
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `git-cli`, `idempotent-operations`, `fail-closed-results`, `e2e-engine-tests`, `working-tree-snapshots`, `zod-schemas`, `container-engine-cli`, `outside-text-safety`, `cli-design`, `message-link-protocol`, `threat-model-tests`, `tar-ustar`, `pty-terminal`, `demo-scripts`
 
 | Task | Skills | Why |

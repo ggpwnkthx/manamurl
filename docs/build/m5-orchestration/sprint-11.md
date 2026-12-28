@@ -887,7 +887,7 @@ Expected: `STEP 1 OK` to `STEP 4 OK`. Step 1 shows three times with the zone, st
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `schedules-and-timers`, `cli-design`, `fail-closed-results`, `sqlite-bun`, `react-function-components`, `e2e-engine-tests`, `idempotent-operations`, `outside-text-safety`, `react-unit-tests`, `demo-scripts`, `web-accessibility`, `agent-harness-integration`, `model-service-usage`, `task-orchestration`
 
 | Task | Skills | Why |

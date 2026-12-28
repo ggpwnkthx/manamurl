@@ -1396,7 +1396,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 4 shows one recovery point and exactl
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `zod-schemas`, `fail-closed-results`, `bun-serve-http-websocket`, `idempotent-operations`, `message-link-protocol`, `secrets-and-credentials`, `demo-scripts`, `e2e-engine-tests`, `structured-logs-diagnostics`
 
 | Task | Skills | Why |

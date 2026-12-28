@@ -879,7 +879,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows "No contact with Manamurl. Th
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `react-function-components`, `browser-tests-puppeteer`, `message-link-protocol`, `react-unit-tests`, `fail-closed-results`, `secrets-and-credentials`, `bun-serve-http-websocket`, `demo-scripts`, `idempotent-operations`, `performance-measurement`, `plain-css-tokens`, `web-accessibility`
 
 | Task | Skills | Why |

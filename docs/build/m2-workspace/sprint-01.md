@@ -1000,7 +1000,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `uid=59000`, `Read-only file 
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `container-engine-cli`, `e2e-engine-tests`, `fail-closed-results`, `idempotent-operations`, `zod-schemas`, `nested-container-engine`, `demo-scripts`
 
 | Task | Skills | Why |

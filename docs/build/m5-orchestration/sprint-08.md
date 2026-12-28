@@ -1309,7 +1309,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 names the omitted link, step 2 show
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `agent-skills-format`, `outside-text-safety`, `idempotent-operations`, `cli-design`, `agent-harness-integration`, `git-cli`, `e2e-engine-tests`, `react-function-components`, `react-unit-tests`, `message-link-protocol`, `fail-closed-results`, `secrets-and-credentials`, `schedules-and-timers`, `sqlite-bun`, `task-orchestration`, `safe-text-rendering`, `web-accessibility`, `demo-scripts`
 
 | Task | Skills | Why |

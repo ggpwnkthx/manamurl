@@ -1370,7 +1370,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows two queue entries and the exi
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `agent-harness-integration`, `idempotent-operations`, `message-link-protocol`, `cli-design`, `e2e-engine-tests`, `pty-terminal`, `outside-text-safety`, `schedules-and-timers`, `sqlite-bun`, `zod-schemas`, `structured-logs-diagnostics`, `safe-text-rendering`, `demo-scripts`, `demo-fixtures`
 
 | Task | Skills | Why |

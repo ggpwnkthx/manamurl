@@ -929,7 +929,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows the notice in the second wind
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `react-function-components`, `react-unit-tests`, `fail-closed-results`, `browser-tests-puppeteer`, `e2e-engine-tests`, `idempotent-operations`, `outside-text-safety`, `web-notifications`, `demo-scripts`, `message-link-protocol`, `web-accessibility`
 
 | Task | Skills | Why |

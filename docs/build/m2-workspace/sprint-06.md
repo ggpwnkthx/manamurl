@@ -1326,7 +1326,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 prints the same process identifier 
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `message-link-protocol`, `fail-closed-results`, `zod-schemas`, `port-forwards`, `idempotent-operations`, `pty-terminal`, `e2e-engine-tests`, `sqlite-bun`, `safe-workspace-files`, `schedules-and-timers`, `outside-text-safety`, `demo-scripts`
 
 | Task | Skills | Why |

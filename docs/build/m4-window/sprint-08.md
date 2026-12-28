@@ -1106,7 +1106,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 names an undo point. Step 3 shows a
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `react-function-components`, `e2e-engine-tests`, `react-unit-tests`, `git-cli`, `child-process-cli`, `outside-text-safety`, `idempotent-operations`, `diff-and-review-ui`, `schedules-and-timers`, `sqlite-bun`, `container-engine-cli`, `browser-tests-puppeteer`, `demo-scripts`
 
 | Task | Skills | Why |

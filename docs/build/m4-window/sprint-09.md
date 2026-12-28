@@ -1117,7 +1117,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows 403. Step 3 shows the error o
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `browser-tests-puppeteer`, `fail-closed-results`, `react-function-components`, `embedded-preview`, `outside-text-safety`, `web-accessibility`, `bun-serve-http-websocket`, `secrets-and-credentials`, `port-forwards`, `e2e-engine-tests`, `message-link-protocol`, `zod-schemas`, `schedules-and-timers`, `react-unit-tests`, `idempotent-operations`, `demo-scripts`
 
 | Task | Skills | Why |
