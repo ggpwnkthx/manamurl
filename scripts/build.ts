@@ -1,11 +1,29 @@
-export {};
+import { resolve } from "node:path";
 
-const child = Bun.spawn(
-  ["bun", "build", "--compile", "src/cli/main.ts", "--outfile", "dist/manamurl"],
-  {
-    stdout: "inherit",
-    stderr: "inherit",
-  },
-);
+const root = resolve(import.meta.dir, "..");
 
-process.exit(await child.exited);
+export async function buildProgram(entry: string, outfile: string): Promise<number> {
+  const child = Bun.spawn(
+    [
+      "bun",
+      "build",
+      "--compile",
+      "--root",
+      "src",
+      entry,
+      "src/controller/store/writer-worker.ts",
+      "--outfile",
+      outfile,
+    ],
+    {
+      cwd: root,
+      stdout: "inherit",
+      stderr: "inherit",
+    },
+  );
+  return child.exited;
+}
+
+if (import.meta.main) {
+  process.exit(await buildProgram("src/cli/main.ts", "dist/manamurl"));
+}
