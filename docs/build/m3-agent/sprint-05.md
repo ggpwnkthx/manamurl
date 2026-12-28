@@ -1367,3 +1367,35 @@ bun scripts/dev/demo-m3-s5.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows two queue entries and the exit code 3. Step 3 shows the same sequence before and after the restart. Step 4 shows `answer: y`. The last line is `M3-S5 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `fail-closed-results`, `agent-harness-integration`, `idempotent-operations`, `message-link-protocol`, `cli-design`, `e2e-engine-tests`, `pty-terminal`, `outside-text-safety`, `schedules-and-timers`, `sqlite-bun`, `zod-schemas`, `structured-logs-diagnostics`, `safe-text-rendering`, `demo-scripts`, `demo-fixtures`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M3-S5-T01 | `agent-harness-integration`, `pty-terminal` | It writes bracketed paste and Enter into the harness terminal and checks its ready state. |
+| M3-S5-T01b | `idempotent-operations`, `message-link-protocol` | `agent.say` sends `agent.tell` through the link and stores the answer by operation id. |
+| M3-S5-T01c | `cli-design`, `e2e-engine-tests` | It adds `send` and `say` CLI commands and an end-to-end test against a scripted workspace. |
+| M3-S5-T02 | `idempotent-operations` | It saves the delivery record atomically before writing Enter and restores it on failure. |
+| M3-S5-T03 | `idempotent-operations`, `fail-closed-results` | It answers repeated delivery ids from the active promise and marks uncertain entries `not-known`. |
+| M3-S5-T04 | `agent-harness-integration`, `fail-closed-results` | It refuses input at harness questions or unknown states unless the authorization names this terminal. |
+| M3-S5-T04b | `outside-text-safety`, `agent-harness-integration` | It strips control characters from the harness question and checks an authorization against the terminal. |
+| M3-S5-T04c | `cli-design`, `e2e-engine-tests` | `send --force` reads the live terminal state and prints the question, with an end-to-end prompt test. |
+| M3-S5-T05 | `pty-terminal`, `agent-harness-integration` | It reads the input field from OSC 133 markers in the headless terminal before a retry writes Enter. |
+| M3-S5-T06 | `schedules-and-timers`, `agent-harness-integration` | It tracks terminal draft activity against a time limit on the clock before automatic delivery. |
+| M3-S5-T06b | `agent-harness-integration`, `message-link-protocol` | It types the task prompt when the harness is ready and sends a `told` event over the link. |
+| M3-S5-T06c | `agent-harness-integration`, `message-link-protocol` | The controller sends the typed prompt in `term.open` and stores the `told` event and draft effects. |
+| M3-S5-T06d | `agent-harness-integration`, `fail-closed-results` | It lets one automatic `limitTry` delivery pass in the `limited` state and refuses the rest. |
+| M3-S5-T07 | `sqlite-bun`, `zod-schemas` | It stores the message queue and its revision in SQLite records with zod schemas and transactions. |
+| M3-S5-T07b | `zod-schemas`, `fail-closed-results` | It defines the queue API methods, maps queue refusals to error codes, and holds entries in memory. |
+| M3-S5-T08 | `idempotent-operations`, `fail-closed-results`, `schedules-and-timers` | The scheduler checks eligibility with clock waits and stores the active entry before `agent.tell`. |
+| M3-S5-T09 | `idempotent-operations`, `message-link-protocol`, `fail-closed-results` | It repeats a delivery with the same id after a lost answer and marks `maybe` instead of resending. |
+| M3-S5-T10 | `idempotent-operations`, `fail-closed-results` | `sendNow` tries an entry at once and defers it with `sendNow` before ordinary queue entries. |
+| M3-S5-T11 | `fail-closed-results`, `structured-logs-diagnostics` | Only a person actor may authorize input; each authorization logs workspace and terminal without text. |
+| M3-S5-T12 | `sqlite-bun`, `idempotent-operations` | It groups agent news in SQLite, gives a group one delivery id, and orders it with the queue by time. |
+| M3-S5-T13 | `outside-text-safety`, `safe-text-rendering` | It strips control characters from agent text and quotes it with Markdown fences and prefixes. |
+| M3-S5-T14 | `cli-design`, `fail-closed-results`, `e2e-engine-tests` | It adds queue options and `maybe` wording to the CLI with operation repeats and an end-to-end test. |
+| M3-S5-T14b | `cli-design` | It adds `queue` subcommands that print tables, check positions and revisions, and confirm clear. |
+| M3-S5-T15 | `demo-scripts`, `demo-fixtures` | It writes the delivery demonstration script with scripted workspace fixtures and numbered `STEP` steps. |
