@@ -57,6 +57,7 @@ A session that an orchestrator started for one card does the working loop of `AG
 ## Questions
 
 Only the orchestrator writes `questions.md`, on the main line: `plan.py question <task>`, then the entry, then `plan.py block <task> Q-<n>`.
+The one exception is the session of a preparation: it runs alone, so it writes its questions and its blocks itself, as `prompts/prepare-sprint.md` says.
 The orchestrator answers a question itself when the specification, the source or a decision of `conventions.md` decides it, and also when a reasonable assumption does and the owner of the plan permitted that.
 An answer by an assumption says so in its line `Answer`, and gets a row in `spec-gaps.md` if it adds to a specification (`conventions.md` section 10.5).
 A question that only a person can decide (a row of `for-the-person.md`, an account, a cost, a change of a specification, a weaker limit of the isolation) goes to the person.

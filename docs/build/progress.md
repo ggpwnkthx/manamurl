@@ -25,7 +25,7 @@ Write what is done, what is left, and the command that fails now. The session th
 
 ## Sprints
 
-- [ ] M0-S1 Repository, toolchain and checks
+- [x] M0-S1 Repository, toolchain and checks
 - [ ] M0-S2 Store
 - [ ] M0-S3 Data model
 - [ ] M0-S4 Logs, error messages and controller start
