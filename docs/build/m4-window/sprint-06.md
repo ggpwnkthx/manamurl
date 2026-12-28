@@ -1139,3 +1139,31 @@ bun scripts/dev/demo-m4-s6.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows the characters `<script>` as text. Step 4 shows a number below 100. The last line is `M4-S6 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `react-function-components`, `zod-schemas`, `react-unit-tests`, `fail-closed-results`, `browser-tests-puppeteer`, `e2e-engine-tests`, `idempotent-operations`, `outside-text-safety`, `search-and-timeline`, `safe-text-rendering`, `sqlite-bun`, `message-link-protocol`, `agent-harness-integration`, `container-engine-cli`, `schedules-and-timers`, `performance-measurement`, `demo-scripts`, `web-accessibility`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M4-S6-T01 | `zod-schemas`, `sqlite-bun` | Defines the activity event schemas and lists kept events with cursors from the store. |
+| M4-S6-T01b | `e2e-engine-tests`, `idempotent-operations` | Keeps messages only after submitted delivery and tests the chat on a real workspace. |
+| M4-S6-T01c | `react-function-components` | Draws the first Chat view from `activity.list` and registers it. |
+| M4-S6-T02 | `react-function-components`, `react-unit-tests` | Builds the message composer with send, queue and delivery words. |
+| M4-S6-T02b | `react-function-components`, `react-unit-tests` | Builds the queue view with move, edit, hold, pause and put-back controls. |
+| M4-S6-T03 | `fail-closed-results` | Reads record files with safe opens, byte budgets and bad lines that never stop it. |
+| M4-S6-T04 | `zod-schemas`, `outside-text-safety`, `fail-closed-results` | Turns harness record lines into checked, cut activity events without trusting them. |
+| M4-S6-T04b | `message-link-protocol`, `e2e-engine-tests`, `zod-schemas` | Requests activity over the link, joins pages, checks each event and tests with a workspace. |
+| M4-S6-T05 | `agent-harness-integration`, `zod-schemas`, `container-engine-cli` | Runs a real harness conversation in a container to record a fixture and its field facts. |
+| M4-S6-T05b | `zod-schemas`, `fail-closed-results` | Maps private record fields to events with strict checks and no exceptions on bad data. |
+| M4-S6-T06 | `idempotent-operations`, `react-function-components` | Merges event pages without gaps or copies and exposes the conversation hook to views. |
+| M4-S6-T07 | `schedules-and-timers`, `react-function-components` | Polls with injected timers, hidden-page rules and immediate looks on state changes. |
+| M4-S6-T08 | `search-and-timeline`, `fail-closed-results` | Catches up with rewind cursors and page limits while failures keep events unchanged. |
+| M4-S6-T09 | `safe-text-rendering`, `react-function-components`, `react-unit-tests` | Parses text forms into data and renders them safely with code colours. |
+| M4-S6-T10 | `outside-text-safety`, `safe-text-rendering`, `browser-tests-puppeteer` | Marks control characters, checks link schemes and tests safe rendering in a browser. |
+| M4-S6-T11 | `react-function-components`, `react-unit-tests` | Builds expandable tool call rows, grouped steps and folded long messages. |
+| M4-S6-T12 | `performance-measurement`, `browser-tests-puppeteer`, `react-function-components` | Virtualizes rows with measured heights and verifies older-event loading in a browser. |
+| M4-S6-T13 | `react-function-components`, `browser-tests-puppeteer` | Keeps the scroll anchor stable when rows arrive and tests scrolling in a browser. |
+| M4-S6-T14 | `search-and-timeline`, `react-function-components`, `react-unit-tests` | Searches older history for a time and words, pages the record and shows hit status. |
+| M4-S6-T15 | `browser-tests-puppeteer`, `demo-scripts`, `web-accessibility` | Marks and focuses the found message, tests it in a browser and writes the demonstration. |
