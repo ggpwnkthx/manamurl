@@ -865,7 +865,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows `absent`. Step 4 shows `not k
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research`, `EveryInc/compound-engineering-plugin/ce-optimize`, `obra/superpowers/systematic-debugging`
+Sprint list: `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `mattpocock/skills/research`, `EveryInc/compound-engineering-plugin/ce-optimize`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
@@ -875,11 +875,11 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `matt
 | M1-S1-T04 | `mattpocock/skills/research` | Quotes words for a remote shell and maps ssh exit codes to unknown causes. |
 | M1-S1-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/research` | Builds a stand-in podman and docker program with exact engine texts for tests. |
 | M1-S1-T06 | none | Matches engine exit text against ordered rules to classify outcomes. |
-| M1-S1-T07 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Wraps classified engine calls with limits and JSON parsing behind the engine seam. |
-| M1-S1-T08 | `mattpocock/skills/tdd` | Reads engine object details and separates absent objects from unreadable answers. |
-| M1-S1-T09 | `mattpocock/skills/tdd` | Lists managed containers through engine answers and preserves every refusal. |
-| M1-S1-T10 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Ensures one owned engine object and reads it back after unknown results. |
-| M1-S1-T11 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Stops and removes engine objects and proves absence before deleting records. |
+| M1-S1-T07 | `mattpocock/skills/codebase-design` | Wraps classified engine calls with limits and JSON parsing behind the engine seam. |
+| M1-S1-T08 | none | Reads engine object details and separates absent objects from unreadable answers. |
+| M1-S1-T09 | none | Lists managed containers through engine answers and preserves every refusal. |
+| M1-S1-T10 | `mattpocock/skills/codebase-design` | Ensures one owned engine object and reads it back after unknown results. |
+| M1-S1-T11 | `mattpocock/skills/codebase-design` | Stops and removes engine objects and proves absence before deleting records. |
 | M1-S1-T12 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Runs end-to-end tests once per real engine target and cleans up containers. |
-| M1-S1-T13 | `mattpocock/skills/tdd`, `mattpocock/skills/research`, `mattpocock/skills/codebase-design` | Writes ustar archives and proves real engine builds read them from stdin. |
+| M1-S1-T13 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Writes ustar archives and proves real engine builds read them from stdin. |
 | M1-S1-T14 | `obra/superpowers/systematic-debugging` | Adds the M1-S1 demonstration script whose failed step must be traced. |

@@ -884,7 +884,7 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `matt
 | --- | --- | --- |
 | M1-S4-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research` | Lists Manamurl images and containers across both engines and tests on a real engine. |
 | M1-S4-T02 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Selects and removes old images on real and fake engines while keeping used ones. |
-| M1-S4-T03 | `mattpocock/skills/codebase-design` | Renders shared prune removal and failure lines with sanitized engine causes. |
+| M1-S4-T03 | none | Renders prune removal and failure lines with sanitized engine causes. |
 | M1-S4-T04 | `mattpocock/skills/tdd`, `mattpocock/skills/research`, `mattpocock/skills/codebase-design` | Pulls a custom image by digest from a real registry and stores its shared type. |
 | M1-S4-T05 | `mattpocock/skills/tdd`, `mattpocock/skills/research`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Builds custom images from a split common tail and tests glibc, CA and git on real builds. |
 | M1-S4-T05b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-noslop` | Names missing programs in the build-failure catalog and tests real custom images. |
@@ -893,6 +893,6 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `matt
 | M1-S4-T08 | `mattpocock/skills/domain-modeling`, `mattpocock/skills/codebase-design` | Names agent activity states and shared move views used by agent status and clients. |
 | M1-S4-T09 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Checks host removal against real store records and adds shared record examples. |
 | M1-S4-T10 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Removes host images and labelled volumes while keeping used objects on a real engine. |
-| M1-S4-T11 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Removes host records, runs cleanup and renders shared staying-object lines. |
+| M1-S4-T11 | none | Removes host records, runs cleanup and renders staying-object lines. |
 | M1-S4-T11b | `obra/superpowers/systematic-debugging` | Adds the custom image demonstration script whose failed step must be traced. |
 | M1-S4-T11c | `obra/superpowers/systematic-debugging` | Extends the demonstration with prune and host cleanup steps that trace failures. |

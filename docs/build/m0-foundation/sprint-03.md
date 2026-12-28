@@ -1378,8 +1378,8 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `matt
 | M0-S3-T01 | none | Defines identifier and name schemas and derives new identifiers from the id source. |
 | M0-S3-T02 | none | Defines strict schemas, types and kinds for controller and host records. |
 | M0-S3-T02b | `mattpocock/skills/domain-modeling` | Names the stored workspace states and defines the workspace record schema. |
-| M0-S3-T02c | `mattpocock/skills/tdd` | Validates new workspace and host records and checks uniqueness in real store transactions. |
-| M0-S3-T03 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Reserves fresh identifiers inside real store transactions and adds create and rename seams. |
+| M0-S3-T02c | none | Validates new workspace and host records and checks uniqueness in store transactions. |
+| M0-S3-T03 | `mattpocock/skills/tdd` | Reserves fresh identifiers in store transactions and adds create and rename functions. |
 | M0-S3-T04 | none | Converts prompt text into unique workspace and task names within body limits. |
 | M0-S3-T05 | none | Defines strict schemas, composite keys and references for run and removal records. |
 | M0-S3-T05b | none | Defines strict schemas and references for connection, preview and device records. |
@@ -1391,10 +1391,10 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `matt
 | M0-S3-T07c | none | Defines strict schemas for text records and the exclusive schedule rule. |
 | M0-S3-T08 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds sourced text and observed value seams and keeps revisions in real store transactions. |
 | M0-S3-T09 | `mattpocock/skills/tdd` | Deletes workspace records and their references in one real store transaction. |
-| M0-S3-T09b | `mattpocock/skills/tdd` | Removes project, host and related records transactionally with saved-work ordering. |
-| M0-S3-T10 | `mattpocock/skills/tdd` | Appends task events in real transactions and trims history at its limit. |
+| M0-S3-T09b | none | Removes project, host and related records transactionally with saved-work ordering. |
+| M0-S3-T10 | none | Appends task events in real transactions and trims history at its limit. |
 | M0-S3-T11 | `mattpocock/skills/tdd` | Reports missing and bad references from a real store without changing records. |
-| M0-S3-T12 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds controller file paths and private file modes behind a shared file seam. |
+| M0-S3-T12 | `mattpocock/skills/codebase-design` | Adds controller file paths and private file modes behind a shared file seam. |
 | M0-S3-T13 | none | Reads harness definitions with per-item validation and refuses unknown fields. |
 | M0-S3-T14 | `mattpocock/skills/codebase-design` | Defines guarded local storage behind a backend seam that window cards use. |
 | M0-S3-T14b | `obra/superpowers/systematic-debugging` | Adds the data model demonstration script whose failed step must be traced. |

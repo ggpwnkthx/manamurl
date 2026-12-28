@@ -765,14 +765,14 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `Ever
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M0-S2-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Saves records through a worker into a real database behind shared kinds. |
+| M0-S2-T01 | `mattpocock/skills/codebase-design` | Defines the record kind interface and key and reference rules for shared schemas. |
 | M0-S2-T01b | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Opens store.db through a worker and verifies durable records in a real database. |
 | M0-S2-T02 | `mattpocock/skills/tdd` | Compiles the store worker into the built program and checks a real database. |
 | M0-S2-T03 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds atomic transactions with revisions and kill recovery on a real store. |
 | M0-S2-T04 | `mattpocock/skills/tdd` | Rolls back refused commits and checks old records remain in the real store. |
 | M0-S2-T05 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Measures the write-block limit and tests paused-writer timeouts on a real store. |
 | M0-S2-T06 | `mattpocock/skills/tdd` | Uses SQLite exclusive locks and owner checks with real child processes. |
-| M0-S2-T07 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Implements transactional queue moves and removal changes on the real store. |
+| M0-S2-T07 | `mattpocock/skills/tdd` | Implements transactional queue moves and record removals in the store. |
 | M0-S2-T08 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Copies and migrates a real SQLite store in one transaction behind migrations. |
 | M0-S2-T09 | `mattpocock/skills/tdd` | Refuses newer schema versions and keeps unversioned stores in real databases. |
 | M0-S2-T10 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Splits unreadable rows from good ones in the store interface and real database. |

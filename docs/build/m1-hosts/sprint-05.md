@@ -1424,13 +1424,13 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `matt
 | M1-S5-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/research`, `mattpocock/skills/codebase-design` | Runs real git with safe environment and protocol limits behind a shared runner seam. |
 | M1-S5-T02 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research` | Serves real smart-HTTP git and copies bare mirrors behind a test-server stand-in. |
 | M1-S5-T03 | `mattpocock/skills/research` | Parses git source address forms, refuses logins and finds a unique project name. |
-| M1-S5-T03b | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Writes project records transactionally so concurrent names cannot collide in the store. |
+| M1-S5-T03b | `mattpocock/skills/codebase-design` | Writes project records transactionally so concurrent names cannot collide. |
 | M1-S5-T04 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds projects only after a real mirror copy and exposes the service seam later cards use. |
 | M1-S5-T05 | none | Builds the project setting table, defaults and per-key validation rules. |
 | M1-S5-T05b | `mattpocock/skills/tdd` | Stores validated project settings in one real store update and keeps defaults. |
 | M1-S5-T06 | none | Resolves workspace values from request, project settings and defaults without writing. |
-| M1-S5-T07 | `mattpocock/skills/tdd` | Reports invalid stored settings, refuses affected starts and restricts changes to persons. |
-| M1-S5-T08 | `mattpocock/skills/tdd` | Requests custom image digests and stores settings atomically while keeping the record. |
+| M1-S5-T07 | none | Reports invalid stored settings, refuses affected starts and restricts changes to persons. |
+| M1-S5-T08 | none | Requests custom image digests and stores settings while keeping the record. |
 | M1-S5-T09 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Refreshes real mirrors on a timer with stale bases and shared refresh lines. |
 | M1-S5-T10 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Keeps permanent base refs and takes only objects and refs from real workspace repositories. |
 | M1-S5-T11 | `mattpocock/skills/codebase-design` | Parses the global settings type, hides logins in errors and lists unknown names. |

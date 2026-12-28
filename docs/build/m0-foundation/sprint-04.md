@@ -868,16 +868,16 @@ Sprint list: `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `obra
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M0-S4-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Starts the controller with a real store and log seam that later cards extend. |
+| M0-S4-T01 | `mattpocock/skills/codebase-design` | Starts the controller with a store and log seam that later cards extend. |
 | M0-S4-T01b | `mattpocock/skills/tdd` | Adds a controller script and tests restart after SIGKILL with a real store. |
 | M0-S4-T02 | `EveryInc/compound-engineering-plugin/ce-optimize` | Enforces measured log size, file-count and age limits on real log files. |
 | M0-S4-T03 | none | Redacts registered secrets from log fields and limits person text to metadata. |
 | M0-S4-T04 | none | Adds table 2 event makers, level filtering and log entry selection. |
 | M0-S4-T05 | none | Stores the newest failed-start explanations and reads one per workspace. |
 | M0-S4-T06 | `EveryInc/compound-engineering-plugin/ce-noslop`, `mattpocock/skills/codebase-design` | Writes the coded error message catalog and the shared error body type. |
-| M0-S4-T07 | `mattpocock/skills/codebase-design` | Writes error next steps and shared request error reporting with engine output. |
+| M0-S4-T07 | none | Writes error next steps and shared request error reporting with engine output. |
 | M0-S4-T08 | `mattpocock/skills/codebase-design` | Defines the keyed problems interface and listeners that later components use. |
-| M0-S4-T09 | `mattpocock/skills/codebase-design` | Runs background tasks that log failures and raise one problem per task. |
+| M0-S4-T09 | none | Runs background tasks that log failures and raise one problem per task. |
 | M0-S4-T10 | `mattpocock/skills/codebase-design` | Buffers, redacts and writes the supervisor log behind a shared read interface. |
 | M0-S4-T11 | `mattpocock/skills/tdd` | Records fatal errors in the real store and reports them at the next start. |
 | M0-S4-T12 | none | Stores private values atomically in login and key files with 0600 modes. |
