@@ -1406,3 +1406,35 @@ bun scripts/dev/demo-m3-s9.ts
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. The log of the origin has the commit `hi` only after step 2. Step 6 shows that no marker file exists.
 The last line is `M3-S9 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `git-cli`, `fail-closed-results`, `e2e-engine-tests`, `cli-design`, `idempotent-operations`, `secrets-and-credentials`, `child-process-cli`, `zod-schemas`, `outside-text-safety`, `threat-model-tests`, `bun-serve-http-websocket`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M3-S9-T01 | `git-cli`, `child-process-cli` | Adds engine ext:: address and fetches workspace commits through the git child process. |
+| M3-S9-T01b | `e2e-engine-tests`, `git-cli` | Runs a served controller against a real engine and tests git flow end to end. |
+| M3-S9-T02 | `git-cli` | Pushes a commit to the origin and reads porcelain push refusals and check-ref-format. |
+| M3-S9-T02b | `git-cli`, `e2e-engine-tests`, `fail-closed-results` | Publishes a workspace branch, maps refusals, and tests the path with a real engine. |
+| M3-S9-T03 | `threat-model-tests`, `git-cli` | Builds hostile hooks, filters and submodules and proves they start nothing. |
+| M3-S9-T03b | `git-cli`, `e2e-engine-tests`, `fail-closed-results` | Handover fetches and pushes commits through the mirror and tests with a real engine. |
+| M3-S9-T04 | `git-cli`, `bun-serve-http-websocket` | Extends the git HTTP server with receive-pack, basic auth, redirects and dropped answers. |
+| M3-S9-T04b | `secrets-and-credentials`, `git-cli` | Stores a git host token and passes it only through one git process environment. |
+| M3-S9-T05 | `secrets-and-credentials`, `git-cli`, `cli-design` | Protects a login from redirects, falls back to user git config, and adds login address CLI. |
+| M3-S9-T05b | `secrets-and-credentials`, `git-cli`, `e2e-engine-tests` | Routes mirror, refresh and push through the stored login and tests it on a real engine. |
+| M3-S9-T06 | `child-process-cli`, `git-cli`, `fail-closed-results` | Kills a stalled git transfer process group and returns an unknown timeout result. |
+| M3-S9-T07 | `idempotent-operations`, `git-cli`, `fail-closed-results` | Verifies refs after unknown git answers and reconciles open publication records. |
+| M3-S9-T07b | `git-cli`, `fail-closed-results` | Reads changes, commits and diff stats with git and reports unknown numbers as not known. |
+| M3-S9-T08 | `zod-schemas`, `idempotent-operations` | Extends publication request schema and keeps one open request per workspace branch. |
+| M3-S9-T08b | `zod-schemas`, `idempotent-operations` | Defines agent.publish link schemas, rejects extra fields, and deduplicates repeated operations. |
+| M3-S9-T09 | `idempotent-operations`, `git-cli`, `fail-closed-results` | Approves exactly the shown commit, reconciles publication states, and refuses unknown views. |
+| M3-S9-T09b | `fail-closed-results` | Serves inbox publication requests and keeps an unknown view unknown, never an empty list. |
+| M3-S9-T10 | `cli-design`, `e2e-engine-tests`, `fail-closed-results` | Adds the agent publish command with JSON socket, exit codes and an end-to-end approval test. |
+| M3-S9-T11 | `git-cli`, `idempotent-operations` | Checks origin branches with ls-remote and uses force-with-lease to replace only the shown commit. |
+| M3-S9-T12 | `cli-design`, `outside-text-safety`, `fail-closed-results` | Adds publish CLI output with quoted subjects and paths, a confirmation prompt and unknown counts. |
+| M3-S9-T12b | `cli-design`, `outside-text-safety` | Adds inbox, approve and refuse commands that quote agent text and re-prompt on changed commits. |
+| M3-S9-T13 | `git-cli` | Fetches mirror commits into a local repository branch and handles worktrees and non-fast-forward. |
+| M3-S9-T13b | `cli-design`, `git-cli` | Adds pull CLI that resolves the repository directory and reports what was left out. |
+| M3-S9-T14 | `demo-scripts`, `git-cli` | Demonstrates the agent-to-origin publication flow with manamurl, hostile prompt and cleanup. |
