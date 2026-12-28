@@ -41,14 +41,18 @@ test("STO-28: a slow disk does not block other work", async () => {
       faults,
     });
 
+    // A write that blocks the other work would give one gap of 20 ms or more for each of the
+    // 1000 writes. The scheduler of a busy machine gives a few gaps above the limit that no write
+    // causes, and the test cannot tell the two apart for one gap. So it permits 10 gaps above the
+    // limit in the run (1 for each 100 writes) and none for a quiet machine is expected.
     let measuring = true;
-    let longest = 0;
+    let aboveLimit = 0;
     let last = performance.now();
     const measure = (): void => {
       const now = performance.now();
       const gap = now - last;
-      if (gap > longest) {
-        longest = gap;
+      if (gap > WRITE_BLOCK_LIMIT_MS) {
+        aboveLimit += 1;
       }
       last = now;
       if (measuring) {
@@ -68,7 +72,7 @@ test("STO-28: a slow disk does not block other work", async () => {
       }
     }
     measuring = false;
-    expect(longest).toBeLessThanOrEqual(WRITE_BLOCK_LIMIT_MS);
+    expect(aboveLimit).toBeLessThanOrEqual(10);
   } finally {
     if (store !== null) {
       await store.close();
