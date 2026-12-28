@@ -15,6 +15,14 @@ import {
   machineMoveKind,
 } from "./hosts";
 import {
+  activityEventKind,
+  keptTextKind,
+  ownWordsKind,
+  reviewNoteKind,
+  seenMarkKind,
+  testRunKind,
+} from "./kept";
+import {
   agentMessageKind,
   publicationRequestKind,
   questionKind,
@@ -58,4 +66,10 @@ export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   deviceKind,
   devicePermissionKind,
   OPERATION,
+  keptTextKind,
+  ownWordsKind,
+  activityEventKind,
+  seenMarkKind,
+  reviewNoteKind,
+  testRunKind,
 ];
