@@ -6,6 +6,7 @@ import type { Found, Outcome } from "../../shared/outcome";
 import { ABSENT, failure, found, success, unknown } from "../../shared/outcome";
 import type { RecordKey, RecordKind } from "../../shared/records/record-kind";
 import type { StoreFaults } from "./faults";
+import { type BadRecord, splitRows } from "./load-records";
 import type { FromWorker, StoreWrite, ToWorker } from "./messages";
 import { MIGRATIONS, type Migration } from "./migrations";
 
@@ -58,6 +59,8 @@ export interface Store {
     options?: { requested: boolean },
   ): Promise<Outcome<Committed, StoreRefusal | R>>;
   onWriteFailure(listener: (failure: { message: string; requested: boolean }) => void): () => void;
+  badRecords(): readonly BadRecord[];
+  deleteBadRecord(kind: string, key: string): Promise<Outcome<Committed, StoreRefusal | "absent">>;
   close(): Promise<void>;
 }
 
@@ -187,15 +190,19 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     await pruneStoreCopies(options.stateDirectory);
   }
 
+  const split = splitRows(first.rows, options.kinds);
+  const badRecordsList: BadRecord[] = split.bad;
   const records = new Map<string, Map<string, MemoryRecord>>();
-  for (const row of first.rows) {
-    const kindRecords = records.get(row.kind) ?? new Map<string, MemoryRecord>();
-    records.set(row.kind, kindRecords);
-    kindRecords.set(row.key, {
-      parts: parseRowKey(row.key),
-      value: JSON.parse(row.value) as unknown,
-      revision: row.revision,
-    });
+  for (const [kindName, storedRecords] of split.good) {
+    const kindRecords = new Map<string, MemoryRecord>();
+    records.set(kindName, kindRecords);
+    for (const record of storedRecords) {
+      kindRecords.set(JSON.stringify(record.parts), {
+        parts: record.parts,
+        value: record.value,
+        revision: record.revision,
+      });
+    }
   }
 
   let currentRevision = first.revision;
@@ -277,15 +284,21 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     }
   }
 
+  function hasBadRecord(kind: string, key: string): boolean {
+    return badRecordsList.some((record) => record.kind === kind && record.key === key);
+  }
+
   async function runTransact<R extends string>(
     change: (tx: Transaction) => Outcome<true, R>,
     requested: boolean,
     answer: (result: Outcome<Committed, StoreRefusal | R>) => void,
+    forcedDelete?: { kind: string; key: string },
   ): Promise<void> {
     const writes: StoreWrite[] = [];
     const overlay = new Map<string, Map<string, MemoryRecord | null>>();
     let nextRevision = currentRevision;
     let invalidMessage: string | null = null;
+    let badRecordMessage: string | null = null;
 
     function effectiveRecord(kindName: string, key: string): MemoryRecord | undefined {
       const kindOverlay = overlay.get(kindName);
@@ -335,6 +348,12 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     function txPut<T>(kind: RecordKind<T>, value: T): void {
       const parts = kind.key(value);
       const key = JSON.stringify(parts);
+      if (hasBadRecord(kind.name, key)) {
+        if (badRecordMessage === null) {
+          badRecordMessage = `the record ${kind.name} ${key} is not readable`;
+        }
+        return;
+      }
       const checked = kind.schema.safeParse(value);
       if (!checked.success) {
         if (invalidMessage === null) {
@@ -359,6 +378,12 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
 
     function txDelete(key: RecordKey): void {
       const keyText = JSON.stringify(key.parts);
+      if (hasBadRecord(key.kind, keyText)) {
+        if (badRecordMessage === null) {
+          badRecordMessage = `the record ${key.kind} ${keyText} is not readable`;
+        }
+        return;
+      }
       const existing = effectiveRecord(key.kind, keyText);
       if (existing === undefined) {
         return;
@@ -385,9 +410,22 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
       answer(failure(result.reason, result.message, result.externalText));
       return;
     }
+    if (badRecordMessage !== null) {
+      answer(failure("bad_record", badRecordMessage));
+      return;
+    }
     if (invalidMessage !== null) {
       answer(failure("invalid", invalidMessage));
       return;
+    }
+    if (forcedDelete !== undefined) {
+      nextRevision += 1;
+      writes.push({
+        kind: forcedDelete.kind,
+        key: forcedDelete.key,
+        value: null,
+        revision: nextRevision,
+      });
     }
     if (writes.length === 0) {
       answer(success({ revision: currentRevision, changes: [] }));
@@ -466,13 +504,14 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     );
   }
 
-  function transact<R extends string>(
+  function transactInternal<R extends string>(
     change: (tx: Transaction) => Outcome<true, R>,
     options?: { requested: boolean },
+    forcedDelete?: { kind: string; key: string },
   ): Promise<Outcome<Committed, StoreRefusal | R>> {
     const requested = options?.requested ?? true;
     return new Promise<Outcome<Committed, StoreRefusal | R>>((resolve, reject) => {
-      const run = tail.then(() => runTransact(change, requested, resolve));
+      const run = tail.then(() => runTransact(change, requested, resolve, forcedDelete));
       tail = run.then(
         () => undefined,
         () => undefined,
@@ -486,6 +525,13 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     });
   }
 
+  function transact<R extends string>(
+    change: (tx: Transaction) => Outcome<true, R>,
+    options?: { requested: boolean },
+  ): Promise<Outcome<Committed, StoreRefusal | R>> {
+    return transactInternal(change, options);
+  }
+
   function onWriteFailure(
     listener: (failure: { message: string; requested: boolean }) => void,
   ): () => void {
@@ -493,6 +539,33 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     return () => {
       listeners.delete(listener);
     };
+  }
+
+  function badRecords(): readonly BadRecord[] {
+    return [...badRecordsList];
+  }
+
+  async function deleteBadRecord(
+    kind: string,
+    key: string,
+  ): Promise<Outcome<Committed, StoreRefusal | "absent">> {
+    const result = await transactInternal(
+      () =>
+        hasBadRecord(kind, key)
+          ? success(true)
+          : failure("absent", `There is no bad record ${kind} ${key}.`),
+      { requested: true },
+      { kind, key },
+    );
+    if (result.kind === "success") {
+      const index = badRecordsList.findIndex(
+        (record) => record.kind === kind && record.key === key,
+      );
+      if (index >= 0) {
+        badRecordsList.splice(index, 1);
+      }
+    }
+    return result;
   }
 
   async function put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>> {
@@ -535,6 +608,8 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     put,
     transact,
     onWriteFailure,
+    badRecords,
+    deleteBadRecord,
     close,
     ...(migration === undefined ? {} : { migration }),
   };
