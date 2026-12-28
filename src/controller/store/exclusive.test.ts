@@ -147,6 +147,33 @@ test(
   CHILD_TEST_LIMIT_MS,
 );
 
+test(
+  "STO-25: two processes that start at the same moment give one open store",
+  async () => {
+    for (let round = 0; round < 20; round++) {
+      const stateDirectory = await makeStateDirectory();
+      const first = startHold(stateDirectory);
+      const second = startHold(stateDirectory);
+      const [firstLine, secondLine] = await Promise.all([firstOutput(first), firstOutput(second)]);
+      const lines = [firstLine, secondLine];
+      const opened = lines.filter((line) => line.startsWith("open "));
+      const locked = lines.filter((line) => line.startsWith("locked: "));
+      if (opened.length !== 1 || locked.length !== 1) {
+        throw new Error(
+          `round ${round + 1}: expected one open and one locked line, got ${JSON.stringify(lines)}`,
+        );
+      }
+      expect(opened[0]).toMatch(/^open \d+$/);
+      const refused = firstLine.startsWith("locked: ") ? first : second;
+      expect(await refused.exited).toBe(1);
+      first.kill("SIGKILL");
+      second.kill("SIGKILL");
+      await Promise.all([first.exited, second.exited]);
+    }
+  },
+  CHILD_TEST_LIMIT_MS,
+);
+
 test("STO-25: a second open in the same process is refused", async () => {
   const stateDirectory = await makeStateDirectory();
   const first = await openStore({

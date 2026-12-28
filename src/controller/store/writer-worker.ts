@@ -8,6 +8,14 @@ import type { FromWorker, StoreRow, StoreWrite, ToWorker } from "./messages";
 declare var self: Worker;
 
 let database: Database | null = null;
+let lockDatabase: Database | null = null;
+
+function releaseLock(): void {
+  if (lockDatabase !== null) {
+    lockDatabase.close();
+    lockDatabase = null;
+  }
+}
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -37,6 +45,17 @@ function waitPause(pauseBuffer: SharedArrayBuffer): void {
 function openDatabase(message: Extract<ToWorker, { type: "open" }>): FromWorker {
   let opened: Database | null = null;
   try {
+    // addition to the specification: the exclusive store lock is a
+    // BEGIN IMMEDIATE transaction held open for the life of this worker on a
+    // separate store.lock file in the state directory. The operating system
+    // releases its lock when the process ends, including after SIGKILL.
+    const lockPath = join(dirname(message.path), "store.lock");
+    const lockDb = new Database(lockPath);
+    lockDatabase = lockDb;
+    chmodSync(lockPath, 0o600);
+    lockDb.exec("PRAGMA busy_timeout = 0;");
+    lockDb.exec("BEGIN IMMEDIATE;");
+
     const db = new Database(message.path);
     opened = db;
     db.exec("PRAGMA busy_timeout = 0;");
@@ -60,6 +79,7 @@ function openDatabase(message: Extract<ToWorker, { type: "open" }>): FromWorker 
     if (storedVersion !== null && storedVersion > message.version) {
       db.close();
       opened = null;
+      releaseLock();
       return {
         type: "open_refused",
         reason: "newer_schema",
@@ -94,6 +114,7 @@ function openDatabase(message: Extract<ToWorker, { type: "open" }>): FromWorker 
       } catch (error) {
         db.close();
         opened = null;
+        releaseLock();
         return { type: "open_refused", reason: "not_writable", message: errorText(error) };
       }
 
@@ -128,6 +149,7 @@ function openDatabase(message: Extract<ToWorker, { type: "open" }>): FromWorker 
       } catch (error) {
         db.close();
         opened = null;
+        releaseLock();
         return {
           type: "open_refused",
           reason: "migration_failed",
@@ -163,6 +185,7 @@ function openDatabase(message: Extract<ToWorker, { type: "open" }>): FromWorker 
     if (opened !== null) {
       opened.close();
     }
+    releaseLock();
     if (isBusy(error)) {
       return { type: "open_refused", reason: "locked", message: "The store is in use." };
     }
@@ -237,6 +260,7 @@ function closeDatabase(): FromWorker {
     database.close();
     database = null;
   }
+  releaseLock();
   return { type: "closed" };
 }
 
