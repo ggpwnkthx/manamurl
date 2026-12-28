@@ -1466,7 +1466,7 @@ Sprint list: `git-cli`, `fail-closed-results`, `e2e-engine-tests`, `git-hosting-
 | M3-S10-T03b | `outside-text-safety`, `cli-design`, `e2e-engine-tests` | Quotes issue text as a marked prompt, adds issues CLI, and tests starting an issue agent. |
 | M3-S10-T04 | `git-cli`, `outside-text-safety`, `zod-schemas` | Parses submodule and LFS addresses from git config, refuses unsafe forms, stores decisions. |
 | M3-S10-T04b | `outside-text-safety`, `cli-design` | Adds address inbox entries and approve/refuse CLI output with untrusted address and paths quoted. |
-| M3-S10-T05 | `git-cli`, `git-hosting-pull-requests`, `secrets-and-credentials` | Finds LFS pointers with git, calls batch API with login only to LFS address, verifies hashes. |
+| M3-S10-T05 | `git-hosting-pull-requests`, `git-cli`, `secrets-and-credentials` | Finds LFS pointers with git, calls batch API with login only to LFS address, verifies hashes. |
 | M3-S10-T05b | `tar-ustar`, `container-engine-cli`, `e2e-engine-tests` | Streams LFS objects as tar into the container with git lfs checkout and tests it end to end. |
 | M3-S10-T06 | `git-cli`, `outside-text-safety`, `fail-closed-results` | Validates submodule paths, fetches approved bare copies recursively, reports per-item failures. |
 | M3-S10-T06b | `git-cli`, `container-engine-cli`, `e2e-engine-tests` | Sends submodule bundles into the container, checks out safe paths, and tests with real engine. |
