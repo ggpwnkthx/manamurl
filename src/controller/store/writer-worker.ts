@@ -11,10 +11,27 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+function isBusy(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) {
+    return false;
+  }
+  if ("code" in error && error.code === "SQLITE_BUSY") {
+    return true;
+  }
+  if ("errno" in error && error.errno === 5) {
+    return true;
+  }
+  return false;
+}
+
 function openDatabase(path: string, version: number): FromWorker {
   let opened: Database | null = null;
   try {
     opened = new Database(path);
+    opened.exec("PRAGMA busy_timeout = 0;");
+    opened.exec("PRAGMA locking_mode = EXCLUSIVE;");
+    opened.exec("BEGIN EXCLUSIVE;");
+    opened.exec("COMMIT;");
     opened.exec("PRAGMA journal_mode = WAL;");
     opened.exec("PRAGMA synchronous = FULL;");
 
@@ -52,6 +69,9 @@ function openDatabase(path: string, version: number): FromWorker {
   } catch (error) {
     if (opened !== null) {
       opened.close();
+    }
+    if (isBusy(error)) {
+      return { type: "open_refused", reason: "locked", message: "The store is in use." };
     }
     return { type: "open_refused", reason: "not_writable", message: errorText(error) };
   }

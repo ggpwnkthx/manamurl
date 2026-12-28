@@ -1,3 +1,4 @@
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
@@ -82,6 +83,24 @@ function firstFaultText(
   return `${path === "" ? "(root)" : path}: ${issue.message}`;
 }
 
+async function readOwnerMessage(ownerPath: string): Promise<string> {
+  try {
+    const text = await readFile(ownerPath, "utf8");
+    const parsed: unknown = JSON.parse(text);
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "pid" in parsed &&
+      typeof parsed.pid === "number"
+    ) {
+      return `The store is in use by process ${parsed.pid}.`;
+    }
+    return "The store is in use by a process that is not known.";
+  } catch {
+    return "The store is in use by a process that is not known.";
+  }
+}
+
 export async function openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>> {
   // a compiled program finds the worker by its path below --root
   const worker = new Worker(
@@ -90,6 +109,7 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
       : new URL("./writer-worker.ts", import.meta.url).href,
   );
   const databasePath = join(options.stateDirectory, "store.db");
+  const ownerPath = join(options.stateDirectory, "store.owner");
   const faults = options.faults;
   const clock = options.clock;
 
@@ -107,12 +127,17 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
 
   if (first.type === "open_refused") {
     await worker.terminate();
+    if (first.reason === "locked") {
+      return failure("locked", await readOwnerMessage(ownerPath));
+    }
     return failure(first.reason, first.message);
   }
   if (first.type !== "opened") {
     await worker.terminate();
     throw new Bug(`unexpected answer from the writer thread: ${first.type}`);
   }
+
+  await writeFile(ownerPath, JSON.stringify({ pid: process.pid }), { mode: 0o600 });
 
   const records = new Map<string, Map<string, MemoryRecord>>();
   for (const row of first.rows) {

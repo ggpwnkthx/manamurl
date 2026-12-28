@@ -12,12 +12,22 @@ function printMessageAndExit(message: string): never {
 const stateDirectory = process.argv[2];
 const action = process.argv[3];
 const parameterText = process.argv[4];
-if (stateDirectory === undefined || action === undefined || parameterText === undefined) {
-  printMessageAndExit("usage: store-child.ts <state directory> write <n> | change <killAtWrite>");
+if (stateDirectory === undefined || action === undefined) {
+  printMessageAndExit(
+    "usage: store-child.ts <state directory> write <n> | change <killAtWrite> | hold",
+  );
 }
-const parameter = Number(parameterText);
-if (!Number.isInteger(parameter) || parameter < 0) {
-  printMessageAndExit(`invalid number: ${parameterText}`);
+let parameter = 0;
+if (action !== "hold") {
+  if (parameterText === undefined) {
+    printMessageAndExit(
+      "usage: store-child.ts <state directory> write <n> | change <killAtWrite> | hold",
+    );
+  }
+  parameter = Number(parameterText);
+  if (!Number.isInteger(parameter) || parameter < 0) {
+    printMessageAndExit(`invalid number: ${parameterText}`);
+  }
 }
 
 const faults: StoreFaults = {};
@@ -26,12 +36,22 @@ const opened = await openStore(
     ? { stateDirectory, kinds: [TEST_KIND], clock: systemClock, faults }
     : { stateDirectory, kinds: [TEST_KIND], clock: systemClock },
 );
-if (opened.kind !== "success") {
-  printMessageAndExit(opened.message);
+if (opened.kind === "failure") {
+  printMessageAndExit(`${opened.reason}: ${opened.message}`);
+}
+if (opened.kind === "unknown") {
+  printMessageAndExit(`${opened.cause}: ${opened.message}`);
 }
 const store = opened.value;
 
-if (action === "write") {
+if (action === "hold") {
+  process.stdout.write(`open ${process.pid}\n`);
+  await new Promise<void>((resolve) => {
+    process.once("SIGTERM", resolve);
+    process.once("SIGINT", resolve);
+  });
+  await store.close();
+} else if (action === "write") {
   for (let index = 1; index <= parameter; index++) {
     const result = await store.put(TEST_KIND, { id: `r${index}`, text: "x", count: index });
     if (result.kind !== "success") {
