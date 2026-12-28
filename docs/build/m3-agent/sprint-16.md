@@ -1114,28 +1114,28 @@ Expected: one line `STEP <n> OK` for each step of the last card. The last line i
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `e2e-engine-tests`, `git-cli`, `secrets-and-credentials`, `container-engine-cli`, `ssh-cli`, `fail-closed-results`, `cli-design`, `idempotent-operations`, `outside-text-safety`, `agent-harness-integration`, `message-link-protocol`, `schedules-and-timers`, `bun-serve-http-websocket`, `containerfile-images`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S16-T01 | `idempotent-operations`, `fail-closed-results` | It tests removal store-first ordering, time limits and continuation after errors. |
-| M3-S16-T02 | `fail-closed-results`, `idempotent-operations` | It tests ownership, label and loss confirmation refusals that delete nothing. |
-| M3-S16-T03 | `e2e-engine-tests`, `cli-design` | It prints saved work and loss lines in rm and tests it on a real engine. |
-| M3-S16-T04 | `message-link-protocol`, `schedules-and-timers` | It sends snapshot progress events on a test clock without duplicate timers. |
-| M3-S16-T05 | `git-cli` | It builds snapshot procedure tests using git ls-tree and repository states. |
-| M3-S16-T05b | `git-cli` | It adds failed git command, large file and hook procedure tests with real git. |
-| M3-S16-T06 | `fail-closed-results`, `bun-serve-http-websocket` | It tests that no-answer servers give not known using Bun.serve and fake ssh. |
-| M3-S16-T07 | `secrets-and-credentials` | It builds known secret detection and checks the store and copies hold none. |
-| M3-S16-T07b | `secrets-and-credentials`, `container-engine-cli`, `e2e-engine-tests` | It searches Docker image inspect, history, save and labels for known secrets. |
-| M3-S16-T08 | `containerfile-images`, `container-engine-cli`, `e2e-engine-tests` | It checks harness image contents, registry-only downloads and Containerfile install rules. |
-| M3-S16-T08b | `agent-harness-integration`, `e2e-engine-tests` | It verifies harness version pinning and status test records against a scripted agent. |
-| M3-S16-T09 | `container-engine-cli`, `e2e-engine-tests` | It prunes old engine images while keeping last good and last two harness versions. |
-| M3-S16-T10 | `git-cli`, `outside-text-safety`, `e2e-engine-tests` | It tests that publication takes only objects and runs no hostile hooks or filters. |
-| M3-S16-T10b | `git-cli`, `e2e-engine-tests` | It tests that publication requests keep agent commits out of the repository volume. |
-| M3-S16-T11 | `cli-design`, `outside-text-safety` | It prints unknown message guidance and quotes agent read text safely. |
-| M3-S16-T11b | `agent-harness-integration`, `e2e-engine-tests` | It tests typed prompts, promptTyped records and no typing in unknown state. |
-| M3-S16-T12 | `ssh-cli`, `e2e-engine-tests` | It adds a real second SSH host helper and tests ssh route selection. |
-| M3-S16-T12b | `ssh-cli`, `secrets-and-credentials`, `e2e-engine-tests` | It tests remote host logins permission and counts opened SSH control sockets. |
-| M3-S16-T12c | `secrets-and-credentials`, `ssh-cli`, `e2e-engine-tests` | It searches a remote SSH host and its volumes for logins and secrets. |
-| M3-S16-T12d | `container-engine-cli`, `e2e-engine-tests` | It tests custom images and harness versions across two hosts and host removal. |
-| M3-S16-T13 | `demo-scripts` | It writes the M3-S16 demo script with STEP OK lines and cleanup. |
+| M3-S16-T01 | `mattpocock/skills/tdd` | Tests removal state first, time limits and continuation using a store reopened after restart. |
+| M3-S16-T02 | none | Tests ownership, label and loss confirmation refusals that delete nothing. |
+| M3-S16-T03 | `mattpocock/skills/tdd` | Prints saved work and loss lines in rm and tests them on a real engine. |
+| M3-S16-T04 | `mattpocock/skills/tdd` | Streams snapshot progress on a test clock and tests slow and silent snapshots with git. |
+| M3-S16-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the snapshot procedure table seam later cards extend, tested with real git. |
+| M3-S16-T05b | `mattpocock/skills/tdd` | Adds failed git command, large file and hook procedures tested with real git. |
+| M3-S16-T06 | `mattpocock/skills/tdd` | Tests real git host, registry and hanging servers return not known at limits. |
+| M3-S16-T07 | `mattpocock/skills/codebase-design` | Defines the known-text test helper later cards use to search stores and copies. |
+| M3-S16-T07b | `mattpocock/skills/tdd` | Searches image history, archives and labels for known texts on a real engine. |
+| M3-S16-T08 | `mattpocock/skills/tdd` | Checks harness image contents and registry-only builds on real engines and containers. |
+| M3-S16-T08b | `mattpocock/skills/tdd` | Extracts isStatusTested and tests pinned harness versions on a real engine. |
+| M3-S16-T09 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines keep-rules seams for later pruning and tests them on a real engine. |
+| M3-S16-T10 | `mattpocock/skills/tdd` | Tests that publication runs no repository hooks and starts no programs on a real engine. |
+| M3-S16-T10b | `mattpocock/skills/tdd` | Tests that agent commits stay out of the repository volume on a real engine. |
+| M3-S16-T11 | none | Guides people to the terminal after unknown input and quotes agent text visibly. |
+| M3-S16-T11b | `mattpocock/skills/tdd` | Tests typed prompt marks and unknown-state delivery on a real engine. |
+| M3-S16-T12 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the second-host test helper later cards use and tests real SSH routes. |
+| M3-S16-T12b | `mattpocock/skills/tdd` | Tests remote host login permission and opened SSH connections on real hosts. |
+| M3-S16-T12c | `mattpocock/skills/tdd` | Searches remote hosts for leaked logins and runs renewal in a remote room. |
+| M3-S16-T12d | `mattpocock/skills/tdd` | Tests shared images, last harness versions and host removal across two real hosts. |
+| M3-S16-T13 | `obra/superpowers/systematic-debugging` | Adds the M3-S16 demonstration script whose failed steps must be traced. |
