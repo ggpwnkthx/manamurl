@@ -102,3 +102,5 @@ Write what is done, what is left, and the command that fails now. The session th
 One line for each event, oldest first: `<date> <task> started|done|blocked <Q-n>|open`, and `<date> <sprint> prepared`.
 2026-12-28 M0-S1-T01 started
 2026-12-28 M0-S1-T01 done
+2026-12-28 M0-S1-T02 started
+2026-12-28 M0-S1-T02 done
