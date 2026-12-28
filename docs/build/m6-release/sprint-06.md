@@ -1344,33 +1344,34 @@ bun scripts/dev/demo-m6-s6.ts
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows the measured values of L-3, L-4, L-5, L-7 and L-8 next to their limits. Step 4 names the limit L-3 as above its limit. The last line is `M6-S6 DEMO PASSED`.
 
 ## Skills
+## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `performance-measurement`, `child-process-cli`, `e2e-engine-tests`, `zod-schemas`, `bun-serve-http-websocket`, `sqlite-bun`, `task-orchestration`, `cli-design`, `bun-worker-threads`, `fail-closed-results`, `schedules-and-timers`, `github-actions`, `idempotent-operations`, `react-function-components`, `react-unit-tests`, `ssh-cli`, `port-forwards`, `container-engine-cli`, `browser-tests-puppeteer`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M6-S6-T01 | `performance-measurement`, `zod-schemas` | Writes LIMITS, judge and measurement records; needs limit verdicts and record schema. |
-| M6-S6-T01b | `performance-measurement`, `child-process-cli` | Spawns serve as a child, waits for health with timeout, records L-3 response times. |
-| M6-S6-T01c | `performance-measurement`, `child-process-cli` | Extends fake engine and ssh with run and delay; writes reference workload records. |
-| M6-S6-T02 | `performance-measurement`, `child-process-cli` | Starts controller with reference workload over fake engine and ssh PATH, then cleans up. |
-| M6-S6-T02b | `performance-measurement`, `bun-serve-http-websocket` | Opens event and terminal sockets, sends timed changes and terminal frames, counts bytes. |
-| M6-S6-T03 | `performance-measurement`, `bun-worker-threads`, `fail-closed-results` | Preloads worker meter, reads block and write log, runs workload concurrently, records L-4. |
-| M6-S6-T04 | `bun-serve-http-websocket` | Counts `/ws/events` connections and closes the 17th with limit code and reason. |
-| M6-S6-T04b | `performance-measurement`, `schedules-and-timers` | Records L-3 and L-4 with silent and ten hosts, waits for host checks and many probes. |
-| M6-S6-T05 | `performance-measurement`, `sqlite-bun` | Writes aged store rows in transactions, restarts server and records start times. |
-| M6-S6-T06 | `performance-measurement` | Measures full state message and single-change update sizes with two window probes. |
-| M6-S6-T07 | `github-actions`, `performance-measurement`, `child-process-cli` | Adds delay proxy, runs short perf test as child, adds perf job and workflow checks. |
-| M6-S6-T08 | `sqlite-bun`, `idempotent-operations` | Counts active workspaces in start transaction and refuses host_full above L-14. |
-| M6-S6-T08b | `task-orchestration` | Holds queued tasks on host_full without attempt, resumes on commit events. |
-| M6-S6-T09 | `performance-measurement`, `task-orchestration` | Queues concurrent host starts in sequence with wait step and little-memory warning. |
-| M6-S6-T09b | `cli-design` | Formats start step time and wait for ls and status column output. |
-| M6-S6-T09c | `react-function-components`, `react-unit-tests` | Renders start note in workspace state and redraws each second with injected clock timer. |
-| M6-S6-T10 | `performance-measurement`, `e2e-engine-tests` | Measures local start to idle terminal across targets, removes workspace and records L-1. |
-| M6-S6-T10b | `performance-measurement`, `ssh-cli` | Adds delayed SSH host via sshd and TCP relay, then records remote and parallel starts. |
-| M6-S6-T11 | `performance-measurement`, `port-forwards` | Drives forward with Python servers, measures transfer rate and terminal latency L-17 and L-6. |
-| M6-S6-T12 | `performance-measurement`, `container-engine-cli`, `e2e-engine-tests` | Parses /proc memory and ticks, reads container processes via engine exec and stats, records limits. |
-| M6-S6-T13 | `performance-measurement`, `e2e-engine-tests`, `cli-design` | Runs 20 real workspaces for capacity and tests host maximum with CLI set and status. |
-| M6-S6-T14 | `performance-measurement` | Runs long changes and idle periods, reads process memory and ticks, records L-10 and L-16. |
-| M6-S6-T14b | `performance-measurement`, `browser-tests-puppeteer` | Launches Chromium via puppeteer-core, opens workload page and records renderer memory L-12. |
-| M6-S6-T15 | `performance-measurement`, `zod-schemas`, `demo-scripts` | Reads measurement schema records, renders limit table and release gaps, writes demo script. |
+| M6-S6-T01 | `mattpocock/skills/codebase-design` | Defines LIMITS, the measurement record schema and judge used by every later performance test. |
+| M6-S6-T01b | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Starts real serve and records L-3 against the limit, with the measured serve seam later tests use. |
+| M6-S6-T01c | `mattpocock/skills/codebase-design` | Extends fake engine and ssh stand-ins and writes reference workload records for later tests. |
+| M6-S6-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Starts the real controller with the reference workload, the seam all performance tests build on. |
+| M6-S6-T02b | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds the window probe and load drivers, tested against the running server's WebSocket traffic. |
+| M6-S6-T03 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Measures response, block and write times under load and records L-4 against its limit. |
+| M6-S6-T04 | `mattpocock/skills/tdd` | Refuses the 17th state WebSocket with the limit and proves 16 stay open over a real socket. |
+| M6-S6-T04b | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Measures response and limits with a silent host, ten hosts and more clients against budgets. |
+| M6-S6-T05 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Measures controller restart with an aged real store and records start time against L-5. |
+| M6-S6-T06 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Measures full state and one-change update sizes over WebSocket probes against L-7 and L-8. |
+| M6-S6-T07 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Runs the perf test with an injected delay to prove a value above its limit fails the CI job. |
+| M6-S6-T08 | none | Enforces each host's workspace maximum with a refusal before any engine command. |
+| M6-S6-T08b | none | Keeps tasks waiting in the queue with a host_full hold and starts them when a place frees. |
+| M6-S6-T09 | `mattpocock/skills/codebase-design` | Adds start slots and the wait step interface that shows a queued start and memory warnings. |
+| M6-S6-T09b | none | Prints slow start steps, elapsed seconds and waits in ls and status output. |
+| M6-S6-T09c | none | Shows slow start steps, seconds and waits in the workspace window with a timer. |
+| M6-S6-T10 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Measures local workspace start time with real git and containers, recording L-1 against budget. |
+| M6-S6-T10b | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Measures remote and ten parallel starts using real ssh and TCP delay, recording L-1 and L-2. |
+| M6-S6-T11 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Measures terminal responsiveness during a transfer and the transfer rate against L-6 and L-17. |
+| M6-S6-T12 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Measures supervisor and container memory, memory peak and idle load against L-11 and L-16. |
+| M6-S6-T13 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Measures response and block times with 20 real workspaces and the remote capacity limit L-14. |
+| M6-S6-T14 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Measures controller memory and idle load over an hour of load against L-10 and L-16. |
+| M6-S6-T14b | `EveryInc/compound-engineering-plugin/ce-optimize`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Measures browser tab memory over an hour of load against L-12 in a real browser page. |
+| M6-S6-T15 | `obra/superpowers/systematic-debugging` | Reports newest limit values and adds the sprint demonstration whose failing steps need tracing. |
