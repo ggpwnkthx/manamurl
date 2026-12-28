@@ -1327,31 +1327,31 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 prints the same process identifier 
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `message-link-protocol`, `fail-closed-results`, `zod-schemas`, `port-forwards`, `idempotent-operations`, `pty-terminal`, `e2e-engine-tests`, `sqlite-bun`, `safe-workspace-files`, `schedules-and-timers`, `outside-text-safety`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M2-S6-T01 | `message-link-protocol`, `fail-closed-results` | It routes forwarded connection frames and keeps a broken direction distinct from a normal end. |
-| M2-S6-T01b | `message-link-protocol`, `zod-schemas`, `port-forwards` | It opens supervisor loopback connections from tcp.open and pairs a real link in tests. |
-| M2-S6-T01c | `message-link-protocol`, `port-forwards`, `zod-schemas` | It opens controller forwarded channels and restricts supervisor device channels to its range. |
-| M2-S6-T02 | `e2e-engine-tests`, `port-forwards`, `message-link-protocol` | It reaches a real workspace HTTP server over a forwarded link connection in an e2e test. |
-| M2-S6-T03 | `message-link-protocol`, `port-forwards` | It bounds queued forwarded bytes with shares, confirmations and socket backpressure. |
-| M2-S6-T03b | `message-link-protocol`, `port-forwards` | It negotiates tcp.confirm in hello and reports socket draining on both link ends. |
-| M2-S6-T04 | `sqlite-bun`, `idempotent-operations`, `zod-schemas` | It stores operation identifiers with WAL SQLite and validates change answers and inputs. |
-| M2-S6-T05 | `idempotent-operations`, `fail-closed-results`, `message-link-protocol` | It runs recorded changes once, returns unknown after lost effects and retries only reads. |
-| M2-S6-T05b | `idempotent-operations`, `message-link-protocol`, `sqlite-bun` | It records term.open and term.close operations so repeats start or end only one terminal. |
-| M2-S6-T06 | `message-link-protocol`, `zod-schemas` | It adds terminal generations to schemas and refuses old, duplicate or absent session requests. |
-| M2-S6-T06b | `message-link-protocol`, `fail-closed-results` | It sends terminal generations from controller clients and refuses failed attach without a screen. |
-| M2-S6-T07 | `pty-terminal`, `zod-schemas`, `fail-closed-results` | It types terminal text and submit once and reports how much was written or refused. |
-| M2-S6-T07b | `fail-closed-results`, `message-link-protocol` | It sends terminal input exactly once and reports unknown when delivery cannot be known. |
-| M2-S6-T08 | `message-link-protocol`, `zod-schemas` | It publishes revisioned state differences and announces start revisions with full status. |
-| M2-S6-T08b | `message-link-protocol`, `fail-closed-results` | It detects event revision gaps and bad events and reopens the link for full status. |
-| M2-S6-T09 | `pty-terminal`, `message-link-protocol` | It limits terminal output queues, announces lag and returns reattach screens and cut reads. |
-| M2-S6-T09b | `message-link-protocol`, `pty-terminal` | It attaches terminal channels and reattaches after lag while ordering screen before output. |
-| M2-S6-T10 | `safe-workspace-files`, `zod-schemas`, `fail-closed-results` | It opens workspace roots safely via file descriptors and exposes bounded fs read and list. |
-| M2-S6-T11 | `safe-workspace-files`, `idempotent-operations`, `fail-closed-results` | It writes files atomically with version checks and refuses changes without an undo point. |
-| M2-S6-T12 | `outside-text-safety`, `zod-schemas`, `fail-closed-results` | It marks agent text as outside data and accepts only a supervisor report it requested. |
-| M2-S6-T13 | `schedules-and-timers`, `message-link-protocol`, `zod-schemas` | It reports snapshot progress on a clock interval and sends one final snapshot result event. |
-| M2-S6-T13b | `schedules-and-timers`, `fail-closed-results`, `message-link-protocol` | It watches snapshot progress with a reset timer and link status changes. |
-| M2-S6-T14 | `message-link-protocol`, `pty-terminal`, `e2e-engine-tests` | It keeps terminal processes across link loss and reattaches clients in real workspace tests. |
-| M2-S6-T15 | `demo-scripts`, `message-link-protocol`, `port-forwards` | It writes the demo script showing forwards, operation replay, reattachment and path refusal. |
+| M2-S6-T01 | `mattpocock/skills/codebase-design` | Defines ForwardSocket, ForwardChannel and ForwardTable seams between processes. |
+| M2-S6-T01b | `mattpocock/skills/tdd` | Connects forwarded channels to a real local server over a socket. |
+| M2-S6-T01c | `mattpocock/skills/tdd` | Opens forwarded connections and checks them against a real TCP server. |
+| M2-S6-T02 | `mattpocock/skills/tdd` | Reaches a real HTTP server in a workspace through a forwarded port. |
+| M2-S6-T03 | none | Bounds queued forwarded data through confirmations in link and bench tests. |
+| M2-S6-T03b | none | Uses confirmations in the existing forward channel and batch objects. |
+| M2-S6-T04 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the operation record seam and checks a killed child keeps recorded results. |
+| M2-S6-T05 | none | Repeats recorded changes through in-process link pairs and operation records. |
+| M2-S6-T05b | none | Repeats terminal changes idempotently through the existing link and record objects. |
+| M2-S6-T06 | none | Checks controller request sessions against the session guard in unit tests. |
+| M2-S6-T06b | none | Sends terminal generations through the existing terminal client request path. |
+| M2-S6-T07 | none | Types terminal input once and maps input targets through existing requests. |
+| M2-S6-T07b | none | Sends terminal input with operation identifiers through the existing link. |
+| M2-S6-T08 | `EveryInc/compound-engineering-plugin/ce-simplify-code` | Adds state event types and moves status emission into the new StateEvents seam. |
+| M2-S6-T08b | none | Finds missed state events through the existing link and status objects. |
+| M2-S6-T09 | none | Keeps a bounded terminal screen buffer and marks lag in unit tests. |
+| M2-S6-T09b | none | Reattaches terminals after link loss through the existing attachment flow. |
+| M2-S6-T10 | none | Adds file commands below the allowed roots to the existing supervisor handlers. |
+| M2-S6-T11 | none | Guards file changes with undo points through the existing file handlers. |
+| M2-S6-T12 | none | Validates state events and answers supervisor report requests in unit tests. |
+| M2-S6-T13 | none | Reports snapshot progress through the existing link status and event path. |
+| M2-S6-T13b | none | Watches snapshot progress through the existing link event and status sources. |
+| M2-S6-T14 | `mattpocock/skills/tdd` | Keeps terminals across link loss and verifies it on a real engine and sockets. |
+| M2-S6-T15 | `obra/superpowers/systematic-debugging` | Runs the terminal and file demonstration and traces failures until it passes. |

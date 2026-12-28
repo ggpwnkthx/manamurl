@@ -752,20 +752,20 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. In step 2, the two answers change places. 
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `container-network-gate`, `container-engine-cli`, `e2e-engine-tests`, `idempotent-operations`, `schedules-and-timers`, `sqlite-bun`, `zod-schemas`, `fail-closed-results`, `threat-model-tests`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M2-S4-T01 | `container-network-gate` | It parses HTTP request targets and refuses forms that name no destination with 400. |
-| M2-S4-T02 | `container-network-gate` | It forwards plain HTTP with rewritten safe headers and one request per client connection. |
-| M2-S4-T03 | `container-network-gate` | It opens CONNECT tunnels only after connect and copies bytes with bounded buffering. |
-| M2-S4-T04 | `container-engine-cli`, `zod-schemas`, `container-network-gate` | It parses engine network reports and refuses to reuse a network with wrong properties. |
-| M2-S4-T05 | `container-network-gate`, `container-engine-cli`, `schedules-and-timers` | It probes the proxy inside the gate container with a two-second clock limit. |
-| M2-S4-T06 | `container-network-gate`, `container-engine-cli`, `e2e-engine-tests` | It creates and audits a new gate at offset four and probes it until ready. |
-| M2-S4-T07 | `container-network-gate`, `container-engine-cli`, `e2e-engine-tests` | It moves the gate address to the new gate in exact engine command order and renames it. |
-| M2-S4-T08 | `container-network-gate`, `idempotent-operations`, `schedules-and-timers` | It rolls back to the old gate after failure within thirty seconds and notifies once. |
-| M2-S4-T09 | `fail-closed-results`, `idempotent-operations`, `container-network-gate` | It reads gate state after unknown engine answers before deciding the next replacement step. |
-| M2-S4-T09b | `idempotent-operations`, `sqlite-bun`, `zod-schemas` | It persists gate replacement records and resumes safely after the controller process ends. |
-| M2-S4-T10 | `container-network-gate`, `sqlite-bun`, `e2e-engine-tests` | It detects a missing gate route, updates the workspace fault record and repairs the gate. |
-| M2-S4-T11 | `threat-model-tests`, `container-network-gate`, `e2e-engine-tests` | It proves each network mode's allowed connections and that a missing control is visible. |
-| M2-S4-T12 | `demo-scripts`, `container-network-gate`, `container-engine-cli` | It writes the demo script showing gate replacement, rollback and network fault repair. |
+| M2-S4-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the RequestHead parser seam and checks refusals through real proxy sockets. |
+| M2-S4-T02 | `mattpocock/skills/tdd` | Rewrites HTTP request heads and proves forwarding through a real server. |
+| M2-S4-T03 | `EveryInc/compound-engineering-plugin/ce-simplify-code`, `mattpocock/skills/tdd` | Moves byte copying into a tunnel seam and proves TLS bytes over real sockets. |
+| M2-S4-T04 | `mattpocock/skills/tdd` | Reuses networks only when all properties match and checks reuse on a real engine. |
+| M2-S4-T05 | `mattpocock/skills/tdd` | Checks gate state and probing with real proxy sockets and gate checks. |
+| M2-S4-T06 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds replacement input and dependency types, then prepares a new gate on a real engine. |
+| M2-S4-T07 | `mattpocock/skills/tdd` | Moves the address to the new gate and checks traffic and offsets on a real engine. |
+| M2-S4-T08 | `mattpocock/skills/tdd` | Restores the old gate after each failure and verifies rollback on a real engine. |
+| M2-S4-T09 | none | Continues gate replacement around lost answers through an object-model fault. |
+| M2-S4-T09b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the persisted replacement seam and resumes it across restarts and a real engine. |
+| M2-S4-T10 | `mattpocock/skills/tdd` | Proves route checks and faults keep stored network state on a real engine. |
+| M2-S4-T11 | `mattpocock/skills/tdd` | Tests permitted connections for every network mode on a real engine. |
+| M2-S4-T12 | `obra/superpowers/systematic-debugging` | Runs the network replacement demonstration and traces failures until it passes. |

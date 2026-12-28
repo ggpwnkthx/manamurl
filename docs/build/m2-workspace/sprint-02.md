@@ -578,17 +578,17 @@ Expected: `STEP 1 OK` to `STEP 4 OK`. Step 1 shows each check with `ok`. Step 2 
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `container-engine-cli`, `zod-schemas`, `e2e-engine-tests`, `fail-closed-results`, `schedules-and-timers`, `sqlite-bun`, `threat-model-tests`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M2-S2-T01 | `zod-schemas`, `container-engine-cli`, `e2e-engine-tests` | It parses the real engine inspect report with a zod schema and checks user and privileged fields. |
-| M2-S2-T02 | `zod-schemas`, `container-engine-cli` | It adds Podman and Docker capability fields to the schema and checks allowed capability names. |
-| M2-S2-T03 | `zod-schemas`, `container-engine-cli` | It reads security options, read-only root and devices from the engine report schema. |
-| M2-S2-T04 | `zod-schemas`, `container-engine-cli` | It checks mount types and host socket names from the parsed engine report. |
-| M2-S2-T05 | `zod-schemas`, `container-engine-cli` | It validates namespace mode fields of the engine report and refuses host namespaces. |
-| M2-S2-T06 | `fail-closed-results`, `container-engine-cli`, `e2e-engine-tests` | It executes cat /proc/1/status in the container and fails closed on missing kernel fields. |
-| M2-S2-T07 | `fail-closed-results`, `schedules-and-timers`, `e2e-engine-tests` | It joins audit checks with an injected clock limit and fails any missing container or check. |
-| M2-S2-T08 | `sqlite-bun`, `e2e-engine-tests`, `container-engine-cli` | It stores the audit result in the store and starts real containers only through the audit. |
-| M2-S2-T09 | `threat-model-tests`, `container-engine-cli`, `e2e-engine-tests` | It proves on a real engine that weaker containers fail audit and limits hold inside. |
-| M2-S2-T10 | `demo-scripts`, `container-engine-cli` | It writes the demonstration script showing accepted and weaker audit results on the engine. |
+| M2-S2-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Creates audit report types and checks user, privilege and engine facts on a real engine. |
+| M2-S2-T02 | `mattpocock/skills/tdd` | Checks container capabilities against the audit rules on a real engine. |
+| M2-S2-T03 | `mattpocock/skills/tdd` | Checks new privileges, root and devices against the audit rules on a real engine. |
+| M2-S2-T04 | `mattpocock/skills/tdd` | Checks mounts against the audit rules on a real engine. |
+| M2-S2-T05 | `mattpocock/skills/tdd` | Checks namespaces against the audit rules on a real engine. |
+| M2-S2-T06 | `mattpocock/skills/tdd` | Checks kernel status and report parsing on a real engine. |
+| M2-S2-T07 | `mattpocock/skills/tdd` | Checks the full audit against a real engine under its time limit. |
+| M2-S2-T08 | `mattpocock/skills/tdd` | Checks startup uses the stored audit record on a real engine. |
+| M2-S2-T09 | `mattpocock/skills/tdd` | Shows that a weaker workspace does not start and checks isolation on a real engine. |
+| M2-S2-T10 | `obra/superpowers/systematic-debugging` | Runs the audit demonstration and traces failures until every step passes. |

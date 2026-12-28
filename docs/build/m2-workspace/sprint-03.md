@@ -888,23 +888,23 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. In step 2, only the port 443 succeeds. Ste
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `container-network-gate`, `container-engine-cli`, `e2e-engine-tests`, `idempotent-operations`, `cli-design`, `install-and-upgrade`, `containerfile-images`, `outside-text-safety`, `structured-logs-diagnostics`, `fail-closed-results`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M2-S3-T01 | `container-engine-cli`, `e2e-engine-tests`, `container-network-gate` | It creates a bridge test destination container and proves curl reaches its public-looking address. |
-| M2-S3-T01b | `container-network-gate`, `container-engine-cli`, `e2e-engine-tests` | It creates a free subnet workspace bridge network and tests internal isolation on the engine. |
-| M2-S3-T02 | `container-network-gate`, `cli-design` | It adds the gate subcommand and starts a deny-all proxy listener on the gate address. |
-| M2-S3-T02b | `install-and-upgrade`, `containerfile-images`, `e2e-engine-tests` | It compiles the container program and installs it with modes into both test images. |
-| M2-S3-T03 | `container-network-gate`, `container-engine-cli`, `e2e-engine-tests` | It creates and connects the gate container with offsets, environment rules and limits. |
-| M2-S3-T04 | `container-network-gate` | It parses wildcard allowlist rules and matches names and ports in a pure function. |
-| M2-S3-T05 | `container-network-gate` | It decides public and allowlist destination permission and required refusal reasons. |
-| M2-S3-T06 | `container-network-gate` | It parses IPv4 text and rejects each excluded private and reserved address range. |
-| M2-S3-T07 | `container-network-gate` | It parses IPv6 text, maps IPv4-embedded forms and rejects excluded ranges. |
-| M2-S3-T08 | `container-network-gate`, `outside-text-safety`, `structured-logs-diagnostics` | It resolves once, connects only to checked addresses, strips control characters and logs refusals. |
-| M2-S3-T09 | `container-network-gate` | It merges workspace, harness, login and configuration rules into one validated allowlist. |
-| M2-S3-T10 | `container-network-gate`, `container-engine-cli`, `idempotent-operations` | It makes the network and gate for a mode and removes earlier labels-matching objects first. |
-| M2-S3-T10b | `container-network-gate`, `idempotent-operations`, `container-engine-cli` | It joins network and gate creation into workspace startup before the main container. |
-| M2-S3-T10c | `e2e-engine-tests`, `container-network-gate`, `container-engine-cli` | It tests on a real engine that proxied and direct routes hold for each network mode. |
-| M2-S3-T11 | `container-network-gate`, `fail-closed-results` | It refuses open network mode unless a person selected it and builds the allowlist offer. |
-| M2-S3-T12 | `demo-scripts`, `container-network-gate`, `container-engine-cli` | It writes the demo script showing allowed and refused routes in each network mode. |
+| M2-S3-T01 | `mattpocock/skills/tdd` | Creates a test destination fixture and checks its containers on a real engine. |
+| M2-S3-T01b | `mattpocock/skills/tdd` | Creates a workspace network and checks its containers on a real engine. |
+| M2-S3-T02 | `mattpocock/skills/tdd` | Verifies the gate program and its refusal over real sockets and the built program. |
+| M2-S3-T02b | `mattpocock/skills/tdd` | Puts the program into images and checks it in a real container image. |
+| M2-S3-T03 | `mattpocock/skills/tdd` | Starts the gate between two networks and verifies isolation on a real engine. |
+| M2-S3-T04 | none | Matches destinations against allowlist rules in pure unit tests. |
+| M2-S3-T05 | none | Parses and renders public ports in pure unit tests. |
+| M2-S3-T06 | none | Parses and normalises IPv4 addresses in pure unit tests. |
+| M2-S3-T07 | none | Parses and formats IPv6 addresses in pure unit tests. |
+| M2-S3-T08 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the injectable startProxy seam, tested over real sockets and the gate program. |
+| M2-S3-T09 | `mattpocock/skills/codebase-design` | Defines RuleSources and GateRules seams that later gate cards build on. |
+| M2-S3-T10 | none | Ensures workspace network access through existing gate and network seams in unit tests. |
+| M2-S3-T10b | none | Joins an existing workspace to its network through the object model. |
+| M2-S3-T10c | `mattpocock/skills/tdd` | Shows routes for each network mode and checks them on a real engine. |
+| M2-S3-T11 | none | Selects the creation network mode from the recorded rules and mounts in unit tests. |
+| M2-S3-T12 | `obra/superpowers/systematic-debugging` | Runs the network demonstration and traces failures until every mode passes. |

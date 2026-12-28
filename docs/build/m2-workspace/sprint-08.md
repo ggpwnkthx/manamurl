@@ -912,23 +912,24 @@ bun scripts/dev/demo-m2-s8.ts
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows the same file before and after the restart. Step 6 shows an adopted workspace. The last line is `M2-S8 DEMO PASSED`.
 
 ## Skills
+
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `idempotent-operations`, `fail-closed-results`, `e2e-engine-tests`, `message-link-protocol`, `container-engine-cli`, `structured-logs-diagnostics`, `containerfile-images`, `zod-schemas`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M2-S8-T01 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | Stops workspace containers, stores stopped only after the engine confirms, and covers it in an e2e test. |
-| M2-S8-T01b | `structured-logs-diagnostics`, `message-link-protocol` | Serves the supervisor bounded memory log over the link and records failures for each handler. |
-| M2-S8-T01c | `structured-logs-diagnostics`, `message-link-protocol` | Fetches supervisor.log over the link before stopping a container and keeps it with limit and cause. |
-| M2-S8-T02 | `idempotent-operations`, `container-engine-cli` | Restarts running workspaces by reading main, stopping containers and rerunning start steps with the started mark. |
-| M2-S8-T02b | `e2e-engine-tests`, `containerfile-images` | Runs a real start-image e2e test covering image selection, kept values and removed last image refusal. |
-| M2-S8-T03 | `idempotent-operations`, `fail-closed-results` | Aborts an in-flight start on stop, wrapping engine commands so interrupted work is unknown, not a failed start. |
-| M2-S8-T04 | `idempotent-operations`, `container-engine-cli`, `fail-closed-results` | Plans reconciliation from host container lists and links, treating failed container lists as unknown. |
-| M2-S8-T05 | `idempotent-operations`, `fail-closed-results` | Continues stopping, stops containers after error or archive, and handles removal plans in reconciliation. |
-| M2-S8-T06 | `idempotent-operations`, `e2e-engine-tests`, `message-link-protocol` | Reconciles containers that run again by connecting the link, reading agent term and continuing or stopping. |
-| M2-S8-T06b | `idempotent-operations`, `e2e-engine-tests` | Resumes gate replacements when a host returns online, counts running workspaces and tests container end events. |
-| M2-S8-T07 | `zod-schemas`, `fail-closed-results` | Extends label zod schema, builds discovery data from records and rejects unreadable or bad labels as faults. |
-| M2-S8-T08 | `idempotent-operations`, `fail-closed-results` | Adopts unrecorded host containers into project and workspace records from labels, isolating each fault. |
-| M2-S8-T09 | `idempotent-operations`, `fail-closed-results` | Restricts adopted transitions and actions, and makes firstContact clear adopted without starting an agent. |
-| M2-S8-T10 | `message-link-protocol`, `idempotent-operations` | Opens up to eight links to controlled running workspaces and forwards link status, state and refusal events. |
-| M2-S8-T11 | `demo-scripts` | Adds the demo script and controller stop command showing stop, crash continuation, adoption and no host writes. |
+| M2-S8-T01 | `mattpocock/skills/tdd` | Stops a workspace and verifies stopping behaviour on a real engine. |
+| M2-S8-T01b | none | Adds an in-memory supervisor log through the existing link and supervisor. |
+| M2-S8-T01c | `mattpocock/skills/tdd` | Closes the link before stopping and checks the stop on a real engine. |
+| M2-S8-T02 | `mattpocock/skills/tdd` | Restarts a workspace through creating and verifies removal order on a real engine. |
+| M2-S8-T02b | `mattpocock/skills/tdd` | Uses the current image for starts and restarts and checks it on a real engine. |
+| M2-S8-T03 | none | Wraps engine calls so a start can abort and records the end start step. |
+| M2-S8-T04 | none | Reconciles workspace records from host events through existing lifecycle benches. |
+| M2-S8-T05 | none | Continues stopping and removal through the existing reconciliation actions. |
+| M2-S8-T06 | `mattpocock/skills/tdd` | Observes containers without a link and verifies reconciliation on a real engine. |
+| M2-S8-T06b | `mattpocock/skills/tdd` | Brings links back when a host comes online and checks it on a real engine. |
+| M2-S8-T07 | none | Reads and writes discovery labels through the existing benchmark objects. |
+| M2-S8-T08 | none | Adopts workspace containers from their labels through existing reconcile actions. |
+| M2-S8-T09 | none | Handles first contact after takeover through existing transition and bench seams. |
+| M2-S8-T10 | none | Limits links to controlled workspaces through existing control and link seams. |
+| M2-S8-T11 | `obra/superpowers/systematic-debugging` | Runs the stop and reconcile demonstration and traces failures until it passes. |

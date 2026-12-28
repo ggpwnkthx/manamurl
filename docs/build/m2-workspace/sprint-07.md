@@ -1372,30 +1372,31 @@ bun scripts/dev/demo-m2-s7.ts
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 1 shows the states `creating` and `running`. Step 5 shows an explanation with a cause. The last line is `M2-S7 DEMO PASSED`.
 
 ## Skills
+
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `idempotent-operations`, `container-engine-cli`, `git-cli`, `pty-terminal`, `child-process-cli`, `container-network-gate`, `e2e-engine-tests`, `agent-harness-integration`, `message-link-protocol`, `sqlite-bun`, `outside-text-safety`, `structured-logs-diagnostics`, `schedules-and-timers`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `mattpocock/skills/domain-modeling`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M2-S7-T01 | `fail-closed-results`, `idempotent-operations` | Runs lifecycle steps after storing each state and ends on failure or unknown. |
-| M2-S7-T01b | `message-link-protocol`, `child-process-cli` | Opens one link per workspace, forks a test controller child and kills it mid-start. |
-| M2-S7-T01c | `container-engine-cli`, `container-network-gate`, `fail-closed-results` | Wires images, container creation with gate rules and audit, keeping unanswered reads not_known. |
-| M2-S7-T02 | `sqlite-bun`, `idempotent-operations` | Guards stored state transitions in one store transaction and locks one workspace sequence at a time. |
-| M2-S7-T02b | `git-cli`, `idempotent-operations` | Refreshes the mirror and keeps the base ref before storing a workspace record, rolling it back on failure. |
-| M2-S7-T02c | `e2e-engine-tests`, `container-engine-cli` | Opens the controller lifecycle and starts a workspace to running on a real engine in an e2e test. |
-| M2-S7-T03 | `container-engine-cli`, `fail-closed-results` | Inspects the main container and treats an unknown inspect answer as not absent before a start. |
-| M2-S7-T04 | `container-engine-cli`, `fail-closed-results`, `idempotent-operations` | Stops containers, reads back that none runs, and only then stores the error state after a failed start. |
-| M2-S7-T05 | `outside-text-safety`, `structured-logs-diagnostics`, `fail-closed-results` | Collects container logs and load facts, strips control characters and marks output as outside text. |
-| M2-S7-T06 | `git-cli`, `container-engine-cli`, `child-process-cli` | Pushes mirror refs into a container through git ext and checks lost pushes with a scripted exec engine. |
-| M2-S7-T06b | `git-cli`, `container-engine-cli`, `e2e-engine-tests` | Runs a bare git repository helper container, pushes mirror refs into its volume and cleans it up in an e2e test. |
-| M2-S7-T07 | `git-cli`, `idempotent-operations` | Initialises a workspace checkout with alternates and refs, keeping a mark file so a restart does not redo it. |
-| M2-S7-T07b | `git-cli`, `fail-closed-results` | Reads git author config and sends repo.init with branch and base, ending the step on failure or unknown. |
-| M2-S7-T08 | `git-cli` | Checks orchestrator or parent relation, then pushes one sender commit into the receiver workspace. |
-| M2-S7-T09 | `git-cli`, `fail-closed-results`, `idempotent-operations` | Refreshes and pushes main into the workspace, awaits a second sync, and never defaults a bad commit count to 0. |
-| M2-S7-T10 | `pty-terminal`, `schedules-and-timers` | Opens setup terminal, polls term.state on the injected clock, and stores exit mark or failure notice. |
-| M2-S7-T11 | `agent-harness-integration`, `pty-terminal`, `idempotent-operations` | Stores the agent start mark before sending term.open and drives the scripted agent with first or resume. |
-| M2-S7-T12 | `idempotent-operations`, `fail-closed-results` | Continues interrupted creating workspaces after a controller restart, treating abort as unknown and not failure. |
-| M2-S7-T13 | `agent-harness-integration`, `pty-terminal`, `fail-closed-results` | Decides lost agent answers, reopens the agent terminal to resume or start fresh, and polls its exit. |
-| M2-S7-T14 | `fail-closed-results` | Computes shown state and workspace views so an unknown main read never looks like stopped. |
-| M2-S7-T15 | `container-network-gate`, `container-engine-cli`, `idempotent-operations` | Archives by stopping containers and inspects workspace networks to repair the gate and record the route state. |
-| M2-S7-T15b | `demo-scripts` | Adds the demo script and controller helper that show start, crash recovery and archive steps on a real engine. |
+| M2-S7-T01 | `mattpocock/skills/codebase-design` | Defines lifecycle records, start steps and dependency seams used by all lifecycle cards. |
+| M2-S7-T01b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds WorkspaceLinks and bench seams, tested with killed child processes and reopened stores. |
+| M2-S7-T01c | none | Wires images and network input into the existing start step list. |
+| M2-S7-T02 | none | Checks workspace identity and state transitions in plain unit tests. |
+| M2-S7-T02b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds workspace creation types and checks the record flow against real git repositories. |
+| M2-S7-T02c | `mattpocock/skills/tdd` | Starts a workspace through real git and a real engine. |
+| M2-S7-T03 | none | Reads current containers before removal through the existing lifecycle start steps. |
+| M2-S7-T04 | none | Records failed starts and continues stopping through existing lifecycle start steps. |
+| M2-S7-T05 | none | Collects failed start facts and formats a bounded explanation from them. |
+| M2-S7-T06 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds engine push and GitCall seams, exercised with real git through an executable engine. |
+| M2-S7-T06b | `mattpocock/skills/tdd` | Updates the repository volume and proves main container access rules on a real engine. |
+| M2-S7-T07 | `mattpocock/skills/tdd` | Checks branch and commit behaviour with real git repositories. |
+| M2-S7-T07b | `mattpocock/skills/tdd` | Reads git author configuration and checks workspace branches on a real engine. |
+| M2-S7-T08 | `mattpocock/skills/tdd` | Hands commits between workspaces and verifies isolation with real git engines. |
+| M2-S7-T09 | `mattpocock/skills/tdd` | Checks branch sync with real git and a real engine. |
+| M2-S7-T10 | none | Runs the setup command once and stores the setup mark in the lifecycle record. |
+| M2-S7-T11 | `mattpocock/skills/tdd` | Verifies the agent mark across killed child processes and a real engine. |
+| M2-S7-T12 | `EveryInc/compound-engineering-plugin/ce-simplify-code`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Reworks start into a runSteps seam and proves interrupted starts across killed child processes. |
+| M2-S7-T13 | `mattpocock/skills/tdd` | Decides agent start after a lost answer and verifies it on a real engine. |
+| M2-S7-T14 | `mattpocock/skills/domain-modeling`, `mattpocock/skills/codebase-design` | Names shown states and adds view types and workspace view seams for later UI cards. |
+| M2-S7-T15 | none | Archives workspaces and checks routes through lifecycle benches with fake engines. |
+| M2-S7-T15b | `obra/superpowers/systematic-debugging` | Runs the lifecycle demo controller and traces failures until setup and agent start pass. |
