@@ -1143,3 +1143,29 @@ Each requirement of the sprint, with the cards that implement it. `carried` name
 | TST-51 | M1-S3-T11b | M2-S10, M3-S16 |
 | TST-59 | M1-S3-T02 | none |
 | TST-60 | M1-S3-T07 | none |
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `e2e-engine-tests`, `containerfile-images`, `container-engine-cli`, `fail-closed-results`, `secrets-and-credentials`, `tar-ustar`, `outside-text-safety`, `zod-schemas`, `cli-design`, `idempotent-operations`, `bun-serve-http-websocket`, `child-process-cli`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M1-S3-T01 | `containerfile-images`, `container-engine-cli`, `e2e-engine-tests` | Adds the helper Containerfile, builds through engine stdin and tests the image on a real engine. |
+| M1-S3-T02 | `zod-schemas`, `cli-design` | Validates and writes pinned image and package data, with a script that fetches newest registry versions. |
+| M1-S3-T03 | none | Only deterministic hashing of image inputs and image name pattern checks. |
+| M1-S3-T04 | `idempotent-operations`, `fail-closed-results` | Shares one in-flight image build between callers and handles per-caller abort and failure results. |
+| M1-S3-T05 | `container-engine-cli`, `fail-closed-results` | Adds build and pull time limits and verifies a pulled image by reading the engine again. |
+| M1-S3-T06 | `bun-serve-http-websocket`, `tar-ustar`, `child-process-cli` | Serves test downloads over HTTP and TLS, packages tar.gz files and runs openssl for certificates. |
+| M1-S3-T07 | `container-engine-cli`, `tar-ustar`, `e2e-engine-tests` | Serves a small OCI registry and proves damaged layers or manifests stop real engine pulls and builds. |
+| M1-S3-T08 | `containerfile-images`, `e2e-engine-tests` | Adds package download and hash checks to the base Containerfile and tests them on a real engine. |
+| M1-S3-T09 | `containerfile-images`, `secrets-and-credentials`, `e2e-engine-tests` | Reads certificate files, rejects private keys and adds custom authorities to the base image. |
+| M1-S3-T10 | `containerfile-images`, `e2e-engine-tests` | Adds Ubuntu and package signature checks to the base build and tests refusal on real engine images. |
+| M1-S3-T11 | `containerfile-images`, `e2e-engine-tests` | Installs the base image tools in a Containerfile stage and verifies their versions in a real container. |
+| M1-S3-T11b | `containerfile-images`, `e2e-engine-tests` | Adds container clients to the base image and checks each download line has an integrity check. |
+| M1-S3-T12 | `containerfile-images`, `e2e-engine-tests` | Bundles programs with their libraries into the image and proves them in an older real system. |
+| M1-S3-T12b | `containerfile-images`, `e2e-engine-tests` | Adds the workspace and helper Containerfiles with the agent user and tests both real images. |
+| M1-S3-T13 | `secrets-and-credentials`, `container-engine-cli`, `e2e-engine-tests` | Refuses secret-like build arguments and searches saved real images for leaked test secrets. |
+| M1-S3-T14 | `fail-closed-results`, `outside-text-safety` | Maps failed build output to a known cause and renders sanitized last lines and next steps. |
+| M1-S3-T15 | `e2e-engine-tests`, `outside-text-safety`, `fail-closed-results` | Builds images in sequence, strips control characters from progress lines and verifies reuse on a real engine. |
+| M1-S3-T15b | `demo-scripts` | Adds the numbered image-build demonstration script with STEP OK lines and failure cleanup. |

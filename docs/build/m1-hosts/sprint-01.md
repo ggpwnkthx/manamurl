@@ -861,3 +861,25 @@ bun scripts/dev/demo-m1-s1.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows `absent`. Step 4 shows `not known: Time limit`. The last line is `M1-S1 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `fail-closed-results`, `container-engine-cli`, `child-process-cli`, `zod-schemas`, `idempotent-operations`, `e2e-engine-tests`, `ssh-cli`, `tar-ustar`, `github-actions`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M1-S1-T01 | `child-process-cli`, `fail-closed-results` | Starts argv with Bun.spawn without a shell and maps exit codes or start errors to a result. |
+| M1-S1-T02 | `child-process-cli`, `fail-closed-results` | Stops a command with SIGTERM then SIGKILL at its time limit or abort and gives not known. |
+| M1-S1-T03 | `child-process-cli`, `fail-closed-results` | Resets an idle timer on each output chunk and stops a silent git transfer as a timeout. |
+| M1-S1-T04 | `ssh-cli` | Quotes each word for a remote shell and maps exit 255 and 127 to unknown causes. |
+| M1-S1-T05 | `container-engine-cli` | Builds a stand-in podman and docker program with the exact engine error texts. |
+| M1-S1-T06 | `container-engine-cli`, `fail-closed-results` | Matches engine exit text against ordered regex lists to classify done, absent, refused or no_answer. |
+| M1-S1-T07 | `zod-schemas`, `fail-closed-results` | Wraps engine calls with time limits, zod parsing of JSON output and classified results. |
+| M1-S1-T08 | `container-engine-cli`, `zod-schemas`, `fail-closed-results` | Parses engine inspect JSON for one object and keeps absent separate from an unreadable answer. |
+| M1-S1-T09 | `container-engine-cli`, `zod-schemas`, `fail-closed-results` | Lists managed containers through ps and inspect JSON and preserves every failure or unknown. |
+| M1-S1-T10 | `idempotent-operations`, `fail-closed-results` | Ensures one object with ownership labels and a read after a lost change result. |
+| M1-S1-T11 | `idempotent-operations`, `fail-closed-results`, `container-engine-cli` | Stops, removes and proves object absence from engine answers before deleting a record. |
+| M1-S1-T12 | `e2e-engine-tests` | Runs end-to-end tests per real test target, keeps real engine directories and cleans up. |
+| M1-S1-T13 | `tar-ustar`, `e2e-engine-tests` | Writes ustar archives for build contexts and sends them to the real engine on stdin. |
+| M1-S1-T14 | `github-actions`, `demo-scripts` | Adds the e2e GitHub workflow and a numbered demonstration script with STEP OK lines. |

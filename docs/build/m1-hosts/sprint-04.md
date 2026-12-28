@@ -874,3 +874,25 @@ Each requirement of the sprint, with the cards that implement it. `carried` name
 | IMG-47 | M1-S4-T04 | M2-S11 |
 | IMG-48 to IMG-50 | M1-S4-T07 | M2-S8 |
 | IMG-51 to IMG-52 | M1-S4-T08 | M5-S7 |
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `fail-closed-results`, `e2e-engine-tests`, `container-engine-cli`, `outside-text-safety`, `containerfile-images`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M1-S4-T01 | `container-engine-cli`, `fail-closed-results`, `e2e-engine-tests` | Lists Manamurl images and their containers through engine output and tests them on a real engine. |
+| M1-S4-T02 | `container-engine-cli`, `fail-closed-results`, `e2e-engine-tests` | Selects and removes old images in order, keeps failures with causes and tests pruning on a real engine. |
+| M1-S4-T03 | `outside-text-safety` | Renders removed and failed image lines with sanitized engine causes and control characters stripped. |
+| M1-S4-T04 | `container-engine-cli`, `fail-closed-results`, `e2e-engine-tests` | Pulls a custom image, reads its index digest from the engine and tests pins against a real registry. |
+| M1-S4-T05 | `containerfile-images`, `e2e-engine-tests` | Adds a custom-image Containerfile script for glibc, certificates and git and tests real builds. |
+| M1-S4-T05b | `fail-closed-results`, `containerfile-images`, `e2e-engine-tests` | Reports missing custom-image programs from build output and tests builds without apt, dnf or glibc. |
+| M1-S4-T06 | `e2e-engine-tests`, `container-engine-cli` | Builds an older-system workspace image and runs each bundled program in a real container. |
+| M1-S4-T07 | `fail-closed-results` | Chooses the current or last image and refuses missing or not-known last images. |
+| M1-S4-T08 | `fail-closed-results` | Decides moves from image age and agent activity with exhaustive cases and not-known refusals. |
+| M1-S4-T09 | `fail-closed-results` | Refuses host removal when workspaces, projects or unreadable records still use the host. |
+| M1-S4-T10 | `container-engine-cli`, `fail-closed-results`, `e2e-engine-tests` | Removes a host's repository volumes and images while keeping used objects with causes. |
+| M1-S4-T11 | `fail-closed-results`, `outside-text-safety` | Removes host records and checks, cleans online hosts and renders sanitized staying-object lines. |
+| M1-S4-T11b | `demo-scripts` | Adds the numbered custom-image and image-selection demonstration script with STEP OK lines. |
+| M1-S4-T11c | `demo-scripts` | Extends the demonstration script with prune lines, host cleanup and final pass output. |
