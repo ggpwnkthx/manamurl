@@ -1364,7 +1364,7 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `Ever
 | Task | Skills | Why |
 | --- | --- | --- |
 | M6-S4-T01 | `mattpocock/skills/codebase-design` | Defines the host check identifiers, read interface and result seam that later cards build on. |
-| M6-S4-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Defines the doctor result seam, moves the host command, and tests on a real engine. |
+| M6-S4-T02 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Moves the host command into doctor and tests printed checks and exit codes on a real engine. |
 | M6-S4-T03 | `mattpocock/skills/codebase-design` | Defines the workspace check list and timed examination seam that later workspace cards call. |
 | M6-S4-T03b | `mattpocock/skills/tdd` | Tests gate route checks over real sockets and the supervisor answer on a real link socket. |
 | M6-S4-T03c | none | Implements the workspace examination sources and handler with fake engine and supervisor tests. |
@@ -1373,9 +1373,9 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `Ever
 | M6-S4-T05 | `mattpocock/skills/codebase-design` | Defines the deep examination step list and ordered result seam that later deep cards build on. |
 | M6-S4-T05b | `mattpocock/skills/codebase-design` | Defines the deep examination step functions and host examination state later deep cards use. |
 | M6-S4-T06 | `mattpocock/skills/tdd` | Runs nested trial containers and verifies the seven steps on a real engine. |
-| M6-S4-T06b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the cleanup seam and runs failure and interrupted cleanup tests on a real engine. |
+| M6-S4-T06b | `mattpocock/skills/tdd` | Cleans deep examination objects and tests failure and interrupted cleanup on a real engine. |
 | M6-S4-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the fault report source seam and checks archives with real tar. |
-| M6-S4-T07b | `mattpocock/skills/codebase-design` | Defines the read-only store and fault source seam later report cards call. |
+| M6-S4-T07b | none | Reads fault report parts from files without a controller, using a read-only store copy and unit tests. |
 | M6-S4-T08 | none | Replaces names and secrets with placeholders and checks archives for remaining secrets. |
 | M6-S4-T09 | `mattpocock/skills/tdd` | Adds report-fault and tests it as a real process under a network namespace with real archives. |
 | M6-S4-T09b | `mattpocock/skills/tdd` | Prints logs offline and tests the online fallback against a real controller server. |
