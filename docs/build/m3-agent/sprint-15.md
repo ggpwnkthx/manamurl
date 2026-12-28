@@ -1175,3 +1175,33 @@ bun scripts/dev/demo-m3-s15.ts
 ```
 
 Expected: one line `STEP <n> OK` for each step of the last card. The last line is `M3-S15 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `cli-design`, `structured-logs-diagnostics`, `outside-text-safety`, `zod-schemas`, `e2e-engine-tests`, `fail-closed-results`, `git-cli`, `container-network-gate`, `child-process-cli`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M3-S15-T01 | `child-process-cli`, `cli-design` | It runs one real manamurl process against a selected test server bench. |
+| M3-S15-T02 | `zod-schemas` | It adds the optional host report field to the state API schema. |
+| M3-S15-T02b | `cli-design`, `e2e-engine-tests` | It adds `manamurl host` printing report lines and tests output on the target. |
+| M3-S15-T03 | `cli-design` | It checks absent git and ssh programs at CLI start and prints a message. |
+| M3-S15-T04 | `cli-design`, `fail-closed-results` | It maps seccomp refusals and prints start warnings before workspace commands. |
+| M3-S15-T05 | `structured-logs-diagnostics`, `zod-schemas` | It adds log.read and log.level methods with schemas and level changes. |
+| M3-S15-T05b | `cli-design`, `structured-logs-diagnostics`, `outside-text-safety` | It adds the logs command, quoting supervisor logs and explanations safely. |
+| M3-S15-T06 | `structured-logs-diagnostics`, `cli-design` | It formats build failure text with last output and prints it in the logs command. |
+| M3-S15-T07 | none | Only an in-memory progress store and hooks into image builds. |
+| M3-S15-T07b | none | Only pure image name calculation shared with the existing image set. |
+| M3-S15-T08 | none | Only shared note lines and schema fields assembled from existing state. |
+| M3-S15-T08b | `cli-design`, `outside-text-safety`, `e2e-engine-tests` | It prints quoted workspace notes in ls and status and tests a paused container. |
+| M3-S15-T09 | `fail-closed-results` | It raises store and reference problems as diagnostic problem rows. |
+| M3-S15-T09b | `container-network-gate` | It reports failed gate replacement with the rules the gate still applies. |
+| M3-S15-T10 | none | Only project note lines from stored image and refresh fields. |
+| M3-S15-T10b | `cli-design`, `outside-text-safety` | It prints project notes and quoted problem lines at the end of status. |
+| M3-S15-T11 | `cli-design` | It prints the restart process question and only sends renew after a yes. |
+| M3-S15-T12 | `zod-schemas`, `git-cli` | It adds project.preview with branch reading and main branch handling. |
+| M3-S15-T12b | `cli-design`, `git-cli`, `container-network-gate` | It shows branches, asks the main branch and offers allowlist network mode. |
+| M3-S15-T13 | `cli-design` | It prints refused project setting values with permitted values and publish warning. |
+| M3-S15-T14 | `cli-design` | It prints the host rm refusal and objects that stay on the host. |
+| M3-S15-T15 | `demo-scripts` | It writes the numbered M3-S15 demo script with STEP OK lines. |

@@ -961,3 +961,28 @@ bun scripts/dev/demo-m3-s13.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows 4 control sockets. Step 4 shows the last saved commit before the question. Step 5 shows the word `adopted`. The last line is `M3-S13 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `ssh-cli`, `fail-closed-results`, `e2e-engine-tests`, `cli-design`, `git-cli`, `child-process-cli`, `secrets-and-credentials`, `zod-schemas`, `idempotent-operations`, `demo-scripts`, `github-actions`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M3-S13-T01 | `ssh-cli` | It writes the sshd start and stop scripts and an ssh_config for the tests. |
+| M3-S13-T02 | `ssh-cli`, `child-process-cli` | It builds safe ssh arguments and a fake ssh program spawned as a child. |
+| M3-S13-T02b | `ssh-cli`, `e2e-engine-tests` | It routes host engine commands over ssh and runs the ssh end-to-end test. |
+| M3-S13-T03 | `ssh-cli`, `fail-closed-results` | It validates ssh targets and returns a failure without starting ssh. |
+| M3-S13-T04 | `secrets-and-credentials` | It creates the control socket directory with mode 0700 and checks its owner. |
+| M3-S13-T05 | `ssh-cli` | It computes ControlPath hashes per slot and releases session numbers in order. |
+| M3-S13-T06 | `fail-closed-results` | It bounds queued host commands with timeout and interrupted unknown results. |
+| M3-S13-T07 | `git-cli`, `ssh-cli` | It limits git transfers over ssh and wraps git push, fetch and LFS copies. |
+| M3-S13-T08 | `ssh-cli`, `fail-closed-results` | It opens shared ssh control connections in the terminal and reports partial failure. |
+| M3-S13-T08b | `cli-design`, `ssh-cli` | It adds the host login command with --workspaces and terminal ssh sign-in. |
+| M3-S13-T09 | `cli-design`, `ssh-cli` | It prints ssh sign-in hints from the CLI and probes the host after login. |
+| M3-S13-T10 | `git-cli`, `fail-closed-results` | It reads mirror refs with git and reports saved work when the mirror fails. |
+| M3-S13-T10b | `zod-schemas` | It defines the host.lost API schema and maps its reasons to errors. |
+| M3-S13-T11 | `cli-design` | It adds the host lost confirmation command with terminal and non-terminal answers. |
+| M3-S13-T12 | `e2e-engine-tests`, `ssh-cli`, `idempotent-operations` | It adopts returning workspaces under locks and tests the lost host over ssh. |
+| M3-S13-T13 | `e2e-engine-tests`, `ssh-cli` | It runs the whole e2e suite against the real SSH test target. |
+| M3-S13-T14 | `demo-scripts`, `github-actions`, `ssh-cli` | It writes the demo script and wires sshd into the e2e GitHub workflow. |

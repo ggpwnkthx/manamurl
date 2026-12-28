@@ -639,3 +639,23 @@ bun scripts/dev/demo-m3-s14.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 1 shows `docker` with a version of 27.1 or newer and root privileges. Step 4 shows a user identifier that is not 0. Step 5 shows `27.0` and `27.1`. The last line is `M3-S14 DEMO PASSED`. Then a person runs the exit demonstration of M3 in `docs/build/roadmap.md`, with its manual step 7.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `container-engine-cli`, `e2e-engine-tests`, `container-network-gate`, `containerfile-images`, `zod-schemas`, `fail-closed-results`, `nested-container-engine`, `github-actions`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M3-S14-T01 | `container-engine-cli`, `zod-schemas`, `e2e-engine-tests` | It reads `docker info` facts, fixes their schema and tests a real Docker host. |
+| M3-S14-T02 | `containerfile-images`, `container-engine-cli` | It builds images on Docker with BuildKit and reads Docker image inspect labels. |
+| M3-S14-T03 | `container-engine-cli`, `containerfile-images` | It renders Docker create options and fixes the workspace Containerfile owners. |
+| M3-S14-T04 | `container-engine-cli`, `zod-schemas` | It parses Docker container inspect reports and checks their security options. |
+| M3-S14-T05 | `container-network-gate`, `container-engine-cli`, `e2e-engine-tests` | It creates isolated Docker networks and tests the workspace network egress gate. |
+| M3-S14-T05b | `container-network-gate`, `container-engine-cli` | It inspects Docker network options and refuses prepared networks without isolated. |
+| M3-S14-T06 | `container-engine-cli`, `fail-closed-results` | It maps Docker exit codes and states to not-unknown container results. |
+| M3-S14-T07 | `nested-container-engine`, `container-engine-cli` | It runs the nested engine container on rootful Docker with subordinate identifiers. |
+| M3-S14-T08 | `container-engine-cli`, `e2e-engine-tests` | It adapts docker cp avoidance, file owners and reachability for the Docker target. |
+| M3-S14-T09 | `container-engine-cli`, `e2e-engine-tests` | It orders Docker container, volume and network removal and tests it end to end. |
+| M3-S14-T10 | `e2e-engine-tests`, `github-actions`, `container-engine-cli` | It runs the e2e suite on three targets and sets up Docker in the GitHub workflow. |
+| M3-S14-T11 | `demo-scripts`, `container-engine-cli` | It writes the M3-S14 demo script and accepts docker@local in demo/m3.sh. |
