@@ -993,3 +993,29 @@ bun scripts/dev/demo-m3-s4.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `unknown (screen, ...)`. Step 3 shows `idle (record, ...)` and one notice. Step 4 shows `unknown (last: idle, ...)`. The last line is `M3-S4 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `schedules-and-timers`, `pty-terminal`, `zod-schemas`, `outside-text-safety`, `e2e-engine-tests`, `structured-logs-diagnostics`, `fail-closed-results`, `cli-design`, `sqlite-bun`, `agent-harness-integration`, `demo-scripts`, `container-engine-cli`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M3-S4-T01 | none | Only reads JSONL record lines, merges signals and updates the pure machine. |
+| M3-S4-T02 | none | Only pure weak-signal rules that keep terminal output from marking the agent ready. |
+| M3-S4-T02b | `pty-terminal` | It feeds terminal output and screen lines into the agent run and examines the screen. |
+| M3-S4-T03 | `schedules-and-timers`, `e2e-engine-tests` | It settles contradiction timers on the clock and extends the engine end-to-end agent test. |
+| M3-S4-T04 | `schedules-and-timers`, `e2e-engine-tests` | It marks stopped sources on timed checks using the clock and adds a quiet harness e2e test. |
+| M3-S4-T05 | `structured-logs-diagnostics` | It writes deduplicated warnings to the log and exposes problem notices in state. |
+| M3-S4-T05b | `zod-schemas` | It adds statusTested to the link term.open schema and passes it into commands. |
+| M3-S4-T05c | none | Only pure state masking so an untested harness never reports idle. |
+| M3-S4-T06 | none | Only truncates detail text and keeps prompt messages in the state machine. |
+| M3-S4-T07 | `fail-closed-results` | It validates received agent status without throwing and isolates bad data from other workspaces. |
+| M3-S4-T08 | none | Only computes the shared agent view with age and last known state fields. |
+| M3-S4-T08b | `cli-design`, `outside-text-safety` | It prints agent source, age, question text safely and notices in ls and status. |
+| M3-S4-T08c | `schedules-and-timers` | It checks each workspace on a timed loop and emits an unknown-state notice after five minutes. |
+| M3-S4-T09 | `outside-text-safety` | It quotes agent text and builds safe per-state news for people and orchestrators. |
+| M3-S4-T09b | `outside-text-safety`, `sqlite-bun` | It keeps final turn text as outside text and stores kept-text records in SQLite. |
+| M3-S4-T10 | `zod-schemas`, `pty-terminal`, `schedules-and-timers` | It validates fixture schemas, plays signals against a headless terminal and advances a test clock. |
+| M3-S4-T11 | `pty-terminal`, `agent-harness-integration`, `zod-schemas` | It records scripted-harness fixtures in a pseudo terminal and validates stored JSON samples. |
+| M3-S4-T12 | `demo-scripts`, `container-engine-cli` | It adds a demo script that pauses containers with podman and runs the fixture test. |
