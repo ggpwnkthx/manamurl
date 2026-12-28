@@ -21,16 +21,16 @@ Each task needs these two. A row of a sprint file does not repeat them.
 
 | Skill | Give it to a card that |
 | --- | --- |
-| `mattpocock/skills/tdd` | has an integration or end-to-end test: a test through the public interface of several modules, the built program, a real engine, a real `git` or `ssh`, or a stored database. |
-| `mattpocock/skills/codebase-design` | makes a module interface, a type or a seam that later cards build on: a result type, a store interface, a stand-in with the same interface as the real part, a protocol between two processes. |
+| `mattpocock/skills/tdd` | has an integration or end-to-end test against a real outside part: the built program, a real engine or container, a real `git` or `ssh`, a real server over a socket, or a database file across a restart. A test inside one process with stand-ins is baseline work. |
+| `mattpocock/skills/codebase-design` | has as its main work a new module interface, type or seam that later cards build on: a result type, a store interface, a stand-in with the same interface as the real part, a protocol between two processes. A card that only adds a function or a command to an interface that exists does not get it. |
 | `mattpocock/skills/domain-modeling` | adds or changes names of the domain or records a decision: `docs/specs/glossary.md`, `docs/build/names.md`, `docs/specs/decisions.md`, or a state machine whose states get names. |
 | `mattpocock/skills/research` | must first find facts about an outside program, package or service from its own documents: options of an engine, the output form of a harness, the interface of a hosting service. |
-| `mattpocock/skills/writing-for-agents` | writes a text that an agent reads: `AGENTS.md`, the orchestrator guide, a prompt, a message to an agent, the help of the agent command. |
+| `mattpocock/skills/writing-for-agents` | has as its main work the wording of a text that an agent reads: `AGENTS.md`, the orchestrator guide, a prompt, the help of the agent command. A card that only formats, quotes or delivers a text does not get it. |
 | `mattpocock/skills/wizard` | writes a script that leads a person through steps that only the person can do: a login, a credential, a setting of an outside service. |
 | `obra/superpowers/systematic-debugging` | repairs a failure whose cause is not known yet, or is a sprint's demonstration or exit card, where a failed step must be traced to its cause. |
 | `obra/superpowers/writing-skills` | makes or changes a skill folder (`SKILL.md` and its files) that the product gives to an agent. |
 | `EveryInc/compound-engineering-plugin/ce-test-browser` | has a browser test (a file that `bun run test:browser` runs) or examines a page of the window in a real browser. |
-| `EveryInc/compound-engineering-plugin/ce-optimize` | has a measured limit: a time, a size or a count that a measurement must meet. |
+| `EveryInc/compound-engineering-plugin/ce-optimize` | measures performance against a budget: a duration, a memory or file size, or a rate that a measurement of the running product must meet. A timeout value or a maximum count that the code only enforces is not a measurement. |
 | `EveryInc/compound-engineering-plugin/ce-simplify-code` | moves, splits or rewrites code of earlier cards and must keep its behavior. |
 | `EveryInc/compound-engineering-plugin/ce-noslop` | writes a document or a longer text for a person: a guide, a change list, an error message catalog, the text of a help page. |
 
