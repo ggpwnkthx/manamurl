@@ -1107,27 +1107,27 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 names an undo point. Step 3 shows a
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `react-function-components`, `e2e-engine-tests`, `react-unit-tests`, `git-cli`, `child-process-cli`, `outside-text-safety`, `idempotent-operations`, `diff-and-review-ui`, `schedules-and-timers`, `sqlite-bun`, `container-engine-cli`, `browser-tests-puppeteer`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/domain-modeling`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M4-S8-T01 | `react-function-components`, `e2e-engine-tests`, `react-unit-tests` | Builds the checkpoint list with diff reads and tests it against a real workspace. |
-| M4-S8-T02 | `fail-closed-results`, `react-function-components`, `react-unit-tests` | Computes restore plans with effect checks and adds the restore dialog and its tests. |
-| M4-S8-T03 | `git-cli`, `fail-closed-results`, `react-function-components` | Checks published branch commits in the mirror and adds the branch move confirmation. |
-| M4-S8-T04 | `fail-closed-results`, `react-function-components` | Sends the restore news message, reports why not, and adds the tell-agent check box. |
-| M4-S8-T05 | `child-process-cli`, `fail-closed-results` | Starts test commands in their own process group, limits output and records one run state. |
-| M4-S8-T05b | `e2e-engine-tests`, `fail-closed-results` | Adds run and cancel calls with exact error codes and tests them in a real workspace. |
-| M4-S8-T06 | `child-process-cli`, `schedules-and-timers` | Finds and kills run processes at the time limit with injected clock waits. |
-| M4-S8-T06b | `e2e-engine-tests` | Sends the project time limit on each run and tests cancellation processes end to end. |
-| M4-S8-T07 | `fail-closed-results`, `outside-text-safety` | Parses test reports and limits cases and output without hiding failures. |
-| M4-S8-T08 | `fail-closed-results`, `idempotent-operations` | Compares runs, atomically records results and repairs in-progress runs on start. |
-| M4-S8-T09 | `sqlite-bun`, `fail-closed-results` | Stores the newest 20 runs in SQLite, checks them again and computes file freshness. |
-| M4-S8-T10 | `fail-closed-results` | Proposes a test command from project files and returns unreadable files as failures. |
-| M4-S8-T10b | `react-function-components`, `react-unit-tests` | Builds the Tests view with run states, counts, failure groups and source text. |
-| M4-S8-T11 | `outside-text-safety`, `react-function-components`, `react-unit-tests` | Quotes selected failures safely into a message and adds selection and send controls. |
-| M4-S8-T12 | `git-cli`, `fail-closed-results` | Lists agent commits with bounded git log and maps failed or timed-out commands. |
-| M4-S8-T12b | `fail-closed-results` | Reads one file from two agents at once and propagates failure and unknown sides. |
-| M4-S8-T12c | `diff-and-review-ui`, `react-function-components`, `react-unit-tests` | Builds the side-by-side comparison table and line comparison with visible text. |
-| M4-S8-T13 | `react-function-components`, `e2e-engine-tests`, `container-engine-cli` | Runs equal tests and archive dialogs, then checks volumes through the engine in e2e. |
-| M4-S8-T13b | `e2e-engine-tests`, `idempotent-operations` | Verifies persisted records after a workspace restart and each test-run state change. |
-| M4-S8-T14 | `browser-tests-puppeteer`, `demo-scripts` | Tests restore and comparison in a real browser and writes the demonstration script. |
+| M4-S8-T01 | `mattpocock/skills/tdd` | Builds the checkpoint list and reads diffs in an end-to-end test with a real workspace. |
+| M4-S8-T02 | `mattpocock/skills/codebase-design` | Defines restoreForPerson, RestoreAnswer and the restore dialog seam that later cards use. |
+| M4-S8-T03 | `mattpocock/skills/tdd` | Checks published branch commits in a real repository and confirms a branch move. |
+| M4-S8-T04 | `mattpocock/skills/tdd` | Adds the tell-agent option and tests the restore message end to end on a real workspace. |
+| M4-S8-T05 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/domain-modeling` | Runs real test commands, names run states in transitions and defines TestRuns for later cards. |
+| M4-S8-T05b | `mattpocock/skills/tdd` | Adds run and cancel calls tested end to end with a real workspace engine. |
+| M4-S8-T06 | `mattpocock/skills/tdd` | Ends real test processes at the time limit and tests cancellation on running commands. |
+| M4-S8-T06b | `mattpocock/skills/tdd` | Sends the project time limit and tests process cancellation end to end in a real workspace. |
+| M4-S8-T07 | `mattpocock/skills/tdd` | Parses real test report files and bounds cases and output while keeping failures. |
+| M4-S8-T08 | `mattpocock/skills/tdd` | Compares stored run records, repairs interrupted runs and tests them with real test processes. |
+| M4-S8-T09 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Stores controller test runs across restarts and defines the TestRunStore used by later views. |
+| M4-S8-T10 | none | Proposes a test command from project files with plain unit tests. |
+| M4-S8-T10b | none | Builds the Tests view with run states, counts and failure groups in unit tests. |
+| M4-S8-T11 | none | Formats selected failures into bounded text and adds selection controls in unit tests. |
+| M4-S8-T12 | `mattpocock/skills/tdd` | Lists agent commits with real git log and checks a broken repository error. |
+| M4-S8-T12b | `mattpocock/skills/tdd` | Reads one file from two agents through the real test server and propagates failures. |
+| M4-S8-T12c | none | Builds the side-by-side comparison table and line diff in component unit tests. |
+| M4-S8-T13 | `mattpocock/skills/tdd` | Runs equal tests and archives agents, checking preserved volumes with a real engine. |
+| M4-S8-T13b | `mattpocock/skills/tdd` | Verifies records and test-run states after a real restart with a stored database. |
+| M4-S8-T14 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging` | Adds the sprint demonstration and browser tests, tracing failures of this exit card. |

@@ -1431,31 +1431,31 @@ The second command needs the public package registry and no account. It prints e
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `e2e-engine-tests`, `zod-schemas`, `agent-harness-integration`, `container-engine-cli`, `containerfile-images`, `bun-serve-http-websocket`, `sqlite-bun`, `schedules-and-timers`, `message-link-protocol`, `model-service-usage`, `agent-skills-format`, `outside-text-safety`, `secrets-and-credentials`, `cli-design`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S6-T01 | `container-engine-cli`, `zod-schemas` | It runs the npm container to read Claude Code facts and parses the JSON file with a strict schema. |
-| M3-S6-T02 | `bun-serve-http-websocket`, `fail-closed-results` | It serves a stand-in package registry over HTTP with hang, error and cut modes. |
-| M3-S6-T03 | `zod-schemas`, `fail-closed-results` | It fetches and validates registry JSON, yielding failure or unknown results for each bad answer. |
-| M3-S6-T04 | `sqlite-bun`, `zod-schemas` | It stores immutable harness version records and answers in SQLite with zod schemas and transactions. |
-| M3-S6-T04b | `schedules-and-timers`, `fail-closed-results` | It starts discovery at boot and each 24 hours on the clock, keeping failure and unknown facts distinct. |
-| M3-S6-T05 | `container-engine-cli`, `zod-schemas` | It runs a locked npm container and validates the generated package-lock JSON and integrity values. |
-| M3-S6-T05b | `containerfile-images`, `e2e-engine-tests` | It builds the harness Containerfile with npm ci integrity checks and tests it against a real engine. |
-| M3-S6-T06 | `sqlite-bun`, `fail-closed-results` | It runs the harness tests, records results and sets the current version only after all pass. |
-| M3-S6-T07 | `container-engine-cli`, `message-link-protocol` | It starts a limited no-network test container and controls the harness over the workspace link. |
-| M3-S6-T07b | `e2e-engine-tests`, `agent-harness-integration` | It runs the start, prompt and continuation steps against real harness containers and terminal screens. |
-| M3-S6-T08 | `bun-serve-http-websocket`, `model-service-usage` | It serves a stand-in Messages provider with streaming and control endpoints for model tests. |
-| M3-S6-T08b | `agent-skills-format`, `e2e-engine-tests` | It writes a SKILL.md folder, checks model and skill tests in the container, and counts provider requests. |
-| M3-S6-T08c | `agent-harness-integration`, `e2e-engine-tests` | It drives scripted and Claude conditions and waits for expected harness states in test containers. |
-| M3-S6-T09 | `schedules-and-timers`, `fail-closed-results` | It schedules version tests after 72 hours on the clock and accepts an explicit person exception. |
-| M3-S6-T10 | `fail-closed-results`, `outside-text-safety` | It refuses starts for failed or changed definitions and quotes failure causes as outside text. |
-| M3-S6-T11 | `fail-closed-results`, `containerfile-images` | It selects the current or last good images, keeping an unknown distinct from a failed installation. |
-| M3-S6-T11b | `e2e-engine-tests`, `fail-closed-results` | It records the selected harness version through the start lifecycle and proves it in an end-to-end test. |
-| M3-S6-T11c | `containerfile-images`, `e2e-engine-tests` | It keeps images for the last two versions and tests pruning rules for old harness images. |
-| M3-S6-T12 | `fail-closed-results` | It reads exact pins, refuses inexact versions, and lets pins replace the current version. |
-| M3-S6-T13 | `agent-harness-integration`, `fail-closed-results` | It builds the Claude Code harness definition, seed files and a script that runs real harness tests. |
-| M3-S6-T14 | `agent-harness-integration`, `zod-schemas` | It parses Claude Code hook events with a zod schema and maps them to agent status signals. |
-| M3-S6-T14b | `agent-harness-integration`, `secrets-and-credentials` | It records Claude fixtures in a container and scrubs identities and headers from the saved data. |
-| M3-S6-T15 | `zod-schemas`, `fail-closed-results` | It defines harness view schemas and fills versions, failures, pins and update answers for clients. |
-| M3-S6-T15b | `cli-design`, `demo-scripts`, `e2e-engine-tests` | It adds the harness CLI commands, their end-to-end tests, and the sprint demonstration script. |
+| M3-S6-T01 | `mattpocock/skills/research` | Reads Claude Code help and run output to record versioned facts with sources. |
+| M3-S6-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Builds the stand-in package registry seam, tested with a real bun add against it. |
+| M3-S6-T03 | `mattpocock/skills/tdd` | Adds registry version queries over HTTP with timeouts and refusal handling. |
+| M3-S6-T04 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the harness version store interface and integrity checks across store reopen. |
+| M3-S6-T04b | `mattpocock/skills/tdd` | Schedules harness version discovery on start and timers, tested over HTTP. |
+| M3-S6-T05 | none | Resolves and validates harness lock files through engine container calls. |
+| M3-S6-T05b | `mattpocock/skills/tdd` | Builds harness images from lock files and enforces integrity in real containers. |
+| M3-S6-T06 | none | Runs harness test steps, records results and promotes passing versions. |
+| M3-S6-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the isolated test-container seam with links and waits, tested against real containers. |
+| M3-S6-T07b | `mattpocock/skills/tdd` | Adds installation, start, prompt and continuation harness steps against real containers. |
+| M3-S6-T08 | `mattpocock/skills/tdd` | Implements the loopback test provider with streaming responses, tested over HTTP. |
+| M3-S6-T08b | `mattpocock/skills/tdd` | Adds model-option and skill-discovery harness steps tested in real containers. |
+| M3-S6-T08c | `mattpocock/skills/tdd` | Defines status test conditions and runs them against the real scripted harness. |
+| M3-S6-T09 | none | Waits a publish period and lets a person accept a harness version exception. |
+| M3-S6-T10 | none | Hashes definitions and reruns tests for changed definitions and failed versions. |
+| M3-S6-T11 | none | Selects the current or last good harness version per host and keeps two. |
+| M3-S6-T11b | `mattpocock/skills/tdd` | Wires selected harness versions into workspace starts, tested end to end. |
+| M3-S6-T11c | `mattpocock/skills/tdd` | Computes image keep rules for recent harness versions, tested on real images. |
+| M3-S6-T12 | `mattpocock/skills/tdd` | Enforces pinned harness versions and exact version definitions, tested over HTTP. |
+| M3-S6-T13 | none | Defines the built-in Claude harness from recorded facts with a live check script. |
+| M3-S6-T14 | none | Maps Claude Code hook events to agent status signals and prompt identifiers. |
+| M3-S6-T14b | `mattpocock/skills/research` | Records Claude Code fixtures and finds the turn fields in its output. |
+| M3-S6-T15 | none | Adds harness version views and the harness.update method for clients. |
+| M3-S6-T15b | `mattpocock/skills/tdd`, `obra/superpowers/systematic-debugging` | Adds harness CLI commands and the sprint demo script, tested against the built CLI. |

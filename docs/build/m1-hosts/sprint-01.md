@@ -865,21 +865,21 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows `absent`. Step 4 shows `not k
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `container-engine-cli`, `child-process-cli`, `zod-schemas`, `idempotent-operations`, `e2e-engine-tests`, `ssh-cli`, `tar-ustar`, `github-actions`, `demo-scripts`
+Sprint list: `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `mattpocock/skills/research`, `EveryInc/compound-engineering-plugin/ce-optimize`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M1-S1-T01 | `child-process-cli`, `fail-closed-results` | Starts argv with Bun.spawn without a shell and maps exit codes or start errors to a result. |
-| M1-S1-T02 | `child-process-cli`, `fail-closed-results` | Stops a command with SIGTERM then SIGKILL at its time limit or abort and gives not known. |
-| M1-S1-T03 | `child-process-cli`, `fail-closed-results` | Resets an idle timer on each output chunk and stops a silent git transfer as a timeout. |
-| M1-S1-T04 | `ssh-cli` | Quotes each word for a remote shell and maps exit 255 and 127 to unknown causes. |
-| M1-S1-T05 | `container-engine-cli` | Builds a stand-in podman and docker program with the exact engine error texts. |
-| M1-S1-T06 | `container-engine-cli`, `fail-closed-results` | Matches engine exit text against ordered regex lists to classify done, absent, refused or no_answer. |
-| M1-S1-T07 | `zod-schemas`, `fail-closed-results` | Wraps engine calls with time limits, zod parsing of JSON output and classified results. |
-| M1-S1-T08 | `container-engine-cli`, `zod-schemas`, `fail-closed-results` | Parses engine inspect JSON for one object and keeps absent separate from an unreadable answer. |
-| M1-S1-T09 | `container-engine-cli`, `zod-schemas`, `fail-closed-results` | Lists managed containers through ps and inspect JSON and preserves every failure or unknown. |
-| M1-S1-T10 | `idempotent-operations`, `fail-closed-results` | Ensures one object with ownership labels and a read after a lost change result. |
-| M1-S1-T11 | `idempotent-operations`, `fail-closed-results`, `container-engine-cli` | Stops, removes and proves object absence from engine answers before deleting a record. |
-| M1-S1-T12 | `e2e-engine-tests` | Runs end-to-end tests per real test target, keeps real engine directories and cleans up. |
-| M1-S1-T13 | `tar-ustar`, `e2e-engine-tests` | Writes ustar archives for build contexts and sends them to the real engine on stdin. |
-| M1-S1-T14 | `github-actions`, `demo-scripts` | Adds the e2e GitHub workflow and a numbered demonstration script with STEP OK lines. |
+| M1-S1-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Runs host commands without a shell and tests output behind the transport seam. |
+| M1-S1-T02 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-optimize` | Stops real commands at their time limit and measures the kill-delay response. |
+| M1-S1-T03 | `mattpocock/skills/tdd` | Stops a real silent transfer after the idle limit while output keeps it alive. |
+| M1-S1-T04 | `mattpocock/skills/research` | Quotes words for a remote shell and maps ssh exit codes to unknown causes. |
+| M1-S1-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/research` | Builds a stand-in podman and docker program with exact engine texts for tests. |
+| M1-S1-T06 | none | Matches engine exit text against ordered rules to classify outcomes. |
+| M1-S1-T07 | `mattpocock/skills/codebase-design` | Wraps classified engine calls with limits and JSON parsing behind the engine seam. |
+| M1-S1-T08 | none | Reads engine object details and separates absent objects from unreadable answers. |
+| M1-S1-T09 | none | Lists managed containers through engine answers and preserves every refusal. |
+| M1-S1-T10 | `mattpocock/skills/codebase-design` | Ensures one owned engine object and reads it back after unknown results. |
+| M1-S1-T11 | `mattpocock/skills/codebase-design` | Stops and removes engine objects and proves absence before deleting records. |
+| M1-S1-T12 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Runs end-to-end tests once per real engine target and cleans up containers. |
+| M1-S1-T13 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Writes ustar archives and proves real engine builds read them from stdin. |
+| M1-S1-T14 | `obra/superpowers/systematic-debugging` | Adds the M1-S1 demonstration script whose failed step must be traced. |

@@ -1179,29 +1179,29 @@ Expected: one line `STEP <n> OK` for each step of the last card. The last line i
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `cli-design`, `structured-logs-diagnostics`, `outside-text-safety`, `zod-schemas`, `e2e-engine-tests`, `fail-closed-results`, `git-cli`, `container-network-gate`, `child-process-cli`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S15-T01 | `child-process-cli`, `cli-design` | It runs one real manamurl process against a selected test server bench. |
-| M3-S15-T02 | `zod-schemas` | It adds the optional host report field to the state API schema. |
-| M3-S15-T02b | `cli-design`, `e2e-engine-tests` | It adds `manamurl host` printing report lines and tests output on the target. |
-| M3-S15-T03 | `cli-design` | It checks absent git and ssh programs at CLI start and prints a message. |
-| M3-S15-T04 | `cli-design`, `fail-closed-results` | It maps seccomp refusals and prints start warnings before workspace commands. |
-| M3-S15-T05 | `structured-logs-diagnostics`, `zod-schemas` | It adds log.read and log.level methods with schemas and level changes. |
-| M3-S15-T05b | `cli-design`, `structured-logs-diagnostics`, `outside-text-safety` | It adds the logs command, quoting supervisor logs and explanations safely. |
-| M3-S15-T06 | `structured-logs-diagnostics`, `cli-design` | It formats build failure text with last output and prints it in the logs command. |
-| M3-S15-T07 | none | Only an in-memory progress store and hooks into image builds. |
-| M3-S15-T07b | none | Only pure image name calculation shared with the existing image set. |
-| M3-S15-T08 | none | Only shared note lines and schema fields assembled from existing state. |
-| M3-S15-T08b | `cli-design`, `outside-text-safety`, `e2e-engine-tests` | It prints quoted workspace notes in ls and status and tests a paused container. |
-| M3-S15-T09 | `fail-closed-results` | It raises store and reference problems as diagnostic problem rows. |
-| M3-S15-T09b | `container-network-gate` | It reports failed gate replacement with the rules the gate still applies. |
-| M3-S15-T10 | none | Only project note lines from stored image and refresh fields. |
-| M3-S15-T10b | `cli-design`, `outside-text-safety` | It prints project notes and quoted problem lines at the end of status. |
-| M3-S15-T11 | `cli-design` | It prints the restart process question and only sends renew after a yes. |
-| M3-S15-T12 | `zod-schemas`, `git-cli` | It adds project.preview with branch reading and main branch handling. |
-| M3-S15-T12b | `cli-design`, `git-cli`, `container-network-gate` | It shows branches, asks the main branch and offers allowlist network mode. |
-| M3-S15-T13 | `cli-design` | It prints refused project setting values with permitted values and publish warning. |
-| M3-S15-T14 | `cli-design` | It prints the host rm refusal and objects that stay on the host. |
-| M3-S15-T15 | `demo-scripts` | It writes the numbered M3-S15 demo script with STEP OK lines. |
+| M3-S15-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Builds the CLI process bench that runs commands against a real test server. |
+| M3-S15-T02 | `mattpocock/skills/codebase-design` | Defines HostReport types, lines and readHostReport seam that the host command uses. |
+| M3-S15-T02b | `mattpocock/skills/tdd` | Adds manamurl host report output and tests it against a real test server. |
+| M3-S15-T03 | `mattpocock/skills/tdd` | Checks absent git and ssh at CLI start and tests with a real process and PATH. |
+| M3-S15-T04 | `mattpocock/skills/tdd` | Maps seccomp refusals and prints start warnings in CLI tests over a real server. |
+| M3-S15-T05 | `mattpocock/skills/codebase-design` | Adds log.read and log.level API and handlers as the diagnostics seam for clients. |
+| M3-S15-T05b | `mattpocock/skills/tdd` | Adds the logs command that prints entries, explanation and supervisor log safely. |
+| M3-S15-T06 | `mattpocock/skills/tdd` | Formats build failure explanations and tests manamurl logs over a real server. |
+| M3-S15-T07 | `mattpocock/skills/codebase-design` | Defines BuildProgress and controller progress seams that workspace notes later read. |
+| M3-S15-T07b | `mattpocock/skills/codebase-design` | Defines imageSetNames and currentImages seam used by later workspace image notes. |
+| M3-S15-T08 | `mattpocock/skills/codebase-design` | Defines WorkspaceNotes, noteLines and readWorkspaceNotes seams used by ls and status. |
+| M3-S15-T08b | `mattpocock/skills/tdd` | Prints workspace notes in ls and status and tests output against a real server. |
+| M3-S15-T09 | `mattpocock/skills/codebase-design` | Adds ProblemRow and start-problems raising bad records and missing references. |
+| M3-S15-T09b | none | Turns failed gate replacements into notices with rules still in effect. |
+| M3-S15-T10 | none | Adds project image and refresh note lines to the state report. |
+| M3-S15-T10b | `mattpocock/skills/tdd` | Prints project note lines and problem rows in status against a real server. |
+| M3-S15-T11 | `mattpocock/skills/tdd` | Names processes before the restart question and tests answers over a real server. |
+| M3-S15-T12 | `mattpocock/skills/tdd` | Adds project preview and main branch support, tested with real git and server. |
+| M3-S15-T12b | `mattpocock/skills/tdd` | Adds project add prompts for branches, main branch and allowlist over a real server. |
+| M3-S15-T13 | `mattpocock/skills/tdd` | Prints refused project setting values and publish warning through a real server. |
+| M3-S15-T14 | `mattpocock/skills/tdd` | Prints host removal refusals and staying objects through a real server. |
+| M3-S15-T15 | `obra/superpowers/systematic-debugging` | Adds the M3-S15 demonstration script whose failed steps must be traced. |

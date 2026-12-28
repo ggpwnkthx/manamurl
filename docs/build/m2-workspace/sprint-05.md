@@ -1233,29 +1233,29 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows `uid=59000` and two refusals.
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `message-link-protocol`, `schedules-and-timers`, `zod-schemas`, `fail-closed-results`, `child-process-cli`, `e2e-engine-tests`, `pty-terminal`, `cli-design`, `container-engine-cli`, `outside-text-safety`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research`, `mattpocock/skills/domain-modeling`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M2-S5-T01 | `message-link-protocol` | It encodes and reads length-prefixed link frames and rejects bad lengths and kinds. |
-| M2-S5-T02 | `message-link-protocol`, `zod-schemas` | It builds the link catalog with zod message forms, senders, limits and repeat classes. |
-| M2-S5-T02b | `zod-schemas`, `message-link-protocol` | It writes exact zod schemas for hello, terminal and state-event operations. |
-| M2-S5-T03 | `message-link-protocol`, `fail-closed-results`, `schedules-and-timers` | It builds LinkSession request numbering, timeouts, bad answers and request handling. |
-| M2-S5-T04 | `message-link-protocol`, `child-process-cli` | It builds a scripted test supervisor process speaking raw link frames over stdin and sockets. |
-| M2-S5-T05 | `message-link-protocol`, `cli-design` | It creates the supervisor control socket, hello and ping handling, and its CLI subcommand. |
-| M2-S5-T05b | `message-link-protocol`, `e2e-engine-tests`, `container-engine-cli` | It starts the real supervisor under tini in the main container with a guest socket. |
-| M2-S5-T06 | `message-link-protocol`, `schedules-and-timers`, `cli-design` | It bridges stdin and stdout to the supervisor socket with retry until a time limit. |
-| M2-S5-T06b | `child-process-cli` | It opens an unlimited engine child process stream with buffered bytes, end and signals. |
-| M2-S5-T07 | `message-link-protocol`, `e2e-engine-tests` | It builds WorkspaceLink state changes and hello over the real exec-i link. |
-| M2-S5-T08 | `message-link-protocol` | It negotiates protocol versions and refuses unsupported supervisors with a refused state. |
-| M2-S5-T09 | `message-link-protocol`, `fail-closed-results` | It refuses functions the peer lacks and validates engine wait answers strictly. |
-| M2-S5-T09b | `message-link-protocol` | It exchanges controller and supervisor function lists in hello and refuses missing needs. |
-| M2-S5-T10 | `message-link-protocol`, `schedules-and-timers` | It adds ping, exponential reconnect pauses and timer cleanup to server link states. |
-| M2-S5-T10b | `message-link-protocol` | It ensures terminal clients learn once that the controller closed the link. |
-| M2-S5-T11 | `message-link-protocol` | It handles supervisor-originated requests and refuses methods without a permitted handler. |
-| M2-S5-T12 | `pty-terminal`, `child-process-cli`, `message-link-protocol` | It owns supervisor terminals with headless xterm screens, subscriptions and process shutdown. |
-| M2-S5-T12b | `message-link-protocol`, `pty-terminal` | It attaches controller terminal clients, buffers early frames and orders screen before output. |
-| M2-S5-T13 | `schedules-and-timers`, `message-link-protocol` | It parses listener ports on a clock and sends revisioned terminal and port state events. |
-| M2-S5-T13b | `zod-schemas`, `outside-text-safety`, `message-link-protocol` | It validates workspace status values, sanitizes agent text and marks outside text as data. |
-| M2-S5-T14 | `message-link-protocol`, `e2e-engine-tests`, `fail-closed-results` | It serves kernel status through a link request and replaces the engine exec stand-in. |
-| M2-S5-T15 | `demo-scripts`, `message-link-protocol`, `pty-terminal` | It writes the demo script showing supervisor link, terminal screen and protocol refusal. |
+| M2-S5-T01 | `mattpocock/skills/codebase-design` | Defines the frame encoding and kinds as a protocol seam between processes. |
+| M2-S5-T02 | `mattpocock/skills/codebase-design` | Defines the link message catalog, parsing and limits as a shared protocol seam. |
+| M2-S5-T02b | none | Writes the schemas for hello, terminal and state answers with unit tests. |
+| M2-S5-T03 | `mattpocock/skills/codebase-design` | Adds the LinkSession class and deps seam for requests, events and data frames. |
+| M2-S5-T04 | none | Implements the scripted test supervisor stand-in against the existing link interface. |
+| M2-S5-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the SupervisorPart seam and verifies the supervisor over a real Unix socket. |
+| M2-S5-T05b | `mattpocock/skills/tdd` | Checks the guest socket and supervisor command on a real engine and socket. |
+| M2-S5-T06 | `mattpocock/skills/tdd` | Connects one link and checks copies and errors through a real Unix socket and container. |
+| M2-S5-T06b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the ByteProcess and openHostStream seam, tested with real child processes. |
+| M2-S5-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the WorkspaceLink seam and checks link status and requests on a real engine. |
+| M2-S5-T08 | none | Negotiates protocol version and functions between controller and supervisor in unit tests. |
+| M2-S5-T09 | none | Maps link functions to capabilities and waits for the other end in unit tests. |
+| M2-S5-T09b | none | Exchanges function lists in hello through the existing link session. |
+| M2-S5-T10 | `mattpocock/skills/tdd` | Reopens the link after loss and checks it on a real engine. |
+| M2-S5-T10b | none | Collects terminal clients and sends attached terminal output through existing links. |
+| M2-S5-T11 | `mattpocock/skills/tdd` | Checks supervisor request handlers over a real supervisor socket. |
+| M2-S5-T12 | `mattpocock/skills/research`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Researches xterm APIs, adds the Terminals seam and proves it with real terminal processes. |
+| M2-S5-T12b | `mattpocock/skills/tdd` | Attaches controllers to terminals and checks it on a real engine. |
+| M2-S5-T13 | none | Sends terminal and port status through the existing supervisor part interface. |
+| M2-S5-T13b | `mattpocock/skills/domain-modeling`, `mattpocock/skills/codebase-design` | Names agent states and adds the WorkspaceStatus view types for later cards. |
+| M2-S5-T14 | `mattpocock/skills/tdd` | Sends kernel reports through the link and checks them on a real engine. |
+| M2-S5-T15 | `obra/superpowers/systematic-debugging` | Runs the link demonstration and traces failures until every step passes. |

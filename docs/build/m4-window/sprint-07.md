@@ -1391,31 +1391,31 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 names an undo point. Step 3 shows a
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `react-function-components`, `react-unit-tests`, `git-cli`, `e2e-engine-tests`, `idempotent-operations`, `diff-and-review-ui`, `schedules-and-timers`, `codemirror-6`, `safe-text-rendering`, `zod-schemas`, `sqlite-bun`, `outside-text-safety`, `browser-tests-puppeteer`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/domain-modeling`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M4-S7-T01 | `git-cli`, `fail-closed-results` | Runs merge-base, diff and refs in git and maps failed commands to results. |
-| M4-S7-T01b | `e2e-engine-tests`, `fail-closed-results` | Exposes `repo.diff` through the controller with its failure causes and tests a real workspace. |
-| M4-S7-T02 | `git-cli`, `fail-closed-results` | Reads per-file diffs including untracked files and cuts them at the byte limit. |
-| M4-S7-T03 | `react-function-components`, `react-unit-tests` | Builds the Changes view list, selection and single-file read. |
-| M4-S7-T04 | `diff-and-review-ui`, `safe-text-rendering`, `react-unit-tests` | Draws diff hunks with line numbers, cut notices and visible control characters. |
-| M4-S7-T05 | `git-cli`, `fail-closed-results`, `schedules-and-timers` | Watches `git status` on a clock and publishes change summaries only on success. |
-| M4-S7-T05b | `zod-schemas`, `react-function-components`, `fail-closed-results` | Checks change summaries in controller state and shows stale and viewed marks in the view. |
-| M4-S7-T06 | `git-cli`, `idempotent-operations`, `fail-closed-results` | Takes an undo point first, then applies a reverse hunk with git and refuses unknown results. |
-| M4-S7-T06b | `git-cli`, `idempotent-operations`, `fail-closed-results` | Restores or discards whole files with git and serializes undo requests. |
-| M4-S7-T06c | `fail-closed-results` | Maps supervisor undo errors to interface codes and never resends an unknown. |
-| M4-S7-T07 | `react-function-components`, `react-unit-tests`, `e2e-engine-tests` | Adds undo buttons, undo-point dialogs and an end-to-end undo test. |
-| M4-S7-T08 | `sqlite-bun`, `fail-closed-results` | Stores notes transactionally with fixed limits and refused overflows. |
-| M4-S7-T09 | `diff-and-review-ui`, `react-function-components`, `react-unit-tests` | Places notes on diff lines and adds the inline note editor and deletion. |
-| M4-S7-T10 | `outside-text-safety` | Quotes untrusted file text into a note message with safe backtick blocks. |
-| M4-S7-T10b | `idempotent-operations`, `fail-closed-results` | Marks notes as sending and queues one delivery without losing the result. |
-| M4-S7-T11 | `idempotent-operations`, `fail-closed-results` | Records sent, maybe and refused results and repairs sending notes on start. |
-| M4-S7-T11b | `react-function-components`, `react-unit-tests`, `e2e-engine-tests` | Shows note delivery status, adds the send-notes button and tests it end to end. |
-| M4-S7-T12 | `fail-closed-results` | Maps file list and read failures to exact causes and messages. |
-| M4-S7-T12b | `react-function-components`, `react-unit-tests` | Builds the FileTree view with lazy directory reads and failure display. |
-| M4-S7-T12c | `codemirror-6`, `react-function-components`, `react-unit-tests` | Opens text in a read-only CodeMirror editor and images by content kind. |
-| M4-S7-T13 | `schedules-and-timers`, `react-function-components`, `fail-closed-results` | Refreshes open files on timers and notices, keeping old contents and stale marks on failure. |
-| M4-S7-T14 | `idempotent-operations` | Implements the pure draft state machine for edits, reads, conflicts and saves. |
-| M4-S7-T14b | `codemirror-6`, `react-function-components`, `e2e-engine-tests` | Edits files with CodeMirror, saves versions and tests conflicts end to end. |
-| M4-S7-T15 | `browser-tests-puppeteer`, `demo-scripts`, `e2e-engine-tests` | Tests review in a real browser and writes a demonstration against a real workspace. |
+| M4-S7-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Lists changed files with real git commands and defines ChangeList and base seams for later cards. |
+| M4-S7-T01b | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds repo.diff controller calls and defines reviewHandlers and askWorkspace seams, tested end to end. |
+| M4-S7-T02 | `mattpocock/skills/tdd` | Reads and parses file diffs with real git commands in supervisor tests. |
+| M4-S7-T03 | none | Shows changed files in ChangesView with reads, failures and cut counts in component tests. |
+| M4-S7-T04 | none | Draws file diff hunks, change signs and cut notices with VisibleText in component tests. |
+| M4-S7-T05 | `mattpocock/skills/tdd` | Watches real git working tree changes on a clock and publishes summaries in unit tests. |
+| M4-S7-T05b | none | Connects change summaries, shows stale diff marks and stores viewed marks in unit tests. |
+| M4-S7-T06 | `mattpocock/skills/tdd` | Hashes and undoes hunks in a real repository, with undo point and SHA-256 checks. |
+| M4-S7-T06b | `mattpocock/skills/tdd` | Adds whole-file undo and restore and discard handlers tested on a real repository. |
+| M4-S7-T06c | none | Sends undo calls from the window and maps undo error codes in controller tests. |
+| M4-S7-T07 | `mattpocock/skills/tdd` | Adds undo controls and a restore-point dialog and tests a 45-turn undo on a real workspace. |
+| M4-S7-T08 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Defines ReviewNotes store seam, kept across a store restart, with note limits and statuses. |
+| M4-S7-T09 | none | Places notes on diff lines and builds the line note editor in component unit tests. |
+| M4-S7-T10 | none | Builds the note message with quoted text and size limits in unit tests. |
+| M4-S7-T10b | none | Sends queued notes as one message and retries left notes in controller tests. |
+| M4-S7-T11 | none | Records note delivery results and repairs sending notes on controller start in unit tests. |
+| M4-S7-T11b | `mattpocock/skills/tdd` | Shows note delivery status and sends notes with one button, tested on a real workspace. |
+| M4-S7-T12 | none | Adds file list and read calls with exact file error mapping in controller unit tests. |
+| M4-S7-T12b | none | Builds the lazy file tree view with directory reads and failures in component tests. |
+| M4-S7-T12c | none | Opens files as text, image or binary with CodeMirror tabs in component unit tests. |
+| M4-S7-T13 | none | Watches open files by notices, visibility and timers with clock and component unit tests. |
+| M4-S7-T14 | `mattpocock/skills/codebase-design`, `mattpocock/skills/domain-modeling` | Defines the FileDraft state machine and named states as the editing seam later cards use. |
+| M4-S7-T14b | `mattpocock/skills/tdd` | Adds editable file drafts, conflict choices and file.write handler tested on a real workspace. |
+| M4-S7-T15 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging` | Adds the review browser test and demonstration script; traces failed steps of this exit card. |

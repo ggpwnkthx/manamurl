@@ -1455,31 +1455,31 @@ The last line is `M3-S10 DEMO PASSED`.
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `git-cli`, `e2e-engine-tests`, `fail-closed-results`, `git-hosting-pull-requests`, `cli-design`, `outside-text-safety`, `idempotent-operations`, `secrets-and-credentials`, `working-tree-snapshots`, `zod-schemas`, `container-engine-cli`, `tar-ustar`, `search-and-timeline`, `pty-terminal`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S10-T01 | `git-hosting-pull-requests`, `idempotent-operations`, `secrets-and-credentials` | Adds GitHub API pull request search/create with token header and recovers one after a lost answer. |
-| M3-S10-T01b | `git-hosting-pull-requests`, `fail-closed-results`, `cli-design` | Keeps push success separate from PR failure and prints both CLI outcomes with exit codes. |
-| M3-S10-T02 | `git-hosting-pull-requests`, `fail-closed-results` | Reads PR state, checks and comments in parts and marks refused or incomplete parts unknown. |
-| M3-S10-T03 | `git-hosting-pull-requests`, `fail-closed-results` | Reads paginated issues and comments from the host and returns errors instead of empty lists. |
-| M3-S10-T03b | `outside-text-safety`, `cli-design`, `e2e-engine-tests` | Quotes issue text as a marked prompt, adds issues CLI, and tests starting an issue agent. |
-| M3-S10-T04 | `git-cli`, `outside-text-safety`, `zod-schemas` | Parses submodule and LFS addresses from git config, refuses unsafe forms, stores decisions. |
-| M3-S10-T04b | `outside-text-safety`, `cli-design` | Adds address inbox entries and approve/refuse CLI output with untrusted address and paths quoted. |
-| M3-S10-T05 | `git-hosting-pull-requests`, `git-cli`, `secrets-and-credentials` | Finds LFS pointers with git, calls batch API with login only to LFS address, verifies hashes. |
-| M3-S10-T05b | `tar-ustar`, `container-engine-cli`, `e2e-engine-tests` | Streams LFS objects as tar into the container with git lfs checkout and tests it end to end. |
-| M3-S10-T06 | `git-cli`, `outside-text-safety`, `fail-closed-results` | Validates submodule paths, fetches approved bare copies recursively, reports per-item failures. |
-| M3-S10-T06b | `git-cli`, `container-engine-cli`, `e2e-engine-tests` | Sends submodule bundles into the container, checks out safe paths, and tests with real engine. |
-| M3-S10-T07 | `fail-closed-results`, `outside-text-safety`, `e2e-engine-tests` | Reports absent data causes, quotes paths for the agent, and tests starts that continue. |
-| M3-S10-T08 | `git-hosting-pull-requests`, `git-cli`, `e2e-engine-tests` | Collects and uploads LFS objects before the push and tests publication with the real engine. |
-| M3-S10-T09 | `git-cli`, `working-tree-snapshots`, `fail-closed-results` | Builds staged and working trees with safe git plumbing, env, timeouts and mapped exit results. |
-| M3-S10-T09b | `git-cli`, `zod-schemas`, `idempotent-operations` | Adds checkpoint schemas, reserves checkpoint refs atomically, and lists or reads them by number. |
-| M3-S10-T10 | `working-tree-snapshots`, `git-cli`, `fail-closed-results` | Walks the tree for omitted items, compares disk with git tree, marks complete only on success. |
-| M3-S10-T11 | `git-cli`, `working-tree-snapshots`, `idempotent-operations` | Restores a checkpoint with an undo point, verifies disk hashes, and reports stayed or failed paths. |
-| M3-S10-T12 | `git-cli`, `idempotent-operations`, `e2e-engine-tests` | Makes before/after turn checkpoints, deduplicates trees, prunes old automatic refs, tests with engine. |
-| M3-S10-T13 | `git-cli`, `idempotent-operations` | Plans restore files and commits with git diff and computes a stable effect identifier for confirmation. |
-| M3-S10-T13b | `cli-design`, `git-cli`, `e2e-engine-tests` | Adds checkpoint CLI with effect re-check, origin branch check, restore prompts, and e2e test. |
-| M3-S10-T14 | `search-and-timeline`, `git-cli`, `fail-closed-results` | Searches JSONL conversation text with limits and timeout, and diffs working tree against base commit. |
-| M3-S10-T14b | `cli-design`, `outside-text-safety`, `e2e-engine-tests` | Adds read, diff and search CLI that quotes workspace text and reports per-workspace gaps. |
-| M3-S10-T15 | `pty-terminal`, `secrets-and-credentials`, `cli-design` | Opens a command terminal with workspace secrets, waits for exit, and adds run CLI output. |
-| M3-S10-T15b | `demo-scripts`, `git-hosting-pull-requests`, `e2e-engine-tests` | Demonstrates PR, issues, LFS and checkpoints against the stand-in host with engine cleanup. |
+| M3-S10-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Its tests use a real stand-in git host over HTTP, and it defines PullRequest, Issue and the host seam. |
+| M3-S10-T01b | `mattpocock/skills/tdd` | It splits publication into push and pull request results and tests refusals against a real host server. |
+| M3-S10-T02 | `mattpocock/skills/tdd` | It reads pull request state, checks and comments from a real git host server and surfaces unknown parts. |
+| M3-S10-T03 | `mattpocock/skills/tdd` | It pages real git host issues and checks errors against a real HTTP server, never an empty list. |
+| M3-S10-T03b | `mattpocock/skills/tdd` | Its e2e test runs an agent on a quoted issue through a real target and git host server. |
+| M3-S10-T04 | `mattpocock/skills/tdd` | It parses repository addresses with real git and tests that unsafe forms start no connection. |
+| M3-S10-T04b | none | Adds external address entries to the inbox and approve or refuse commands for a person. |
+| M3-S10-T05 | `mattpocock/skills/tdd` | It downloads LFS objects from a real host server with login and hash checks. |
+| M3-S10-T05b | `mattpocock/skills/tdd` | Its e2e test checks large files reach a real workspace before start, and plans the size limit. |
+| M3-S10-T06 | `mattpocock/skills/tdd` | It fetches approved submodule commits through real git and a real HTTP stand-in server. |
+| M3-S10-T06b | `mattpocock/skills/tdd` | Its e2e test checks submodules appear in a real workspace, and the supervisor checks paths safely. |
+| M3-S10-T07 | `mattpocock/skills/tdd` | Its e2e test continues a real start with absent data and reports paths to the agent and person. |
+| M3-S10-T08 | `mattpocock/skills/tdd` | Its e2e test checks LFS uploads happen before a real push and handover delivers full contents. |
+| M3-S10-T09 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | It defines the safe git and buildTrees seams over real git and checks no agent file or hook runs. |
+| M3-S10-T09b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | It defines shared checkpoint types and link handlers stored in a real repository with real git. |
+| M3-S10-T10 | `mattpocock/skills/tdd` | It walks real files, finds omitted items and compares trees with real git for an honest checkpoint. |
+| M3-S10-T11 | `mattpocock/skills/tdd` | It restores files and the index with real git, keeps outside items and creates an undo point. |
+| M3-S10-T12 | `mattpocock/skills/tdd` | Its e2e test checks turn checkpoints in a real workspace and keeps old automatic ones bounded. |
+| M3-S10-T13 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | It defines the checkpoint API seam and computes restore plans and diffs with real git. |
+| M3-S10-T13b | `mattpocock/skills/tdd` | Its e2e test lists, takes and restores checkpoints through the CLI on a real target. |
+| M3-S10-T14 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | It defines the agent-view API seam and searches records and diffs with real git. |
+| M3-S10-T14b | `mattpocock/skills/tdd` | Its e2e test reads terminal, search hits and diffs through the CLI on a real target. |
+| M3-S10-T15 | `mattpocock/skills/tdd` | Its e2e test runs one saved command in a new shell on a real target and keeps lost links unknown. |
+| M3-S10-T15b | `obra/superpowers/systematic-debugging` | The sprint demonstration runs the pull request, LFS and checkpoint flow and must trace failed steps. |

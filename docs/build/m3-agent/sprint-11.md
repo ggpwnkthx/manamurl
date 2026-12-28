@@ -1387,31 +1387,31 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `incomplete` with one unreada
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `git-cli`, `idempotent-operations`, `fail-closed-results`, `e2e-engine-tests`, `working-tree-snapshots`, `zod-schemas`, `container-engine-cli`, `outside-text-safety`, `cli-design`, `message-link-protocol`, `threat-model-tests`, `tar-ustar`, `pty-terminal`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S11-T01 | `working-tree-snapshots`, `git-cli`, `zod-schemas` | Writes snapshot report schemas, commits snapshot tree, updates refs, and reports git failures. |
-| M3-S11-T02 | `message-link-protocol`, `idempotent-operations`, `zod-schemas` | Defines repo.snapshot link events and serves snapshot progress, deduplicating repeated operations. |
-| M3-S11-T02b | `git-cli`, `fail-closed-results` | Fetches selected workspace refs into allowed mirror names and maps absent, refused and lost cases. |
-| M3-S11-T02c | `idempotent-operations`, `git-cli`, `e2e-engine-tests` | Copies snapshot refs into mirror atomically, allocates saved work, and tests with real engine. |
-| M3-S11-T03 | `threat-model-tests`, `working-tree-snapshots`, `git-cli` | Commits index tree safely and proves hostile hooks, filters and monitors do not run. |
-| M3-S11-T04 | `working-tree-snapshots`, `fail-closed-results` | Marks a snapshot complete only after tree comparison succeeds, never on git exit code alone. |
-| M3-S11-T05 | `working-tree-snapshots`, `fail-closed-results`, `e2e-engine-tests` | Reports unreadable, large and ignored files as omitted items and tests snapshot on real engine. |
-| M3-S11-T06 | `git-cli`, `e2e-engine-tests` | Saves other branches, tags and stashes via git rev-list and refs, and tests snapshot with engine. |
-| M3-S11-T07 | `working-tree-snapshots`, `git-cli`, `fail-closed-results` | Finds nested repositories and submodules, snapshots each, and reports omitted nested items. |
-| M3-S11-T07b | `outside-text-safety`, `git-cli`, `e2e-engine-tests` | Validates untrusted nested paths, copies their refs into mirror, and tests with the real engine. |
-| M3-S11-T08 | `git-cli`, `fail-closed-results` | Lists unmirrored LFS pointers with rev-list and cat-file, reports large or missing LFS data. |
-| M3-S11-T08b | `tar-ustar`, `container-engine-cli`, `idempotent-operations` | Copies workspace LFS objects as a checked tar stream before updating saved refs. |
-| M3-S11-T09 | `container-engine-cli`, `idempotent-operations`, `fail-closed-results` | Starts main container for snapshot run, audits, saves, stops, and keeps snapshotRun on failure. |
-| M3-S11-T09b | `idempotent-operations`, `e2e-engine-tests`, `zod-schemas` | Stores savedWork validity per state, invalidates before start, and tests snapshot run with engine. |
-| M3-S11-T10 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | Stops failed audit containers, ends interrupted snapshot runs on host check, and tests recovery. |
-| M3-S11-T11 | `zod-schemas`, `fail-closed-results` | Updates removal record schema and builds records that distinguish no saved work from absent fields. |
-| M3-S11-T12 | `git-cli`, `pty-terminal` | Lists saved work sizes with git, deletes refs transactionally, and types answers in a pty helper. |
-| M3-S11-T12b | `idempotent-operations`, `fail-closed-results` | Registers removal effects, checks confirmations before deletion, and maps refusal reasons explicitly. |
-| M3-S11-T12c | `cli-design` | Adds removed and removed rm CLI with table, ambiguous selection and confirmation prompt. |
-| M3-S11-T13 | `git-cli`, `working-tree-snapshots`, `outside-text-safety` | Recovers files, index, branches and stashes, validates nested paths, and cleans recovery refs. |
-| M3-S11-T14 | `git-cli`, `idempotent-operations` | Adds prepare and recovery modes to repository init, using mark file and resuming recovery. |
-| M3-S11-T14b | `idempotent-operations`, `git-cli`, `fail-closed-results` | Creates workspace from removal, prepares repo, pushes saved refs and LFS, then recovers. |
-| M3-S11-T14c | `cli-design`, `e2e-engine-tests` | Adds new --from-removed CLI selection and tests starting an agent on recovered saved work. |
-| M3-S11-T15 | `demo-scripts`, `e2e-engine-tests` | Demonstrates snapshot, saved work list and recovery on a real engine with cleanup. |
+| M3-S11-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the snapshot report types and takeSnapshot seam and tests them against real git repositories. |
+| M3-S11-T02 | `mattpocock/skills/codebase-design` | Defines the repo.snapshot link schemas and progress handler that later snapshot cards call. |
+| M3-S11-T02b | `EveryInc/compound-engineering-plugin/ce-simplify-code` | Moves the engine fetch of takeCommits into a shared function that copies a list of workspace references. |
+| M3-S11-T02c | `mattpocock/skills/tdd` | Its e2e test saves a running workspace into a real mirror and keeps old work when a copy fails. |
+| M3-S11-T03 | `mattpocock/skills/tdd` | Its real git tests check staged and unstaged versions, same-moment changes and hostile hooks or filters. |
+| M3-S11-T04 | `mattpocock/skills/tdd` | Its tests compare snapshots with the real disk and git tree, reporting incomplete or failed honestly. |
+| M3-S11-T05 | `mattpocock/skills/tdd` | Its real repository tests cover unreadable, large and ignored files with exact limits and sizes. |
+| M3-S11-T06 | `mattpocock/skills/tdd` | Its tests save branches, tags and stashes with real git, and its e2e test copies them to the mirror. |
+| M3-S11-T07 | `mattpocock/skills/tdd` | Its tests snapshot nested real repositories, submodules and damaged ones as incomplete reports. |
+| M3-S11-T07b | `mattpocock/skills/tdd` | Its e2e test copies nested repository work into a real mirror and refuses unsafe nested paths. |
+| M3-S11-T08 | `mattpocock/skills/tdd` | Its real git tests list Git LFS objects needed by saved commits and report missing or large data. |
+| M3-S11-T08b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Its e2e test copies LFS data beside a real mirror, and it moves the tar reader into copyLfsObjects. |
+| M3-S11-T09 | `EveryInc/compound-engineering-plugin/ce-simplify-code` | It moves main container start into startMainContainer and runs it briefly for a stopped workspace snapshot. |
+| M3-S11-T09b | `mattpocock/skills/tdd` | Its e2e test saves stopped, absent and errored workspaces through a real target and tracks valid work. |
+| M3-S11-T10 | `mattpocock/skills/tdd` | Its e2e test stops a failed or interrupted real snapshot run and keeps the snapshot mark until cleanup. |
+| M3-S11-T11 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | It defines the removal record and answer types and tests them across a store restart and a real repository. |
+| M3-S11-T12 | `mattpocock/skills/tdd` | Its tests use real git repos, gc and a pseudo terminal to size, keep and person-delete saved work. |
+| M3-S11-T12b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | It defines the removals API seam and tests deletion effects against real git references. |
+| M3-S11-T12c | `mattpocock/skills/tdd` | Its tests run the removed command against a real server and pseudo terminal, deleting only after yes. |
+| M3-S11-T13 | `mattpocock/skills/tdd` | Its real git tests recover files, index, branches, stashes and nested repositories from saved work. |
+| M3-S11-T14 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | It adds prepare and recovery repo.init fields and tests recovery completion against a real git repository. |
+| M3-S11-T14b | none | Starts a workspace from saved work, sends the mirror references and stops before the agent on failure. |
+| M3-S11-T14c | `mattpocock/skills/tdd` | Its e2e test creates a new workspace from removed saved work and checks its files and stashes. |
+| M3-S11-T15 | `obra/superpowers/systematic-debugging` | The sprint demonstration snapshots, lists and recovers real workspace work and must trace failed steps. |

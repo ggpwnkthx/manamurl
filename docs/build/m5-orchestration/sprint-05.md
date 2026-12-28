@@ -930,24 +930,24 @@ Expected: `STEP 1 OK` to `STEP 4 OK`. Step 2 shows a guide with at most 1500 wor
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/codebase-design`, `obra/superpowers/writing-skills`, `mattpocock/skills/domain-modeling`, `EveryInc/compound-engineering-plugin/ce-noslop`, `obra/superpowers/systematic-debugging`
+Sprint list: `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/writing-skills`, `mattpocock/skills/domain-modeling`, `EveryInc/compound-engineering-plugin/ce-noslop`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S5-T01 | `mattpocock/skills/writing-for-agents`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Writes the orchestrator guide within its word limits and tests the full task flow on the bench and git. |
-| M5-S5-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Extends the guide parsing helper and runs every guide example through the real command route. |
-| M5-S5-T03 | `mattpocock/skills/writing-for-agents`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Writes the goal and plan guide section within its word limit, tested with status and ask. |
-| M5-S5-T04 | `mattpocock/skills/writing-for-agents`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Writes the base-branch guide section within its word limit, tested on a real git repository. |
-| M5-S5-T05 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes the task and message guide section, tested by running spawn and change commands. |
-| M5-S5-T06 | `mattpocock/skills/writing-for-agents`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Writes the news guide section within its word limit, tested with delivered news and limits. |
-| M5-S5-T07 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes the review and merge guide section, tested with real git commits and tests. |
-| M5-S5-T08 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes the acceptance guide section, tested through accept commands and the command table. |
-| M5-S5-T09 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes merge-problem procedures and tests their git commands on real repositories. |
-| M5-S5-T10 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes publication and report guide sections, tested through publish and report commands. |
-| M5-S5-T11 | `obra/superpowers/writing-skills`, `mattpocock/skills/writing-for-agents`, `EveryInc/compound-engineering-plugin/ce-optimize` | Moves special procedures into two product skill folders and trims the guide within its word limits. |
-| M5-S5-T12 | `mattpocock/skills/domain-modeling`, `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design` | Names operation parties and exceptions, adds the responsibilities seam, and writes guide sentences. |
-| M5-S5-T13 | `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-noslop` | Writes the evaluation plan and release document with the plan types later checks read. |
-| M5-S5-T13b | `mattpocock/skills/tdd` | Builds evaluation scenarios whose setup runs in real git repositories. |
-| M5-S5-T14 | none | Scores trial records and prints the release decision, covered by unit tests. |
-| M5-S5-T15 | `mattpocock/skills/writing-for-agents` | Writes the orchestrator prompt that names the guide before goals and keeps it first. |
+| M5-S5-T01 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes the ordinary task guide section within limits and verifies it on real git. |
+| M5-S5-T02 | `mattpocock/skills/codebase-design` | Adds guide command parsing and example seams that later guide tests use. |
+| M5-S5-T03 | `mattpocock/skills/writing-for-agents` | Writes the goal and plan rules of the guide within its word limits. |
+| M5-S5-T04 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes the base-branch guide section and verifies its git steps on real repositories. |
+| M5-S5-T05 | `mattpocock/skills/writing-for-agents` | Writes the task and message rules of the orchestrator guide. |
+| M5-S5-T06 | `mattpocock/skills/writing-for-agents` | Writes the actions after news in the orchestrator guide. |
+| M5-S5-T07 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes the review and merge guide section and verifies its steps on real git. |
+| M5-S5-T08 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes the acceptance guide limits and verifies commits and branches on real git. |
+| M5-S5-T09 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes merge-problem procedures and verifies the git steps on real repositories. |
+| M5-S5-T10 | `mattpocock/skills/writing-for-agents` | Writes the publication and final report rules of the orchestrator guide. |
+| M5-S5-T11 | `obra/superpowers/writing-skills`, `mattpocock/skills/writing-for-agents` | Moves procedures into product skill folders and trims the guide wording. |
+| M5-S5-T12 | `mattpocock/skills/domain-modeling`, `mattpocock/skills/writing-for-agents` | Names responsibilities and exceptions in decisions and writes the guide sentences. |
+| M5-S5-T13 | `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-noslop` | Adds evaluation plan types and seams and writes the release evaluation document. |
+| M5-S5-T13b | `mattpocock/skills/tdd` | Writes evaluation scenarios and tests their setup in real git repositories. |
+| M5-S5-T14 | none | Scores trial records and prints the release decision from stored files. |
+| M5-S5-T15 | `mattpocock/skills/writing-for-agents` | Changes the orchestrator prompt to name the guide before goals. |
 | M5-S5-T15b | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Shows the guide in a real orchestrator image end to end and adds the demonstration. |

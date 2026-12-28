@@ -1111,27 +1111,27 @@ Expected: one line `STEP <n> OK` for each delivery. The last line is `M4-S12 DEM
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer`, `fail-closed-results`, `zod-schemas`, `container-engine-cli`, `container-network-gate`, `idempotent-operations`, `schedules-and-timers`, `secrets-and-credentials`, `demo-scripts`, `e2e-engine-tests`
+Sprint list: `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M4-S12-T01 | `zod-schemas`, `fail-closed-results` | It adds API schemas for new state facts and marks every unknown value with a cause. |
-| M4-S12-T01b | `container-engine-cli`, `fail-closed-results` | It reads container stats, logs and volume sizes and keeps unknown values unknown. |
-| M4-S12-T01c | `container-network-gate`, `fail-closed-results`, `idempotent-operations` | It replaces a workspace gate with new allowlist rules and keeps the old gate on failure. |
-| M4-S12-T02 | `react-function-components`, `react-unit-tests` | It renders host load, nesting and containers with known-value fallbacks and tests. |
-| M4-S12-T03 | `react-function-components`, `react-unit-tests` | It adds the host login policy form and moves AddHost into a React component. |
-| M4-S12-T04 | `react-function-components`, `react-unit-tests` | It builds the EffectQuestion dialog that lists deletions, losses and confirmations. |
-| M4-S12-T05 | `react-function-components`, `react-unit-tests` | It renders lost-host and takeover controls with effect dialogs and tests. |
-| M4-S12-T06 | `react-function-components`, `react-unit-tests` | It builds the SourceLook form with stale-answer handling and React tests. |
-| M4-S12-T06b | `react-function-components`, `react-unit-tests` | It adds the two-step AddProject form with main-branch selection and tests. |
-| M4-S12-T07 | `react-function-components`, `react-unit-tests` | It adds network and harness choice components with radio controls and tests. |
-| M4-S12-T08 | `react-function-components`, `react-unit-tests` | It shows project refresh, settings and image facts plus a publish warning dialog. |
-| M4-S12-T09 | `react-function-components`, `react-unit-tests` | It builds the paginated DataTable for project issues and a git cause display. |
-| M4-S12-T10 | `react-function-components`, `react-unit-tests` | It adds harness version settings with retry dialogs and React tests. |
-| M4-S12-T11 | `schedules-and-timers`, `react-function-components`, `react-unit-tests` | It debounces secret-left checks with an injected clock and waits before start. |
-| M4-S12-T11b | `secrets-and-credentials`, `react-function-components`, `react-unit-tests` | It warns about refresh-token limits and lists agents with old secret values. |
-| M4-S12-T12 | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | It adds saved-work and mirror tables and includes the part in browser accessibility tests. |
-| M4-S12-T13 | `react-function-components`, `react-unit-tests` | It adds the failure explanation dialog and agent state facts with tests. |
-| M4-S12-T14 | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | It builds the Environment network view and adds it to browser accessibility pages. |
-| M4-S12-T14b | `react-function-components`, `react-unit-tests` | It adds usage and isolation parts with known-value fallbacks and unit tests. |
-| M4-S12-T15 | `demo-scripts`, `browser-tests-puppeteer`, `e2e-engine-tests` | It adds a browser demo script and test with a real server, engine and browser. |
+| M4-S12-T01 | `mattpocock/skills/codebase-design` | Defines missing state fact types and stateFacts seam that later facts cards build on. |
+| M4-S12-T01b | `mattpocock/skills/codebase-design` | Adds environment handlers for usage, blocked connections and image that later calls extend. |
+| M4-S12-T01c | none | Changes one workspace network destinations behind environment handlers in controller tests. |
+| M4-S12-T02 | `mattpocock/skills/codebase-design` | Defines the KnownValue component seam for unknown facts that later screens build on. |
+| M4-S12-T03 | none | Adds host login policy and add-host form in component unit tests. |
+| M4-S12-T04 | `mattpocock/skills/codebase-design` | Defines the EffectQuestion confirmation seam that later removal and loss cards build on. |
+| M4-S12-T05 | none | Shows host loss and takeover controls in component unit tests. |
+| M4-S12-T06 | `mattpocock/skills/codebase-design` | Defines the reusable SourceLook seam that later project addition cards build on. |
+| M4-S12-T06b | `mattpocock/skills/codebase-design` | Adds the AddProject form seam that later project addition cards extend. |
+| M4-S12-T07 | none | Adds network and harness choice radio components in unit tests. |
+| M4-S12-T08 | none | Shows project facts and refresh settings in component unit tests. |
+| M4-S12-T09 | none | Builds the issue table and git cause views in component unit tests. |
+| M4-S12-T10 | none | Adds harness version settings with retry dialogs in component unit tests. |
+| M4-S12-T11 | none | Shows which secrets a host lacks in component unit tests. |
+| M4-S12-T11b | none | Shows login key limits and old secret values in component unit tests. |
+| M4-S12-T12 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Adds saved-work and mirror tables and runs the real-browser accessibility page test. |
+| M4-S12-T13 | none | Adds agent state facts and failure explanations in component unit tests. |
+| M4-S12-T14 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Adds the Environment network view and runs the real-browser accessibility page test. |
+| M4-S12-T14b | none | Adds usage and isolation parts with known-value fallbacks in unit tests. |
+| M4-S12-T15 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging` | Adds the sprint demo and real-browser test; traces failed steps of this exit card. |

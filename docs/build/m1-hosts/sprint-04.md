@@ -878,21 +878,21 @@ Each requirement of the sprint, with the cards that implement it. `carried` name
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `e2e-engine-tests`, `container-engine-cli`, `outside-text-safety`, `containerfile-images`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research`, `obra/superpowers/systematic-debugging`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `EveryInc/compound-engineering-plugin/ce-noslop`, `mattpocock/skills/domain-modeling`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M1-S4-T01 | `container-engine-cli`, `fail-closed-results`, `e2e-engine-tests` | Lists Manamurl images and their containers through engine output and tests them on a real engine. |
-| M1-S4-T02 | `container-engine-cli`, `fail-closed-results`, `e2e-engine-tests` | Selects and removes old images in order, keeps failures with causes and tests pruning on a real engine. |
-| M1-S4-T03 | `outside-text-safety` | Renders removed and failed image lines with sanitized engine causes and control characters stripped. |
-| M1-S4-T04 | `container-engine-cli`, `fail-closed-results`, `e2e-engine-tests` | Pulls a custom image, reads its index digest from the engine and tests pins against a real registry. |
-| M1-S4-T05 | `containerfile-images`, `e2e-engine-tests` | Adds a custom-image Containerfile script for glibc, certificates and git and tests real builds. |
-| M1-S4-T05b | `fail-closed-results`, `containerfile-images`, `e2e-engine-tests` | Reports missing custom-image programs from build output and tests builds without apt, dnf or glibc. |
-| M1-S4-T06 | `e2e-engine-tests`, `container-engine-cli` | Builds an older-system workspace image and runs each bundled program in a real container. |
-| M1-S4-T07 | `fail-closed-results` | Chooses the current or last image and refuses missing or not-known last images. |
-| M1-S4-T08 | `fail-closed-results` | Decides moves from image age and agent activity with exhaustive cases and not-known refusals. |
-| M1-S4-T09 | `fail-closed-results` | Refuses host removal when workspaces, projects or unreadable records still use the host. |
-| M1-S4-T10 | `container-engine-cli`, `fail-closed-results`, `e2e-engine-tests` | Removes a host's repository volumes and images while keeping used objects with causes. |
-| M1-S4-T11 | `fail-closed-results`, `outside-text-safety` | Removes host records and checks, cleans online hosts and renders sanitized staying-object lines. |
-| M1-S4-T11b | `demo-scripts` | Adds the numbered custom-image and image-selection demonstration script with STEP OK lines. |
-| M1-S4-T11c | `demo-scripts` | Extends the demonstration script with prune lines, host cleanup and final pass output. |
+| M1-S4-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research` | Lists Manamurl images and containers across both engines and tests on a real engine. |
+| M1-S4-T02 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Selects and removes old images on real and fake engines while keeping used ones. |
+| M1-S4-T03 | none | Renders prune removal and failure lines with sanitized engine causes. |
+| M1-S4-T04 | `mattpocock/skills/tdd`, `mattpocock/skills/research`, `mattpocock/skills/codebase-design` | Pulls a custom image by digest from a real registry and stores its shared type. |
+| M1-S4-T05 | `mattpocock/skills/tdd`, `mattpocock/skills/research`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Builds custom images from a split common tail and tests glibc, CA and git on real builds. |
+| M1-S4-T05b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-noslop` | Names missing programs in the build-failure catalog and tests real custom images. |
+| M1-S4-T06 | `mattpocock/skills/tdd` | Runs each bundled program in an older real system image to prove compatibility. |
+| M1-S4-T07 | none | Chooses the current or last image and refuses missing or unknown images. |
+| M1-S4-T08 | `mattpocock/skills/domain-modeling`, `mattpocock/skills/codebase-design` | Names agent activity states and shared move views used by agent status and clients. |
+| M1-S4-T09 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Checks host removal against real store records and adds shared record examples. |
+| M1-S4-T10 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Removes host images and labelled volumes while keeping used objects on a real engine. |
+| M1-S4-T11 | none | Removes host records, runs cleanup and renders staying-object lines. |
+| M1-S4-T11b | `obra/superpowers/systematic-debugging` | Adds the custom image demonstration script whose failed step must be traced. |
+| M1-S4-T11c | `obra/superpowers/systematic-debugging` | Extends the demonstration with prune and host cleanup steps that trace failures. |

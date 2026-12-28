@@ -1371,30 +1371,30 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 names the first host. Step 4 shows 
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `zod-schemas`, `fail-closed-results`, `outside-text-safety`, `idempotent-operations`, `secrets-and-credentials`, `demo-scripts`, `sqlite-bun`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/domain-modeling`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M0-S3-T01 | `zod-schemas` | Defines zod schemas for identifiers and names and generates IDs from IdSource and clock. |
-| M0-S3-T02 | `zod-schemas` | Defines zod strict schemas, types and kinds for controller, machine, host and harness records. |
-| M0-S3-T02b | `zod-schemas` | Defines zod schemas, types and refs for project and workspace records and adds their kinds. |
-| M0-S3-T02c | `zod-schemas` | Validates workspace and host creation input and checks project, host and name uniqueness in transact. |
-| M0-S3-T03 | none | Reserves fresh IDs inside transactions, scans refs for reuse and adds create and rename functions. |
-| M0-S3-T04 | none | Converts prompt text into unique workspace and task names within character limits and suffixes. |
-| M0-S3-T05 | `zod-schemas` | Defines zod schemas, kinds and refs for agent runs, audits, failed starts and removals. |
-| M0-S3-T05b | `zod-schemas` | Defines zod schemas, composite keys and refs for forward, preview, branch, device and permission records. |
-| M0-S3-T06 | `zod-schemas` | Defines zod schemas, keys and refs for goals, tasks, attempts and task events. |
-| M0-S3-T06b | `zod-schemas` | Defines zod message and queue record schemas and appendQueueEntry position logic. |
-| M0-S3-T06c | `zod-schemas` | Defines zod schemas and keys for kept texts, events, own words, marks, notes and test runs. |
-| M0-S3-T07 | `zod-schemas` | Defines zod schemas and keys for login, provider, secret, credential copy and usage records. |
-| M0-S3-T07b | `zod-schemas` | Defines zod schemas, keys and refs for skill library, approval, assessment and related records. |
-| M0-S3-T07c | `zod-schemas` | Defines zod schemas for text records and the exactly-one-of cron/at schedule rule. |
-| M0-S3-T08 | `outside-text-safety`, `fail-closed-results`, `zod-schemas` | Adds SourcedText, Observed last-known values and revision handling with source marking and outcomes. |
-| M0-S3-T09 | none | Collects and deletes workspace-related record keys in one transaction with removal record. |
-| M0-S3-T09b | `idempotent-operations`, `fail-closed-results` | Implements transactional project, host and record removal with loss confirmation and saved work ordering. |
-| M0-S3-T10 | none | Appends task events transactionally and trims the oldest non-exception event at the history limit. |
-| M0-S3-T11 | none | Finds and reports missing references and bad references without modifying any records. |
-| M0-S3-T12 | `secrets-and-credentials`, `fail-closed-results` | Writes controller file paths and atomic private files with 0600/0700 modes and reads missing files. |
-| M0-S3-T13 | `zod-schemas`, `fail-closed-results` | Reads harnesses.json with zod validation per item, duplicate ID checks and private file reading. |
-| M0-S3-T14 | none | Adds guarded localStorage client storage and an import test enforcing one controller writer. |
-| M0-S3-T14b | `demo-scripts`, `sqlite-bun` | Writes demo-m0-s3 script demonstrating creates, removal, missing refs and harness file parsing. |
+| M0-S3-T01 | none | Defines identifier and name schemas and derives new identifiers from the id source. |
+| M0-S3-T02 | none | Defines strict schemas, types and kinds for controller and host records. |
+| M0-S3-T02b | `mattpocock/skills/domain-modeling` | Names the stored workspace states and defines the workspace record schema. |
+| M0-S3-T02c | none | Validates new workspace and host records and checks uniqueness in store transactions. |
+| M0-S3-T03 | `mattpocock/skills/tdd` | Reserves fresh identifiers in store transactions and adds create and rename functions. |
+| M0-S3-T04 | none | Converts prompt text into unique workspace and task names within body limits. |
+| M0-S3-T05 | none | Defines strict schemas, composite keys and references for run and removal records. |
+| M0-S3-T05b | none | Defines strict schemas and references for connection, preview and device records. |
+| M0-S3-T06 | none | Defines strict schemas and references for task, attempt and message records. |
+| M0-S3-T06b | none | Defines queue and message record schemas and appends queue entries at the end. |
+| M0-S3-T06c | none | Defines schemas and keys for kept texts, events, notes and test runs. |
+| M0-S3-T07 | none | Defines schemas and keys for login, provider, secret, credential and usage records. |
+| M0-S3-T07b | none | Defines schemas, keys and references for skill library, approval and assessment records. |
+| M0-S3-T07c | none | Defines strict schemas for text records and the exclusive schedule rule. |
+| M0-S3-T08 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds sourced text and observed value seams and keeps revisions in real store transactions. |
+| M0-S3-T09 | `mattpocock/skills/tdd` | Deletes workspace records and their references in one real store transaction. |
+| M0-S3-T09b | none | Removes project, host and related records transactionally with saved-work ordering. |
+| M0-S3-T10 | none | Appends task events in real transactions and trims history at its limit. |
+| M0-S3-T11 | `mattpocock/skills/tdd` | Reports missing and bad references from a real store without changing records. |
+| M0-S3-T12 | `mattpocock/skills/codebase-design` | Adds controller file paths and private file modes behind a shared file seam. |
+| M0-S3-T13 | none | Reads harness definitions with per-item validation and refuses unknown fields. |
+| M0-S3-T14 | `mattpocock/skills/codebase-design` | Defines guarded local storage behind a backend seam that window cards use. |
+| M0-S3-T14b | `obra/superpowers/systematic-debugging` | Adds the data model demonstration script whose failed step must be traced. |

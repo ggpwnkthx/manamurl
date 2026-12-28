@@ -864,22 +864,22 @@ Expected: the first ends with `M0 DEMO PASSED`, the second with `M0-S4 DEMO PASS
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `structured-logs-diagnostics`, `fail-closed-results`, `outside-text-safety`, `secrets-and-credentials`, `child-process-cli`, `demo-scripts`, `cli-design`, `sqlite-bun`
+Sprint list: `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `obra/superpowers/systematic-debugging`, `EveryInc/compound-engineering-plugin/ce-optimize`, `EveryInc/compound-engineering-plugin/ce-noslop`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M0-S4-T01 | `structured-logs-diagnostics` | Writes JSON log entries, creates the 0600 log file and logs controller start after opening the store. |
-| M0-S4-T01b | `child-process-cli`, `cli-design` | Adds controller dev script with --seed flag, READY output, SIGTERM stop and process tests. |
-| M0-S4-T02 | `structured-logs-diagnostics` | Rotates oversized logs and prunes old or excess log files without deleting controller.log. |
-| M0-S4-T03 | `secrets-and-credentials`, `outside-text-safety`, `structured-logs-diagnostics` | Redacts registered secrets from log fields and limits person text to about metadata. |
-| M0-S4-T04 | `structured-logs-diagnostics` | Adds table 2 log event makers, level filtering and readLogEntries selection over log files. |
-| M0-S4-T05 | none | Stores the 200 newest failed-start explanations and reads the newest per workspace. |
-| M0-S4-T06 | `fail-closed-results`, `outside-text-safety` | Builds coded error bodies with what, cause and next fields and renders external text safely. |
-| M0-S4-T07 | `structured-logs-diagnostics`, `fail-closed-results`, `outside-text-safety` | Logs request failures with request IDs, names records and wraps container output as outside text. |
-| M0-S4-T08 | `structured-logs-diagnostics` | Deduplicates in-memory problems by key, reports code and cause changes and notifies listeners. |
-| M0-S4-T09 | `fail-closed-results`, `structured-logs-diagnostics` | Runs background tasks that never reject, logging failures and raising one problem per task. |
-| M0-S4-T10 | `structured-logs-diagnostics`, `secrets-and-credentials`, `outside-text-safety` | Keeps a bounded supervisor log buffer, fetches with timeout, redacts and writes private copy. |
-| M0-S4-T11 | `structured-logs-diagnostics`, `fail-closed-results` | Logs fatal errors, tells the next start via problem and installs process error handlers. |
-| M0-S4-T12 | `secrets-and-credentials`, `fail-closed-results` | Stores private values in JSON login and key files with serialized atomic writes and registry. |
-| M0-S4-T13 | `demo-scripts`, `child-process-cli` | Writes demo-m0-s4 script demonstrating logs, redaction, lock failure, problems and fatal restart. |
-| M0-S4-T14 | `demo-scripts`, `child-process-cli`, `sqlite-bun` | Writes scripts/demo/m0.ts exit demonstration running check, controller restarts, bad row and modes. |
+| M0-S4-T01 | `mattpocock/skills/codebase-design` | Starts the controller with a store and log seam that later cards extend. |
+| M0-S4-T01b | `mattpocock/skills/tdd` | Adds a controller script and tests restart after SIGKILL with a real store. |
+| M0-S4-T02 | `EveryInc/compound-engineering-plugin/ce-optimize` | Enforces measured log size, file-count and age limits on real log files. |
+| M0-S4-T03 | none | Redacts registered secrets from log fields and limits person text to metadata. |
+| M0-S4-T04 | none | Adds table 2 event makers, level filtering and log entry selection. |
+| M0-S4-T05 | none | Stores the newest failed-start explanations and reads one per workspace. |
+| M0-S4-T06 | `EveryInc/compound-engineering-plugin/ce-noslop`, `mattpocock/skills/codebase-design` | Writes the coded error message catalog and the shared error body type. |
+| M0-S4-T07 | none | Writes error next steps and shared request error reporting with engine output. |
+| M0-S4-T08 | `mattpocock/skills/codebase-design` | Defines the keyed problems interface and listeners that later components use. |
+| M0-S4-T09 | none | Runs background tasks that log failures and raise one problem per task. |
+| M0-S4-T10 | `mattpocock/skills/codebase-design` | Buffers, redacts and writes the supervisor log behind a shared read interface. |
+| M0-S4-T11 | `mattpocock/skills/tdd` | Records fatal errors in the real store and reports them at the next start. |
+| M0-S4-T12 | none | Stores private values atomically in login and key files with 0600 modes. |
+| M0-S4-T13 | `obra/superpowers/systematic-debugging` | Adds the sprint demonstration script whose failed step must be traced. |
+| M0-S4-T14 | `obra/superpowers/systematic-debugging` | Adds the M0 exit demonstration script whose failed step must be traced. |

@@ -1410,31 +1410,31 @@ The last line is `M3-S9 DEMO PASSED`.
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `git-cli`, `fail-closed-results`, `e2e-engine-tests`, `cli-design`, `idempotent-operations`, `secrets-and-credentials`, `child-process-cli`, `zod-schemas`, `outside-text-safety`, `threat-model-tests`, `bun-serve-http-websocket`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/domain-modeling`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S9-T01 | `git-cli`, `child-process-cli` | Adds engine ext:: address and fetches workspace commits through the git child process. |
-| M3-S9-T01b | `e2e-engine-tests`, `git-cli` | Runs a served controller against a real engine and tests git flow end to end. |
-| M3-S9-T02 | `git-cli` | Pushes a commit to the origin and reads porcelain push refusals and check-ref-format. |
-| M3-S9-T02b | `git-cli`, `e2e-engine-tests`, `fail-closed-results` | Publishes a workspace branch, maps refusals, and tests the path with a real engine. |
-| M3-S9-T03 | `threat-model-tests`, `git-cli` | Builds hostile hooks, filters and submodules and proves they start nothing. |
-| M3-S9-T03b | `git-cli`, `e2e-engine-tests`, `fail-closed-results` | Handover fetches and pushes commits through the mirror and tests with a real engine. |
-| M3-S9-T04 | `git-cli`, `bun-serve-http-websocket` | Extends the git HTTP server with receive-pack, basic auth, redirects and dropped answers. |
-| M3-S9-T04b | `secrets-and-credentials`, `git-cli` | Stores a git host token and passes it only through one git process environment. |
-| M3-S9-T05 | `secrets-and-credentials`, `git-cli`, `cli-design` | Protects a login from redirects, falls back to user git config, and adds login address CLI. |
-| M3-S9-T05b | `secrets-and-credentials`, `git-cli`, `e2e-engine-tests` | Routes mirror, refresh and push through the stored login and tests it on a real engine. |
-| M3-S9-T06 | `child-process-cli`, `git-cli`, `fail-closed-results` | Kills a stalled git transfer process group and returns an unknown timeout result. |
-| M3-S9-T07 | `idempotent-operations`, `git-cli`, `fail-closed-results` | Verifies refs after unknown git answers and reconciles open publication records. |
-| M3-S9-T07b | `git-cli`, `fail-closed-results` | Reads changes, commits and diff stats with git and reports unknown numbers as not known. |
-| M3-S9-T08 | `zod-schemas`, `idempotent-operations` | Extends publication request schema and keeps one open request per workspace branch. |
-| M3-S9-T08b | `zod-schemas`, `idempotent-operations` | Defines agent.publish link schemas, rejects extra fields, and deduplicates repeated operations. |
-| M3-S9-T09 | `idempotent-operations`, `git-cli`, `fail-closed-results` | Approves exactly the shown commit, reconciles publication states, and refuses unknown views. |
-| M3-S9-T09b | `fail-closed-results` | Serves inbox publication requests and keeps an unknown view unknown, never an empty list. |
-| M3-S9-T10 | `cli-design`, `e2e-engine-tests`, `fail-closed-results` | Adds the agent publish command with JSON socket, exit codes and an end-to-end approval test. |
-| M3-S9-T11 | `git-cli`, `idempotent-operations` | Checks origin branches with ls-remote and uses force-with-lease to replace only the shown commit. |
-| M3-S9-T12 | `cli-design`, `outside-text-safety`, `fail-closed-results` | Adds publish CLI output with quoted subjects and paths, a confirmation prompt and unknown counts. |
-| M3-S9-T12b | `cli-design`, `outside-text-safety` | Adds inbox, approve and refuse commands that quote agent text and re-prompt on changed commits. |
-| M3-S9-T13 | `git-cli` | Fetches mirror commits into a local repository branch and handles worktrees and non-fast-forward. |
-| M3-S9-T13b | `cli-design`, `git-cli` | Adds pull CLI that resolves the repository directory and reports what was left out. |
-| M3-S9-T14 | `demo-scripts`, `git-cli` | Demonstrates the agent-to-origin publication flow with manamurl, hostile prompt and cleanup. |
+| M3-S9-T01 | `mattpocock/skills/codebase-design` | Creates engineAddress, fetchWorkspaceHead and the GitCall env seam plus the git flow bench. |
+| M3-S9-T01b | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Its e2e test serves a real engine target, and serveTarget is the seam later e2e cards reuse. |
+| M3-S9-T02 | none | Pushes a mirror commit to a real origin, reads porcelain refusals and checks target branch names. |
+| M3-S9-T02b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the workspace.publish and repo.status API seam and tests publication with a real engine. |
+| M3-S9-T03 | `mattpocock/skills/tdd` | Its e2e hostile-repository test proves hooks, filters and submodules start nothing on a real engine. |
+| M3-S9-T03b | `mattpocock/skills/tdd` | Its e2e handover test checks commits reach only the receiver on a real engine through the mirror. |
+| M3-S9-T04 | `mattpocock/skills/tdd` | Its tests push with real git to a real HTTP git server that needs login, accepts push and redirects. |
+| M3-S9-T04b | `mattpocock/skills/tdd` | Stores host-bound git tokens and tests they reach only one real git process via a real server. |
+| M3-S9-T05 | `mattpocock/skills/tdd` | Its tests use two real git HTTP servers to check redirect protection, fallback and auth messages. |
+| M3-S9-T05b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Its e2e test checks the stored login never enters containers, and rewrites mirror callers to a runner. |
+| M3-S9-T06 | `mattpocock/skills/tdd` | Its tests stall real git upload-pack and a real git server, then cut the transfer at the idle limit. |
+| M3-S9-T07 | `mattpocock/skills/tdd` | Its tests use a real git HTTP server to verify pushes and fetches after an unknown answer. |
+| M3-S9-T07b | none | Reads commits, working changes and diff stats with git and reports unknown numbers as not known. |
+| M3-S9-T08 | `mattpocock/skills/domain-modeling` | Adds named open and published states and a decision time to the publication request record. |
+| M3-S9-T08b | `mattpocock/skills/codebase-design` | Defines the agent.publish link schema seam and handler that later agent cards call idempotently. |
+| M3-S9-T09 | `mattpocock/skills/domain-modeling` | Adds approved and refused request states, person-only decisions and commit checks before publishing. |
+| M3-S9-T09b | `mattpocock/skills/codebase-design` | Defines the inbox API seam and state list so clients can read and decide open publication requests. |
+| M3-S9-T10 | `mattpocock/skills/tdd` | Its e2e test runs the agent publish program in a real workspace through approval to the origin. |
+| M3-S9-T11 | `mattpocock/skills/tdd` | Its tests use a real git HTTP origin to check foreign branches, lease replacement and unknown state. |
+| M3-S9-T12 | `mattpocock/skills/tdd` | Its e2e test runs publish against a served real target, prints status and sends only the shown commit. |
+| M3-S9-T12b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Its e2e test answers requests on a real target, and it moves earlier confirmation commands into inbox. |
+| M3-S9-T13 | none | Fetches mirror commits into a local repository branch and handles worktrees and non-fast-forward. |
+| M3-S9-T13b | `mattpocock/skills/tdd` | Its e2e pull command test runs against a real target and reports commits and changes left out. |
+| M3-S9-T14 | `obra/superpowers/systematic-debugging` | The sprint demonstration runs the agent-to-origin publication flow in six steps and traces failures. |

@@ -707,21 +707,21 @@ Expected: one line `STEP <n> OK` for each delivery. The last line is `M5-S12 DEM
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `agent-skills-format`, `e2e-engine-tests`, `fail-closed-results`, `react-function-components`, `react-unit-tests`, `idempotent-operations`, `model-service-usage`, `secrets-and-credentials`, `task-orchestration`, `threat-model-tests`, `agent-harness-integration`, `browser-tests-puppeteer`, `bun-serve-http-websocket`, `cli-design`, `demo-fixtures`, `demo-scripts`, `message-link-protocol`, `search-and-timeline`, `sqlite-bun`, `web-accessibility`
+Sprint list: `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S12-T01 | `fail-closed-results`, `threat-model-tests` | Blocks person-only methods from agents through own-key dispatch and tests attempts leave store unchanged. |
-| M5-S12-T02 | `threat-model-tests`, `fail-closed-results`, `secrets-and-credentials` | Rejects forged boolean authorizations and dangerous loss, delete and host requests from agents in tests. |
-| M5-S12-T03 | `secrets-and-credentials`, `agent-skills-format`, `e2e-engine-tests` | Reports secret names without values and delivers real --skill files into the spawned agent workspace in e2e. |
-| M5-S12-T04 | `agent-harness-integration`, `fail-closed-results`, `model-service-usage` | Reads agent state, source and age from agentView, shows unknown last state and provider limit waits. |
-| M5-S12-T05 | `e2e-engine-tests`, `idempotent-operations`, `task-orchestration` | Real-container tests check single orchestrator adoption, project removal with agents and link ownership. |
-| M5-S12-T06 | `fail-closed-results`, `model-service-usage`, `bun-serve-http-websocket` | Caps provider answers by bytes and time, closes endless responses and maps to three results with tests. |
-| M5-S12-T07 | `agent-skills-format`, `cli-design`, `e2e-engine-tests` | CLI approve shows full skill contents and sends the shown revision, refusing changed skills in e2e tests. |
-| M5-S12-T08 | `agent-skills-format`, `message-link-protocol`, `idempotent-operations` | Embeds two SKILL.md files and serves skill.guide through supervisor SkillCopies with idempotent revisions. |
-| M5-S12-T08b | `agent-skills-format`, `task-orchestration`, `e2e-engine-tests` | Delivers guide skills only to orchestrator workspaces over skill.guide and verifies a real orchestrator reads them. |
-| M5-S12-T09 | `search-and-timeline`, `sqlite-bun` | Calls keepText in the same transaction as questions, answers, reports and tasks so search finds them. |
-| M5-S12-T10 | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | Board view shows dependency, full host, offline host and limit waits, with React unit and browser tests. |
-| M5-S12-T11 | `agent-skills-format`, `react-function-components`, `react-unit-tests` | Shows delivered skills and exceptions in React Environment view and gives or takes skills through state APIs. |
-| M5-S12-T12 | `web-accessibility`, `react-function-components`, `react-unit-tests` | Usage chart DataText mirrors figures with not known, and settings table requires a component for each part. |
-| M5-S12-T13 | `demo-scripts`, `demo-fixtures` | Demonstration script drives skill give/take, usage, orchestrator ask/spawn/search and the M5 demo. |
+| M5-S12-T01 | none | Refuses person-only methods from agents through own-key dispatch and checks no record changes. |
+| M5-S12-T02 | none | Rejects forged boolean authorizations and loss, delete or host requests from agents. |
+| M5-S12-T03 | `mattpocock/skills/tdd` | Reports secret names without values and delivers skill files into a spawned agent workspace in e2e. |
+| M5-S12-T04 | none | Reads agent state, source and age from agentView and shows unknown last state and provider waits. |
+| M5-S12-T05 | `mattpocock/skills/tdd` | Real-container tests check single orchestrator adoption, project removal with agents and link ownership. |
+| M5-S12-T06 | `mattpocock/skills/tdd` | Caps provider answers by bytes and time, closes endless responses and maps results, over HTTP. |
+| M5-S12-T07 | `mattpocock/skills/tdd` | CLI approve shows full skill contents and sends the shown revision, refusing changed skills in e2e. |
+| M5-S12-T08 | none | Embeds two guide SKILL.md files and serves skill.guide through supervisor SkillCopies revisions. |
+| M5-S12-T08b | `mattpocock/skills/tdd` | Delivers guide skills only to orchestrators over skill.guide and tests a real orchestrator reading them. |
+| M5-S12-T09 | `mattpocock/skills/tdd` | Indexes questions, answers, reports and tasks with their records and tests timeline steps on a real engine. |
+| M5-S12-T10 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Adds wait causes to state and board, tested in React, state and a real browser dependency flow. |
+| M5-S12-T11 | none | Shows delivered skills and exceptions in the React Environment view and gives or takes skills. |
+| M5-S12-T12 | none | Gives usage charts a mirror table and not-known text, and one settings place per part. |
+| M5-S12-T13 | `obra/superpowers/systematic-debugging` | Demonstration script drives skill give/take, usage, orchestrator ask/spawn/search and the M5 demo. |

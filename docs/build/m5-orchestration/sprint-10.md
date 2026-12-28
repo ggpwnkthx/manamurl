@@ -987,26 +987,26 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows the field `what` and no works
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `cli-design`, `idempotent-operations`, `pty-terminal`, `e2e-engine-tests`, `message-link-protocol`, `react-function-components`, `react-unit-tests`, `sqlite-bun`, `bun-serve-http-websocket`, `demo-fixtures`, `demo-scripts`, `outside-text-safety`, `secrets-and-credentials`, `task-orchestration`, `web-accessibility`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S10-T01 | `sqlite-bun`, `fail-closed-results` | Validates names and template fields, then stores items with case-insensitive uniqueness in one transaction. |
-| M5-S10-T02 | `bun-serve-http-websocket`, `sqlite-bun` | Adds template and command server handlers, maps refusals and hides damaged records from state readers. |
-| M5-S10-T02b | `cli-design` | Adds template and command CLI commands with stdin input, confirmation and exit codes. |
-| M5-S10-T03 | `outside-text-safety`, `fail-closed-results` | Fills template fields in one left-to-right pass without re-reading values and names each failure field. |
-| M5-S10-T04 | `fail-closed-results`, `idempotent-operations` | Resolves and checks a template before workspace creation and stores the resolved prompt for restart. |
-| M5-S10-T04b | `task-orchestration`, `fail-closed-results` | Fills a template into an orchestrator goal, checks before start and deletes the goal when start fails. |
-| M5-S10-T04c | `cli-design`, `e2e-engine-tests` | Parses --set options and fills templates in new/send CLI before sending nothing on empty fields. |
-| M5-S10-T05 | `idempotent-operations`, `sqlite-bun` | Adds seeded templates once using a settings record transaction so deleted entries never return. |
-| M5-S10-T06 | `message-link-protocol`, `fail-closed-results` | Refuses term.type with savedCommand for the agent terminal in the supervisor before any write. |
-| M5-S10-T06b | `pty-terminal`, `secrets-and-credentials`, `e2e-engine-tests` | Opens a shell via the link with workspace secrets, types saved commands and tests on a real workspace. |
-| M5-S10-T07 | `pty-terminal`, `message-link-protocol` | Consumes terminal output chunks into last lines, waits for readiness and returns exit code and omissions. |
-| M5-S10-T07b | `cli-design`, `pty-terminal` | Run CLI attaches to the terminal or waits for output, reports omitted lines and exits with the command code. |
-| M5-S10-T08 | `fail-closed-results`, `idempotent-operations`, `message-link-protocol` | Stores the command operation, waits with the clock for a lost link, returns unknown and never reruns. |
-| M5-S10-T09 | `idempotent-operations`, `fail-closed-results`, `pty-terminal` | Runs start-marked commands once per workspace start by operation hash and stores terminal failures. |
-| M5-S10-T10 | `react-function-components`, `react-unit-tests` | Adds TemplatePicker list and field inputs in React, filling task prompt and draft before sending. |
-| M5-S10-T10b | `react-function-components`, `react-unit-tests` | Adds CommandMenu run and type actions and StartFailures output in the React agent page. |
-| M5-S10-T10c | `react-function-components`, `react-unit-tests`, `web-accessibility` | Adds settings forms and delete dialogs for templates and commands with validation errors. |
-| M5-S10-T11 | `e2e-engine-tests`, `cli-design` | Stores commands with the CLI helper and runs them on a real container, checking exit code 7. |
-| M5-S10-T12 | `demo-scripts`, `demo-fixtures` | Demonstration script uses CLI actions and fixtures to show templates, refusals and saved commands. |
+| M5-S10-T01 | `mattpocock/skills/codebase-design` | Checks names, templates and commands and stores them behind new prompt-rules and item interfaces. |
+| M5-S10-T02 | `mattpocock/skills/tdd` | Adds template and command server handlers, maps refusals and hides damaged records over the server. |
+| M5-S10-T02b | `mattpocock/skills/tdd` | Adds template and command CLI commands with stdin input, confirmation and exit codes on the server. |
+| M5-S10-T03 | none | Fills template fields in one pass and names each failure field without re-reading values. |
+| M5-S10-T04 | `mattpocock/skills/tdd` | Resolves and checks a template before workspace creation on the controller server and real git. |
+| M5-S10-T04b | none | Fills a template into an orchestrator goal, checks before start and deletes the goal on failure. |
+| M5-S10-T04c | `mattpocock/skills/tdd` | Parses --set options and fills templates before CLI actions, with a real-engine end-to-end test. |
+| M5-S10-T05 | none | Adds three supplied templates once through a settings record so deleted entries never return. |
+| M5-S10-T06 | none | Refuses term.type with savedCommand for the agent terminal in the supervisor before writing. |
+| M5-S10-T06b | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Opens a shell via the link with secrets and typed command seams, tested with real bash and e2e. |
+| M5-S10-T07 | `mattpocock/skills/tdd` | Reads command output into last lines and returns exit code and omissions, tested with real bash. |
+| M5-S10-T07b | none | Prints run output tables and attaches to terminals, exiting with the saved command code. |
+| M5-S10-T08 | `mattpocock/skills/tdd` | Stores the command operation, reports a lost link as unknown and never reruns, tested on the real supervisor. |
+| M5-S10-T09 | `mattpocock/skills/tdd` | Runs start-marked commands once per workspace start and stores terminal failures, tested with real bash. |
+| M5-S10-T10 | none | Adds the React TemplatePicker and fills task prompt and draft before sending. |
+| M5-S10-T10b | none | Adds the React CommandMenu run and type actions and start failure output on the agent page. |
+| M5-S10-T10c | none | Adds settings forms and delete dialogs for templates and commands with validation errors. |
+| M5-S10-T11 | `mattpocock/skills/tdd` | Stores commands with the CLI helper and runs them on a real container, checking exit code 7. |
+| M5-S10-T12 | `obra/superpowers/systematic-debugging` | Demonstration script uses CLI actions and fixtures to show templates, refusals and saved commands. |

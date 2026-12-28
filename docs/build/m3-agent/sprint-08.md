@@ -1076,26 +1076,26 @@ The last line is `M3-S8 DEMO PASSED`.
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `secrets-and-credentials`, `e2e-engine-tests`, `fail-closed-results`, `cli-design`, `idempotent-operations`, `schedules-and-timers`, `zod-schemas`, `demo-scripts`, `demo-fixtures`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S8-T01 | `secrets-and-credentials`, `e2e-engine-tests` | It renews a login in a room, passing the refresh token through env and redacting failure text, with a test. |
-| M3-S8-T02 | `secrets-and-credentials`, `fail-closed-results` | It accepts new credentials only for the same account and a later expiry, refusing each bad case. |
-| M3-S8-T03 | `secrets-and-credentials`, `idempotent-operations`, `fail-closed-results` | It stores renewed values before sending copies, closes the room each try, and reports problems once. |
-| M3-S8-T04 | `schedules-and-timers`, `secrets-and-credentials` | It checks renewals each minute on the clock and starts them at the computed lead time with retries. |
-| M3-S8-T05 | `secrets-and-credentials`, `fail-closed-results` | It picks an eligible host for renewal and refuses when no online host permits logins. |
-| M3-S8-T06 | `secrets-and-credentials`, `zod-schemas` | It stores named project secrets in the key file and defines API methods that never return values. |
-| M3-S8-T07 | `secrets-and-credentials`, `fail-closed-results` | It checks secret count and byte limits before writing and returns refusals naming the limit. |
-| M3-S8-T08 | `secrets-and-credentials`, `fail-closed-results`, `e2e-engine-tests` | It refuses to start with a damaged secret file and never overwrites it, with an end-to-end test. |
-| M3-S8-T09 | `secrets-and-credentials`, `e2e-engine-tests` | It selects project and shared secrets for harness and shell env and records what each terminal got. |
-| M3-S8-T09b | `secrets-and-credentials`, `e2e-engine-tests` | It passes setup command secrets through the link before `term.open` and tests the setup environment. |
-| M3-S8-T10 | `secrets-and-credentials`, `fail-closed-results`, `e2e-engine-tests` | It omits non-required project secrets on policy-off hosts, returns the omitted names, and tests starts. |
-| M3-S8-T10b | `cli-design`, `secrets-and-credentials` | It prints omitted secrets to stderr before new, start, restart and launch and stops on call failure. |
-| M3-S8-T11 | `secrets-and-credentials`, `fail-closed-results`, `e2e-engine-tests` | It compares recorded secret timestamps with running terminals to list workspaces with old values. |
-| M3-S8-T12 | `cli-design`, `secrets-and-credentials`, `e2e-engine-tests` | It adds secret set, rm and list commands with hidden input and refusal of values in arguments. |
-| M3-S8-T13 | `cli-design`, `secrets-and-credentials`, `e2e-engine-tests` | It adds login listing, logout and renew commands with confirmation and end-to-end CLI tests. |
-| M3-S8-T14 | `secrets-and-credentials`, `fail-closed-results` | It validates and stores custom provider definitions and keys, exposing their models only where shared. |
-| M3-S8-T14b | `cli-design`, `secrets-and-credentials`, `e2e-engine-tests` | It adds provider add, remove and share commands with secret input, confirmation and CLI tests. |
-| M3-S8-T14c | `secrets-and-credentials` | It passes provider keys as environment variables only to selected projects and harnesses. |
-| M3-S8-T15 | `demo-scripts`, `secrets-and-credentials`, `demo-fixtures` | It writes the demo script with account server fixtures, login renewal, secrets and logout steps. |
+| M3-S8-T01 | `mattpocock/skills/tdd` | Adds renewal rooms and waitForEnd, tested in real containers with inspect and process checks. |
+| M3-S8-T02 | none | Checks renewal account identity, expiry and required tokens. |
+| M3-S8-T03 | `mattpocock/skills/tdd` | Stores renewed logins before sending copies and reports failures once, tested end to end. |
+| M3-S8-T04 | none | Schedules renewal checks and retries before login expiry. |
+| M3-S8-T05 | none | Selects local or remote host for renewal and wires the API method. |
+| M3-S8-T06 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds secret storage, secret.set/delete API and handlers, checked over HTTP. |
+| M3-S8-T07 | none | Checks secret name, size and per-workspace total limits. |
+| M3-S8-T08 | `mattpocock/skills/tdd` | Refuses damaged key files at start, set and delete, tested end to end. |
+| M3-S8-T09 | `mattpocock/skills/tdd` | Selects project and all-project secrets for agents and shells, tested end to end. |
+| M3-S8-T09b | `mattpocock/skills/tdd` | Gives setup command project secrets before start, tested end to end. |
+| M3-S8-T10 | `mattpocock/skills/tdd` | Omits untrusted host secrets and reports their names, tested end to end. |
+| M3-S8-T10b | none | Prints omitted secret names before workspace starts on untrusted host. |
+| M3-S8-T11 | `mattpocock/skills/tdd` | Lists running workspaces with old secret values, tested end to end. |
+| M3-S8-T12 | `mattpocock/skills/tdd` | Adds secret set, list and remove commands with hidden input, tested end to end. |
+| M3-S8-T13 | `mattpocock/skills/tdd` | Lists logins, renews and ends access with confirmation, tested end to end. |
+| M3-S8-T14 | none | Stores provider definitions, keys and sharing ranges behind service API calls. |
+| M3-S8-T14b | `mattpocock/skills/tdd` | Adds login provider add, share and remove commands, tested end to end. |
+| M3-S8-T14c | none | Gives selected projects and harnesses a provider key in the environment. |
+| M3-S8-T15 | `obra/superpowers/systematic-debugging` | Adds the sprint demonstration script for renewal and secrets. |

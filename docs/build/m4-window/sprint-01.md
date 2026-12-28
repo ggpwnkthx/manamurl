@@ -1397,31 +1397,31 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 4 shows one recovery point and exactl
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `zod-schemas`, `fail-closed-results`, `bun-serve-http-websocket`, `idempotent-operations`, `message-link-protocol`, `secrets-and-credentials`, `demo-scripts`, `e2e-engine-tests`, `structured-logs-diagnostics`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`, `EveryInc/compound-engineering-plugin/ce-noslop`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M4-S1-T01 | none | Starts the real controller and server as a one-line test harness with a fake engine and temp home. |
-| M4-S1-T01b | `zod-schemas` | Turns each state list into a reader, adds object ids and schema-checked state results. |
-| M4-S1-T01c | `bun-serve-http-websocket`, `message-link-protocol`, `zod-schemas` | Adds message schemas and the /ws/events feed that diffs state and sends debounced updates. |
-| M4-S1-T02 | `message-link-protocol` | Tracks revisions, applies missed updates or gaps and replays history after a reconnect. |
-| M4-S1-T03 | `bun-serve-http-websocket`, `fail-closed-results` | Adds hello version negotiation and refuses calls without a supported version. |
-| M4-S1-T03b | `fail-closed-results` | The API client negotiates a version once, refuses calls after failure and retries hello after unknown. |
-| M4-S1-T04 | `bun-serve-http-websocket`, `message-link-protocol` | Limits streaming bodies, call rate, socket message size and buffered backlog with close codes. |
-| M4-S1-T05 | `idempotent-operations`, `fail-closed-results` | One operation id per change, cached results, time-window checks and cleanup of old records. |
-| M4-S1-T05b | `fail-closed-results`, `idempotent-operations` | Separates failure from unknown answers and retries only unknown changes with the same operation id. |
-| M4-S1-T06 | `fail-closed-results`, `structured-logs-diagnostics`, `zod-schemas` | One error builder and schema, released error codes, and logged request ids for unknown handler faults. |
-| M4-S1-T06b | `zod-schemas` | Defines account and diagnostic schemas and inferred types for the server interface tables. |
-| M4-S1-T07 | `zod-schemas` | Completes API type schemas, method metadata and secret parameter validation for state and host methods. |
-| M4-S1-T07b | `zod-schemas` | Defines state, host and project methods with parameter and result schemas checked against spec tables. |
-| M4-S1-T07c | `zod-schemas` | Defines workspace methods with omitted and extended schemas, table defaults and supervisor flags. |
-| M4-S1-T08 | `zod-schemas` | Defines text, file, test and device methods with parameter and result schemas from the tables. |
-| M4-S1-T08b | `zod-schemas` | Defines test run, port, preview and device methods plus usage methods as checked schemas. |
-| M4-S1-T09 | `zod-schemas` | Defines task, login, skill and schedule methods with the shared schemas of the interface. |
-| M4-S1-T09b | `zod-schemas`, `secrets-and-credentials` | Completes login, skill and schedule methods and marks secret parameters so call logs omit them. |
-| M4-S1-T10 | `zod-schemas` | Describes all zod schemas and methods as JSON and compares the catalog with the specification tables. |
-| M4-S1-T11 | `zod-schemas`, `fail-closed-results` | Routes calls through the catalog, checks results, maps unknown answers and refuses unavailable methods. |
-| M4-S1-T12 | `fail-closed-results`, `secrets-and-credentials` | Builds state objects from records without defaulting unknowns or exposing secret fields. |
-| M4-S1-T13 | `fail-closed-results`, `idempotent-operations` | Checks the current effect before destructive calls and refuses changed effects or unconfirmed losses. |
-| M4-S1-T14 | `idempotent-operations`, `fail-closed-results` | Stores confirmation requests, runs approvals once with a stored operation id and expires old requests. |
-| M4-S1-T15 | `demo-scripts`, `e2e-engine-tests`, `bun-serve-http-websocket` | Adds hanging-engine progress tests, an end-to-end state test and a demo over hello and events. |
+| M4-S1-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Builds the one-line test server seam that later server tests use, talking to the real server. |
+| M4-S1-T01b | `mattpocock/skills/codebase-design` | Adds the state readers, commit listener and state source interface that the feed builds on. |
+| M4-S1-T01c | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the state-feed message protocol and route, tested over a real WebSocket connection. |
+| M4-S1-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the shared StateCopy class and revision recovery, tested by reconnecting over a real socket. |
+| M4-S1-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the API version negotiation protocol shared by HTTP and WebSocket calls, tested live. |
+| M4-S1-T03b | `mattpocock/skills/tdd` | Makes the command-line client negotiate the version before calls, tested through a server proxy. |
+| M4-S1-T04 | `mattpocock/skills/tdd` | Limits request bodies, socket messages and call rates, with tests over real HTTP and sockets. |
+| M4-S1-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the shared ChangeCall seam and operation expiry, tested by restarting on the same store. |
+| M4-S1-T05b | `mattpocock/skills/tdd` | Repeats only unknown changes in the command line, tested against a real server through a proxy. |
+| M4-S1-T06 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-noslop` | Writes the error-code meaning catalog and one error answer, tested against the real server. |
+| M4-S1-T06b | `mattpocock/skills/codebase-design` | Defines the shared account and diagnostic schemas and types that later catalog cards use. |
+| M4-S1-T07 | `mattpocock/skills/codebase-design` | Extends the method definition interface and shared type catalog that later cards build on. |
+| M4-S1-T07b | none | Defines state, host and project methods in the existing catalog and checks them against the tables. |
+| M4-S1-T07c | none | Defines workspace methods in the existing catalog with omitted and extended parameter schemas. |
+| M4-S1-T08 | none | Defines text, file, test and device methods in the existing catalog from the specification tables. |
+| M4-S1-T08b | none | Defines test, port, preview, device and usage methods in the existing catalog. |
+| M4-S1-T09 | none | Defines task, login, skill and schedule methods in the existing catalog. |
+| M4-S1-T09b | none | Completes login, skill and schedule methods and marks secret parameters for call logs. |
+| M4-S1-T10 | none | Writes the JSON catalog description and checks it against the specification tables. |
+| M4-S1-T11 | `mattpocock/skills/tdd` | Routes calls through the catalog with checked results, tested against the real server. |
+| M4-S1-T12 | none | Maps records and live values into state objects without unknown facts or large contents. |
+| M4-S1-T13 | `mattpocock/skills/tdd` | Checks confirmed effects before deletion, with refusal tests against the real server. |
+| M4-S1-T14 | `mattpocock/skills/tdd` | Stores confirmation requests and runs approved operations once, tested through the real server. |
+| M4-S1-T15 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Adds the sprint demonstration and progress tests, tracing real start failures to their cause. |

@@ -1375,31 +1375,31 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 shows 20 percent with its source an
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/writing-for-agents`, `mattpocock/skills/domain-modeling`, `obra/superpowers/systematic-debugging`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/domain-modeling`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S6-T01 | `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Creates the provider interface and test server with a ten-second timeout, tested over HTTP. |
-| M5-S6-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the usage record kind and selection rules, tested across a stored store restart. |
-| M5-S6-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds usage text and state handlers, tested through the real server with stored figures. |
-| M5-S6-T03b | none | Adds the usage CLI command over existing state calls, covered by CLI tests. |
-| M5-S6-T04 | `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-optimize` | Builds the question timer with exact backoff intervals tested on a test clock. |
-| M5-S6-T04b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Connects stored credentials to provider usage requests, tested through a real controller and server. |
-| M5-S6-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the undocumented-interface permission gate and store record, tested with a provider server. |
-| M5-S6-T05b | none | Adds the usage interface confirmation prompts and risk texts, covered by CLI tests. |
-| M5-S6-T06 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the usage report protocol to the harness link, tested with real scripted-harness processes. |
-| M5-S6-T06b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Validates harness usage reports against the account and records them, tested with the store. |
-| M5-S6-T07 | `mattpocock/skills/domain-modeling`, `mattpocock/skills/codebase-design` | Adds the limited agent state and end signal across the shared status schema and state machine. |
-| M5-S6-T07b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds usage limit records and end-time logic, tested across a store restart. |
-| M5-S6-T07c | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the next-try sentence and connects agent status to limits, tested through the bench and store. |
-| M5-S6-T08 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Holds tasks of a limited provider with board state, tested through the bench store and queue. |
-| M5-S6-T09 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Selects first work after a limit and gates delivery, tested across controller restarts. |
-| M5-S6-T09b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds jump-clock and e2e target seams, then tests two real agents after a limit. |
-| M5-S6-T10 | `mattpocock/skills/writing-for-agents`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Adds limit retry times and next-try notices, tested across restarts on the bench clock. |
-| M5-S6-T11 | none | Builds limit entries and shows them in the needs list, covered by unit and page tests. |
-| M5-S6-T12 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Stores usage preferences in global settings, tested across restarts and spawn selection. |
-| M5-S6-T12b | `mattpocock/skills/tdd` | Adds the usage bias CLI commands, tested through a real server and credential store. |
-| M5-S6-T13 | none | Builds the usage page and money text, covered by page and unit tests. |
-| M5-S6-T13b | none | Adds the usage controls and board limit text, covered by page tests with a stand-in server. |
-| M5-S6-T13c | `mattpocock/skills/tdd` | Tests a provider refusal in a real workspace holding a task with no gate connection. |
+| M5-S6-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines provider interface seams and tests usage requests over a real HTTP server. |
+| M5-S6-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds usage records and selection seams, tested across a store file restart. |
+| M5-S6-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds usage text and state seams tested through a real server over a socket. |
+| M5-S6-T03b | none | Adds the usage CLI command and prints usage through existing state calls. |
+| M5-S6-T04 | `mattpocock/skills/codebase-design` | Adds the question timer seam with backoff intervals tested on a test clock. |
+| M5-S6-T04b | `mattpocock/skills/tdd` | Connects stored credentials to provider requests tested over a real HTTP server. |
+| M5-S6-T05 | `mattpocock/skills/tdd` | Adds interface permissions and tests the permission gate over a real provider server. |
+| M5-S6-T05b | none | Adds usage interface permission prompts and risk texts for the CLI. |
+| M5-S6-T06 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the harness usage report seam and tests it with real scripted-harness processes. |
+| M5-S6-T06b | none | Validates harness usage reports against accounts and stores accepted figures. |
+| M5-S6-T07 | `mattpocock/skills/domain-modeling` | Adds the limited agent state and end time to the shared status state machine. |
+| M5-S6-T07b | `mattpocock/skills/codebase-design` | Defines the stored limit state types and seams that later usage cards use. |
+| M5-S6-T07c | none | Connects agent turns to provider limits and sends next-try notices. |
+| M5-S6-T08 | none | Holds tasks of a limited provider through existing task and limit seams. |
+| M5-S6-T09 | `mattpocock/skills/tdd` | Continues work after a limit and tests selection across a controller store restart. |
+| M5-S6-T09b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds jump-clock and target seams, then tests two real agents after a limit. |
+| M5-S6-T10 | `mattpocock/skills/tdd` | Retries limit tries without end time and tests across a controller store restart. |
+| M5-S6-T11 | none | Shows usage limit entries in the needs list from stored usage facts. |
+| M5-S6-T12 | none | Keeps person usage preferences in global settings and shows advice text. |
+| M5-S6-T12b | none | Adds usage bias CLI commands over existing settings and state calls. |
+| M5-S6-T13 | none | Builds the usage page and money text covered by page and unit tests. |
+| M5-S6-T13b | none | Adds usage controls and limit text covered by page tests with a stand-in server. |
+| M5-S6-T13c | `mattpocock/skills/tdd` | Tests a provider refusal and recovery in a real workspace end to end. |
 | M5-S6-T14 | `obra/superpowers/systematic-debugging` | Shows the usage sprint from a real workspace as the sprint demonstration. |

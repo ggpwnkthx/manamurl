@@ -1371,31 +1371,31 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows two queue entries and the exi
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `agent-harness-integration`, `idempotent-operations`, `message-link-protocol`, `cli-design`, `e2e-engine-tests`, `pty-terminal`, `outside-text-safety`, `schedules-and-timers`, `sqlite-bun`, `zod-schemas`, `structured-logs-diagnostics`, `safe-text-rendering`, `demo-scripts`, `demo-fixtures`
+Sprint list: `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S5-T01 | `agent-harness-integration`, `pty-terminal` | It writes bracketed paste and Enter into the harness terminal and checks its ready state. |
-| M3-S5-T01b | `idempotent-operations`, `message-link-protocol` | `agent.say` sends `agent.tell` through the link and stores the answer by operation id. |
-| M3-S5-T01c | `cli-design`, `e2e-engine-tests` | It adds `send` and `say` CLI commands and an end-to-end test against a scripted workspace. |
-| M3-S5-T02 | `idempotent-operations` | It saves the delivery record atomically before writing Enter and restores it on failure. |
-| M3-S5-T03 | `idempotent-operations`, `fail-closed-results` | It answers repeated delivery ids from the active promise and marks uncertain entries `not-known`. |
-| M3-S5-T04 | `agent-harness-integration`, `fail-closed-results` | It refuses input at harness questions or unknown states unless the authorization names this terminal. |
-| M3-S5-T04b | `outside-text-safety`, `agent-harness-integration` | It strips control characters from the harness question and checks an authorization against the terminal. |
-| M3-S5-T04c | `cli-design`, `e2e-engine-tests` | `send --force` reads the live terminal state and prints the question, with an end-to-end prompt test. |
-| M3-S5-T05 | `pty-terminal`, `agent-harness-integration` | It reads the input field from OSC 133 markers in the headless terminal before a retry writes Enter. |
-| M3-S5-T06 | `schedules-and-timers`, `agent-harness-integration` | It tracks terminal draft activity against a time limit on the clock before automatic delivery. |
-| M3-S5-T06b | `agent-harness-integration`, `message-link-protocol` | It types the task prompt when the harness is ready and sends a `told` event over the link. |
-| M3-S5-T06c | `agent-harness-integration`, `message-link-protocol` | The controller sends the typed prompt in `term.open` and stores the `told` event and draft effects. |
-| M3-S5-T06d | `agent-harness-integration`, `fail-closed-results` | It lets one automatic `limitTry` delivery pass in the `limited` state and refuses the rest. |
-| M3-S5-T07 | `sqlite-bun`, `zod-schemas` | It stores the message queue and its revision in SQLite records with zod schemas and transactions. |
-| M3-S5-T07b | `zod-schemas`, `fail-closed-results` | It defines the queue API methods, maps queue refusals to error codes, and holds entries in memory. |
-| M3-S5-T08 | `idempotent-operations`, `fail-closed-results`, `schedules-and-timers` | The scheduler checks eligibility with clock waits and stores the active entry before `agent.tell`. |
-| M3-S5-T09 | `idempotent-operations`, `message-link-protocol`, `fail-closed-results` | It repeats a delivery with the same id after a lost answer and marks `maybe` instead of resending. |
-| M3-S5-T10 | `idempotent-operations`, `fail-closed-results` | `sendNow` tries an entry at once and defers it with `sendNow` before ordinary queue entries. |
-| M3-S5-T11 | `fail-closed-results`, `structured-logs-diagnostics` | Only a person actor may authorize input; each authorization logs workspace and terminal without text. |
-| M3-S5-T12 | `sqlite-bun`, `idempotent-operations` | It groups agent news in SQLite, gives a group one delivery id, and orders it with the queue by time. |
-| M3-S5-T13 | `outside-text-safety`, `safe-text-rendering` | It strips control characters from agent text and quotes it with Markdown fences and prefixes. |
-| M3-S5-T14 | `cli-design`, `fail-closed-results`, `e2e-engine-tests` | It adds queue options and `maybe` wording to the CLI with operation repeats and an end-to-end test. |
-| M3-S5-T14b | `cli-design` | It adds `queue` subcommands that print tables, check positions and revisions, and confirm clear. |
-| M3-S5-T15 | `demo-scripts`, `demo-fixtures` | It writes the delivery demonstration script with scripted workspace fixtures and numbered `STEP` steps. |
+| M3-S5-T01 | `mattpocock/skills/codebase-design` | Creates delivery schemas and the Deliveries seam with injected deps used by later cards. |
+| M3-S5-T01b | none | Adds agent.say, terminal lookup and operation repeat on the controller. |
+| M3-S5-T01c | `mattpocock/skills/tdd` | Adds send and say commands with an end-to-end test against the running CLI. |
+| M3-S5-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the persistent DeliveryRecord store with atomic saving, tested across a restart. |
+| M3-S5-T03 | none | Dedupes delivery identifiers and prunes stored delivery records to a bounded set. |
+| M3-S5-T04 | none | Refuses delivery writes at questions, unknown states and foreign terminals. |
+| M3-S5-T04b | none | Builds refusal text with the question and checks force against the live terminal. |
+| M3-S5-T04c | `mattpocock/skills/tdd` | Adds --force with question display, tested end to end against the built CLI. |
+| M3-S5-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Creates the input-field result types and reads the previous text in a real terminal. |
+| M3-S5-T06 | none | Tracks terminal drafts and delays automatic deliveries until typing stops. |
+| M3-S5-T06b | `mattpocock/skills/codebase-design` | Adds the typed-prompt protocol field, told event and TaskPrompt seam shared with controller. |
+| M3-S5-T06c | none | Sends the typed task prompt from the controller and records told events and drafts. |
+| M3-S5-T06d | none | Allows one automatic limit-try delivery to start a turn in the limited state. |
+| M3-S5-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the MessageQueue store interface and record fields, tested across a store restart. |
+| M3-S5-T07b | `mattpocock/skills/codebase-design` | Defines the queue client API, handlers and state objects used by later cards. |
+| M3-S5-T08 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the DeliveryScheduler seam and queues deliveries, tested end to end. |
+| M3-S5-T09 | none | Adds retry with the same identifier, maybe marking and restart continuation. |
+| M3-S5-T10 | none | Adds Send now tries with deferral, maybe retry and waiting for an active request. |
+| M3-S5-T11 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Introduces the Authorization capability seam, tested end to end with a real workspace. |
+| M3-S5-T12 | `mattpocock/skills/codebase-design` | Adds the NewsQueue batching interface and orders news with queued deliveries. |
+| M3-S5-T13 | none | Sanitizes and quotes agent text in status messages and news. |
+| M3-S5-T14 | `mattpocock/skills/tdd` | Adds queue option, maybe guidance and repeat handling, tested against the built CLI. |
+| M3-S5-T14b | none | Adds the queue, edit, move, now, rm, clear, pause and resume commands. |
+| M3-S5-T15 | `obra/superpowers/systematic-debugging` | Builds the sprint demonstration script that exercises delivery steps and cleans up. |

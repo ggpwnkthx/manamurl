@@ -1287,29 +1287,29 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 3 shows a started test run, its resul
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/writing-for-agents`, `obra/superpowers/systematic-debugging`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S4-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds git handover operations to the workspace seam, tested on real git repositories. |
-| M5-S4-T01b | `mattpocock/skills/tdd` | Adds the take command output and tests it through the in-process route and real git. |
-| M5-S4-T01c | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds open-file reporting to the supervisor link, tested on real git repositories. |
-| M5-S4-T01d | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Forwards uncommitted files through the workspace link, tested on real git repositories. |
-| M5-S4-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds candidate acceptance seams and tests them with real git history and the CLI. |
-| M5-S4-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds merge handling and a result type with real git conflict cases for accept. |
-| M5-S4-T03b | `mattpocock/skills/tdd` | Merges and accepts through the CLI, tested against real git branches and conflicts. |
-| M5-S4-T04 | `mattpocock/skills/tdd` | Adds acceptance refusals for open work and uncommitted files, tested through CLI and git. |
-| M5-S4-T05 | `mattpocock/skills/tdd` | Adds candidate test verdicts and clean-tree checks, tested with the store and real git. |
-| M5-S4-T06 | `mattpocock/skills/codebase-design` | Adds the startTests operation and candidate test intention seam, tested through accept and the store. |
-| M5-S4-T06b | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Sends candidate test results as news and tells the orchestrator to wait, tested across the store. |
-| M5-S4-T07 | `mattpocock/skills/tdd` | Adds person test exceptions and candidate history checks, tested on real git and the store. |
-| M5-S4-T07b | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Sends the person's acceptance text to the orchestrator and adds task accept, tested via server. |
-| M5-S4-T08 | `mattpocock/skills/tdd` | Adds the retry command response and tests it through the in-process route and bench operations. |
-| M5-S4-T09 | `mattpocock/skills/tdd` | Tests workspace replacement and large snapshots in real containers end to end. |
-| M5-S4-T10 | `mattpocock/skills/tdd` | Reports removal state and later waits through rm, tested through the route and stored news. |
-| M5-S4-T11 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the publication request route and answer type, tested with real commits. |
-| M5-S4-T11b | `mattpocock/skills/tdd` | Adds publish command outputs and tests the route with a real process. |
-| M5-S4-T11c | `mattpocock/skills/writing-for-agents` | Sends the publication decision to the agent once through live news. |
-| M5-S4-T12 | `mattpocock/skills/tdd` | Syncs an origin reference in real git repositories and prints the result. |
-| M5-S4-T13 | `mattpocock/skills/tdd` | Runs every agent command in each role through the public route as an integration test. |
-| M5-S4-T14 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Accepts two tasks end to end in real workspaces and adds the sprint demonstration. |
+| M5-S4-T01 | `mattpocock/skills/tdd` | Adds commit handover operations and tests them on real git repositories. |
+| M5-S4-T01b | `mattpocock/skills/tdd` | Prints take results through the agent route on real git repositories. |
+| M5-S4-T01c | `mattpocock/skills/tdd` | Adds open-file listing and tests it on real git repositories and ignore rules. |
+| M5-S4-T01d | `mattpocock/skills/tdd` | Forwards uncommitted files through the link and tests them on real git repositories. |
+| M5-S4-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the candidate and accept seam and tests acceptance with real git history. |
+| M5-S4-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the merge result type seam and tests conflict cases on real git repositories. |
+| M5-S4-T03b | `mattpocock/skills/tdd` | Merges and accepts through the agent route, testing real git branches and conflicts. |
+| M5-S4-T04 | `mattpocock/skills/tdd` | Adds acceptance refusals and tests open work and uncommitted files on real git. |
+| M5-S4-T05 | `mattpocock/skills/tdd` | Adds candidate test verdicts and tests clean trees and files on real git repositories. |
+| M5-S4-T06 | `mattpocock/skills/tdd` | Adds candidate test starts and tests merge and start results on real git. |
+| M5-S4-T06b | `mattpocock/skills/tdd` | Sends test result news and tests that a controller restart repeats no item. |
+| M5-S4-T07 | `mattpocock/skills/tdd` | Records person test exceptions and tests candidate commits on real git repositories. |
+| M5-S4-T07b | `mattpocock/skills/tdd` | Adds person acceptance CLI tested as a real process against a server. |
+| M5-S4-T08 | none | Adds retry results and skill changes through the existing agent route and bench. |
+| M5-S4-T09 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Shows workspace replacement with real containers end to end and adds the demonstration. |
+| M5-S4-T10 | none | Reports removal state and later waits from stored records and bench results. |
+| M5-S4-T11 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the publication answer type and tests requests with real git commits. |
+| M5-S4-T11b | `mattpocock/skills/tdd` | Prints publish results and tests the real agent command process and route. |
+| M5-S4-T11c | `mattpocock/skills/tdd` | Sends publication decisions once and tests commit changes on real git repositories. |
+| M5-S4-T12 | `mattpocock/skills/tdd` | Syncs the origin reference and tests it on real git repositories and refs. |
+| M5-S4-T13 | `mattpocock/skills/tdd` | Runs every command through the real agent command process in each role. |
+| M5-S4-T14 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Accepts two tasks end to end in real workspaces and adds the demonstration. |
