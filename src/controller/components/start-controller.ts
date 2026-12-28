@@ -6,6 +6,7 @@ import { ALL_RECORD_KINDS } from "../../shared/records/all-kinds";
 import { PRODUCT_VERSION } from "../../shared/version";
 import { controllerFiles } from "../data-model/controller-files";
 import { createLogger, type Logger } from "../diagnostics/logger";
+import { createSecretRegistry, type SecretRegistry } from "../diagnostics/redact";
 import {
   type ManamurlDirectories,
   makeDirectories,
@@ -19,6 +20,7 @@ export type Controller = {
   logger: Logger;
   clock: Clock;
   ids: IdSource;
+  registry: SecretRegistry;
   stop(): Promise<void>;
 };
 
@@ -36,10 +38,15 @@ export async function startController(options: {
   if (madeDirectories.kind !== "success") {
     return failure("start_failed", madeDirectories.message);
   }
+  const registry = createSecretRegistry();
   const logger = createLogger({
     file: controllerFiles(directories).logFile("controller.log"),
     component: "controller",
     clock: options.clock,
+    registry,
+    onLogFailure: (message) => {
+      process.stderr.write(`The log cannot be written: ${message}\n`);
+    },
   });
   const openedStore = await openStore({
     stateDirectory: directories.state,
@@ -56,6 +63,7 @@ export async function startController(options: {
     logger,
     clock: options.clock,
     ids: options.ids,
+    registry,
     async stop(): Promise<void> {
       logger.log({
         level: "info",
