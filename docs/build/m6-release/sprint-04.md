@@ -1359,31 +1359,31 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 1 shows nine checks. Step 2 shows sev
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `container-engine-cli`, `cli-design`, `structured-logs-diagnostics`, `idempotent-operations`, `e2e-engine-tests`, `secrets-and-credentials`, `tar-ustar`, `outside-text-safety`, `nested-container-engine`, `container-network-gate`, `sqlite-bun`, `schedules-and-timers`, `child-process-cli`, `threat-model-tests`, `bun-serve-http-websocket`, `browser-tests-puppeteer`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M6-S4-T01 | `fail-closed-results`, `container-engine-cli` | Reads host facts and engine inspection data into nine checks where unknown is never fail. |
-| M6-S4-T02 | `cli-design`, `fail-closed-results`, `e2e-engine-tests` | Prints host doctor checks with exit codes and JSON, and adds an end-to-end doctor test. |
-| M6-S4-T03 | `fail-closed-results`, `schedules-and-timers` | Runs workspace examination sources together under a 30-second injected clock timeout. |
-| M6-S4-T03b | `container-network-gate`, `child-process-cli` | Adds gate-check --route to send one CONNECT request through the gate proxy and classify status. |
-| M6-S4-T03c | `container-engine-cli`, `fail-closed-results`, `container-network-gate` | Reads containers, volumes, link, nested engine and gate route for workspace.examine without changes. |
-| M6-S4-T03d | `cli-design`, `e2e-engine-tests` | Makes doctor <workspace> print examination tables, JSON and exit codes with an end-to-end test. |
-| M6-S4-T04 | `container-engine-cli`, `cli-design`, `fail-closed-results` | Re-runs the workspace audit, reports failed checks to the person and prints audit tables. |
-| M6-S4-T05 | `fail-closed-results` | Runs seven deep-examination steps in order, maps results and stops after the first failure. |
-| M6-S4-T05b | `container-engine-cli`, `idempotent-operations` | Starts temporary doctor containers using workspace start functions and ignores them in adoption. |
-| M6-S4-T06 | `nested-container-engine`, `container-engine-cli`, `e2e-engine-tests` | Runs nested container build, shared-file and root-identity trials with an end-to-end deep doctor test. |
-| M6-S4-T06b | `idempotent-operations`, `container-engine-cli`, `cli-design` | Records doctor objects before creating them, removes leftovers on failure and prints deep progress. |
-| M6-S4-T07 | `tar-ustar`, `structured-logs-diagnostics` | Writes and parses ustar headers and assembles the eight fault report text files. |
-| M6-S4-T07b | `sqlite-bun`, `structured-logs-diagnostics`, `fail-closed-results` | Reads a readonly store copy during SQLITE_BUSY and builds fault report parts from files. |
-| M6-S4-T08 | `secrets-and-credentials`, `outside-text-safety` | Replaces names and redacts secret values in fault reports, dropping files when secrets cannot be read. |
-| M6-S4-T09 | `cli-design`, `secrets-and-credentials` | Adds report-fault command writing a mode 0600 archive without sending it anywhere. |
-| M6-S4-T09b | `cli-design`, `structured-logs-diagnostics`, `outside-text-safety` | Prints log files offline with supervisor text quoted and names resolved when the store is readable. |
-| M6-S4-T10 | `container-engine-cli`, `idempotent-operations`, `fail-closed-results` | Prunes images and leftover objects using keep rules and effects, removing only own objects. |
-| M6-S4-T10b | `cli-design`, `container-engine-cli`, `e2e-engine-tests` | Adds the prune command with confirmation, result lines and an end-to-end prune test. |
-| M6-S4-T11 | `tar-ustar`, `threat-model-tests`, `fail-closed-results` | Reads backup archives while refusing unsafe member names, types, duplicates and oversized parts. |
-| M6-S4-T12 | `secrets-and-credentials`, `bun-serve-http-websocket`, `fail-closed-results` | Replaces the server token after writing contact data and closes old client connections. |
-| M6-S4-T12b | `cli-design`, `secrets-and-credentials`, `browser-tests-puppeteer` | Adds token replace confirmation and link printing, tested with a browser token replacement. |
-| M6-S4-T13 | `nested-container-engine`, `idempotent-operations` | Stores a successful deep trial on the host record so virtual-machine hosts report nested engine possible. |
-| M6-S4-T14 | `structured-logs-diagnostics` | Causes each log table event through real subsystems and reads them back from the log files. |
-| M6-S4-T15 | `demo-scripts` | Writes demo-m6-s4 with STEP lines showing doctor, audit, prune, logs, report-fault and token replace. |
+| M6-S4-T01 | `mattpocock/skills/codebase-design` | Defines the host check identifiers, read interface and result seam that later cards build on. |
+| M6-S4-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Defines the doctor result seam, moves the host command, and tests on a real engine. |
+| M6-S4-T03 | `mattpocock/skills/codebase-design` | Defines the workspace check list and timed examination seam that later workspace cards call. |
+| M6-S4-T03b | `mattpocock/skills/tdd` | Tests gate route checks over real sockets and the supervisor answer on a real link socket. |
+| M6-S4-T03c | none | Implements the workspace examination sources and handler with fake engine and supervisor tests. |
+| M6-S4-T03d | `mattpocock/skills/tdd` | Prints workspace examination results and tests it on a real workspace without changing it. |
+| M6-S4-T04 | `mattpocock/skills/tdd` | Repeats the audit on request and tests a changed container on a real engine. |
+| M6-S4-T05 | `mattpocock/skills/codebase-design` | Defines the deep examination step list and ordered result seam that later deep cards build on. |
+| M6-S4-T05b | `mattpocock/skills/codebase-design` | Defines the deep examination step functions and host examination state later deep cards use. |
+| M6-S4-T06 | `mattpocock/skills/tdd` | Runs nested trial containers and verifies the seven steps on a real engine. |
+| M6-S4-T06b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the cleanup seam and runs failure and interrupted cleanup tests on a real engine. |
+| M6-S4-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the fault report source seam and checks archives with real tar. |
+| M6-S4-T07b | `mattpocock/skills/codebase-design` | Defines the read-only store and fault source seam later report cards call. |
+| M6-S4-T08 | none | Replaces names and secrets with placeholders and checks archives for remaining secrets. |
+| M6-S4-T09 | `mattpocock/skills/tdd` | Adds report-fault and tests it as a real process under a network namespace with real archives. |
+| M6-S4-T09b | `mattpocock/skills/tdd` | Prints logs offline and tests the online fallback against a real controller server. |
+| M6-S4-T10 | none | Adds host.prune to remove unused images and registers its effect with fake engine tests. |
+| M6-S4-T10b | `mattpocock/skills/tdd` | Adds the prune command and tests that only unused images are removed on a real engine. |
+| M6-S4-T11 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the backup archive seam later installation cards use and checks archives with real tar. |
+| M6-S4-T12 | `mattpocock/skills/tdd` | Replaces the server token, closes real sockets and tests access changes on a real server. |
+| M6-S4-T12b | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds token replace CLI and tests the sign-in link against a real server and in a real browser. |
+| M6-S4-T13 | `mattpocock/skills/tdd` | Keeps the deep examination result and tests the nested engine answer across a controller restart. |
+| M6-S4-T14 | `mattpocock/skills/tdd` | Causes table 2 events through real git, server, store and engine benches and reads the logs. |
+| M6-S4-T15 | `obra/superpowers/systematic-debugging` | Adds the sprint demonstration script and traces each failing step to its cause. |
