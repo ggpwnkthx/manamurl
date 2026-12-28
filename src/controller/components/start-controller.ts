@@ -1,0 +1,74 @@
+import { homedir, tmpdir } from "node:os";
+import type { Clock } from "../../shared/clock";
+import type { IdSource } from "../../shared/id-source";
+import { failure, type Outcome, success } from "../../shared/outcome";
+import { ALL_RECORD_KINDS } from "../../shared/records/all-kinds";
+import { PRODUCT_VERSION } from "../../shared/version";
+import { controllerFiles } from "../data-model/controller-files";
+import { createLogger, type Logger } from "../diagnostics/logger";
+import {
+  type ManamurlDirectories,
+  makeDirectories,
+  resolveDirectories,
+} from "../installation/directories";
+import { openStore, type Store } from "../store/store";
+
+export type Controller = {
+  directories: ManamurlDirectories;
+  store: Store;
+  logger: Logger;
+  clock: Clock;
+  ids: IdSource;
+  stop(): Promise<void>;
+};
+
+export async function startController(options: {
+  env: Record<string, string | undefined>;
+  clock: Clock;
+  ids: IdSource;
+}): Promise<Outcome<Controller, "start_failed">> {
+  const getuid = process.getuid;
+  if (getuid === undefined) {
+    return failure("start_failed", "This platform does not give a user identifier.");
+  }
+  const directories = resolveDirectories(options.env, homedir(), tmpdir(), getuid());
+  const madeDirectories = await makeDirectories(directories);
+  if (madeDirectories.kind !== "success") {
+    return failure("start_failed", madeDirectories.message);
+  }
+  const logger = createLogger({
+    file: controllerFiles(directories).logFile("controller.log"),
+    component: "controller",
+    clock: options.clock,
+  });
+  const openedStore = await openStore({
+    stateDirectory: directories.state,
+    kinds: ALL_RECORD_KINDS,
+    clock: options.clock,
+  });
+  if (openedStore.kind !== "success") {
+    return failure("start_failed", openedStore.message);
+  }
+  const store = openedStore.value;
+  const controller: Controller = {
+    directories,
+    store,
+    logger,
+    clock: options.clock,
+    ids: options.ids,
+    async stop(): Promise<void> {
+      logger.log({
+        level: "info",
+        event: "controller.end",
+        message: `Manamurl controller ${PRODUCT_VERSION} stopped.`,
+      });
+      await store.close();
+    },
+  };
+  logger.log({
+    level: "info",
+    event: "controller.start",
+    message: `Manamurl controller ${PRODUCT_VERSION} started.`,
+  });
+  return success(controller);
+}
