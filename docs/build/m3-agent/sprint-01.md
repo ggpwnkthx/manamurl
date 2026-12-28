@@ -978,3 +978,27 @@ bun scripts/dev/demo-m3-s1.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 7 OK`. Step 1 shows `manamurl` and the mode `0600`. Step 2 shows `401` and `200`. Step 4 shows `200` and `401`. Step 5 shows `403`. The last line is `M3-S1 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `bun-serve-http-websocket`, `secrets-and-credentials`, `fail-closed-results`, `zod-schemas`, `idempotent-operations`, `structured-logs-diagnostics`, `sqlite-bun`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M3-S1-T01 | `bun-serve-http-websocket` | It starts a Bun.serve loopback server answering GET /health and maps listen errors to a failure. |
+| M3-S1-T02 | `secrets-and-credentials`, `fail-closed-results` | It stores a 0600 token contact file and keeps a refused token instead of making a new one. |
+| M3-S1-T03 | `bun-serve-http-websocket`, `zod-schemas`, `secrets-and-credentials` | It routes POST calls, validates parameters with zod and checks the bearer token with Secret.equals. |
+| M3-S1-T04 | `fail-closed-results`, `structured-logs-diagnostics`, `zod-schemas` | It maps success, failure and unknown outcomes to error fields and logs failures with a request id. |
+| M3-S1-T05 | `bun-serve-http-websocket` | It checks Host and Origin headers before routes and refuses cross-site requests. |
+| M3-S1-T06 | `secrets-and-credentials`, `bun-serve-http-websocket` | It issues and exchanges hashed sign-in codes with rate limits and a token response. |
+| M3-S1-T07 | `bun-serve-http-websocket`, `secrets-and-credentials` | It accepts WebSocket upgrades only with the token in the subprotocol header. |
+| M3-S1-T08 | `idempotent-operations`, `fail-closed-results` | It records operations by hash so a repeated change runs once and an interrupted one is examined. |
+| M3-S1-T08b | none | Only controller wiring and test stand-ins with plain logic. |
+| M3-S1-T08c | none | Only reads the link's existing status and adds a bench controller helper. |
+| M3-S1-T08d | none | Only maps flat project setting keys to nested fields. |
+| M3-S1-T09 | `fail-closed-results`, `secrets-and-credentials` | It builds an authenticated API client that turns lost answers into unknown and never leaks tokens. |
+| M3-S1-T10 | `zod-schemas` | It defines zod schemas for server state and builds state objects from stored records. |
+| M3-S1-T10b | `bun-serve-http-websocket` | It wires the state handlers into the HTTP server and tests it through the API client. |
+| M3-S1-T10c | `fail-closed-results`, `sqlite-bun` | It serves only after the store migration and reports store faults to clients. |
+| M3-S1-T11 | `demo-scripts` | It adds a numbered demonstration script with STEP lines, cleanup and a pass line. |

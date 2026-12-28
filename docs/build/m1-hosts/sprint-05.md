@@ -1413,3 +1413,35 @@ Each requirement of the sprint, with the cards that implement it. `carried` name
 | GIT-51 | M1-S5-T14c | M3-S15, M4-S12 |
 | GIT-52 | M1-S5-T14 | M4-S12 |
 | GIT-53 | M1-S5-T01 | M3-S16 |
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `fail-closed-results`, `git-cli`, `secrets-and-credentials`, `idempotent-operations`, `child-process-cli`, `containerfile-images`, `schedules-and-timers`, `demo-scripts`, `bun-serve-http-websocket`, `sqlite-bun`, `structured-logs-diagnostics`, `container-engine-cli`, `outside-text-safety`, `threat-model-tests`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M1-S5-T01 | `git-cli`, `child-process-cli`, `fail-closed-results` | Runs git with a clean environment, safe config, protocol and time limits, mapping exit codes and stderr to results. |
+| M1-S5-T02 | `git-cli`, `bun-serve-http-websocket`, `child-process-cli` | Implements a real smart-HTTP git server and bare mirror copy, pruning unfinished mirrors on failure. |
+| M1-S5-T03 | `git-cli`, `secrets-and-credentials`, `fail-closed-results` | Validates source addresses without login leaks, checks repositories with git and chooses unique names. |
+| M1-S5-T03b | `sqlite-bun`, `fail-closed-results` | Writes project records inside store transactions so concurrent names and identifiers cannot collide. |
+| M1-S5-T04 | `idempotent-operations`, `git-cli`, `fail-closed-results` | Adds a project only after its mirror finishes, deletes unfinished copies and maps every add refusal. |
+| M1-S5-T05 | none | Only builds the shared project setting table, defaults and per-key validation rules. |
+| M1-S5-T05b | `git-cli`, `fail-closed-results` | Stores all setting changes in one update after checking hosts, branches and default main branch values. |
+| M1-S5-T06 | none | Only resolves workspace values from request, project settings and defaults without writing. |
+| M1-S5-T07 | `fail-closed-results` | Reports invalid stored settings, refuses affected starts and restricts every changing method to a person. |
+| M1-S5-T08 | `fail-closed-results` | Requests a custom image digest and stores its settings atomically, keeping the record on failure. |
+| M1-S5-T09 | `git-cli`, `schedules-and-timers`, `fail-closed-results` | Fetches mirrors on a clock-driven interval with abort, stale bases and recorded refresh failures. |
+| M1-S5-T10 | `git-cli`, `idempotent-operations`, `fail-closed-results` | Keeps permanent base refs with compare-and-create and fetches only objects and refs from workspaces. |
+| M1-S5-T11 | `secrets-and-credentials`, `fail-closed-results` | Parses global settings, hides registry logins in errors and reports unknown names without bad values. |
+| M1-S5-T11b | `containerfile-images`, `fail-closed-results` | Maps global settings into image build settings and refuses unreadable certificate files before builds. |
+| M1-S5-T12 | `schedules-and-timers`, `fail-closed-results` | Watches the settings directory with debounced clock timers and keeps last good values after bad edits. |
+| M1-S5-T12b | `idempotent-operations`, `secrets-and-credentials`, `fail-closed-results` | Writes one setting atomically through a fsynced temp file and rename with modes, refusing bad files. |
+| M1-S5-T12c | `structured-logs-diagnostics` | Raises settings errors and unknown names as person problems and emits structured warning log events. |
+| M1-S5-T13 | `git-cli`, `fail-closed-results` | Checks workspace base commits in a temporary mirror before changing source and preserves old mirror refs. |
+| M1-S5-T14 | none | Only builds shared branch lines, network offers and publish warnings for the two clients. |
+| M1-S5-T14b | none | Only defines the bash setup command shape and its exit-code texts for a person and an agent. |
+| M1-S5-T14c | `git-cli`, `fail-closed-results` | Previews repository branches and allowlist without writing files and returns refusals before addition. |
+| M1-S5-T15 | `git-cli`, `outside-text-safety`, `threat-model-tests` | Integrates projects into the controller and proves hostile repository hooks and filters never run locally. |
+| M1-S5-T15b | `demo-scripts` | Adds the numbered project preview, add, settings, refresh and unknown-name demo with cleanup. |
+| M1-S5-T15c | `demo-scripts`, `containerfile-images`, `container-engine-cli` | Adds the M1 exit demo building and reusing images on podman and checking a host whose engine hangs. |

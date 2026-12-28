@@ -1103,3 +1103,31 @@ bun scripts/dev/demo-m4-s8.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 names an undo point. Step 3 shows a refusal with its cause. Step 4 shows `failed` without a count. Step 5 shows two results. The last line is `M4-S8 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `fail-closed-results`, `react-function-components`, `e2e-engine-tests`, `react-unit-tests`, `git-cli`, `child-process-cli`, `outside-text-safety`, `idempotent-operations`, `diff-and-review-ui`, `schedules-and-timers`, `sqlite-bun`, `container-engine-cli`, `browser-tests-puppeteer`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M4-S8-T01 | `react-function-components`, `e2e-engine-tests`, `react-unit-tests` | Builds the checkpoint list with diff reads and tests it against a real workspace. |
+| M4-S8-T02 | `fail-closed-results`, `react-function-components`, `react-unit-tests` | Computes restore plans with effect checks and adds the restore dialog and its tests. |
+| M4-S8-T03 | `git-cli`, `fail-closed-results`, `react-function-components` | Checks published branch commits in the mirror and adds the branch move confirmation. |
+| M4-S8-T04 | `fail-closed-results`, `react-function-components` | Sends the restore news message, reports why not, and adds the tell-agent check box. |
+| M4-S8-T05 | `child-process-cli`, `fail-closed-results` | Starts test commands in their own process group, limits output and records one run state. |
+| M4-S8-T05b | `e2e-engine-tests`, `fail-closed-results` | Adds run and cancel calls with exact error codes and tests them in a real workspace. |
+| M4-S8-T06 | `child-process-cli`, `schedules-and-timers` | Finds and kills run processes at the time limit with injected clock waits. |
+| M4-S8-T06b | `e2e-engine-tests` | Sends the project time limit on each run and tests cancellation processes end to end. |
+| M4-S8-T07 | `fail-closed-results`, `outside-text-safety` | Parses test reports and limits cases and output without hiding failures. |
+| M4-S8-T08 | `fail-closed-results`, `idempotent-operations` | Compares runs, atomically records results and repairs in-progress runs on start. |
+| M4-S8-T09 | `sqlite-bun`, `fail-closed-results` | Stores the newest 20 runs in SQLite, checks them again and computes file freshness. |
+| M4-S8-T10 | `fail-closed-results` | Proposes a test command from project files and returns unreadable files as failures. |
+| M4-S8-T10b | `react-function-components`, `react-unit-tests` | Builds the Tests view with run states, counts, failure groups and source text. |
+| M4-S8-T11 | `outside-text-safety`, `react-function-components`, `react-unit-tests` | Quotes selected failures safely into a message and adds selection and send controls. |
+| M4-S8-T12 | `git-cli`, `fail-closed-results` | Lists agent commits with bounded git log and maps failed or timed-out commands. |
+| M4-S8-T12b | `fail-closed-results` | Reads one file from two agents at once and propagates failure and unknown sides. |
+| M4-S8-T12c | `diff-and-review-ui`, `react-function-components`, `react-unit-tests` | Builds the side-by-side comparison table and line comparison with visible text. |
+| M4-S8-T13 | `react-function-components`, `e2e-engine-tests`, `container-engine-cli` | Runs equal tests and archive dialogs, then checks volumes through the engine in e2e. |
+| M4-S8-T13b | `e2e-engine-tests`, `idempotent-operations` | Verifies persisted records after a workspace restart and each test-run state change. |
+| M4-S8-T14 | `browser-tests-puppeteer`, `demo-scripts` | Tests restore and comparison in a real browser and writes the demonstration script. |

@@ -1393,3 +1393,35 @@ bun scripts/dev/demo-m4-s1.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 4 shows one recovery point and exactly one change. Step 5 shows `effect-changed`. The last line is `M4-S1 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `zod-schemas`, `fail-closed-results`, `bun-serve-http-websocket`, `idempotent-operations`, `message-link-protocol`, `secrets-and-credentials`, `demo-scripts`, `e2e-engine-tests`, `structured-logs-diagnostics`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M4-S1-T01 | none | Starts the real controller and server as a one-line test harness with a fake engine and temp home. |
+| M4-S1-T01b | `zod-schemas` | Turns each state list into a reader, adds object ids and schema-checked state results. |
+| M4-S1-T01c | `bun-serve-http-websocket`, `message-link-protocol`, `zod-schemas` | Adds message schemas and the /ws/events feed that diffs state and sends debounced updates. |
+| M4-S1-T02 | `message-link-protocol` | Tracks revisions, applies missed updates or gaps and replays history after a reconnect. |
+| M4-S1-T03 | `bun-serve-http-websocket`, `fail-closed-results` | Adds hello version negotiation and refuses calls without a supported version. |
+| M4-S1-T03b | `fail-closed-results` | The API client negotiates a version once, refuses calls after failure and retries hello after unknown. |
+| M4-S1-T04 | `bun-serve-http-websocket`, `message-link-protocol` | Limits streaming bodies, call rate, socket message size and buffered backlog with close codes. |
+| M4-S1-T05 | `idempotent-operations`, `fail-closed-results` | One operation id per change, cached results, time-window checks and cleanup of old records. |
+| M4-S1-T05b | `fail-closed-results`, `idempotent-operations` | Separates failure from unknown answers and retries only unknown changes with the same operation id. |
+| M4-S1-T06 | `fail-closed-results`, `structured-logs-diagnostics`, `zod-schemas` | One error builder and schema, released error codes, and logged request ids for unknown handler faults. |
+| M4-S1-T06b | `zod-schemas` | Defines account and diagnostic schemas and inferred types for the server interface tables. |
+| M4-S1-T07 | `zod-schemas` | Completes API type schemas, method metadata and secret parameter validation for state and host methods. |
+| M4-S1-T07b | `zod-schemas` | Defines state, host and project methods with parameter and result schemas checked against spec tables. |
+| M4-S1-T07c | `zod-schemas` | Defines workspace methods with omitted and extended schemas, table defaults and supervisor flags. |
+| M4-S1-T08 | `zod-schemas` | Defines text, file, test and device methods with parameter and result schemas from the tables. |
+| M4-S1-T08b | `zod-schemas` | Defines test run, port, preview and device methods plus usage methods as checked schemas. |
+| M4-S1-T09 | `zod-schemas` | Defines task, login, skill and schedule methods with the shared schemas of the interface. |
+| M4-S1-T09b | `zod-schemas`, `secrets-and-credentials` | Completes login, skill and schedule methods and marks secret parameters so call logs omit them. |
+| M4-S1-T10 | `zod-schemas` | Describes all zod schemas and methods as JSON and compares the catalog with the specification tables. |
+| M4-S1-T11 | `zod-schemas`, `fail-closed-results` | Routes calls through the catalog, checks results, maps unknown answers and refuses unavailable methods. |
+| M4-S1-T12 | `fail-closed-results`, `secrets-and-credentials` | Builds state objects from records without defaulting unknowns or exposing secret fields. |
+| M4-S1-T13 | `fail-closed-results`, `idempotent-operations` | Checks the current effect before destructive calls and refuses changed effects or unconfirmed losses. |
+| M4-S1-T14 | `idempotent-operations`, `fail-closed-results` | Stores confirmation requests, runs approvals once with a stored operation id and expires old requests. |
+| M4-S1-T15 | `demo-scripts`, `e2e-engine-tests`, `bun-serve-http-websocket` | Adds hanging-engine progress tests, an end-to-end state test and a demo over hello and events. |

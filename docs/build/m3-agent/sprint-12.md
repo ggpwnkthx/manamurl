@@ -1217,3 +1217,32 @@ bun scripts/dev/demo-m3-s12.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows the unreadable file and the option `--force`, and the workspace stays. Step 6 shows three empty lists. The last line is `M3-S12 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `idempotent-operations`, `e2e-engine-tests`, `container-engine-cli`, `fail-closed-results`, `git-cli`, `cli-design`, `secrets-and-credentials`, `zod-schemas`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M3-S12-T01 | `container-engine-cli`, `idempotent-operations`, `git-cli` | Deletes containers, volumes and network safely after verifying mirror refs, with absent handling. |
+| M3-S12-T01b | `idempotent-operations`, `e2e-engine-tests`, `fail-closed-results` | Runs removal state transitions after complete snapshot and tests the simple removal end to end. |
+| M3-S12-T02 | `fail-closed-results`, `idempotent-operations` | Implements default-refusal removal decision with exact effect confirmation and explicit outcomes. |
+| M3-S12-T03 | `idempotent-operations`, `container-engine-cli`, `e2e-engine-tests` | Builds removal effect items, checks confirmations, registers workspace.remove, and tests removal. |
+| M3-S12-T04 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | Measures container volume sizes with du and stabilizes effect identifiers so confirmations stay valid. |
+| M3-S12-T05 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | Stops containers for a final snapshot, rejects new omitted items, and handles removal failure. |
+| M3-S12-T06 | `idempotent-operations`, `container-engine-cli`, `e2e-engine-tests` | Ends a starting workspace on removal, stops it, and continues removal with locked state checks. |
+| M3-S12-T07 | `idempotent-operations`, `container-engine-cli`, `e2e-engine-tests` | Resumes removal from stored decision, skips snapshot when volumes are gone, retries on host check. |
+| M3-S12-T07b | `e2e-engine-tests`, `git-cli` | Tests removal records after real removals and damaged git object stores. |
+| M3-S12-T07c | `fail-closed-results` | Reads host state on each call and makes offline and connecting fail as host_not_online. |
+| M3-S12-T08 | `idempotent-operations`, `fail-closed-results` | Forgets lost-host workspaces as removal records and allows later adoption without deleting host objects. |
+| M3-S12-T09 | `idempotent-operations`, `secrets-and-credentials`, `zod-schemas` | Removes project records, marks removing, deletes secrets and logins, and finishes interrupted removals. |
+| M3-S12-T09b | `idempotent-operations`, `fail-closed-results` | Serves project.remove with effects, finishes pending project removals at start, and maps reasons. |
+| M3-S12-T09c | `cli-design` | Adds project rm CLI confirmation and prints removed project, kept mirror and saved work. |
+| M3-S12-T10 | `idempotent-operations`, `fail-closed-results` | Removes orchestrator then other workspaces in order, keeps project on failure, refuses removing projects. |
+| M3-S12-T10b | `e2e-engine-tests`, `git-cli` | Tests project removal with agents through CLI, a damaged workspace and answer prompts. |
+| M3-S12-T11 | `git-cli`, `idempotent-operations`, `fail-closed-results` | Keeps or deletes mirrors by git refs, lists removed mirrors, and cleans LFS and extras. |
+| M3-S12-T11b | `cli-design` | Adds removed --projects table of kept project mirrors with size and saved counts. |
+| M3-S12-T11c | `e2e-engine-tests`, `git-cli` | Serves project.removed and tests reading saved work using only printed path and git ref. |
+| M3-S12-T12 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | Records host cleanup, removes repository volumes online or later, and tests project removal. |
+| M3-S12-T13 | `demo-scripts`, `e2e-engine-tests`, `container-engine-cli` | Adds sprint demo and M3 exit shell script with target check, cleanup and engine object verification. |

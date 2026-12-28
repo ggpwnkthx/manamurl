@@ -748,3 +748,24 @@ bun scripts/dev/demo-m2-s4.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. In step 2, the two answers change places. In step 3, the old rule stays in effect. In step 4, the state is `running` each time. The last line is `M2-S4 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `container-network-gate`, `container-engine-cli`, `e2e-engine-tests`, `idempotent-operations`, `schedules-and-timers`, `sqlite-bun`, `zod-schemas`, `fail-closed-results`, `threat-model-tests`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M2-S4-T01 | `container-network-gate` | It parses HTTP request targets and refuses forms that name no destination with 400. |
+| M2-S4-T02 | `container-network-gate` | It forwards plain HTTP with rewritten safe headers and one request per client connection. |
+| M2-S4-T03 | `container-network-gate` | It opens CONNECT tunnels only after connect and copies bytes with bounded buffering. |
+| M2-S4-T04 | `container-engine-cli`, `zod-schemas`, `container-network-gate` | It parses engine network reports and refuses to reuse a network with wrong properties. |
+| M2-S4-T05 | `container-network-gate`, `container-engine-cli`, `schedules-and-timers` | It probes the proxy inside the gate container with a two-second clock limit. |
+| M2-S4-T06 | `container-network-gate`, `container-engine-cli`, `e2e-engine-tests` | It creates and audits a new gate at offset four and probes it until ready. |
+| M2-S4-T07 | `container-network-gate`, `container-engine-cli`, `e2e-engine-tests` | It moves the gate address to the new gate in exact engine command order and renames it. |
+| M2-S4-T08 | `container-network-gate`, `idempotent-operations`, `schedules-and-timers` | It rolls back to the old gate after failure within thirty seconds and notifies once. |
+| M2-S4-T09 | `fail-closed-results`, `idempotent-operations`, `container-network-gate` | It reads gate state after unknown engine answers before deciding the next replacement step. |
+| M2-S4-T09b | `idempotent-operations`, `sqlite-bun`, `zod-schemas` | It persists gate replacement records and resumes safely after the controller process ends. |
+| M2-S4-T10 | `container-network-gate`, `sqlite-bun`, `e2e-engine-tests` | It detects a missing gate route, updates the workspace fault record and repairs the gate. |
+| M2-S4-T11 | `threat-model-tests`, `container-network-gate`, `e2e-engine-tests` | It proves each network mode's allowed connections and that a missing control is visible. |
+| M2-S4-T12 | `demo-scripts`, `container-network-gate`, `container-engine-cli` | It writes the demo script showing gate replacement, rollback and network fault repair. |

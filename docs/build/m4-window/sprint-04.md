@@ -926,3 +926,27 @@ bun scripts/dev/demo-m4-s4.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows the notice in the second window. Step 4 shows the approved commit. The last line is `M4-S4 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `react-function-components`, `react-unit-tests`, `fail-closed-results`, `browser-tests-puppeteer`, `e2e-engine-tests`, `idempotent-operations`, `outside-text-safety`, `web-notifications`, `demo-scripts`, `message-link-protocol`, `web-accessibility`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M4-S4-T01 | `fail-closed-results` | Builds pure inbox entries and caches publication file reads, keeping failed file lists as failures. |
+| M4-S4-T01b | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Adds the Inbox page and publication entry with changed files, approve/refuse and commit-changed. |
+| M4-S4-T02 | `outside-text-safety` | Builds question, decision and live-conditions entries while keeping outside words out of Manamurl causes. |
+| M4-S4-T02b | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Adds decision forms, effect previews, entry links and unavailable-method errors for entries. |
+| M4-S4-T03 | `fail-closed-results` | Derives failure and service entries from present state, groups offline hosts and delays contact-loss counts. |
+| M4-S4-T03b | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Adds failure-entry controls, queue actions and links, and explains entries that end by themselves. |
+| M4-S4-T04 | `react-function-components`, `react-unit-tests` | Sorts needs by group, time and id and renders grouped headings and waiting countdown text. |
+| M4-S4-T05 | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Keeps last agent states across contact loss and renders delivery-after-contact and disabled terminal actions. |
+| M4-S4-T06 | `outside-text-safety`, `react-function-components`, `react-unit-tests` | Renders agent text inert in OutsideWords and keeps unsent question answers across failures and retry. |
+| M4-S4-T07 | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Tracks answered versus ended-elsewhere entries, keeps the last entry and drafts, and offers the next entry. |
+| M4-S4-T08 | `react-function-components`, `web-accessibility`, `react-unit-tests` | Adds an accessible archive dialog that lists waiting entries and rechecks when new entries arrive. |
+| M4-S4-T09 | `idempotent-operations`, `fail-closed-results`, `e2e-engine-tests` | Records turns from agent states, enforces a monotonic seen mark and tests it end to end. |
+| M4-S4-T10 | `react-function-components`, `react-unit-tests`, `idempotent-operations` | Shows finished turns, clears exact observed turns and marks turns seen after visible time. |
+| M4-S4-T11 | `web-notifications`, `message-link-protocol` | Coordinates hidden windows with a lock and BroadcastChannel so each new entry sends one notification. |
+| M4-S4-T12 | `web-notifications`, `react-function-components`, `browser-tests-puppeteer` | Adds notification settings, permission fallback, compact safe notification text and browser tests. |
+| M4-S4-T13 | `demo-scripts`, `browser-tests-puppeteer`, `e2e-engine-tests` | Adds a two-window notification browser test, an end-to-end publication test and a cleanup demo. |

@@ -910,3 +910,25 @@ bun scripts/dev/demo-m2-s8.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows the same file before and after the restart. Step 6 shows an adopted workspace. The last line is `M2-S8 DEMO PASSED`.
+
+## Skills
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `idempotent-operations`, `fail-closed-results`, `e2e-engine-tests`, `message-link-protocol`, `container-engine-cli`, `structured-logs-diagnostics`, `containerfile-images`, `zod-schemas`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M2-S8-T01 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | Stops workspace containers, stores stopped only after the engine confirms, and covers it in an e2e test. |
+| M2-S8-T01b | `structured-logs-diagnostics`, `message-link-protocol` | Serves the supervisor bounded memory log over the link and records failures for each handler. |
+| M2-S8-T01c | `structured-logs-diagnostics`, `message-link-protocol` | Fetches supervisor.log over the link before stopping a container and keeps it with limit and cause. |
+| M2-S8-T02 | `idempotent-operations`, `container-engine-cli` | Restarts running workspaces by reading main, stopping containers and rerunning start steps with the started mark. |
+| M2-S8-T02b | `e2e-engine-tests`, `containerfile-images` | Runs a real start-image e2e test covering image selection, kept values and removed last image refusal. |
+| M2-S8-T03 | `idempotent-operations`, `fail-closed-results` | Aborts an in-flight start on stop, wrapping engine commands so interrupted work is unknown, not a failed start. |
+| M2-S8-T04 | `idempotent-operations`, `container-engine-cli`, `fail-closed-results` | Plans reconciliation from host container lists and links, treating failed container lists as unknown. |
+| M2-S8-T05 | `idempotent-operations`, `fail-closed-results` | Continues stopping, stops containers after error or archive, and handles removal plans in reconciliation. |
+| M2-S8-T06 | `idempotent-operations`, `e2e-engine-tests`, `message-link-protocol` | Reconciles containers that run again by connecting the link, reading agent term and continuing or stopping. |
+| M2-S8-T06b | `idempotent-operations`, `e2e-engine-tests` | Resumes gate replacements when a host returns online, counts running workspaces and tests container end events. |
+| M2-S8-T07 | `zod-schemas`, `fail-closed-results` | Extends label zod schema, builds discovery data from records and rejects unreadable or bad labels as faults. |
+| M2-S8-T08 | `idempotent-operations`, `fail-closed-results` | Adopts unrecorded host containers into project and workspace records from labels, isolating each fault. |
+| M2-S8-T09 | `idempotent-operations`, `fail-closed-results` | Restricts adopted transitions and actions, and makes firstContact clear adopted without starting an agent. |
+| M2-S8-T10 | `message-link-protocol`, `idempotent-operations` | Opens up to eight links to controlled running workspaces and forwards link status, state and refusal events. |
+| M2-S8-T11 | `demo-scripts` | Adds the demo script and controller stop command showing stop, crash continuation, adoption and no host writes. |

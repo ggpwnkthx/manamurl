@@ -1172,3 +1172,33 @@ bun scripts/dev/demo-m5-s7.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 shows the bad definition with its element and cause, step 2 shows `not known` for one price, step 4 shows the earlier model, step 5 shows the move from `1.0.0` to `1.1.0`. The last line is `M5-S7 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `agent-harness-integration`, `cli-design`, `outside-text-safety`, `model-service-usage`, `idempotent-operations`, `e2e-engine-tests`, `schedules-and-timers`, `container-engine-cli`, `react-function-components`, `react-unit-tests`, `zod-schemas`, `secrets-and-credentials`, `pty-terminal`, `message-link-protocol`, `fail-closed-results`, `search-and-timeline`, `web-accessibility`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M5-S7-T01 | `zod-schemas`, `agent-harness-integration`, `schedules-and-timers` | It validates each harness definition entry and polls harnesses.json with an injected clock. |
+| M5-S7-T01b | `cli-design`, `e2e-engine-tests`, `outside-text-safety` | It prints refused harness definitions in the CLI and tests a custom harness on a real engine. |
+| M5-S7-T02 | `agent-harness-integration`, `secrets-and-credentials` | It blocks starts for missing definitions and stores merged definitions that hold only credential names. |
+| M5-S7-T03 | `model-service-usage`, `outside-text-safety`, `schedules-and-timers` | It fetches the public model catalog with byte and time limits and marks descriptions as outside text. |
+| M5-S7-T04 | `model-service-usage` | It joins model facts, release notes and provider definitions with their sources into state. |
+| M5-S7-T04b | `cli-design`, `outside-text-safety`, `model-service-usage` | It adds the manamurl model command and quotes model descriptions for the orchestrator. |
+| M5-S7-T05 | `cli-design`, `model-service-usage` | It explains the chosen provider and model before a start and prints or emits them with --json. |
+| M5-S7-T06 | `agent-harness-integration`, `idempotent-operations`, `model-service-usage` | It switches a scripted harness model and restarts an idle agent in an operation to continue conversation. |
+| M5-S7-T06b | `cli-design`, `e2e-engine-tests`, `agent-harness-integration` | It adds workspace.model and manamurl model with provider-change confirmation and an engine test. |
+| M5-S7-T07 | `idempotent-operations`, `agent-harness-integration`, `outside-text-safety` | It handles interrupted turns, fallback starts after a refused model and exposes quoted terminal output. |
+| M5-S7-T07b | `cli-design`, `outside-text-safety`, `e2e-engine-tests` | It asks before interrupting a turn in manamurl model and quotes the cause of a refused model. |
+| M5-S7-T08 | `pty-terminal`, `message-link-protocol` | It tracks terminal last-input times in the supervisor and sends the age in the link others answer. |
+| M5-S7-T08b | `agent-harness-integration`, `fail-closed-results` | It evaluates move conditions, where unknown facts deny the move, and collects facts from agent status. |
+| M5-S7-T09 | `idempotent-operations`, `agent-harness-integration` | It atomically saves and restores harness record copies through the supervisor record command. |
+| M5-S7-T09b | `container-engine-cli`, `idempotent-operations`, `agent-harness-integration` | It moves an agent by saving its record in the container, restarting and restoring on failure. |
+| M5-S7-T09c | `e2e-engine-tests`, `agent-harness-integration`, `container-engine-cli` | It adds a real-engine end-to-end test of a move that keeps and restores an agent conversation. |
+| M5-S7-T10 | `schedules-and-timers`, `agent-harness-integration` | It adds a clock-driven move timer that automatically moves idle agents and reports wait conditions. |
+| M5-S7-T10b | `cli-design`, `agent-harness-integration` | It moves idle agents on request through workspace.renew and adds manamurl restart --idle. |
+| M5-S7-T10c | `search-and-timeline` | It records move and rollback events in the agent activity timeline with a stable key. |
+| M5-S7-T11 | `react-function-components`, `react-unit-tests`, `web-accessibility` | It builds an accessible radiogroup model picker and change dialog with happy-dom tests. |
+| M5-S7-T11b | `react-function-components`, `react-unit-tests` | It extends settings pages to show refused harnesses, move waits, model facts and move controls. |
+| M5-S7-T12 | `demo-scripts` | It writes the numbered M5-S7 demonstration script for definitions, models and a move with cleanup. |

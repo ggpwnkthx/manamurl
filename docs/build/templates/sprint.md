@@ -84,6 +84,15 @@ Expected: <each command exits with 0; `bun run trace` prints `0 requirements wit
 ```
 
 Expected: <the lines that a person must see>.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: <`git-cli`, `secrets-and-credentials` | none>
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| <M2-S1-T01> | <`container-engine-cli` | none> | <One sentence: the work of the card that needs the skills.> |
 ````
 
 ## Rules for a sprint file
@@ -133,3 +142,8 @@ Sprint check and demonstration:
   A manual step that only a person can do (to look at a window) starts with the words `A person:`. The executor does not do it and names it in its last message, and the person does it before the review.
   If a command fails, the executor writes a question for the card whose test or script fails, and that card is open again (`AGENTS.md`, "When a sprint check fails").
   The last card of the sprint owns the demonstration script, so a failure of the demonstration goes to it.
+
+Skills:
+
+- The section `## Skills` has one row for each card, in the sequence of the cards. `docs/build/skills.md` has the catalog and the rules.
+  Examine it with `python3 docs/build/tools/skills.py check docs/build/<directory>/sprint-<nn>.md`. It must print `0 errors`.

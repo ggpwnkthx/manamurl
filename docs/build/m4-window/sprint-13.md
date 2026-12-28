@@ -1052,3 +1052,32 @@ bun scripts/dev/demo-m4-s13.ts
 ```
 
 Expected: one line `STEP <n> OK` for each delivery. The last line is `M4-S13 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `react-unit-tests`, `react-function-components`, `fail-closed-results`, `e2e-engine-tests`, `browser-tests-puppeteer`, `cli-design`, `message-link-protocol`, `search-and-timeline`, `safe-text-rendering`, `zod-schemas`, `bun-serve-http-websocket`, `github-actions`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M4-S13-T01 | `react-function-components`, `react-unit-tests` | It renders controller problems in Shell and announces each new problem once. |
+| M4-S13-T02 | `fail-closed-results` | It turns lost state sources and ownership failures into inbox entries with causes. |
+| M4-S13-T02b | `react-function-components`, `react-unit-tests`, `safe-text-rendering` | It renders agent questions and lost-source notices safely in the needs list. |
+| M4-S13-T03 | `zod-schemas`, `fail-closed-results` | It adds the answeredAt schema and computes stored-state words with explicit unknowns. |
+| M4-S13-T03b | `react-function-components`, `react-unit-tests` | It shows stored-state details and unknown states in WorkspaceState with tests. |
+| M4-S13-T03c | `cli-design`, `fail-closed-results` | It prints state details in manamurl ls and preserves JSON output and unknown states. |
+| M4-S13-T04 | `react-function-components`, `fail-closed-results`, `e2e-engine-tests` | It isolates bad records, renders them, and tests adopted workspace state with a real engine. |
+| M4-S13-T05 | `browser-tests-puppeteer` | It opens real browser sessions, records WebSocket protocols and tests shared state. |
+| M4-S13-T06 | `fail-closed-results`, `bun-serve-http-websocket` | It tests cut lists, omitted fields and oversized request bodies against the real server. |
+| M4-S13-T07 | `browser-tests-puppeteer`, `react-unit-tests` | It audits and tests browser local storage for drafts and view preferences. |
+| M4-S13-T08 | `message-link-protocol`, `fail-closed-results`, `e2e-engine-tests` | It refuses unsafe saves without version support and proves undo points end to end. |
+| M4-S13-T08b | `react-function-components`, `react-unit-tests` | It keeps the draft and disables Save after a refused unsafe write in OpenFileView. |
+| M4-S13-T09 | `react-function-components`, `react-unit-tests` | It builds PublishDialog with branch status, draft persistence and two result rows. |
+| M4-S13-T09b | `react-function-components`, `react-unit-tests` | It builds PullDialog with dirty-work warnings and copied branch results. |
+| M4-S13-T10 | `fail-closed-results` | It adds commits to publication entries and marks unavailable commit data as unknown. |
+| M4-S13-T10b | `react-function-components`, `react-unit-tests` | It renders publication details and pull-request checks with unknown-value rows. |
+| M4-S13-T11 | `cli-design`, `search-and-timeline`, `e2e-engine-tests` | It prints search hits, gaps and exit codes in the CLI and tests them end to end. |
+| M4-S13-T11b | `search-and-timeline`, `react-unit-tests` | It shares gap text and one record reader across search UI and supervisor tests. |
+| M4-S13-T12 | `cli-design`, `message-link-protocol` | It streams diffs file by file through the CLI and removes the list's diff text. |
+| M4-S13-T13 | `browser-tests-puppeteer`, `github-actions` | It tests stale queue positions in a browser and adds browser tests to the workflow. |
+| M4-S13-T14 | `demo-scripts`, `browser-tests-puppeteer`, `e2e-engine-tests` | It adds the carried-parts demo script and end-to-end test with server, browser and CLI. |

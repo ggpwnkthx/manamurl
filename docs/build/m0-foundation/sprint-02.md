@@ -757,3 +757,24 @@ bun scripts/dev/demo-m0-s2.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 names a process identifier. Step 4 shows one bad record with its cause. Step 5 shows `99` and `1`. The last line is `M0-S2 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `sqlite-bun`, `zod-schemas`, `child-process-cli`, `bun-worker-threads`, `fail-closed-results`, `idempotent-operations`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M0-S2-T01 | `zod-schemas` | Adds zod and defines RecordKind with key and refs functions and defineKind defaults. |
+| M0-S2-T01b | `bun-worker-threads`, `sqlite-bun`, `zod-schemas` | Opens store.db with bun:sqlite WAL, commits rows through worker thread and validates with zod. |
+| M0-S2-T02 | `bun-worker-threads`, `child-process-cli` | Compiles the writer worker with --root src and starts it in the compiled program, spawning bun build. |
+| M0-S2-T03 | `sqlite-bun`, `child-process-cli` | Adds transact atomic commits, revision counter and SIGKILL child recovery tests. |
+| M0-S2-T04 | `sqlite-bun` | Rolls back refused commits, keeps memory and reports not_writable to listeners. |
+| M0-S2-T05 | `bun-worker-threads`, `fail-closed-results` | Limits write duration with SharedArrayBuffer atomics, injected clock and paused writer faults. |
+| M0-S2-T06 | `sqlite-bun`, `child-process-cli` | Uses SQLite exclusive locks, store.owner PID file and a child hold process. |
+| M0-S2-T07 | `sqlite-bun` | Implements transactional queue move and removal changes with a store-child remove mode. |
+| M0-S2-T08 | `sqlite-bun` | Copies older store with VACUUM INTO and runs SQL migrations in one transaction. |
+| M0-S2-T09 | `sqlite-bun` | Refuses newer schema versions and stamps unversioned stores during open. |
+| M0-S2-T10 | `zod-schemas`, `sqlite-bun`, `fail-closed-results` | Splits bad records by zod validation and key agreement, keeping rows unchanged on disk. |
+| M0-S2-T11 | `idempotent-operations`, `fail-closed-results`, `zod-schemas` | Stores operation intention and outcome with WeakMap repeats and interrupted unknown results. |
+| M0-S2-T12 | `demo-scripts`, `sqlite-bun` | Writes demo-m0-s2 script that spawns store-child and injects bad rows with bun:sqlite. |
