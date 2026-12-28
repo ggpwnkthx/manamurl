@@ -86,6 +86,7 @@ test("DAT-9: the records of the plan keep their contents", async () => {
       dependencies: ["cccccccccd"],
       reasons: ["ccccccccce"],
       currentAttempt: 1,
+      historyCut: false,
     };
     const attempt: AttemptRecord = {
       projectId: "aaaaaaaaaa",
@@ -106,6 +107,7 @@ test("DAT-9: the records of the plan keep their contents", async () => {
       by: { kind: "orchestrator", workspaceId: "dddddddddd", name: "orchestrator", via: "window" },
       type: "status_changed",
       evidence: "the status changed from queued to running",
+      testException: false,
     };
 
     const first = await openTestStore(stateDirectory);
@@ -212,6 +214,7 @@ test("DAT-12: a reason is not a dependency", async () => {
       position: 1,
       dependencies: [],
       reasons: ["bbbbbbbbbb"],
+      historyCut: false,
     };
 
     const first = await openTestStore(stateDirectory);
