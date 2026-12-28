@@ -1355,3 +1355,35 @@ bun scripts/dev/demo-m6-s4.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 1 shows nine checks. Step 2 shows seven steps with `ok`. Step 5 shows eight file names. Step 6 shows a new sign-in link and 401 for the old token. The last line is `M6-S4 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `fail-closed-results`, `container-engine-cli`, `cli-design`, `structured-logs-diagnostics`, `idempotent-operations`, `e2e-engine-tests`, `secrets-and-credentials`, `tar-ustar`, `outside-text-safety`, `nested-container-engine`, `container-network-gate`, `sqlite-bun`, `schedules-and-timers`, `child-process-cli`, `threat-model-tests`, `bun-serve-http-websocket`, `browser-tests-puppeteer`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M6-S4-T01 | `fail-closed-results`, `container-engine-cli` | Reads host facts and engine inspection data into nine checks where unknown is never fail. |
+| M6-S4-T02 | `cli-design`, `fail-closed-results`, `e2e-engine-tests` | Prints host doctor checks with exit codes and JSON, and adds an end-to-end doctor test. |
+| M6-S4-T03 | `fail-closed-results`, `schedules-and-timers` | Runs workspace examination sources together under a 30-second injected clock timeout. |
+| M6-S4-T03b | `container-network-gate`, `child-process-cli` | Adds gate-check --route to send one CONNECT request through the gate proxy and classify status. |
+| M6-S4-T03c | `container-engine-cli`, `fail-closed-results`, `container-network-gate` | Reads containers, volumes, link, nested engine and gate route for workspace.examine without changes. |
+| M6-S4-T03d | `cli-design`, `e2e-engine-tests` | Makes doctor <workspace> print examination tables, JSON and exit codes with an end-to-end test. |
+| M6-S4-T04 | `container-engine-cli`, `cli-design`, `fail-closed-results` | Re-runs the workspace audit, reports failed checks to the person and prints audit tables. |
+| M6-S4-T05 | `fail-closed-results` | Runs seven deep-examination steps in order, maps results and stops after the first failure. |
+| M6-S4-T05b | `container-engine-cli`, `idempotent-operations` | Starts temporary doctor containers using workspace start functions and ignores them in adoption. |
+| M6-S4-T06 | `nested-container-engine`, `container-engine-cli`, `e2e-engine-tests` | Runs nested container build, shared-file and root-identity trials with an end-to-end deep doctor test. |
+| M6-S4-T06b | `idempotent-operations`, `container-engine-cli`, `cli-design` | Records doctor objects before creating them, removes leftovers on failure and prints deep progress. |
+| M6-S4-T07 | `tar-ustar`, `structured-logs-diagnostics` | Writes and parses ustar headers and assembles the eight fault report text files. |
+| M6-S4-T07b | `sqlite-bun`, `structured-logs-diagnostics`, `fail-closed-results` | Reads a readonly store copy during SQLITE_BUSY and builds fault report parts from files. |
+| M6-S4-T08 | `secrets-and-credentials`, `outside-text-safety` | Replaces names and redacts secret values in fault reports, dropping files when secrets cannot be read. |
+| M6-S4-T09 | `cli-design`, `secrets-and-credentials` | Adds report-fault command writing a mode 0600 archive without sending it anywhere. |
+| M6-S4-T09b | `cli-design`, `structured-logs-diagnostics`, `outside-text-safety` | Prints log files offline with supervisor text quoted and names resolved when the store is readable. |
+| M6-S4-T10 | `container-engine-cli`, `idempotent-operations`, `fail-closed-results` | Prunes images and leftover objects using keep rules and effects, removing only own objects. |
+| M6-S4-T10b | `cli-design`, `container-engine-cli`, `e2e-engine-tests` | Adds the prune command with confirmation, result lines and an end-to-end prune test. |
+| M6-S4-T11 | `tar-ustar`, `threat-model-tests`, `fail-closed-results` | Reads backup archives while refusing unsafe member names, types, duplicates and oversized parts. |
+| M6-S4-T12 | `secrets-and-credentials`, `bun-serve-http-websocket`, `fail-closed-results` | Replaces the server token after writing contact data and closes old client connections. |
+| M6-S4-T12b | `cli-design`, `secrets-and-credentials`, `browser-tests-puppeteer` | Adds token replace confirmation and link printing, tested with a browser token replacement. |
+| M6-S4-T13 | `nested-container-engine`, `idempotent-operations` | Stores a successful deep trial on the host record so virtual-machine hosts report nested engine possible. |
+| M6-S4-T14 | `structured-logs-diagnostics` | Causes each log table event through real subsystems and reads them back from the log files. |
+| M6-S4-T15 | `demo-scripts` | Writes demo-m6-s4 with STEP lines showing doctor, audit, prune, logs, report-fault and token replace. |

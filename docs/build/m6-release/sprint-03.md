@@ -983,3 +983,29 @@ dist/manamurl serve --demo
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK` and `M6-S3 DEMO PASSED`. The last command prints a sign-in link. Open it in a Chromium browser: each page shows `Demo mode. All data is sample data.` Type `ls` in a terminal: the text that no program runs shows after Enter. `Ctrl-C` ends the server.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `demo-fixtures`, `fail-closed-results`, `browser-tests-puppeteer`, `bun-serve-http-websocket`, `cli-design`, `secrets-and-credentials`, `schedules-and-timers`, `pty-terminal`, `zod-schemas`, `idempotent-operations`, `react-function-components`, `threat-model-tests`, `child-process-cli`, `embedded-preview`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M6-S3-T01 | `demo-fixtures`, `bun-serve-http-websocket` | Serves sample project data through the real server with a sample controller and state feed. |
+| M6-S3-T01b | `cli-design`, `demo-fixtures` | Adds the serve --demo option, its refused option combinations and process shutdown. |
+| M6-S3-T02 | `demo-fixtures` | Fixes the demo address and port and reports port-in-use without selecting another port. |
+| M6-S3-T03 | `secrets-and-credentials`, `bun-serve-http-websocket` | Generates a per-run demo token, keeps it out of logs and prints a sign-in code link. |
+| M6-S3-T04 | `demo-fixtures`, `zod-schemas`, `schedules-and-timers` | Builds sample data, validates it against real schemas, and schedules demo state changes on a clock. |
+| M6-S3-T05 | `demo-fixtures` | Describes sample workspaces, tasks and inbox entries covering every product state. |
+| M6-S3-T06 | `demo-fixtures`, `fail-closed-results` | Maps every server method to a demo behavior and answers read methods from sample data or refusals. |
+| M6-S3-T06b | `bun-serve-http-websocket`, `demo-fixtures` | Compares status, error codes and answer fields of product and demo servers over HTTP and WebSocket. |
+| M6-S3-T07 | `demo-fixtures`, `idempotent-operations`, `fail-closed-results` | Applies sample changes in memory with product error codes, operation replays and state events. |
+| M6-S3-T08 | `demo-fixtures`, `fail-closed-results` | Refuses unsupported demo operations with a clear message and no change to sample data. |
+| M6-S3-T09 | `demo-fixtures`, `fail-closed-results` | Saves sample files with version conflict detection and path and size refusals. |
+| M6-S3-T10 | `pty-terminal`, `demo-fixtures`, `browser-tests-puppeteer` | Runs sample terminals with xterm headless input and checks the demo terminal in a browser test. |
+| M6-S3-T11 | `secrets-and-credentials`, `pty-terminal` | Records a demo terminal session and scans sample data for secrets and private names. |
+| M6-S3-T12 | `react-function-components`, `browser-tests-puppeteer` | Adds the demo mark component and prefixed browser storage and tests demo mode in a browser. |
+| M6-S3-T13 | `threat-model-tests`, `demo-fixtures`, `child-process-cli` | Proves demo mode reaches no store, credentials, engine or network and spawns it with stub programs. |
+| M6-S3-T14 | `embedded-preview`, `demo-fixtures`, `browser-tests-puppeteer` | Serves a sample shop page through the preview proxy and checks it in a browser test. |
+| M6-S3-T15 | `demo-fixtures`, `schedules-and-timers`, `browser-tests-puppeteer` | Adds test faults for refusal, clock delay and connection loss, with a browser test. |
+| M6-S3-T15b | `cli-design`, `demo-fixtures`, `demo-scripts` | Prints the demo notice in CLI output and writes the demo-m6-s3 demonstration script. |
