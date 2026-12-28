@@ -1279,3 +1279,35 @@ bun scripts/dev/demo-m6-s8.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 prints each item with its level. Step 3 prints the results that a release still needs. Step 4 prints the first lines of `docs/status.md`. The last line is `M6-S8 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `cli-design`, `e2e-engine-tests`, `react-function-components`, `browser-tests-puppeteer`, `react-unit-tests`, `fail-closed-results`, `container-engine-cli`, `technical-writing`, `task-orchestration`, `idempotent-operations`, `web-accessibility`, `structured-logs-diagnostics`, `zod-schemas`, `performance-measurement`, `git-cli`, `port-forwards`, `ssh-cli`, `serial-devices-ffi`, `embedded-preview`, `agent-harness-integration`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M6-S8-T01 | `cli-design` | Builds SUPPORT_ITEMS and level tests, then shows each harness level in CLI table and JSON. |
+| M6-S8-T01b | `container-engine-cli` | Derives minimum engine versions and platform levels from table and tests old engine start refusal. |
+| M6-S8-T02 | `react-function-components`, `react-unit-tests` | Shows experimental labels in React harness, engine and git host selects and tests rendered options. |
+| M6-S8-T02b | `react-function-components`, `react-unit-tests` | Shows cost notices in React host and login forms and tests notices by rendered component. |
+| M6-S8-T02c | `cli-design` | Prints experimental and cost notes to stderr before CLI selections, including engine mode and logins. |
+| M6-S8-T03 | `container-engine-cli`, `structured-logs-diagnostics` | Detects OS and engine mode, then raises an experimental platform problem with cause and next step. |
+| M6-S8-T03b | `cli-design`, `react-function-components`, `react-unit-tests` | Shows host platform and engine levels in CLI status columns, JSON and React host settings. |
+| M6-S8-T04 | `browser-tests-puppeteer`, `react-function-components` | Compares browser versions, shows unsupported browser message after sign-in and tests CDP user agent. |
+| M6-S8-T05 | `task-orchestration`, `fail-closed-results` | Permits supported harnesses by default and holds experimental tasks without person permission. |
+| M6-S8-T06 | `browser-tests-puppeteer`, `cli-design` | Tests English-only CLI help and window text across system and browser languages and scans locale calls. |
+| M6-S8-T07 | `fail-closed-results`, `cli-design` | Checks dependency and external part licenses from node_modules and metadata, refusing unknown ones. |
+| M6-S8-T08 | `zod-schemas`, `technical-writing`, `cli-design` | Reads LevelResult records with strict schema, reports missing level tests and documents record format. |
+| M6-S8-T09 | `technical-writing`, `performance-measurement`, `fail-closed-results` | Renders status page from records, limits, support levels and stand-ins, and checks it in CLI. |
+| M6-S8-T10 | `cli-design` | Builds use-case table of commands, methods, pages and agent commands and compares it with specs. |
+| M6-S8-T11 | `e2e-engine-tests`, `cli-design`, `git-cli` | Runs first CLI use cases with runCli JSON, waits for agents, creates project and starts servers. |
+| M6-S8-T11b | `e2e-engine-tests`, `cli-design`, `port-forwards` | Runs follow, ask, answer, review, test, notes and forward commands with JSON checks in real workspaces. |
+| M6-S8-T11c | `e2e-engine-tests`, `cli-design`, `ssh-cli` | Publishes via git host, adds SSH host, uses nested engine and allowlist with CLI commands. |
+| M6-S8-T12 | `e2e-engine-tests`, `cli-design`, `idempotent-operations` | Leads orchestrator, restarts server, takes over in second home and removes workspace with CLI. |
+| M6-S8-T12b | `e2e-engine-tests`, `cli-design`, `serial-devices-ffi` | Runs skill, template, serial device, backup, uninstall and usage CLI cases with completeness test. |
+| M6-S8-T13 | `browser-tests-puppeteer`, `web-accessibility`, `embedded-preview` | Drives window use cases by role and label: projects, agents, inbox, changes, preview and settings. |
+| M6-S8-T13b | `browser-tests-puppeteer`, `web-accessibility` | Drives window orchestrator, SSH host, device, mobile layout, reopen, usage and error use cases by role. |
+| M6-S8-T14 | `e2e-engine-tests`, `agent-harness-integration`, `task-orchestration` | Runs agent command use cases with scripted harness, orchestrator prompts and nested containers, checks logs. |
+| M6-S8-T14b | `e2e-engine-tests`, `container-engine-cli`, `idempotent-operations` | Runs two controllers on one engine and checks containers, volumes, networks and cleanup stay separate. |
+| M6-S8-T15 | `demo-scripts` | Prints support items, old engine wording, missing records and licenses in sprint demonstration script. |
