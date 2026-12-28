@@ -43,27 +43,46 @@ function openDatabase(message: Extract<ToWorker, { type: "open" }>): FromWorker 
     db.exec("PRAGMA locking_mode = EXCLUSIVE;");
     db.exec("BEGIN EXCLUSIVE;");
     db.exec("COMMIT;");
+
+    const tables = db.query("SELECT name FROM sqlite_master WHERE type = 'table'").all() as {
+      name: string;
+    }[];
+    const tableNames = new Set(tables.map((table) => table.name));
+    let storedVersion: number | null = null;
+    if (tableNames.has("meta")) {
+      const versionRow = db.query("SELECT value FROM meta WHERE name = 'schema_version'").get() as {
+        value: string;
+      } | null;
+      if (versionRow !== null) {
+        storedVersion = Number(versionRow.value);
+      }
+    }
+    if (storedVersion !== null && storedVersion > message.version) {
+      db.close();
+      opened = null;
+      return {
+        type: "open_refused",
+        reason: "newer_schema",
+        message: `The store has the schema version ${storedVersion}. This controller supports the version ${message.version}.`,
+      };
+    }
+
     db.exec("PRAGMA journal_mode = WAL;");
     db.exec("PRAGMA synchronous = FULL;");
 
-    const existingTables = db
-      .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('meta', 'records')")
-      .all();
-    const isNew = existingTables.length === 0;
-
-    db.exec(
-      "CREATE TABLE IF NOT EXISTS meta(name TEXT PRIMARY KEY, value TEXT); CREATE TABLE IF NOT EXISTS records(kind TEXT, key TEXT, value TEXT, revision INTEGER, PRIMARY KEY(kind, key));",
-    );
+    const isNew = tableNames.size === 0;
+    let oldVersion: number;
     if (isNew) {
+      db.exec(
+        "CREATE TABLE IF NOT EXISTS meta(name TEXT PRIMARY KEY, value TEXT); CREATE TABLE IF NOT EXISTS records(kind TEXT, key TEXT, value TEXT, revision INTEGER, PRIMARY KEY(kind, key));",
+      );
       db.query("INSERT INTO meta(name, value) VALUES ('schema_version', ?)").run(
         String(message.version),
       );
+      oldVersion = message.version;
+    } else {
+      oldVersion = storedVersion ?? 0;
     }
-
-    const versionRow = db.query("SELECT value FROM meta WHERE name = 'schema_version'").get() as {
-      value: string;
-    } | null;
-    const oldVersion = versionRow === null ? 0 : Number(versionRow.value);
     let migration: { from: number; to: number } | undefined;
 
     if (oldVersion < message.version) {
@@ -84,6 +103,12 @@ function openDatabase(message: Extract<ToWorker, { type: "open" }>): FromWorker 
       try {
         let paused = false;
         const runMigration = db.transaction(() => {
+          if (oldVersion === 0) {
+            db.exec("CREATE TABLE IF NOT EXISTS meta(name TEXT PRIMARY KEY, value TEXT);");
+            db.query(
+              "INSERT INTO meta(name, value) VALUES ('schema_version', '1') ON CONFLICT(name) DO UPDATE SET value = excluded.value",
+            ).run();
+          }
           for (const step of steps) {
             for (const statement of step.statements) {
               if (!paused) {
