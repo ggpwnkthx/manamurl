@@ -72,6 +72,9 @@ function commitWrites(
     );
     const updateRevision = database.query("UPDATE meta SET value = ? WHERE name = 'revision'");
     const run = database.transaction((batch: StoreWrite[]) => {
+      if (faults?.refuseCommit === true) {
+        throw new Error("disk refused the write");
+      }
       let highest = 0;
       for (let index = 0; index < batch.length; index++) {
         const write = batch[index];

@@ -49,7 +49,9 @@ export interface Store {
   put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>>;
   transact<R extends string>(
     change: (tx: Transaction) => Outcome<true, R>,
+    options?: { requested: boolean },
   ): Promise<Outcome<Committed, StoreRefusal | R>>;
+  onWriteFailure(listener: (failure: { message: string; requested: boolean }) => void): () => void;
   close(): Promise<void>;
 }
 
@@ -123,6 +125,7 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
   let currentRevision = first.revision;
   let nextCommitId = 1;
   let closed = false;
+  const listeners = new Set<(failure: { message: string; requested: boolean }) => void>();
   const pendingCommits = new Map<number, (message: FromWorker) => void>();
   let resolveClosed: ((message: FromWorker) => void) | null = null;
   let tail: Promise<void> = Promise.resolve();
@@ -184,8 +187,15 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
       }));
   }
 
+  function reportWriteFailure(message: string, requested: boolean): void {
+    for (const listener of [...listeners]) {
+      listener({ message, requested });
+    }
+  }
+
   async function runTransact<R extends string>(
     change: (tx: Transaction) => Outcome<true, R>,
+    requested: boolean,
   ): Promise<Outcome<Committed, StoreRefusal | R>> {
     const writes: StoreWrite[] = [];
     const overlay = new Map<string, Map<string, MemoryRecord | null>>();
@@ -301,10 +311,13 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     const reply = await sendCommit(id, writes, faults);
 
     if (reply.type === "refused") {
+      reportWriteFailure(reply.message, requested);
       return failure("not_writable", reply.message);
     }
     if (reply.type !== "committed" || reply.id !== id) {
-      return failure("not_writable", "unexpected answer from the writer thread");
+      const message = "unexpected answer from the writer thread";
+      reportWriteFailure(message, requested);
+      return failure("not_writable", message);
     }
 
     for (const write of writes) {
@@ -338,13 +351,24 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
 
   function transact<R extends string>(
     change: (tx: Transaction) => Outcome<true, R>,
+    options?: { requested: boolean },
   ): Promise<Outcome<Committed, StoreRefusal | R>> {
-    const result = tail.then(() => runTransact(change));
+    const requested = options?.requested ?? true;
+    const result = tail.then(() => runTransact(change, requested));
     tail = result.then(
       () => undefined,
       () => undefined,
     );
     return result;
+  }
+
+  function onWriteFailure(
+    listener: (failure: { message: string; requested: boolean }) => void,
+  ): () => void {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
   }
 
   async function put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>> {
@@ -381,5 +405,5 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     await worker.terminate();
   }
 
-  return success({ get, list, put, transact, close });
+  return success({ get, list, put, transact, onWriteFailure, close });
 }
