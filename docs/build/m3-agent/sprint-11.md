@@ -1387,19 +1387,19 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `incomplete` with one unreada
 ## Skills
 
 Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `git-cli`, `fail-closed-results`, `idempotent-operations`, `e2e-engine-tests`, `zod-schemas`, `container-engine-cli`, `outside-text-safety`, `cli-design`, `message-link-protocol`, `threat-model-tests`, `tar-ustar`, `pty-terminal`, `demo-scripts`
+Sprint list: `git-cli`, `idempotent-operations`, `fail-closed-results`, `e2e-engine-tests`, `working-tree-snapshots`, `zod-schemas`, `container-engine-cli`, `outside-text-safety`, `cli-design`, `message-link-protocol`, `threat-model-tests`, `tar-ustar`, `pty-terminal`, `demo-scripts`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S11-T01 | `git-cli`, `zod-schemas`, `fail-closed-results` | Writes snapshot report schemas, commits snapshot tree, updates refs, and reports git failures. |
+| M3-S11-T01 | `working-tree-snapshots`, `git-cli`, `zod-schemas` | Writes snapshot report schemas, commits snapshot tree, updates refs, and reports git failures. |
 | M3-S11-T02 | `message-link-protocol`, `idempotent-operations`, `zod-schemas` | Defines repo.snapshot link events and serves snapshot progress, deduplicating repeated operations. |
 | M3-S11-T02b | `git-cli`, `fail-closed-results` | Fetches selected workspace refs into allowed mirror names and maps absent, refused and lost cases. |
 | M3-S11-T02c | `idempotent-operations`, `git-cli`, `e2e-engine-tests` | Copies snapshot refs into mirror atomically, allocates saved work, and tests with real engine. |
-| M3-S11-T03 | `threat-model-tests`, `git-cli` | Commits index tree safely and proves hostile hooks, filters and monitors do not run. |
-| M3-S11-T04 | `fail-closed-results` | Marks a snapshot complete only after tree comparison succeeds, never on git exit code alone. |
-| M3-S11-T05 | `fail-closed-results`, `e2e-engine-tests` | Reports unreadable, large and ignored files as omitted items and tests snapshot on real engine. |
+| M3-S11-T03 | `threat-model-tests`, `working-tree-snapshots`, `git-cli` | Commits index tree safely and proves hostile hooks, filters and monitors do not run. |
+| M3-S11-T04 | `working-tree-snapshots`, `fail-closed-results` | Marks a snapshot complete only after tree comparison succeeds, never on git exit code alone. |
+| M3-S11-T05 | `working-tree-snapshots`, `fail-closed-results`, `e2e-engine-tests` | Reports unreadable, large and ignored files as omitted items and tests snapshot on real engine. |
 | M3-S11-T06 | `git-cli`, `e2e-engine-tests` | Saves other branches, tags and stashes via git rev-list and refs, and tests snapshot with engine. |
-| M3-S11-T07 | `git-cli`, `fail-closed-results` | Finds nested repositories and submodules, snapshots each, and reports omitted nested items. |
+| M3-S11-T07 | `working-tree-snapshots`, `git-cli`, `fail-closed-results` | Finds nested repositories and submodules, snapshots each, and reports omitted nested items. |
 | M3-S11-T07b | `outside-text-safety`, `git-cli`, `e2e-engine-tests` | Validates untrusted nested paths, copies their refs into mirror, and tests with the real engine. |
 | M3-S11-T08 | `git-cli`, `fail-closed-results` | Lists unmirrored LFS pointers with rev-list and cat-file, reports large or missing LFS data. |
 | M3-S11-T08b | `tar-ustar`, `container-engine-cli`, `idempotent-operations` | Copies workspace LFS objects as a checked tar stream before updating saved refs. |
@@ -1410,7 +1410,7 @@ Sprint list: `git-cli`, `fail-closed-results`, `idempotent-operations`, `e2e-eng
 | M3-S11-T12 | `git-cli`, `pty-terminal` | Lists saved work sizes with git, deletes refs transactionally, and types answers in a pty helper. |
 | M3-S11-T12b | `idempotent-operations`, `fail-closed-results` | Registers removal effects, checks confirmations before deletion, and maps refusal reasons explicitly. |
 | M3-S11-T12c | `cli-design` | Adds removed and removed rm CLI with table, ambiguous selection and confirmation prompt. |
-| M3-S11-T13 | `git-cli`, `outside-text-safety`, `idempotent-operations` | Recovers files, index, branches and stashes, validates nested paths, and cleans recovery refs. |
+| M3-S11-T13 | `git-cli`, `working-tree-snapshots`, `outside-text-safety` | Recovers files, index, branches and stashes, validates nested paths, and cleans recovery refs. |
 | M3-S11-T14 | `git-cli`, `idempotent-operations` | Adds prepare and recovery modes to repository init, using mark file and resuming recovery. |
 | M3-S11-T14b | `idempotent-operations`, `git-cli`, `fail-closed-results` | Creates workspace from removal, prepares repo, pushes saved refs and LFS, then recovers. |
 | M3-S11-T14c | `cli-design`, `e2e-engine-tests` | Adds new --from-removed CLI selection and tests starting an agent on recovered saved work. |
