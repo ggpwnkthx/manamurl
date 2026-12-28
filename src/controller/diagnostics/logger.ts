@@ -20,7 +20,15 @@ import type { SecretRegistry } from "./redact";
 
 export interface Logger {
   log(input: LogInput): void;
+  setLevel(level: LogInput["level"]): void;
 }
+
+const LEVEL_ORDER: Record<LogInput["level"], number> = {
+  error: 0,
+  warn: 1,
+  info: 2,
+  debug: 3,
+};
 
 export function createLogger(options: {
   file: string;
@@ -33,6 +41,7 @@ export function createLogger(options: {
   pruneLogs(stateDirectory, options.clock);
   let size = existsSync(options.file) ? statSync(options.file).size : 0;
   let failureReported = false;
+  let level = LEVEL_ORDER.info;
 
   function nextRotationPath(): string {
     let milliseconds = options.clock.now();
@@ -74,6 +83,9 @@ export function createLogger(options: {
 
   return {
     log(input: LogInput): void {
+      if (LEVEL_ORDER[input.level] > level) {
+        return;
+      }
       const entry: LogEntry = {
         ...input,
         event: options.registry.redact(input.event),
@@ -113,6 +125,10 @@ export function createLogger(options: {
           options.onLogFailure(text);
         }
       }
+    },
+
+    setLevel(nextLevel: LogInput["level"]): void {
+      level = LEVEL_ORDER[nextLevel];
     },
   };
 }

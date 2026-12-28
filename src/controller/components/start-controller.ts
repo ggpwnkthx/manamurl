@@ -5,6 +5,7 @@ import { failure, type Outcome, success } from "../../shared/outcome";
 import { ALL_RECORD_KINDS } from "../../shared/records/all-kinds";
 import { PRODUCT_VERSION } from "../../shared/version";
 import { controllerFiles } from "../data-model/controller-files";
+import { logEvents } from "../diagnostics/events";
 import { createLogger, type Logger } from "../diagnostics/logger";
 import { createSecretRegistry, type SecretRegistry } from "../diagnostics/redact";
 import {
@@ -57,6 +58,9 @@ export async function startController(options: {
     return failure("start_failed", openedStore.message);
   }
   const store = openedStore.value;
+  const removeWriteFailureListener = store.onWriteFailure((writeFailure) => {
+    logger.log(logEvents.storeWriteFailed(writeFailure.message));
+  });
   const controller: Controller = {
     directories,
     store,
@@ -65,18 +69,17 @@ export async function startController(options: {
     ids: options.ids,
     registry,
     async stop(): Promise<void> {
-      logger.log({
-        level: "info",
-        event: "controller.end",
-        message: `Manamurl controller ${PRODUCT_VERSION} stopped.`,
-      });
+      logger.log(logEvents.controllerEnd(PRODUCT_VERSION));
+      removeWriteFailureListener();
       await store.close();
     },
   };
-  logger.log({
-    level: "info",
-    event: "controller.start",
-    message: `Manamurl controller ${PRODUCT_VERSION} started.`,
-  });
+  logger.log(logEvents.controllerStart(PRODUCT_VERSION));
+  if (store.migration !== undefined) {
+    logger.log(logEvents.storeMigration(store.migration.from, store.migration.to));
+  }
+  for (const badRecord of store.badRecords()) {
+    logger.log(logEvents.badRecord(badRecord.kind, badRecord.key, badRecord.cause));
+  }
   return success(controller);
 }
