@@ -871,3 +871,26 @@ bun scripts/demo/m2.ts
 ```
 
 Expected: each script prints `STEP <n> OK` for each step. The last lines are `M2-S10 DEMO PASSED` and `M2 DEMO PASSED`. `podman ps -a --filter label=manamurl.managed=1` then lists no container of the scripts.
+
+## Skills
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `nested-container-engine`, `e2e-engine-tests`, `container-engine-cli`, `fail-closed-results`, `containerfile-images`, `demo-scripts`, `schedules-and-timers`, `message-link-protocol`, `threat-model-tests`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M2-S10-T01 | `containerfile-images`, `nested-container-engine`, `e2e-engine-tests` | Builds and runs the engine image with a rootless Podman service, validates it in an e2e image test. |
+| M2-S10-T02 | `containerfile-images`, `nested-container-engine`, `e2e-engine-tests` | Strips setuid bits and extra file capabilities in the engine Containerfile and tests the built image. |
+| M2-S10-T03 | `nested-container-engine`, `containerfile-images` | Derives subordinate uid ranges from host facts and passes them as an engine image build argument. |
+| M2-S10-T04 | `nested-container-engine`, `container-engine-cli` | Builds pure engine container spec with shared network, volumes, process limit and proxy environment. |
+| M2-S10-T05 | `nested-container-engine`, `container-engine-cli`, `fail-closed-results` | Renders engine create options for capabilities, devices and security, failing on an unknown AppArmor fact. |
+| M2-S10-T06 | `nested-container-engine`, `e2e-engine-tests` | Adds the 14 engine syscalls to the seccomp profile and feeds it to the engine image e2e run. |
+| M2-S10-T06b | `e2e-engine-tests`, `container-engine-cli`, `nested-container-engine` | Creates and starts the engine container on a real engine, handling old container removal and cleanup. |
+| M2-S10-T07 | `container-engine-cli`, `nested-container-engine`, `fail-closed-results` | Audits engine container capabilities, devices and shared network mode, reporting missing main report as not_known. |
+| M2-S10-T08 | `schedules-and-timers`, `fail-closed-results`, `message-link-protocol` | Polls engine ping on the clock with per-request and total limits, returning ready false with cause. |
+| M2-S10-T08b | `container-engine-cli`, `nested-container-engine`, `e2e-engine-tests` | Adds nested engine host variables to the main container env and verifies them in an e2e test. |
+| M2-S10-T09 | `nested-container-engine`, `container-engine-cli`, `fail-closed-results` | Builds the engine image, creates its container, waits, audits and ends start on not_ready or unknown. |
+| M2-S10-T09b | `e2e-engine-tests`, `nested-container-engine`, `container-engine-cli` | Starts a nested workspace on a real engine in an e2e test and reads the engine service environment. |
+| M2-S10-T10 | `nested-container-engine`, `fail-closed-results` | Decides nested engine possibility from host namespace, AppArmor and device facts with repair advice. |
+| M2-S10-T11 | `e2e-engine-tests`, `nested-container-engine`, `threat-model-tests` | Builds a minimal rootfs and proves in e2e that a nested container root has no host privileges. |
+| M2-S10-T12 | `demo-scripts`, `nested-container-engine` | Adds the milestone demo script running nested engine, terminal, nested rootfs and recovery steps with cleanup. |
+| M2-S10-T12b | `demo-scripts`, `nested-container-engine` | Adds the sprint demo script printing nested engine decisions, container audit and engine profile actions. |
