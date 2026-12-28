@@ -1,5 +1,7 @@
 import { homedir, tmpdir } from "node:os";
+import { assertNever } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
+import { makeError, renderError } from "../../shared/errors/error-message";
 import type { IdSource } from "../../shared/id-source";
 import { failure, type Outcome, success } from "../../shared/outcome";
 import { ALL_RECORD_KINDS } from "../../shared/records/all-kinds";
@@ -8,12 +10,13 @@ import { controllerFiles } from "../data-model/controller-files";
 import { logEvents } from "../diagnostics/events";
 import { createLogger, type Logger } from "../diagnostics/logger";
 import { createSecretRegistry, type SecretRegistry } from "../diagnostics/redact";
+import { newRequestId } from "../diagnostics/request-errors";
 import {
   type ManamurlDirectories,
   makeDirectories,
   resolveDirectories,
 } from "../installation/directories";
-import { openStore, type Store } from "../store/store";
+import { type OpenRefusal, openStore, type Store } from "../store/store";
 
 export type Controller = {
   directories: ManamurlDirectories;
@@ -24,6 +27,35 @@ export type Controller = {
   registry: SecretRegistry;
   stop(): Promise<void>;
 };
+
+function writeDirectoryNextStep(directory: string): string {
+  return `Make sure that you can write to ${directory} and that the disk has free space.`;
+}
+
+function failedDirectory(message: string, directories: ManamurlDirectories): string {
+  const paths = [
+    directories.config,
+    directories.state,
+    directories.data,
+    directories.controlSockets,
+  ];
+  return paths.find((path) => message.includes(path)) ?? directories.state;
+}
+
+function nextStepForRefusal(refusal: OpenRefusal, stateDirectory: string): string {
+  switch (refusal) {
+    case "not_writable":
+      return writeDirectoryNextStep(stateDirectory);
+    case "locked":
+      return "Stop the other controller, then start this one again.";
+    case "migration_failed":
+      return "Keep the copy of the store and install the earlier version of Manamurl.";
+    case "newer_schema":
+      return "Install the newer version of Manamurl again.";
+    default:
+      return assertNever(refusal);
+  }
+}
 
 export async function startController(options: {
   env: Record<string, string | undefined>;
@@ -37,7 +69,15 @@ export async function startController(options: {
   const directories = resolveDirectories(options.env, homedir(), tmpdir(), getuid());
   const madeDirectories = await makeDirectories(directories);
   if (madeDirectories.kind !== "success") {
-    return failure("start_failed", madeDirectories.message);
+    const body = makeError({
+      code: "file-not-writable",
+      outcome: "failure",
+      what: "The controller did not start.",
+      cause: { known: true, text: madeDirectories.message },
+      next: writeDirectoryNextStep(failedDirectory(madeDirectories.message, directories)),
+      request: newRequestId(options.ids),
+    });
+    return failure("start_failed", renderError(body));
   }
   const registry = createSecretRegistry();
   const logger = createLogger({
@@ -55,7 +95,17 @@ export async function startController(options: {
     clock: options.clock,
   });
   if (openedStore.kind !== "success") {
-    return failure("start_failed", openedStore.message);
+    const refusal: OpenRefusal =
+      openedStore.kind === "failure" ? openedStore.reason : "not_writable";
+    const body = makeError({
+      code: "store-not-writable",
+      outcome: "failure",
+      what: "The controller did not start.",
+      cause: { known: true, text: openedStore.message },
+      next: nextStepForRefusal(refusal, directories.state),
+      request: newRequestId(options.ids),
+    });
+    return failure("start_failed", renderError(body));
   }
   const store = openedStore.value;
   const removeWriteFailureListener = store.onWriteFailure((writeFailure) => {
