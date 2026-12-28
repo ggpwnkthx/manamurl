@@ -3,7 +3,8 @@ import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import type { Found, Outcome } from "../../shared/outcome";
 import { ABSENT, failure, found, success } from "../../shared/outcome";
-import type { RecordKind } from "../../shared/records/record-kind";
+import type { RecordKey, RecordKind } from "../../shared/records/record-kind";
+import type { StoreFaults } from "./faults";
 import type { FromWorker, StoreWrite, ToWorker } from "./messages";
 
 export const CONTROLLER_SCHEMA_VERSION = 1; // STO-12
@@ -16,6 +17,7 @@ export type StoreOptions = {
   stateDirectory: string;
   kinds: readonly RecordKind<unknown>[];
   clock: Clock;
+  faults?: StoreFaults;
 };
 
 export type StoredRecord<T> = {
@@ -24,10 +26,30 @@ export type StoredRecord<T> = {
   readonly revision: number;
 };
 
+export interface Transaction {
+  get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>;
+  list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[];
+  put<T>(kind: RecordKind<T>, value: T): void;
+  delete(key: RecordKey): void;
+}
+
+export type Committed = {
+  revision: number;
+  changes: readonly {
+    kind: string;
+    parts: readonly string[];
+    revision: number;
+    deleted: boolean;
+  }[];
+};
+
 export interface Store {
   get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>;
   list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[];
   put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>>;
+  transact<R extends string>(
+    change: (tx: Transaction) => Outcome<true, R>,
+  ): Promise<Outcome<Committed, StoreRefusal | R>>;
   close(): Promise<void>;
 }
 
@@ -64,6 +86,7 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
       : new URL("./writer-worker.ts", import.meta.url).href,
   );
   const databasePath = join(options.stateDirectory, "store.db");
+  const faults = options.faults;
 
   const first = await new Promise<FromWorker>((resolve) => {
     worker.onmessage = (event: MessageEvent<FromWorker>) => {
@@ -87,7 +110,6 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
   }
 
   const records = new Map<string, Map<string, MemoryRecord>>();
-  let highestRevision = 0;
   for (const row of first.rows) {
     const kindRecords = records.get(row.kind) ?? new Map<string, MemoryRecord>();
     records.set(row.kind, kindRecords);
@@ -96,15 +118,14 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
       value: JSON.parse(row.value) as unknown,
       revision: row.revision,
     });
-    if (row.revision > highestRevision) {
-      highestRevision = row.revision;
-    }
   }
 
+  let currentRevision = first.revision;
   let nextCommitId = 1;
   let closed = false;
   const pendingCommits = new Map<number, (message: FromWorker) => void>();
   let resolveClosed: ((message: FromWorker) => void) | null = null;
+  let tail: Promise<void> = Promise.resolve();
 
   worker.onmessage = (event: MessageEvent<FromWorker>) => {
     const message = event.data;
@@ -128,10 +149,14 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     }
   };
 
-  function sendCommit(id: number, writes: StoreWrite[]): Promise<FromWorker> {
+  function sendCommit(
+    id: number,
+    writes: StoreWrite[],
+    currentFaults: StoreFaults | undefined,
+  ): Promise<FromWorker> {
     return new Promise<FromWorker>((resolve) => {
       pendingCommits.set(id, resolve);
-      const message: ToWorker = { type: "commit", id, writes };
+      const message: ToWorker = { type: "commit", id, writes, faults: currentFaults };
       worker.postMessage(message);
     });
   }
@@ -159,23 +184,121 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
       }));
   }
 
-  async function put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>> {
-    const checked = kind.schema.safeParse(value);
-    if (!checked.success) {
-      return failure("invalid", firstFaultText(checked.error.issues));
+  async function runTransact<R extends string>(
+    change: (tx: Transaction) => Outcome<true, R>,
+  ): Promise<Outcome<Committed, StoreRefusal | R>> {
+    const writes: StoreWrite[] = [];
+    const overlay = new Map<string, Map<string, MemoryRecord | null>>();
+    let nextRevision = currentRevision;
+    let invalidMessage: string | null = null;
+
+    function effectiveRecord(kindName: string, key: string): MemoryRecord | undefined {
+      const kindOverlay = overlay.get(kindName);
+      if (kindOverlay?.has(key)) {
+        const pending = kindOverlay.get(key);
+        return pending === null ? undefined : pending;
+      }
+      return records.get(kindName)?.get(key);
     }
 
-    const parts = kind.key(value);
-    const key = JSON.stringify(parts);
-    const content = JSON.stringify(value);
-    if (content === undefined) {
-      return failure("invalid", "(root): value cannot be written as JSON");
+    function txGet<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T> {
+      const key = JSON.stringify(parts);
+      const record = effectiveRecord(kind.name, key);
+      if (record === undefined) {
+        return ABSENT;
+      }
+      return found(record.value as T);
     }
 
-    const revision = highestRevision + 1;
+    function txList<T>(kind: RecordKind<T>): readonly StoredRecord<T>[] {
+      const combined = new Map<string, MemoryRecord>();
+      const committed = records.get(kind.name);
+      if (committed !== undefined) {
+        for (const [key, record] of committed) {
+          combined.set(key, record);
+        }
+      }
+      const kindOverlay = overlay.get(kind.name);
+      if (kindOverlay !== undefined) {
+        for (const [key, record] of kindOverlay) {
+          if (record === null) {
+            combined.delete(key);
+          } else {
+            combined.set(key, record);
+          }
+        }
+      }
+      return [...combined.entries()]
+        .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+        .map(([, record]) => ({
+          parts: record.parts,
+          value: record.value as T,
+          revision: record.revision,
+        }));
+    }
+
+    function txPut<T>(kind: RecordKind<T>, value: T): void {
+      const parts = kind.key(value);
+      const key = JSON.stringify(parts);
+      const checked = kind.schema.safeParse(value);
+      if (!checked.success) {
+        if (invalidMessage === null) {
+          invalidMessage = `${kind.name} ${parts.join(" ")}: ${firstFaultText(checked.error.issues)}`;
+        }
+        return;
+      }
+      const content = JSON.stringify(value);
+      if (content === undefined) {
+        if (invalidMessage === null) {
+          invalidMessage = `${kind.name} ${parts.join(" ")}: (root): value cannot be written as JSON`;
+        }
+        return;
+      }
+      nextRevision += 1;
+      const revision = nextRevision;
+      writes.push({ kind: kind.name, key, value: content, revision });
+      const kindOverlay = overlay.get(kind.name) ?? new Map<string, MemoryRecord | null>();
+      overlay.set(kind.name, kindOverlay);
+      kindOverlay.set(key, { parts, value, revision });
+    }
+
+    function txDelete(key: RecordKey): void {
+      const keyText = JSON.stringify(key.parts);
+      const existing = effectiveRecord(key.kind, keyText);
+      if (existing === undefined) {
+        return;
+      }
+      nextRevision += 1;
+      const revision = nextRevision;
+      writes.push({ kind: key.kind, key: keyText, value: null, revision });
+      const kindOverlay = overlay.get(key.kind) ?? new Map<string, MemoryRecord | null>();
+      overlay.set(key.kind, kindOverlay);
+      kindOverlay.set(keyText, null);
+    }
+
+    const transaction: Transaction = {
+      get: txGet,
+      list: txList,
+      put: txPut,
+      delete: txDelete,
+    };
+    const result = change(transaction);
+    if (result.kind === "unknown") {
+      throw new Bug(`a store change gave an unknown result: ${result.cause}`);
+    }
+    if (result.kind === "failure") {
+      return failure(result.reason, result.message, result.externalText);
+    }
+    if (invalidMessage !== null) {
+      return failure("invalid", invalidMessage);
+    }
+    if (writes.length === 0) {
+      return success({ revision: currentRevision, changes: [] });
+    }
+
     const id = nextCommitId;
     nextCommitId += 1;
-    const reply = await sendCommit(id, [{ kind: kind.name, key, value: content, revision }]);
+    const reply = await sendCommit(id, writes, faults);
 
     if (reply.type === "refused") {
       return failure("not_writable", reply.message);
@@ -184,13 +307,62 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
       return failure("not_writable", "unexpected answer from the writer thread");
     }
 
-    const kindRecords = records.get(kind.name) ?? new Map<string, MemoryRecord>();
-    records.set(kind.name, kindRecords);
-    kindRecords.set(key, { parts, value, revision });
-    if (revision > highestRevision) {
-      highestRevision = revision;
+    for (const write of writes) {
+      const kindRecords = records.get(write.kind) ?? new Map<string, MemoryRecord>();
+      records.set(write.kind, kindRecords);
+      if (write.value === null) {
+        kindRecords.delete(write.key);
+      } else {
+        kindRecords.set(write.key, {
+          parts: parseRowKey(write.key),
+          value: JSON.parse(write.value) as unknown,
+          revision: write.revision,
+        });
+      }
     }
-    return success(revision);
+    for (const write of writes) {
+      if (write.revision > currentRevision) {
+        currentRevision = write.revision;
+      }
+    }
+    return success({
+      revision: currentRevision,
+      changes: writes.map((write) => ({
+        kind: write.kind,
+        parts: parseRowKey(write.key),
+        revision: write.revision,
+        deleted: write.value === null,
+      })),
+    });
+  }
+
+  function transact<R extends string>(
+    change: (tx: Transaction) => Outcome<true, R>,
+  ): Promise<Outcome<Committed, StoreRefusal | R>> {
+    const result = tail.then(() => runTransact(change));
+    tail = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
+  async function put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>> {
+    const result = await transact((tx) => {
+      tx.put(kind, value);
+      return success(true);
+    });
+    if (result.kind === "failure") {
+      return failure(result.reason, result.message, result.externalText);
+    }
+    if (result.kind === "unknown") {
+      throw new Bug(`a store change gave an unknown result: ${result.cause}`);
+    }
+    const changed = result.value.changes[0];
+    if (changed === undefined) {
+      throw new Bug("put did not write a record");
+    }
+    return success(changed.revision);
   }
 
   async function close(): Promise<void> {
@@ -209,5 +381,5 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     await worker.terminate();
   }
 
-  return success({ get, list, put, close });
+  return success({ get, list, put, transact, close });
 }
