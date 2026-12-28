@@ -1154,8 +1154,8 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/research`, `mattpocock/
 | M1-S3-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/research`, `mattpocock/skills/codebase-design` | Builds the helper image through real engine stdin behind image build seams. |
 | M1-S3-T02 | `mattpocock/skills/research`, `mattpocock/skills/codebase-design` | Fetches newest pinned versions from the npm registry and shares their schema. |
 | M1-S3-T03 | none | Hashes image inputs deterministically and validates Manamurl image names. |
-| M1-S3-T04 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Shares one in-flight real engine build between callers and tests cancellation cleanup. |
-| M1-S3-T05 | `mattpocock/skills/tdd` | Limits engine build and pull calls and verifies timeouts through the fake engine. |
+| M1-S3-T04 | `mattpocock/skills/codebase-design` | Shares one in-flight image build between callers and cleans up on cancellation. |
+| M1-S3-T05 | none | Limits engine build and pull calls and verifies timeouts through the fake engine. |
 | M1-S3-T06 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research` | Builds a local HTTPS download stand-in and tests it with real curl and openssl. |
 | M1-S3-T07 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research` | Serves an OCI registry stand-in and proves real engine pulls reject damaged layers. |
 | M1-S3-T08 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Downloads and verifies pinned packages in the base image with real engine builds. |

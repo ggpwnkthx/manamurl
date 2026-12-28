@@ -756,15 +756,15 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `0.1.0`. Step 3 shows four pa
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `mattpocock/skills/writing-for-agents`, `obra/superpowers/systematic-debugging`
+Sprint list: `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M0-S1-T01 | `mattpocock/skills/writing-for-agents` | Copies AGENTS.md to the root where each session loads the rules. |
+| M0-S1-T01 | none | Copies AGENTS.md to the root where each session loads the rules. |
 | M0-S1-T02 | none | Sets strict TypeScript options and checks each fixture error with tsc. |
 | M0-S1-T03 | none | Configures Biome formatting and lint rules for the repository. |
 | M0-S1-T04 | `mattpocock/skills/tdd` | Builds dist/manamurl and tests its version and unknown-command exit codes. |
-| M0-S1-T05 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Isolates test homes, stands in engine programs and checks a real git child. |
+| M0-S1-T05 | `mattpocock/skills/tdd` | Isolates test homes and checks a real git child. |
 | M0-S1-T06 | `mattpocock/skills/codebase-design` | Defines the Outcome result type and makers that later modules build on. |
 | M0-S1-T07 | `mattpocock/skills/codebase-design` | Defines Secret and OutsideText types and safe constructors for later cards. |
 | M0-S1-T08 | `mattpocock/skills/codebase-design` | Defines Clock and IdSource interfaces and their test stand-ins. |
