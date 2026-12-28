@@ -18,6 +18,7 @@ import { OPERATION } from "./operation";
 import { projectKind, workspaceKind } from "./projects";
 import type { RecordKind } from "./record-kind";
 import { agentRunKind, auditResultKind, failedStartKind, removalKind } from "./runs";
+import { attemptKind, goalKind, taskEventKind, taskKind } from "./tasks";
 
 export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   controllerIdentityKind,
@@ -32,6 +33,10 @@ export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   auditResultKind,
   failedStartKind,
   removalKind,
+  goalKind,
+  taskKind,
+  attemptKind,
+  taskEventKind,
   forwardKind,
   previewKind,
   publishedBranchKind,
