@@ -820,21 +820,21 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `uid=59000`. Step 4 shows "Th
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `xterm-browser`, `e2e-engine-tests`, `react-function-components`, `browser-tests-puppeteer`, `bun-serve-http-websocket`, `react-unit-tests`, `web-accessibility`, `pty-terminal`, `message-link-protocol`, `performance-measurement`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-optimize`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M4-S5-T01 | `bun-serve-http-websocket`, `pty-terminal` | Serves `/ws/terminal` and drives real shells through a headless terminal screen. |
-| M4-S5-T01b | `message-link-protocol`, `e2e-engine-tests`, `fail-closed-results` | Attaches terminals over the link, handles the end causes, and tests with a real workspace. |
-| M4-S5-T02 | `bun-serve-http-websocket`, `fail-closed-results` | Maps terminal input results and invalid size messages to socket closing codes. |
-| M4-S5-T03 | `xterm-browser` | Owns an xterm display, buffered reset output, input and resize in the window. |
-| M4-S5-T03b | `xterm-browser`, `react-function-components`, `browser-tests-puppeteer` | Draws the terminal view with xterm, registers the view and tests it in a browser. |
-| M4-S5-T04 | `fail-closed-results`, `react-unit-tests` | Drops input on a lost connection and shows the incomplete-input warning in the view. |
-| M4-S5-T05 | `xterm-browser`, `performance-measurement`, `browser-tests-puppeteer` | Writes output in frame-budgeted parts and proves it with a browser burst test. |
-| M4-S5-T06 | `xterm-browser`, `fail-closed-results` | Reconnects after overflow, shows the gap mark and waits for a new screen. |
-| M4-S5-T07 | `web-accessibility`, `xterm-browser`, `browser-tests-puppeteer` | Builds the hidden screen-reader text copy of terminal lines and tests it in a browser. |
-| M4-S5-T08 | `web-accessibility`, `react-function-components` | Adds live regions for spoken output and announces when terminal input is unavailable. |
-| M4-S5-T09 | `react-function-components`, `e2e-engine-tests` | Builds the shell tab view and tests shell open and close against a real workspace. |
-| M4-S5-T09b | `e2e-engine-tests`, `fail-closed-results` | Adds `file.write` over the link, maps conflict and unknown, and tests on a real workspace. |
-| M4-S5-T09c | `react-function-components`, `react-unit-tests` | Implements file drop and paste uploads with conflict retry in the terminal view. |
-| M4-S5-T10 | `browser-tests-puppeteer`, `e2e-engine-tests`, `demo-scripts` | Runs a real browser and workspace test and writes the numbered demonstration script. |
+| M4-S5-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the TerminalSource seam later cards use and tests real shells and sockets. |
+| M4-S5-T01b | `mattpocock/skills/tdd` | Moves the link terminal source and tests real workspace terminals end to end. |
+| M4-S5-T02 | `mattpocock/skills/tdd` | Sends input and size to real shells and maps failed input to close codes. |
+| M4-S5-T03 | `mattpocock/skills/codebase-design` | Defines WindowTerminalConnection and TerminalDisplay seams later window cards use. |
+| M4-S5-T03b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Builds the TerminalView page and tests typing into a real shell in a browser. |
+| M4-S5-T04 | none | Handles connection loss, focus, retries and incomplete-input warning. |
+| M4-S5-T05 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Schedules output within a 4 ms frame budget, defines its seam and tests bursts in a browser. |
+| M4-S5-T06 | none | Reconnects after overflow, shows the gap mark and waits for a new screen. |
+| M4-S5-T07 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Builds the terminal text copy and tests it in a real browser with a real shell. |
+| M4-S5-T08 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Defines the Announcer seam used later and tests spoken output in a real browser. |
+| M4-S5-T09 | `mattpocock/skills/tdd` | Opens and closes shells in a real workspace and tests them end to end. |
+| M4-S5-T09b | `mattpocock/skills/tdd` | Adds file.write over the link and tests a real workspace file drop end to end. |
+| M4-S5-T09c | none | Implements terminal file drop uploads, conflict retries and the size limit in unit tests. |
+| M4-S5-T10 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging` | Adds the terminal demonstration and browser test; traces failed steps of this exit card. |
