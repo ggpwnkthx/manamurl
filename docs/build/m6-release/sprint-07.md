@@ -1387,7 +1387,7 @@ Expected: `STEP 1 OK` to `STEP 4 OK`. Step 1 prints a table with 47 rows, T-1 to
 ## Skills
 
 Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `threat-model-tests`, `e2e-engine-tests`, `fail-closed-results`, `cli-design`, `schedules-and-timers`, `container-engine-cli`, `container-network-gate`, `browser-tests-puppeteer`, `secrets-and-credentials`, `react-unit-tests`, `outside-text-safety`, `bun-serve-http-websocket`, `zod-schemas`, `ssh-cli`, `react-function-components`, `web-accessibility`, `safe-text-rendering`, `git-cli`, `agent-skills-format`, `embedded-preview`, `message-link-protocol`, `idempotent-operations`, `structured-logs-diagnostics`, `demo-scripts`
+Sprint list: `threat-model-tests`, `e2e-engine-tests`, `fail-closed-results`, `container-engine-cli`, `container-network-gate`, `schedules-and-timers`, `cli-design`, `bun-serve-http-websocket`, `browser-tests-puppeteer`, `secrets-and-credentials`, `react-unit-tests`, `outside-text-safety`, `ssh-cli`, `settings-files`, `react-function-components`, `web-accessibility`, `safe-text-rendering`, `git-cli`, `agent-skills-format`, `embedded-preview`, `zod-schemas`, `message-link-protocol`, `idempotent-operations`, `structured-logs-diagnostics`, `demo-scripts`
 
 | Task | Skills | Why |
 | --- | --- | --- |
@@ -1410,8 +1410,8 @@ Sprint list: `threat-model-tests`, `e2e-engine-tests`, `fail-closed-results`, `c
 | M6-S7-T11 | `fail-closed-results`, `zod-schemas`, `bun-serve-http-websocket` | Limits external service answer bytes and schema, maps too_large and bad_form, replaces raw json reads. |
 | M6-S7-T11b | `threat-model-tests`, `message-link-protocol`, `idempotent-operations` | Tests hostile link frames and container labels, and takeover control between two controllers. |
 | M6-S7-T12 | `threat-model-tests`, `ssh-cli`, `e2e-engine-tests` | Tests false TLS servers, redirect and package attacks, SSH host key change and safe ssh wrapper. |
-| M6-S7-T13 | `schedules-and-timers` | Defines automatic contact entries and intervals, gates controller timers with settings and state list. |
-| M6-S7-T13b | `schedules-and-timers`, `cli-design`, `zod-schemas` | Implements hourly release check with stored daily try and CLI setting tables and toggles. |
+| M6-S7-T13 | `schedules-and-timers`, `settings-files` | Defines automatic contact entries and intervals, gates controller timers with settings and state list. |
+| M6-S7-T13b | `schedules-and-timers`, `settings-files`, `cli-design` | Implements hourly release check with stored daily try and CLI setting tables and toggles. |
 | M6-S7-T14 | `fail-closed-results`, `structured-logs-diagnostics` | Reports silent external systems once, lists waiting functions and closes fault on any answer. |
 | M6-S7-T14b | `e2e-engine-tests`, `container-network-gate`, `ssh-cli` | Runs use cases through recording proxy, checks scripted processes and publishes over SSH host. |
 | M6-S7-T15 | `threat-model-tests`, `fail-closed-results`, `demo-scripts` | Builds threat coverage report, checks fail-closed table and writes the sprint demonstration script. |

@@ -1346,7 +1346,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows the measured values of L-3, L
 ## Skills
 
 Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `performance-measurement`, `child-process-cli`, `e2e-engine-tests`, `zod-schemas`, `bun-serve-http-websocket`, `sqlite-bun`, `task-orchestration`, `cli-design`, `fail-closed-results`, `schedules-and-timers`, `github-actions`, `idempotent-operations`, `react-function-components`, `react-unit-tests`, `ssh-cli`, `port-forwards`, `container-engine-cli`, `browser-tests-puppeteer`, `demo-scripts`
+Sprint list: `performance-measurement`, `child-process-cli`, `e2e-engine-tests`, `zod-schemas`, `bun-serve-http-websocket`, `sqlite-bun`, `task-orchestration`, `cli-design`, `bun-worker-threads`, `fail-closed-results`, `schedules-and-timers`, `github-actions`, `idempotent-operations`, `react-function-components`, `react-unit-tests`, `ssh-cli`, `port-forwards`, `container-engine-cli`, `browser-tests-puppeteer`, `demo-scripts`
 
 | Task | Skills | Why |
 | --- | --- | --- |
@@ -1355,7 +1355,7 @@ Sprint list: `performance-measurement`, `child-process-cli`, `e2e-engine-tests`,
 | M6-S6-T01c | `performance-measurement`, `child-process-cli` | Extends fake engine and ssh with run and delay; writes reference workload records. |
 | M6-S6-T02 | `performance-measurement`, `child-process-cli` | Starts controller with reference workload over fake engine and ssh PATH, then cleans up. |
 | M6-S6-T02b | `performance-measurement`, `bun-serve-http-websocket` | Opens event and terminal sockets, sends timed changes and terminal frames, counts bytes. |
-| M6-S6-T03 | `performance-measurement`, `fail-closed-results` | Preloads worker meter, reads block and write log, runs workload concurrently, records L-4. |
+| M6-S6-T03 | `performance-measurement`, `bun-worker-threads`, `fail-closed-results` | Preloads worker meter, reads block and write log, runs workload concurrently, records L-4. |
 | M6-S6-T04 | `bun-serve-http-websocket` | Counts `/ws/events` connections and closes the 17th with limit code and reason. |
 | M6-S6-T04b | `performance-measurement`, `schedules-and-timers` | Records L-3 and L-4 with silent and ten hosts, waits for host checks and many probes. |
 | M6-S6-T05 | `performance-measurement`, `sqlite-bun` | Writes aged store rows in transactions, restarts server and records start times. |
