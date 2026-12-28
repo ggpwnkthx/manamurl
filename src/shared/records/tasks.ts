@@ -29,6 +29,7 @@ export const taskSchema = z.strictObject({
   dependencies: z.array(ShortId),
   reasons: z.array(ShortId),
   currentAttempt: z.number().int().min(1).optional(),
+  historyCut: z.boolean().optional(),
 });
 
 export type TaskRecord = z.infer<typeof taskSchema>;
@@ -73,6 +74,7 @@ export const taskEventSchema = z.strictObject({
   by: RecordActor,
   type: z.string(),
   evidence: z.string().optional(),
+  testException: z.boolean(),
 });
 
 export type TaskEventRecord = z.infer<typeof taskEventSchema>;
