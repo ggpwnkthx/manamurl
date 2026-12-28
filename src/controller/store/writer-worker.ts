@@ -1,4 +1,6 @@
 import { Database } from "bun:sqlite";
+import { chmodSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { assertNever } from "../../shared/bug";
 import type { StoreFaults } from "./faults";
 import type { FromWorker, StoreRow, StoreWrite, ToWorker } from "./messages";
@@ -24,47 +26,111 @@ function isBusy(error: unknown): boolean {
   return false;
 }
 
-function openDatabase(path: string, version: number): FromWorker {
+function waitPause(pauseBuffer: SharedArrayBuffer): void {
+  const pause = new Int32Array(pauseBuffer);
+  Atomics.store(pause, 1, 1);
+  while (Atomics.load(pause, 0) === 1) {
+    Atomics.wait(pause, 0, 1);
+  }
+}
+
+function openDatabase(message: Extract<ToWorker, { type: "open" }>): FromWorker {
   let opened: Database | null = null;
   try {
-    opened = new Database(path);
-    opened.exec("PRAGMA busy_timeout = 0;");
-    opened.exec("PRAGMA locking_mode = EXCLUSIVE;");
-    opened.exec("BEGIN EXCLUSIVE;");
-    opened.exec("COMMIT;");
-    opened.exec("PRAGMA journal_mode = WAL;");
-    opened.exec("PRAGMA synchronous = FULL;");
+    const db = new Database(message.path);
+    opened = db;
+    db.exec("PRAGMA busy_timeout = 0;");
+    db.exec("PRAGMA locking_mode = EXCLUSIVE;");
+    db.exec("BEGIN EXCLUSIVE;");
+    db.exec("COMMIT;");
+    db.exec("PRAGMA journal_mode = WAL;");
+    db.exec("PRAGMA synchronous = FULL;");
 
-    const existingTables = opened
+    const existingTables = db
       .query("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('meta', 'records')")
       .all();
     const isNew = existingTables.length === 0;
 
-    opened.exec(
+    db.exec(
       "CREATE TABLE IF NOT EXISTS meta(name TEXT PRIMARY KEY, value TEXT); CREATE TABLE IF NOT EXISTS records(kind TEXT, key TEXT, value TEXT, revision INTEGER, PRIMARY KEY(kind, key));",
     );
     if (isNew) {
-      opened
-        .query("INSERT INTO meta(name, value) VALUES ('schema_version', ?)")
-        .run(String(version));
+      db.query("INSERT INTO meta(name, value) VALUES ('schema_version', ?)").run(
+        String(message.version),
+      );
     }
 
-    const revisionRow = opened.query("SELECT value FROM meta WHERE name = 'revision'").get() as {
+    const versionRow = db.query("SELECT value FROM meta WHERE name = 'schema_version'").get() as {
+      value: string;
+    } | null;
+    const oldVersion = versionRow === null ? 0 : Number(versionRow.value);
+    let migration: { from: number; to: number } | undefined;
+
+    if (oldVersion < message.version) {
+      const copyPath = join(dirname(message.path), `store-copy-${message.time}-v${oldVersion}.db`);
+      try {
+        const escapedCopyPath = copyPath.replaceAll("'", "''");
+        db.exec(`VACUUM INTO '${escapedCopyPath}'`);
+        chmodSync(copyPath, 0o600);
+      } catch (error) {
+        db.close();
+        opened = null;
+        return { type: "open_refused", reason: "not_writable", message: errorText(error) };
+      }
+
+      const steps = message.migrations
+        .filter((candidate) => candidate.to > oldVersion)
+        .sort((left, right) => left.to - right.to);
+      try {
+        let paused = false;
+        const runMigration = db.transaction(() => {
+          for (const step of steps) {
+            for (const statement of step.statements) {
+              if (!paused) {
+                paused = true;
+                if (message.faults?.pause !== undefined) {
+                  waitPause(message.faults.pause);
+                }
+              }
+              db.exec(statement);
+            }
+          }
+          db.query(
+            "INSERT INTO meta(name, value) VALUES ('schema_version', ?) ON CONFLICT(name) DO UPDATE SET value = excluded.value",
+          ).run(String(message.version));
+        });
+        runMigration();
+      } catch (error) {
+        db.close();
+        opened = null;
+        return {
+          type: "open_refused",
+          reason: "migration_failed",
+          message: `The migration from version ${oldVersion} to ${message.version} failed: ${errorText(error)}. The copy of the store is ${copyPath}.`,
+        };
+      }
+      migration = { from: oldVersion, to: message.version };
+    }
+
+    const revisionRow = db.query("SELECT value FROM meta WHERE name = 'revision'").get() as {
       value: string;
     } | null;
     let revision: number;
     if (revisionRow === null) {
-      const highestRow = opened.query("SELECT MAX(revision) AS highest FROM records").get() as {
+      const highestRow = db.query("SELECT MAX(revision) AS highest FROM records").get() as {
         highest: number | null;
       };
       revision = highestRow.highest ?? 0;
-      opened.query("INSERT INTO meta(name, value) VALUES ('revision', ?)").run(String(revision));
+      db.query("INSERT INTO meta(name, value) VALUES ('revision', ?)").run(String(revision));
     } else {
       revision = Number(revisionRow.value);
     }
 
-    database = opened;
-    const rows = opened.query("SELECT kind, key, value, revision FROM records").all() as StoreRow[];
+    database = db;
+    const rows = db.query("SELECT kind, key, value, revision FROM records").all() as StoreRow[];
+    if (migration !== undefined) {
+      return { type: "opened", rows, revision, migration };
+    }
     return { type: "opened", rows, revision };
   } catch (error) {
     if (opened !== null) {
@@ -91,11 +157,7 @@ function commitWrites(
     Atomics.wait(delay, 0, 0, faults.delayMs);
   }
   if (faults?.pause !== undefined) {
-    const pause = new Int32Array(faults.pause);
-    Atomics.store(pause, 1, 1);
-    while (Atomics.load(pause, 0) === 1) {
-      Atomics.wait(pause, 0, 1);
-    }
+    waitPause(faults.pause);
   }
   const flag = new Int32Array(flagBuffer);
   const previousFlag = Atomics.compareExchange(flag, 0, 0, 2);
@@ -155,7 +217,7 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
   const message = event.data;
   switch (message.type) {
     case "open":
-      self.postMessage(openDatabase(message.path, message.version));
+      self.postMessage(openDatabase(message));
       break;
     case "commit":
       self.postMessage(commitWrites(message.id, message.writes, message.faults, message.flag));
