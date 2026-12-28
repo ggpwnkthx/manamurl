@@ -1224,3 +1224,32 @@ bun scripts/dev/demo-m3-s7.ts
 
 Expected: `STEP <n> OK` for each step. The two files show the mode `0600`. The copy in the workspace has an empty refresh field. After the policy change, the workspace has no login copy.
 The last line is `M3-S7 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `secrets-and-credentials`, `e2e-engine-tests`, `idempotent-operations`, `fail-closed-results`, `container-engine-cli`, `container-network-gate`, `git-cli`, `message-link-protocol`, `cli-design`, `zod-schemas`, `containerfile-images`, `bun-serve-http-websocket`, `schedules-and-timers`, `structured-logs-diagnostics`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M3-S7-T01 | `container-engine-cli`, `secrets-and-credentials` | It inspects Claude Code in a container and records its credential file fields without a real login. |
+| M3-S7-T02 | `secrets-and-credentials`, `idempotent-operations` | It opens private login and key files with modes, orders writes and redacts secrets from logs. |
+| M3-S7-T03 | `secrets-and-credentials`, `zod-schemas` | It stores a provider key through a typed API and returns login views that never contain the value. |
+| M3-S7-T03b | `secrets-and-credentials`, `e2e-engine-tests` | It passes stored keys through the link into harness env and tests that the engine never sees them. |
+| M3-S7-T03c | `containerfile-images`, `fail-closed-results` | It selects or ensures workspace and helper images for a harness and maps failures to `no_image`. |
+| M3-S7-T04 | `bun-serve-http-websocket`, `secrets-and-credentials` | It serves a test account token endpoint and defines scripted sign-in and account files. |
+| M3-S7-T04b | `container-network-gate`, `container-engine-cli`, `schedules-and-timers` | It opens a no-data room with an internal network and allowlist gate and closes it after 30 minutes. |
+| M3-S7-T04c | `secrets-and-credentials`, `fail-closed-results` | It drives the room sign-in over the link, reads the account file and stores it under its provider. |
+| M3-S7-T05 | `secrets-and-credentials`, `fail-closed-results` | It selects logins and keys for a harness and reports each omitted login with its cause. |
+| M3-S7-T06 | `secrets-and-credentials` | It makes workspace credential copies without refresh tokens and asserts none leak into files. |
+| M3-S7-T07 | `secrets-and-credentials`, `idempotent-operations`, `git-cli` | It installs login copies atomically with a hash record, removes stale ones and sets the git credential helper. |
+| M3-S7-T08 | `secrets-and-credentials`, `git-cli`, `e2e-engine-tests` | It builds login copies and git credential lines, sends them before start and tests the transfer. |
+| M3-S7-T08b | `secrets-and-credentials`, `idempotent-operations`, `message-link-protocol` | It resends login lists after changes and lost links, with login update methods and bounded concurrency. |
+| M3-S7-T09 | `secrets-and-credentials`, `idempotent-operations`, `e2e-engine-tests` | It removes installed login copies on stop, keeps leftovers in the record and tests the stop. |
+| M3-S7-T10 | `secrets-and-credentials`, `structured-logs-diagnostics` | It reads named credential files safely, reports changed hashes and logs paths without contents. |
+| M3-S7-T10b | `secrets-and-credentials`, `e2e-engine-tests`, `fail-closed-results` | It imports a workspace sign-in for a person without exposing tokens to records and tests the flow. |
+| M3-S7-T11 | `cli-design`, `secrets-and-credentials` | It asks and prints the host login policy in host and status commands and stores the default off. |
+| M3-S7-T12 | `secrets-and-credentials`, `e2e-engine-tests` | It omits account and project logins on hosts with the policy off while keeping keys, with tests. |
+| M3-S7-T12b | `secrets-and-credentials`, `idempotent-operations`, `message-link-protocol` | It applies policy changes by resending logins and closing agent terminals, with retries on later links. |
+| M3-S7-T13 | `cli-design`, `secrets-and-credentials`, `demo-scripts` | It adds login, logout and renewal CLI commands with secret input and writes the sprint demonstration. |
+| M3-S7-T14 | `container-network-gate`, `secrets-and-credentials`, `e2e-engine-tests` | It feeds harness domains and login hosts into gate allowlist rules and tests the permitted hosts. |
