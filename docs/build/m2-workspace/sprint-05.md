@@ -1229,3 +1229,33 @@ bun scripts/dev/demo-m2-s5.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows `uid=59000` and two refusals. Step 4 shows `down`, `opening` and `open`, and the same screen. Step 5 shows `refused`. The last line is `M2-S5 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `message-link-protocol`, `schedules-and-timers`, `zod-schemas`, `fail-closed-results`, `child-process-cli`, `e2e-engine-tests`, `pty-terminal`, `cli-design`, `container-engine-cli`, `outside-text-safety`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M2-S5-T01 | `message-link-protocol` | It encodes and reads length-prefixed link frames and rejects bad lengths and kinds. |
+| M2-S5-T02 | `message-link-protocol`, `zod-schemas` | It builds the link catalog with zod message forms, senders, limits and repeat classes. |
+| M2-S5-T02b | `zod-schemas`, `message-link-protocol` | It writes exact zod schemas for hello, terminal and state-event operations. |
+| M2-S5-T03 | `message-link-protocol`, `fail-closed-results`, `schedules-and-timers` | It builds LinkSession request numbering, timeouts, bad answers and request handling. |
+| M2-S5-T04 | `message-link-protocol`, `child-process-cli` | It builds a scripted test supervisor process speaking raw link frames over stdin and sockets. |
+| M2-S5-T05 | `message-link-protocol`, `cli-design` | It creates the supervisor control socket, hello and ping handling, and its CLI subcommand. |
+| M2-S5-T05b | `message-link-protocol`, `e2e-engine-tests`, `container-engine-cli` | It starts the real supervisor under tini in the main container with a guest socket. |
+| M2-S5-T06 | `message-link-protocol`, `schedules-and-timers`, `cli-design` | It bridges stdin and stdout to the supervisor socket with retry until a time limit. |
+| M2-S5-T06b | `child-process-cli` | It opens an unlimited engine child process stream with buffered bytes, end and signals. |
+| M2-S5-T07 | `message-link-protocol`, `e2e-engine-tests` | It builds WorkspaceLink state changes and hello over the real exec-i link. |
+| M2-S5-T08 | `message-link-protocol` | It negotiates protocol versions and refuses unsupported supervisors with a refused state. |
+| M2-S5-T09 | `message-link-protocol`, `fail-closed-results` | It refuses functions the peer lacks and validates engine wait answers strictly. |
+| M2-S5-T09b | `message-link-protocol` | It exchanges controller and supervisor function lists in hello and refuses missing needs. |
+| M2-S5-T10 | `message-link-protocol`, `schedules-and-timers` | It adds ping, exponential reconnect pauses and timer cleanup to server link states. |
+| M2-S5-T10b | `message-link-protocol` | It ensures terminal clients learn once that the controller closed the link. |
+| M2-S5-T11 | `message-link-protocol` | It handles supervisor-originated requests and refuses methods without a permitted handler. |
+| M2-S5-T12 | `pty-terminal`, `child-process-cli`, `message-link-protocol` | It owns supervisor terminals with headless xterm screens, subscriptions and process shutdown. |
+| M2-S5-T12b | `message-link-protocol`, `pty-terminal` | It attaches controller terminal clients, buffers early frames and orders screen before output. |
+| M2-S5-T13 | `schedules-and-timers`, `message-link-protocol` | It parses listener ports on a clock and sends revisioned terminal and port state events. |
+| M2-S5-T13b | `zod-schemas`, `outside-text-safety`, `message-link-protocol` | It validates workspace status values, sanitizes agent text and marks outside text as data. |
+| M2-S5-T14 | `message-link-protocol`, `e2e-engine-tests`, `fail-closed-results` | It serves kernel status through a link request and replaces the engine exec stand-in. |
+| M2-S5-T15 | `demo-scripts`, `message-link-protocol`, `pty-terminal` | It writes the demo script showing supervisor link, terminal screen and protocol refusal. |
