@@ -888,24 +888,24 @@ Expected: `STEP 1 OK` to `STEP 4 OK`. Step 1 shows three times with the zone, st
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `schedules-and-timers`, `cli-design`, `fail-closed-results`, `sqlite-bun`, `react-function-components`, `e2e-engine-tests`, `idempotent-operations`, `outside-text-safety`, `react-unit-tests`, `demo-scripts`, `web-accessibility`, `agent-harness-integration`, `model-service-usage`, `task-orchestration`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S11-T01 | `schedules-and-timers` | Parses five-field cron expressions, handles time zones and clock changes and rejects too-frequent schedules. |
-| M5-S11-T02 | `schedules-and-timers`, `sqlite-bun`, `fail-closed-results` | Validates and stores schedules with a full text copy, per-project limits and server put/next handlers. |
-| M5-S11-T03 | `schedules-and-timers`, `sqlite-bun` | Switches schedules on and off with countFrom and deletes schedules with their runs in one transaction. |
-| M5-S11-T03b | `cli-design`, `schedules-and-timers` | Adds schedule CLI commands with time-zone dates, next time preview, confirmation prompts and exit codes. |
-| M5-S11-T04 | `schedules-and-timers`, `idempotent-operations`, `e2e-engine-tests` | Ticks scheduled minutes, records the open run before starting work and reconciles it on restart. |
-| M5-S11-T05 | `schedules-and-timers` | Ends a single-date schedule after one run and resets countFrom when the clock zone changes. |
-| M5-S11-T06 | `schedules-and-timers` | Joins missed times into one run with a missed count and skips runs older than 24 hours. |
-| M5-S11-T07 | `schedules-and-timers`, `fail-closed-results` | Skips a due run when the last agent is not at rest and treats unknown agent state as active. |
-| M5-S11-T08 | `schedules-and-timers`, `fail-closed-results` | Counts consecutive failed runs, switches off after five, and isolates each due schedule from errors. |
-| M5-S11-T09 | `schedules-and-timers`, `cli-design`, `outside-text-safety` | Prunes to 20 newest runs and prints schedule history with --json and escaped cause text. |
-| M5-S11-T10 | `react-function-components`, `react-unit-tests`, `web-accessibility` | Adds React schedule form and page with next-time preview, switches, run-now, delete dialog and tests. |
-| M5-S11-T10b | `cli-design`, `sqlite-bun` | Names schedules in project removal effects, deletes their runs in the transaction and prints names in CLI. |
-| M5-S11-T11 | `schedules-and-timers`, `idempotent-operations`, `e2e-engine-tests` | Sends scheduled text to a running workspace via queue origin, rejects duplicates and tests e2e. |
-| M5-S11-T11b | `cli-design`, `react-function-components`, `react-unit-tests` | Adds send action and workspace selection to CLI schedule put and React schedule form with tests. |
-| M5-S11-T12 | `cli-design`, `react-function-components`, `outside-text-safety` | Prints schedule inbox lines with escaped causes and wires React inbox buttons for run, switch on and delete. |
-| M5-S11-T13 | `demo-scripts`, `task-orchestration`, `agent-harness-integration` | Demonstration script runs goals, tasks, evidence, question and acceptance through the manamurl CLI. |
-| M5-S11-T14 | `demo-scripts`, `schedules-and-timers`, `model-service-usage` | Completes the exit demo and adds a schedules demo showing missed runs, failures and usage figures. |
+| M5-S11-T01 | none | Parses five-field cron expressions, handles zones and clock changes and rejects frequent times. |
+| M5-S11-T02 | `mattpocock/skills/codebase-design` | Validates and stores schedules behind a new schedule module with text copies, limits and handlers. |
+| M5-S11-T03 | none | Switches schedules on and off with countFrom and deletes schedules with their runs in one transaction. |
+| M5-S11-T03b | `mattpocock/skills/tdd` | Adds schedule CLI commands with time-zone previews and confirmations over the controller server. |
+| M5-S11-T04 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Ticks scheduled minutes, records open runs before work and reconciles restart behind the timer seam. |
+| M5-S11-T05 | none | Ends a single-date schedule after one run and handles both clock-change nights. |
+| M5-S11-T06 | none | Joins missed times into one run with a missed count and skips runs older than 24 hours. |
+| M5-S11-T07 | none | Skips a due run when the last agent is not at rest and treats unknown state as active. |
+| M5-S11-T08 | none | Counts consecutive failed runs, switches off after five and isolates each due schedule from errors. |
+| M5-S11-T09 | `mattpocock/skills/tdd` | Prunes to 20 newest runs and prints history with missed counts over the controller server. |
+| M5-S11-T10 | none | Adds the React schedule form and page with preview, switches, run-now and delete dialog. |
+| M5-S11-T10b | `mattpocock/skills/tdd` | Names schedules in project removal effects, deletes their runs and checks the CLI on a real container. |
+| M5-S11-T11 | `mattpocock/skills/tdd` | Sends scheduled text to a running workspace through the queue and tests delivery on a real engine. |
+| M5-S11-T11b | `mattpocock/skills/tdd` | Adds send action and workspace choice to CLI schedule put and the React form over the server. |
+| M5-S11-T12 | none | Prints schedule inbox lines and wires React inbox buttons for run, switch on and delete. |
+| M5-S11-T13 | `obra/superpowers/systematic-debugging` | Demonstration script runs goals, tasks, evidence, questions and acceptance through the CLI. |
+| M5-S11-T14 | `obra/superpowers/systematic-debugging` | Completes the exit demo and adds a schedules demo showing missed runs, failures and usage figures. |

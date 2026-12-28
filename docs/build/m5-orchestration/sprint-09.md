@@ -961,25 +961,25 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 shows no volume and no directory of
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `outside-text-safety`, `idempotent-operations`, `fail-closed-results`, `secrets-and-credentials`, `agent-harness-integration`, `container-engine-cli`, `container-network-gate`, `e2e-engine-tests`, `model-service-usage`, `task-orchestration`, `cli-design`, `react-function-components`, `react-unit-tests`, `web-accessibility`, `agent-skills-format`, `zod-schemas`, `schedules-and-timers`, `sqlite-bun`, `threat-model-tests`, `demo-scripts`, `demo-fixtures`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-noslop`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S9-T01 | `agent-harness-integration`, `secrets-and-credentials` | Adds POST /answer and a scripted-harness --answer mode that sends a bearer-secret request. |
-| M5-S9-T02 | `outside-text-safety`, `zod-schemas`, `fail-closed-results` | Marks skill files as data, validates the strict answer schema and maps it to three results. |
-| M5-S9-T03 | `container-engine-cli`, `container-network-gate`, `secrets-and-credentials` | Creates the internal network, allowlist gate and assessment container, passing the credential on stdin. |
-| M5-S9-T03b | `e2e-engine-tests`, `container-network-gate`, `threat-model-tests` | Real-engine test checks the assessment container reaches only the allowlisted provider and no project. |
-| M5-S9-T04 | `idempotent-operations`, `schedules-and-timers`, `sqlite-bun` | Runs one assessment per revision as a stored state machine with a 5-minute abort timer. |
-| M5-S9-T04b | `secrets-and-credentials`, `agent-harness-integration` | Resolves the provider key or login from the harness accounts and wires assessments into the controller. |
-| M5-S9-T04c | `idempotent-operations`, `fail-closed-results` | Requests assessment before approval and repeats unclear ones while refusing with failures. |
-| M5-S9-T05 | `idempotent-operations`, `container-engine-cli`, `fail-closed-results` | Cleans only labeled containers and networks recorded by this controller, removing nothing on unknown. |
-| M5-S9-T06 | `task-orchestration`, `idempotent-operations` | Queues assessments three at a time in stored order that survives restart and stores rejected runs. |
-| M5-S9-T07 | `model-service-usage`, `fail-closed-results` | Selects a permitted assessor by price and reports no_price or no_single_answer without starting a run. |
-| M5-S9-T07b | `react-function-components`, `react-unit-tests`, `web-accessibility` | Adds AssessorChoice select with model prices and action result in the skill request window. |
-| M5-S9-T08 | `cli-design`, `outside-text-safety` | Formats assessment result lines, escapes finding text and prints them in CLI skill and inbox commands. |
-| M5-S9-T08b | `react-function-components`, `react-unit-tests`, `web-accessibility` | Shows findings with focus links in the skill request page and hides approve while waiting. |
-| M5-S9-T09 | `agent-skills-format`, `outside-text-safety` | Writes 50 harmful SKILL.md test fixtures with no real destination and reads them via checkSkill. |
-| M5-S9-T10 | `agent-skills-format`, `outside-text-safety` | Writes 50 harmless SKILL.md fixtures with honest executable marks and reads them with readTestSet. |
-| M5-S9-T11 | `model-service-usage`, `cli-design` | Builds the paid-service measurement CLI with confirmation, --yes and a dated share table. |
-| M5-S9-T12 | `outside-text-safety`, `task-orchestration`, `e2e-engine-tests` | Starts orchestrator skill assessments, posts quoted findings as news and tests a real container. |
-| M5-S9-T13 | `demo-scripts`, `demo-fixtures` | Demonstration script runs the assessment flow with test destinations and prints STEP lines. |
+| M5-S9-T01 | `mattpocock/skills/tdd` | Adds --answer to the built scripted harness, tested as a real program with provider servers. |
+| M5-S9-T02 | `mattpocock/skills/codebase-design` | Defines assessment question and answer parsers with new finding and result types for later cards. |
+| M5-S9-T03 | none | Creates the internal network, allowlist gate and assessment container, passing credentials on stdin. |
+| M5-S9-T03b | `mattpocock/skills/tdd` | Real-engine end-to-end test checks the assessment container reaches only the permitted provider. |
+| M5-S9-T04 | `mattpocock/skills/codebase-design` | Runs one assessment per revision through the new assessments store interface and five-minute abort. |
+| M5-S9-T04b | none | Resolves provider keys or logins and wires assessments into the controller with bench tests. |
+| M5-S9-T04c | none | Requests assessment before approval and repeats unclear ones through skill decision handlers. |
+| M5-S9-T05 | `mattpocock/skills/tdd` | Cleans only labeled containers and networks this controller owns, with a real-engine cleanup test. |
+| M5-S9-T06 | none | Queues assessments three at a time in stored order that survives restart. |
+| M5-S9-T07 | none | Selects a permitted assessor by price and reports no price or no single answer. |
+| M5-S9-T07b | none | Adds the AssessorChoice select with prices and action results in the skill request window. |
+| M5-S9-T08 | `mattpocock/skills/tdd` | Formats assessment lines and prints findings in CLI commands, tested over the controller server. |
+| M5-S9-T08b | none | Shows findings with focus links in the skill request page and hides approve while waiting. |
+| M5-S9-T09 | none | Writes 50 harmful SKILL.md test fixtures with no real destination and checks them. |
+| M5-S9-T10 | none | Writes 50 harmless SKILL.md fixtures with honest executable marks and reads them. |
+| M5-S9-T11 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-noslop` | Builds the paid measurement CLI and release page, tested with the built program and confirmation. |
+| M5-S9-T12 | `mattpocock/skills/tdd` | Starts orchestrator assessments, posts quoted findings as news and tests a real container. |
+| M5-S9-T13 | `obra/superpowers/systematic-debugging` | Demonstration script runs the assessment flow with test destinations and prints STEP lines. |

@@ -1310,31 +1310,31 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 names the omitted link, step 2 show
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `agent-skills-format`, `outside-text-safety`, `idempotent-operations`, `cli-design`, `agent-harness-integration`, `git-cli`, `e2e-engine-tests`, `react-function-components`, `react-unit-tests`, `message-link-protocol`, `fail-closed-results`, `secrets-and-credentials`, `schedules-and-timers`, `sqlite-bun`, `task-orchestration`, `safe-text-rendering`, `web-accessibility`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S8-T01 | `agent-skills-format`, `outside-text-safety` | It checks skill files, paths and front matter and reads directories without following symlinks. |
-| M5-S8-T02 | `sqlite-bun`, `agent-skills-format`, `fail-closed-results` | It stores the skill library, detects damaged records per skill and restricts changes to a person. |
-| M5-S8-T02b | `cli-design`, `outside-text-safety`, `agent-skills-format` | It adds manamurl skill commands, shows invisible characters as codes and asks before delete. |
-| M5-S8-T03 | `idempotent-operations`, `agent-skills-format`, `message-link-protocol` | It writes skill copies atomically in the supervisor, compares revisions and repairs half moves. |
-| M5-S8-T04 | `agent-skills-format`, `agent-harness-integration`, `message-link-protocol` | It plans and delivers project skills over link requests before an agent starts its first turn. |
-| M5-S8-T04b | `e2e-engine-tests`, `agent-skills-format`, `agent-harness-integration` | It adds a real-workspace test where a scripted agent finds a library skill with executable file. |
-| M5-S8-T05 | `agent-skills-format`, `agent-harness-integration`, `idempotent-operations` | It gives and takes one agent's skill with fixed revision and updates copies for other agents. |
-| M5-S8-T05b | `cli-design`, `agent-skills-format` | It adds manamurl skill give and take with workspace selection, references and error exits. |
-| M5-S8-T06 | `git-cli`, `secrets-and-credentials` | It fetches one public repository commit over HTTPS with git settings and no credential. |
-| M5-S8-T06b | `git-cli`, `agent-skills-format`, `e2e-engine-tests` | It lists skills from git tree and blob objects, validates each and tests a public repository. |
-| M5-S8-T07 | `git-cli`, `idempotent-operations`, `schedules-and-timers` | It pins repository commits, enforces byte and time limits and swaps records transactionally. |
-| M5-S8-T08 | `agent-skills-format`, `outside-text-safety` | It shares public repositories per project and keeps repository suggestions as inert outside text. |
-| M5-S8-T08b | `cli-design`, `outside-text-safety`, `agent-skills-format` | It adds manamurl skill repo commands, prints visible text and asks before removing a repository. |
-| M5-S8-T09 | `agent-skills-format`, `outside-text-safety` | It finds programs, pre-read commands, hooks, invisible characters and addresses in public skills. |
-| M5-S8-T10 | `agent-skills-format`, `idempotent-operations`, `fail-closed-results` | It gates public skill approval on assessment records, project setting and person decisions. |
-| M5-S8-T10b | `cli-design`, `agent-skills-format`, `outside-text-safety` | It adds approve and refuse commands that show skill items, files and text before deciding. |
-| M5-S8-T11 | `task-orchestration`, `agent-skills-format`, `idempotent-operations` | It holds a task until its planned skills are permitted and delivered, reporting the hold as news. |
-| M5-S8-T11b | `agent-skills-format`, `e2e-engine-tests`, `git-cli` | It names agents that keep a skill on permission end and tests task skills with a git server. |
-| M5-S8-T12 | `agent-skills-format`, `idempotent-operations` | It copies a public skill into the library only at the pinned revision with an assessment result. |
-| M5-S8-T12b | `cli-design`, `agent-skills-format`, `outside-text-safety` | It prints assessment lines, items and source before asking to copy a public skill to the library. |
-| M5-S8-T13 | `outside-text-safety`, `agent-skills-format`, `agent-harness-integration` | It quotes public skill text for the orchestrator catalog and keeps it as typed outside text. |
-| M5-S8-T14 | `react-function-components`, `react-unit-tests`, `safe-text-rendering` | It builds the React skill request dialog that renders skill facts and files as plain text. |
-| M5-S8-T14b | `react-function-components`, `react-unit-tests`, `web-accessibility` | It builds the accessible settings page for library skills, repositories, dialogs and suggestions. |
-| M5-S8-T15 | `demo-scripts` | It writes the numbered M5-S8 demonstration script for library and public skills with cleanup. |
+| M5-S8-T01 | `mattpocock/skills/codebase-design` | Checks skill files, paths and revisions in a new shared skill-files interface. |
+| M5-S8-T02 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Stores the skill library, detects damaged records, rejects agent changes and exposes state over the server. |
+| M5-S8-T02b | `mattpocock/skills/tdd` | Adds manamurl skill commands, shows invisible characters as codes and confirms deletes over the server. |
+| M5-S8-T03 | `mattpocock/skills/codebase-design` | Writes skill copies atomically in the supervisor and repairs half moves behind a new copies interface. |
+| M5-S8-T04 | `mattpocock/skills/codebase-design` | Plans and delivers project skills over link requests before the first turn as a new delivery seam. |
+| M5-S8-T04b | `mattpocock/skills/tdd` | Adds a real-workspace end-to-end test where a scripted agent finds a library skill with executable file. |
+| M5-S8-T05 | none | Gives and takes one agent skill with fixed revision and refreshes copies at harness boundaries. |
+| M5-S8-T05b | `mattpocock/skills/tdd` | Adds manamurl skill give and take with a real-workspace end-to-end delivery test. |
+| M5-S8-T06 | `mattpocock/skills/tdd` | Fetches one public repository commit over HTTPS using git safety flags and a real HTTPS front. |
+| M5-S8-T06b | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Lists commit skills from git objects behind a new entry seam and rejects symlinks, submodules and oversize. |
+| M5-S8-T07 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Pins repository commits and enforces byte, time and skill limits behind the repository deps seam. |
+| M5-S8-T08 | `mattpocock/skills/tdd` | Shares repositories per project and keeps suggestions inert, tested over the controller and HTTPS front. |
+| M5-S8-T08b | `mattpocock/skills/tdd` | Adds manamurl skill repo commands with visible text and confirmations over a running controller. |
+| M5-S8-T09 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Finds programs, pre-read commands, hooks, invisible text and addresses in new skill-items result types. |
+| M5-S8-T10 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Gates public skill approval on assessment, project setting and person decisions through new approval seams. |
+| M5-S8-T10b | `mattpocock/skills/tdd` | Adds approve and refuse commands showing skill items and text over the controller server. |
+| M5-S8-T11 | `mattpocock/skills/codebase-design` | Holds a task until its planned skills are permitted and delivered using new task-skills seams. |
+| M5-S8-T11b | `mattpocock/skills/tdd` | Names agents keeping a skill on permission end and tests task skills on a real workspace. |
+| M5-S8-T12 | none | Copies a public skill into the library at the pinned revision only with an assessment result. |
+| M5-S8-T12b | `mattpocock/skills/tdd` | Prints assessment lines, items and source before copying over the running controller and CLI. |
+| M5-S8-T13 | none | Quotes public skill text for the orchestrator catalog and keeps it as typed outside text. |
+| M5-S8-T14 | none | Builds the React skill request dialog rendering skill facts and files as plain text. |
+| M5-S8-T14b | none | Builds the accessible settings page for library skills, repositories, dialogs and suggestions. |
+| M5-S8-T15 | `obra/superpowers/systematic-debugging` | Writes the numbered M5-S8 demonstration script for library and public skills with cleanup. |
