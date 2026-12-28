@@ -574,3 +574,21 @@ bun scripts/dev/demo-m2-s2.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 4 OK`. Step 1 shows each check with `ok`. Step 2 shows three refused containers with the names of the checks `capabilities`, `read-only-root` and `seccomp-profile`. The last line is `M2-S2 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `container-engine-cli`, `zod-schemas`, `e2e-engine-tests`, `fail-closed-results`, `schedules-and-timers`, `sqlite-bun`, `threat-model-tests`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M2-S2-T01 | `zod-schemas`, `container-engine-cli`, `e2e-engine-tests` | It parses the real engine inspect report with a zod schema and checks user and privileged fields. |
+| M2-S2-T02 | `zod-schemas`, `container-engine-cli` | It adds Podman and Docker capability fields to the schema and checks allowed capability names. |
+| M2-S2-T03 | `zod-schemas`, `container-engine-cli` | It reads security options, read-only root and devices from the engine report schema. |
+| M2-S2-T04 | `zod-schemas`, `container-engine-cli` | It checks mount types and host socket names from the parsed engine report. |
+| M2-S2-T05 | `zod-schemas`, `container-engine-cli` | It validates namespace mode fields of the engine report and refuses host namespaces. |
+| M2-S2-T06 | `fail-closed-results`, `container-engine-cli`, `e2e-engine-tests` | It executes cat /proc/1/status in the container and fails closed on missing kernel fields. |
+| M2-S2-T07 | `fail-closed-results`, `schedules-and-timers`, `e2e-engine-tests` | It joins audit checks with an injected clock limit and fails any missing container or check. |
+| M2-S2-T08 | `sqlite-bun`, `e2e-engine-tests`, `container-engine-cli` | It stores the audit result in the store and starts real containers only through the audit. |
+| M2-S2-T09 | `threat-model-tests`, `container-engine-cli`, `e2e-engine-tests` | It proves on a real engine that weaker containers fail audit and limits hold inside. |
+| M2-S2-T10 | `demo-scripts`, `container-engine-cli` | It writes the demonstration script showing accepted and weaker audit results on the engine. |
