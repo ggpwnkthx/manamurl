@@ -333,7 +333,8 @@ function findDirectTimeOrRandom(path: string, text: string): Finding[] {
   }
   const patterns = [
     /\bDate\.now\b/g,
-    /\bnew\s+Date\s*\(/g,
+    // new Date(<value>) converts a time that came from a Clock and is permitted (conventions 5.6).
+    /\bnew\s+Date\s*\(\s*\)/g,
     /\bMath\.random\b/g,
     /\bcrypto\.randomUUID\b/g,
   ];
