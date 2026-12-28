@@ -1451,31 +1451,31 @@ Expected: `STEP 1 OK` to `STEP 8 OK`. Step 4 shows the workspace `demo` with `ru
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `cli-design`, `fail-closed-results`, `zod-schemas`, `pty-terminal`, `child-process-cli`, `idempotent-operations`, `e2e-engine-tests`, `message-link-protocol`, `bun-serve-http-websocket`, `git-cli`, `outside-text-safety`, `secrets-and-credentials`, `container-engine-cli`, `sqlite-bun`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S2-T01 | `cli-design`, `child-process-cli` | It parses command tables with parseArgs, prints help and runs the built CLI as a child. |
-| M3-S2-T02 | `cli-design`, `child-process-cli` | It runs the server in the foreground and starts it as a child while reading its startup line. |
-| M3-S2-T02b | `cli-design`, `child-process-cli` | It opens a sign-in link in a browser by spawning Chromium or xdg-open. |
-| M3-S2-T03 | `child-process-cli`, `sqlite-bun`, `fail-closed-results` | It checks the SQLite exclusive lock and starts a detached server, reporting unknown states. |
-| M3-S2-T04 | `cli-design`, `fail-closed-results`, `zod-schemas` | It formats results and error exit codes, defines delivery schemas and maps unknown outcomes. |
-| M3-S2-T05 | `cli-design`, `git-cli` | It selects named objects and reads the repository root and origin with git rev-parse. |
-| M3-S2-T06 | `zod-schemas`, `fail-closed-results` | It defines host method schemas and handlers that map service refusals to error codes. |
-| M3-S2-T06b | `cli-design` | It adds host and doctor commands with interactive prompts, tables and exit codes. |
-| M3-S2-T07 | `zod-schemas`, `fail-closed-results` | It defines project call schemas, flattens patches and maps service refusals to codes. |
-| M3-S2-T07b | `cli-design` | It adds project add and project set commands with option parsing and usage failures. |
-| M3-S2-T08 | `zod-schemas`, `idempotent-operations` | It defines workspace create and pin schemas with repeat handling by operation identifier. |
-| M3-S2-T08b | `cli-design`, `e2e-engine-tests` | It adds new, ls and pin commands and an engine end-to-end test waiting on ls. |
-| M3-S2-T09 | `idempotent-operations`, `zod-schemas` | It computes effect identifiers, registers effect readers and stores confirmation requests. |
-| M3-S2-T09b | `cli-design`, `fail-closed-results` | It shows effects on stderr and asks a confirmation, handling waits and refusals. |
-| M3-S2-T10 | `idempotent-operations`, `fail-closed-results` | It runs lifecycle changes with examination, background waits and effect registration. |
-| M3-S2-T10b | none | It only reads /proc files to list processes and adds a supervisor handler. |
-| M3-S2-T10c | `cli-design`, `e2e-engine-tests`, `container-engine-cli` | It adds lifecycle commands and engine end-to-end tests that exec inside containers. |
-| M3-S2-T11 | `cli-design`, `fail-closed-results` | It adds the rm command with loss confirmation and refusal codes before removal. |
-| M3-S2-T12 | `secrets-and-credentials`, `outside-text-safety`, `pty-terminal` | It reads secrets in raw mode, quotes outside text and tests a terminal child process. |
-| M3-S2-T13 | `message-link-protocol`, `pty-terminal` | It handles terminal attach messages, input frames and screen data over the link. |
-| M3-S2-T13b | `bun-serve-http-websocket`, `message-link-protocol`, `pty-terminal` | It bridges the terminal WebSocket route to link attach, resize and input messages. |
-| M3-S2-T14 | `zod-schemas`, `fail-closed-results` | It defines workspace.audit and maps audit check states into handler results. |
-| M3-S2-T14b | `pty-terminal`, `cli-design`, `bun-serve-http-websocket` | It adds attach over a terminal WebSocket with raw mode and the audit command. |
-| M3-S2-T15 | `idempotent-operations`, `demo-scripts`, `pty-terminal` | It repeats unknown changes with one operation id and adds a demo using a pseudo terminal. |
+| M3-S2-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the command table and context seam, and starts the real CLI program in tests. |
+| M3-S2-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the server-connection seam and runs the real server and CLI processes. |
+| M3-S2-T02b | `mattpocock/skills/tdd` | Tests browser opening with real CLI and server processes and browser shell scripts. |
+| M3-S2-T03 | `mattpocock/skills/tdd` | Finds or starts a server as a real process and checks the store lock across processes. |
+| M3-S2-T04 | `mattpocock/skills/codebase-design` | Defines the one output seam, Delivery type and CLI bench later commands build on. |
+| M3-S2-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines selection and repository seams; reads a real git repository and damaged config. |
+| M3-S2-T06 | `mattpocock/skills/codebase-design` | Defines host API methods, Check type and handler seam that later host cards use. |
+| M3-S2-T06b | none | Adds host and doctor commands and prompts over the existing command table and bench. |
+| M3-S2-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines project API methods and handlers; registers real git repositories and reads branches. |
+| M3-S2-T07b | none | Adds project add and set commands over the existing command table and bench. |
+| M3-S2-T08 | `mattpocock/skills/codebase-design` | Defines workspace API methods and lifecycle handlers that later workspace cards build on. |
+| M3-S2-T08b | `mattpocock/skills/tdd` | Adds new, ls and pin commands and tests a real workspace with the CLI and engine. |
+| M3-S2-T09 | `mattpocock/skills/codebase-design` | Defines effect content types, the Effects seam and confirmation handlers later cards use. |
+| M3-S2-T09b | none | Shows an effect and asks a person for confirmation using in-memory streams. |
+| M3-S2-T10 | none | Adds lifecycle calls and repeat handling on the existing workspace API and bench. |
+| M3-S2-T10b | none | Lists other processes from proc-formatted files and adds the supervisor handler. |
+| M3-S2-T10c | `mattpocock/skills/tdd` | Adds lifecycle commands and drives the real CLI, server and engine in end-to-end tests. |
+| M3-S2-T11 | none | Adds rm with loss confirmation and a shared removal result on existing command seams. |
+| M3-S2-T12 | `mattpocock/skills/tdd` | Reads a secret in a real pseudo terminal process and quotes text from outside. |
+| M3-S2-T13 | `mattpocock/skills/codebase-design` | Defines terminal message types and the OpenTerminal seam that socket and attach cards use. |
+| M3-S2-T13b | `mattpocock/skills/tdd` | Adds the terminal WebSocket route and tests it over a real server WebSocket connection. |
+| M3-S2-T14 | `EveryInc/compound-engineering-plugin/ce-simplify-code` | Moves the audit step body into a reusable function and exposes it as workspace.audit. |
+| M3-S2-T14b | `mattpocock/skills/tdd` | Adds attach and audit commands tested in a pseudo terminal against real server WebSockets. |
+| M3-S2-T15 | `mattpocock/skills/tdd`, `obra/superpowers/systematic-debugging` | Repeats changes through a real drop-answer proxy and adds the sprint demo script to trace. |
