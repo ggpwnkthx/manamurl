@@ -1383,3 +1383,35 @@ bun scripts/dev/demo-m6-s7.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 4 OK`. Step 1 prints a table with 47 rows, T-1 to T-47, each with a test. Step 2 shows a refused attack and the same attack with success on its control case. The last line is `M6-S7 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `threat-model-tests`, `e2e-engine-tests`, `fail-closed-results`, `cli-design`, `schedules-and-timers`, `container-engine-cli`, `container-network-gate`, `browser-tests-puppeteer`, `secrets-and-credentials`, `react-unit-tests`, `outside-text-safety`, `bun-serve-http-websocket`, `zod-schemas`, `ssh-cli`, `react-function-components`, `web-accessibility`, `safe-text-rendering`, `git-cli`, `agent-skills-format`, `embedded-preview`, `message-link-protocol`, `idempotent-operations`, `structured-logs-diagnostics`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M6-S7-T01 | `threat-model-tests`, `e2e-engine-tests`, `container-engine-cli` | Runs container escape attacks against product and weaker controls, asserting exact refusal. |
+| M6-S7-T02 | `threat-model-tests`, `e2e-engine-tests`, `container-engine-cli` | Starts two real workspaces, runs agent commands via CLI and engine exec, returns refusal results. |
+| M6-S7-T02b | `threat-model-tests`, `container-engine-cli`, `e2e-engine-tests` | Checks workspace mount isolation and git object separation against real containers and controls. |
+| M6-S7-T02c | `threat-model-tests`, `container-network-gate`, `e2e-engine-tests` | Tests workspace and host network isolation in three modes with gate, curl and metadata blocks. |
+| M6-S7-T02d | `threat-model-tests`, `container-network-gate` | Tests gate CONNECT refusal for unlisted names and re-resolution with changing resolver and control. |
+| M6-S7-T03 | `threat-model-tests`, `bun-serve-http-websocket`, `browser-tests-puppeteer` | Tests token replacement, unencrypted listen notice and encrypted route on a non-loopback address. |
+| M6-S7-T04 | `threat-model-tests`, `fail-closed-results`, `e2e-engine-tests` | Refuses reserved agent permissions and unknown requests, intersects sender limits, tests real pair. |
+| M6-S7-T05 | `threat-model-tests`, `schedules-and-timers`, `e2e-engine-tests` | Limits agent requests per workspace minute with injected clock, notification and pair flood control. |
+| M6-S7-T06 | `secrets-and-credentials`, `cli-design` | Shows credential copy risk texts and each workspace and host copy in login command output. |
+| M6-S7-T06b | `threat-model-tests`, `secrets-and-credentials`, `e2e-engine-tests` | Searches agent env, logs, labels, process arguments and archives for leaked credentials and controls. |
+| M6-S7-T07 | `cli-design` | Prints accepted risk messages to stderr before nested, forward, remote host and git login operations. |
+| M6-S7-T07b | `react-function-components`, `react-unit-tests`, `web-accessibility` | Shows accepted risk notes and credential copies in React settings and ports components. |
+| M6-S7-T08 | `outside-text-safety`, `safe-text-rendering`, `react-unit-tests` | Tests hostile outside text in CLI and window including control characters and raw rendering scan. |
+| M6-S7-T08b | `outside-text-safety`, `threat-model-tests`, `e2e-engine-tests` | Quotes hostile outside text for agents, orchestrators and issues, with controls and real workspaces. |
+| M6-S7-T09 | `threat-model-tests`, `git-cli`, `agent-skills-format` | Tests hostile repository hooks, skill scripts and harness packages stay unrun without approval. |
+| M6-S7-T10 | `threat-model-tests`, `browser-tests-puppeteer`, `embedded-preview` | Runs hostile preview pages in Chromium to test storage, postMessage, cookie and secret-port attacks. |
+| M6-S7-T11 | `fail-closed-results`, `zod-schemas`, `bun-serve-http-websocket` | Limits external service answer bytes and schema, maps too_large and bad_form, replaces raw json reads. |
+| M6-S7-T11b | `threat-model-tests`, `message-link-protocol`, `idempotent-operations` | Tests hostile link frames and container labels, and takeover control between two controllers. |
+| M6-S7-T12 | `threat-model-tests`, `ssh-cli`, `e2e-engine-tests` | Tests false TLS servers, redirect and package attacks, SSH host key change and safe ssh wrapper. |
+| M6-S7-T13 | `schedules-and-timers` | Defines automatic contact entries and intervals, gates controller timers with settings and state list. |
+| M6-S7-T13b | `schedules-and-timers`, `cli-design`, `zod-schemas` | Implements hourly release check with stored daily try and CLI setting tables and toggles. |
+| M6-S7-T14 | `fail-closed-results`, `structured-logs-diagnostics` | Reports silent external systems once, lists waiting functions and closes fault on any answer. |
+| M6-S7-T14b | `e2e-engine-tests`, `container-network-gate`, `ssh-cli` | Runs use cases through recording proxy, checks scripted processes and publishes over SSH host. |
+| M6-S7-T15 | `threat-model-tests`, `fail-closed-results`, `demo-scripts` | Builds threat coverage report, checks fail-closed table and writes the sprint demonstration script. |
