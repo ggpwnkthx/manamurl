@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { join, posix, relative, resolve } from "node:path";
 
 export type Finding = {
   path: string;
@@ -11,6 +11,28 @@ export type Finding = {
 const SCANNED_ROOTS = ["src/", "tests/", "scripts/"];
 const EXCLUDED_PATHS = new Set(["scripts/check-rules.ts", "scripts/check-rules.test.ts"]);
 const FIXTURES_PREFIX = "src/testing/fixtures/";
+const ALL_COMPONENTS = [
+  "shared",
+  "controller",
+  "server",
+  "cli",
+  "supervisor",
+  "agentcmd",
+  "container",
+  "window",
+  "testing",
+] as const;
+const IMPORT_ALLOWED: Record<string, readonly string[]> = {
+  shared: [],
+  controller: ["shared"],
+  server: ["shared", "controller"],
+  cli: ["shared", "server", "controller"],
+  supervisor: ["shared"],
+  agentcmd: ["shared"],
+  container: ["shared", "supervisor", "agentcmd"],
+  window: ["shared"],
+  testing: ALL_COMPONENTS,
+};
 const root = resolve(import.meta.dir, "..");
 
 function normalizePath(path: string): string {
@@ -226,6 +248,111 @@ function isEmptyBlock(body: string): boolean {
   return true;
 }
 
+function componentOf(path: string): string | undefined {
+  const parts = path.split("/");
+  if (parts[0] !== "src") {
+    return undefined;
+  }
+  return parts[1];
+}
+
+function findImportBorders(path: string, text: string): Finding[] {
+  const findings: Finding[] = [];
+  if (!path.startsWith("src/") || path.startsWith("src/testing/") || isTestFile(path)) {
+    return findings;
+  }
+  const sourceComponent = componentOf(path);
+  if (sourceComponent === undefined || IMPORT_ALLOWED[sourceComponent] === undefined) {
+    return findings;
+  }
+  const allowed = IMPORT_ALLOWED[sourceComponent];
+  const pattern = /\bimport\b[^;]*?\bfrom\s+["']([^"']+)["']/g;
+  for (const match of text.matchAll(pattern)) {
+    const specifier = match[1];
+    if (specifier === undefined || !specifier.startsWith(".") || match.index === undefined) {
+      continue;
+    }
+    const target = normalizePath(posix.normalize(posix.join(posix.dirname(path), specifier)));
+    const targetComponent = componentOf(target);
+    if (targetComponent === undefined || targetComponent === sourceComponent) {
+      continue;
+    }
+    if (!allowed.includes(targetComponent)) {
+      findings.push({
+        path,
+        line: lineAt(text, match.index),
+        rule: "R4",
+        message: `import across component border: ${specifier}`,
+      });
+    }
+  }
+  return findings;
+}
+
+function findKindSwitches(path: string, text: string): Finding[] {
+  const findings: Finding[] = [];
+  const pattern = /\bswitch\s*\(/g;
+  for (const match of text.matchAll(pattern)) {
+    if (match.index === undefined) {
+      continue;
+    }
+    const openParen = match.index + match[0].length - 1;
+    const afterParens = skipParens(text, openParen);
+    const expression = text.slice(openParen + 1, Math.max(openParen + 1, afterParens - 1)).trim();
+    if (!expression.endsWith(".kind")) {
+      continue;
+    }
+    const braceStart = skipWhitespaceAndComments(text, afterParens);
+    if (text[braceStart] !== "{") {
+      continue;
+    }
+    const afterBrace = skipBraced(text, braceStart);
+    const body = text.slice(braceStart + 1, Math.max(braceStart + 1, afterBrace - 1));
+    if (!body.includes("assertNever(")) {
+      findings.push({
+        path,
+        line: lineAt(text, match.index),
+        rule: "R5",
+        message: "switch on kind without assertNever",
+      });
+    }
+  }
+  return findings;
+}
+
+function findDirectTimeOrRandom(path: string, text: string): Finding[] {
+  const findings: Finding[] = [];
+  if (
+    !path.startsWith("src/") ||
+    path === "src/shared/clock.ts" ||
+    path === "src/shared/id-source.ts" ||
+    path.startsWith("src/testing/") ||
+    isTestFile(path)
+  ) {
+    return findings;
+  }
+  const patterns = [
+    /\bDate\.now\b/g,
+    /\bnew\s+Date\s*\(/g,
+    /\bMath\.random\b/g,
+    /\bcrypto\.randomUUID\b/g,
+  ];
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      if (match.index === undefined) {
+        continue;
+      }
+      findings.push({
+        path,
+        line: lineAt(text, match.index),
+        rule: "R7",
+        message: `direct use of time or random values: ${match[0]}`,
+      });
+    }
+  }
+  return findings;
+}
+
 function findEmptyCatches(path: string, text: string): Finding[] {
   const findings: Finding[] = [];
   let i = 0;
@@ -307,7 +434,12 @@ export function checkSource(path: string, text: string): Finding[] {
     return [];
   }
 
-  const findings = findEmptyCatches(normalized, text);
+  const findings = [
+    ...findEmptyCatches(normalized, text),
+    ...findImportBorders(normalized, text),
+    ...findKindSwitches(normalized, text),
+    ...findDirectTimeOrRandom(normalized, text),
+  ];
 
   if (isScanned(normalized)) {
     addMatches(
@@ -357,6 +489,34 @@ export function checkSource(path: string, text: string): Finding[] {
   return findings;
 }
 
+export function checkContextFile(rootDirectory: string): Finding[] {
+  const rootContext = join(rootDirectory, "AGENTS.md");
+  const buildContext = join(rootDirectory, "docs", "build", "AGENTS.md");
+  if (!existsSync(rootContext) || !existsSync(buildContext)) {
+    return [
+      {
+        path: "AGENTS.md",
+        line: 1,
+        rule: "R9",
+        message: "context file is absent",
+      },
+    ];
+  }
+  const rootText = readFileSync(rootContext);
+  const buildText = readFileSync(buildContext);
+  if (!rootText.equals(buildText)) {
+    return [
+      {
+        path: "AGENTS.md",
+        line: 1,
+        rule: "R9",
+        message: "AGENTS.md differs from docs/build/AGENTS.md",
+      },
+    ];
+  }
+  return [];
+}
+
 function collectFiles(relativeDirectory: string): string[] {
   const fullDirectory = resolve(root, relativeDirectory);
   if (!existsSync(fullDirectory)) {
@@ -388,6 +548,7 @@ if (import.meta.main) {
     const text = readFileSync(resolve(root, path), "utf8");
     findings.push(...checkSource(path, text));
   }
+  findings.push(...checkContextFile(process.cwd()));
   for (const finding of findings) {
     process.stdout.write(`${finding.path}:${finding.line}: ${finding.rule} ${finding.message}\n`);
   }
