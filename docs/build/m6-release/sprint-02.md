@@ -1399,31 +1399,31 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows a refusal. Step 3 shows a tex
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `serial-devices-ffi`, `schedules-and-timers`, `message-link-protocol`, `idempotent-operations`, `cli-design`, `e2e-engine-tests`, `structured-logs-diagnostics`, `port-forwards`, `zod-schemas`, `outside-text-safety`, `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M6-S2-T01 | `serial-devices-ffi` | Calls libc ioctl and fcntl for termios settings and builds a pty serial pair stand-in. |
-| M6-S2-T01b | `serial-devices-ffi`, `fail-closed-results` | Opens and configures a serial port, reads and writes bytes, and distinguishes gone from quiet. |
-| M6-S2-T02 | `port-forwards`, `message-link-protocol` | Listens on device ports, resets removed listeners and opens reverse channels on the link. |
-| M6-S2-T03 | `message-link-protocol`, `serial-devices-ffi`, `fail-closed-results` | Carries a serial session over the link with permissions, buffering, pause and reset. |
-| M6-S2-T04 | `fail-closed-results` | Reads /dev and sysfs to identify serial devices and reports unreadable data as failure. |
-| M6-S2-T05 | `idempotent-operations`, `schedules-and-timers`, `fail-closed-results` | Polls devices on a clock, keeps identity records and device ports, and preserves entries on failures. |
-| M6-S2-T05b | `fail-closed-results`, `zod-schemas` | Adds devices to state and handles device.add refusals with the interface error codes. |
-| M6-S2-T06 | `idempotent-operations`, `fail-closed-results` | Stores device permission records and suspends them transactionally with clear refusals. |
-| M6-S2-T06b | `message-link-protocol`, `e2e-engine-tests`, `fail-closed-results` | Sends devices.put to workspace links, handles absent functions, and adds end-to-end device tests. |
-| M6-S2-T07 | `cli-design`, `outside-text-safety` | Adds devices and device share commands with risk facts, inlineOutside names and confirmation. |
-| M6-S2-T08 | `serial-devices-ffi` | Parses and encodes RFC 2217 telnet option and serial-command frames with 255 escaping. |
-| M6-S2-T08b | `serial-devices-ffi`, `message-link-protocol` | Applies speed and format through RFC 2217 commands and answers with the kernel's present values. |
-| M6-S2-T09 | `schedules-and-timers`, `serial-devices-ffi` | Pairs DTR and RTS changes within a clock wait and writes control lines in one call. |
-| M6-S2-T09b | `schedules-and-timers`, `serial-devices-ffi` | Plays timed Espressif reset line sequences through the control-line scheduler. |
-| M6-S2-T10 | `idempotent-operations`, `schedules-and-timers`, `serial-devices-ffi` | Waits for a returning device on a clock, reopens it and reapplies the last settings and lines. |
-| M6-S2-T11 | `idempotent-operations`, `fail-closed-results` | Tracks additional device identities, returns a re-enumerated board to its record and suspends path permissions. |
-| M6-S2-T11b | `cli-design`, `fail-closed-results` | Adds device.forget and the device forget command with not-known and not-saved refusals. |
-| M6-S2-T12 | `idempotent-operations`, `schedules-and-timers`, `fail-closed-results` | Ends sessions on permission change and holds a clock-based wait after a person ends a session. |
-| M6-S2-T12b | `cli-design`, `fail-closed-results` | Adds device.end and the device end command without a supervisor request route. |
-| M6-S2-T13 | `fail-closed-results`, `structured-logs-diagnostics` | Finds serial port holders in /proc and builds person-facing causes for failed opens. |
-| M6-S2-T13b | none | Only maps device data to the table's state words and prints them in the devices command. |
-| M6-S2-T13c | `cli-design`, `schedules-and-timers`, `structured-logs-diagnostics` | Lists shared devices to the agent, reports device-port conflicts and retries on a timer. |
-| M6-S2-T14 | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | Builds the devices settings panel with permission dialogs and covers it with unit and browser tests. |
-| M6-S2-T15 | `e2e-engine-tests`, `message-link-protocol`, `demo-scripts` | Runs an RFC 2217 client as a load tool in an e2e test and writes the demo-m6-s2 script. |
+| M6-S2-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines serial call and pair seams and sets kernel line settings on a real pseudo-terminal. |
+| M6-S2-T01b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the SerialPort seam and tests opening and reading a real serial pair. |
+| M6-S2-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the device-port seam and tests listeners on real loopback sockets. |
+| M6-S2-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the device session seam and tests data through a real pair and supervisor module. |
+| M6-S2-T04 | `mattpocock/skills/codebase-design` | Defines shared device identities and the device discovery interface later cards use. |
+| M6-S2-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the device list store seam and adds a real serial pair to the list. |
+| M6-S2-T05b | `mattpocock/skills/tdd` | Adds device state readers and device.add, tested against a real serial pair. |
+| M6-S2-T06 | `mattpocock/skills/codebase-design` | Defines the device permission store seam and permission checks used by later cards. |
+| M6-S2-T06b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines port sync and device notes seams and tests sharing with a real workspace pair. |
+| M6-S2-T07 | `mattpocock/skills/tdd` | Adds device commands and tests sharing and refusing permissions on a real workspace. |
+| M6-S2-T08 | `mattpocock/skills/codebase-design` | Defines the RFC 2217 reader and option-answer protocol interface later cards use. |
+| M6-S2-T08b | `mattpocock/skills/tdd` | Sets line speed and format through a session on a real serial pair. |
+| M6-S2-T09 | `mattpocock/skills/codebase-design` | Defines the ControlLines seam that pairs line changes for later device cards. |
+| M6-S2-T09b | none | Adds Espressif reset sequences and delayed control-line steps with recording tests. |
+| M6-S2-T10 | `mattpocock/skills/tdd` | Waits for a removed real serial pair to return and restores its settings. |
+| M6-S2-T11 | `mattpocock/skills/tdd` | Handles changing identities of a real device session and keeps its connection. |
+| M6-S2-T11b | none | Adds device.forget handler and command to delete an additional identity. |
+| M6-S2-T12 | none | Ends permissions and sessions on permission changes, link loss and person requests. |
+| M6-S2-T12b | `mattpocock/skills/tdd` | Adds device end commands and tests an ended session closing a real workspace port. |
+| M6-S2-T13 | `mattpocock/skills/tdd` | Finds the holding process in real /proc and explains failed opens of a real pair. |
+| M6-S2-T13b | `mattpocock/skills/codebase-design` | Defines the DeviceState type and word mapping used by CLI, window and agent later. |
+| M6-S2-T13c | `mattpocock/skills/tdd` | Shows devices to agents and retries conflicting ports, tested on a real workspace. |
+| M6-S2-T14 | `EveryInc/compound-engineering-plugin/ce-test-browser` | Builds the devices panel and gives and ends permissions in a real browser test. |
+| M6-S2-T15 | `mattpocock/skills/tdd`, `obra/superpowers/systematic-debugging` | Tests a real RFC 2217 tool client in a workspace and adds the sprint demonstration. |
