@@ -997,25 +997,25 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `unknown (screen, ...)`. Step
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `schedules-and-timers`, `pty-terminal`, `zod-schemas`, `outside-text-safety`, `e2e-engine-tests`, `structured-logs-diagnostics`, `fail-closed-results`, `cli-design`, `sqlite-bun`, `agent-harness-integration`, `demo-scripts`, `container-engine-cli`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-optimize`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S4-T01 | none | Only reads JSONL record lines, merges signals and updates the pure machine. |
-| M3-S4-T02 | none | Only pure weak-signal rules that keep terminal output from marking the agent ready. |
-| M3-S4-T02b | `pty-terminal` | It feeds terminal output and screen lines into the agent run and examines the screen. |
-| M3-S4-T03 | `schedules-and-timers`, `e2e-engine-tests` | It settles contradiction timers on the clock and extends the engine end-to-end agent test. |
-| M3-S4-T04 | `schedules-and-timers`, `e2e-engine-tests` | It marks stopped sources on timed checks using the clock and adds a quiet harness e2e test. |
-| M3-S4-T05 | `structured-logs-diagnostics` | It writes deduplicated warnings to the log and exposes problem notices in state. |
-| M3-S4-T05b | `zod-schemas` | It adds statusTested to the link term.open schema and passes it into commands. |
-| M3-S4-T05c | none | Only pure state masking so an untested harness never reports idle. |
-| M3-S4-T06 | none | Only truncates detail text and keeps prompt messages in the state machine. |
-| M3-S4-T07 | `fail-closed-results` | It validates received agent status without throwing and isolates bad data from other workspaces. |
-| M3-S4-T08 | none | Only computes the shared agent view with age and last known state fields. |
-| M3-S4-T08b | `cli-design`, `outside-text-safety` | It prints agent source, age, question text safely and notices in ls and status. |
-| M3-S4-T08c | `schedules-and-timers` | It checks each workspace on a timed loop and emits an unknown-state notice after five minutes. |
-| M3-S4-T09 | `outside-text-safety` | It quotes agent text and builds safe per-state news for people and orchestrators. |
-| M3-S4-T09b | `outside-text-safety`, `sqlite-bun` | It keeps final turn text as outside text and stores kept-text records in SQLite. |
-| M3-S4-T10 | `zod-schemas`, `pty-terminal`, `schedules-and-timers` | It validates fixture schemas, plays signals against a headless terminal and advances a test clock. |
-| M3-S4-T11 | `pty-terminal`, `agent-harness-integration`, `zod-schemas` | It records scripted-harness fixtures in a pseudo terminal and validates stored JSON samples. |
-| M3-S4-T12 | `demo-scripts`, `container-engine-cli` | It adds a demo script that pauses containers with podman and runs the fixture test. |
+| M3-S4-T01 | `mattpocock/skills/codebase-design` | Defines the RecordReader seam and machine signal fields that later status cards read and extend. |
+| M3-S4-T02 | none | Adds weak-signal rules that let terminal activity and screen text only take trust away. |
+| M3-S4-T02b | `mattpocock/skills/tdd` | Feeds terminal output to the agent run and examines its screen, tested with a real terminal process. |
+| M3-S4-T03 | `mattpocock/skills/tdd` | Adds the contradiction timer and proves it in the real engine end-to-end agent test. |
+| M3-S4-T04 | `mattpocock/skills/tdd` | Marks stopped event sources and continues from the record, tested against a real workspace. |
+| M3-S4-T05 | none | Creates one notice per agent run when a status source stops and stores it in problem state. |
+| M3-S4-T05b | none | Passes the harness tested flag through commands and the term.open link fields. |
+| M3-S4-T05c | none | Masks idle for untested harness versions in the existing state machine and agent run. |
+| M3-S4-T06 | `mattpocock/skills/tdd` | Limits detail text and checks the waiting question in the real end-to-end agent test. |
+| M3-S4-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-optimize` | Defines the receive seam and tests status isolation and latency in real end-to-end runs. |
+| M3-S4-T08 | `mattpocock/skills/codebase-design` | Defines the AgentView type and view seam that readers and later window cards use. |
+| M3-S4-T08b | none | Formats agent source, age, question and notices in existing CLI columns and status output. |
+| M3-S4-T08c | none | Sends one notice after five unknown minutes to the orchestrator or the person. |
+| M3-S4-T09 | none | Builds the needs table, quoted agent text and per-state news for orchestrators and people. |
+| M3-S4-T09b | none | Records final turn text into the existing store and turn event wiring. |
+| M3-S4-T10 | `mattpocock/skills/codebase-design` | Defines fixture types, conditions and player seams that later harness fixture cards use. |
+| M3-S4-T11 | `mattpocock/skills/tdd` | Records scripted harness fixtures from a real built program in a pseudo terminal. |
+| M3-S4-T12 | `obra/superpowers/systematic-debugging` | Adds the status sprint demonstration script whose failed steps must be traced to a cause. |
