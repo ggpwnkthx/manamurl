@@ -1387,31 +1387,31 @@ Expected: `STEP 1 OK` to `STEP 4 OK`. Step 1 prints a table with 47 rows, T-1 to
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `threat-model-tests`, `e2e-engine-tests`, `fail-closed-results`, `container-engine-cli`, `container-network-gate`, `schedules-and-timers`, `cli-design`, `bun-serve-http-websocket`, `browser-tests-puppeteer`, `secrets-and-credentials`, `react-unit-tests`, `outside-text-safety`, `ssh-cli`, `settings-files`, `react-function-components`, `web-accessibility`, `safe-text-rendering`, `git-cli`, `agent-skills-format`, `embedded-preview`, `zod-schemas`, `message-link-protocol`, `idempotent-operations`, `structured-logs-diagnostics`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M6-S7-T01 | `threat-model-tests`, `e2e-engine-tests`, `container-engine-cli` | Runs container escape attacks against product and weaker controls, asserting exact refusal. |
-| M6-S7-T02 | `threat-model-tests`, `e2e-engine-tests`, `container-engine-cli` | Starts two real workspaces, runs agent commands via CLI and engine exec, returns refusal results. |
-| M6-S7-T02b | `threat-model-tests`, `container-engine-cli`, `e2e-engine-tests` | Checks workspace mount isolation and git object separation against real containers and controls. |
-| M6-S7-T02c | `threat-model-tests`, `container-network-gate`, `e2e-engine-tests` | Tests workspace and host network isolation in three modes with gate, curl and metadata blocks. |
-| M6-S7-T02d | `threat-model-tests`, `container-network-gate` | Tests gate CONNECT refusal for unlisted names and re-resolution with changing resolver and control. |
-| M6-S7-T03 | `threat-model-tests`, `bun-serve-http-websocket`, `browser-tests-puppeteer` | Tests token replacement, unencrypted listen notice and encrypted route on a non-loopback address. |
-| M6-S7-T04 | `threat-model-tests`, `fail-closed-results`, `e2e-engine-tests` | Refuses reserved agent permissions and unknown requests, intersects sender limits, tests real pair. |
-| M6-S7-T05 | `threat-model-tests`, `schedules-and-timers`, `e2e-engine-tests` | Limits agent requests per workspace minute with injected clock, notification and pair flood control. |
-| M6-S7-T06 | `secrets-and-credentials`, `cli-design` | Shows credential copy risk texts and each workspace and host copy in login command output. |
-| M6-S7-T06b | `threat-model-tests`, `secrets-and-credentials`, `e2e-engine-tests` | Searches agent env, logs, labels, process arguments and archives for leaked credentials and controls. |
-| M6-S7-T07 | `cli-design` | Prints accepted risk messages to stderr before nested, forward, remote host and git login operations. |
-| M6-S7-T07b | `react-function-components`, `react-unit-tests`, `web-accessibility` | Shows accepted risk notes and credential copies in React settings and ports components. |
-| M6-S7-T08 | `outside-text-safety`, `safe-text-rendering`, `react-unit-tests` | Tests hostile outside text in CLI and window including control characters and raw rendering scan. |
-| M6-S7-T08b | `outside-text-safety`, `threat-model-tests`, `e2e-engine-tests` | Quotes hostile outside text for agents, orchestrators and issues, with controls and real workspaces. |
-| M6-S7-T09 | `threat-model-tests`, `git-cli`, `agent-skills-format` | Tests hostile repository hooks, skill scripts and harness packages stay unrun without approval. |
-| M6-S7-T10 | `threat-model-tests`, `browser-tests-puppeteer`, `embedded-preview` | Runs hostile preview pages in Chromium to test storage, postMessage, cookie and secret-port attacks. |
-| M6-S7-T11 | `fail-closed-results`, `zod-schemas`, `bun-serve-http-websocket` | Limits external service answer bytes and schema, maps too_large and bad_form, replaces raw json reads. |
-| M6-S7-T11b | `threat-model-tests`, `message-link-protocol`, `idempotent-operations` | Tests hostile link frames and container labels, and takeover control between two controllers. |
-| M6-S7-T12 | `threat-model-tests`, `ssh-cli`, `e2e-engine-tests` | Tests false TLS servers, redirect and package attacks, SSH host key change and safe ssh wrapper. |
-| M6-S7-T13 | `schedules-and-timers`, `settings-files` | Defines automatic contact entries and intervals, gates controller timers with settings and state list. |
-| M6-S7-T13b | `schedules-and-timers`, `settings-files`, `cli-design` | Implements hourly release check with stored daily try and CLI setting tables and toggles. |
-| M6-S7-T14 | `fail-closed-results`, `structured-logs-diagnostics` | Reports silent external systems once, lists waiting functions and closes fault on any answer. |
-| M6-S7-T14b | `e2e-engine-tests`, `container-network-gate`, `ssh-cli` | Runs use cases through recording proxy, checks scripted processes and publishes over SSH host. |
-| M6-S7-T15 | `threat-model-tests`, `fail-closed-results`, `demo-scripts` | Builds threat coverage report, checks fail-closed table and writes the sprint demonstration script. |
+| M6-S7-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds the shared attack result and helper, then tests container attacks in real containers. |
+| M6-S7-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the shared attack-pair helper and tests two workspaces in real containers. |
+| M6-S7-T02b | `mattpocock/skills/tdd` | Tests workspace mounts, files and unpublished commits in two real workspaces. |
+| M6-S7-T02c | `mattpocock/skills/tdd` | Tests network isolation between real workspaces in each mode with the real gate. |
+| M6-S7-T02d | `mattpocock/skills/tdd` | Tests the real gate proxy with a changing resolver and local listeners. |
+| M6-S7-T03 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Tests server token, listen address and old connections, plus the window at a second address. |
+| M6-S7-T04 | `mattpocock/skills/tdd` | Refuses reserved permissions and narrowed sender values, with a real workspace e2e test. |
+| M6-S7-T05 | `mattpocock/skills/tdd` | Limits agent requests per workspace and checks another workspace's commands stay fast. |
+| M6-S7-T06 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Shows credential copies and risks, adding the shared risk-message type for later cards. |
+| M6-S7-T06b | `mattpocock/skills/tdd` | Tests attacks on credentials and copies in real workspaces, git and ssh. |
+| M6-S7-T07 | none | Prints accepted risk texts and exits with 2 after four CLI commands. |
+| M6-S7-T07b | none | Shows accepted risk and copy warnings in the window settings panels. |
+| M6-S7-T08 | none | Adds hostile text fixtures and tests CLI and window display plus raw output. |
+| M6-S7-T08b | `mattpocock/skills/tdd` | Quotes every line of outside text for agents and tests it through real agent pairs. |
+| M6-S7-T09 | `mattpocock/skills/tdd` | Tests repository, skill and package attacks against real git hosts, registries and workspaces. |
+| M6-S7-T10 | `EveryInc/compound-engineering-plugin/ce-test-browser` | Runs hostile preview page attacks against the window in a real browser. |
+| M6-S7-T11 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the shared bounded external answer reader and tests large and malformed HTTP answers. |
+| M6-S7-T11b | `mattpocock/skills/tdd` | Tests link and label attacks over real servers, workspaces and the CLI. |
+| M6-S7-T12 | `mattpocock/skills/tdd` | Refuses false servers and SSH settings using real certificates, SSH hosts and containers. |
+| M6-S7-T13 | `mattpocock/skills/codebase-design` | Defines automatic contacts and mayContact, wiring limits into controller, state and tests. |
+| M6-S7-T13b | `mattpocock/skills/tdd` | Adds the release check and setting CLI with a local HTTP server and CLI tests. |
+| M6-S7-T14 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines external systems and SystemFaults, testing silent-service independence with real servers. |
+| M6-S7-T14b | `mattpocock/skills/tdd` | Tests use cases without other servers in real workspaces, SSH and git hosts. |
+| M6-S7-T15 | `obra/superpowers/systematic-debugging` | Builds the threat coverage check and fail-closed tests, then the sprint demonstration. |
