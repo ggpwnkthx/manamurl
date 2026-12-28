@@ -192,7 +192,7 @@ bun test scripts/check-rules.test.ts
 bun run check
 ```
 
-Expected: `4 pass`, `0 fail`; `11 pass`, `0 fail`; exit code 0.
+Expected: `4 pass`, `0 fail`; `10 pass`, `0 fail`; exit code 0.
 
 **Done when**
 - [ ] `src/supervisor/` imports only from `src/shared/`.

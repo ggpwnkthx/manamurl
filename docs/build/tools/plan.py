@@ -19,6 +19,11 @@ Commands for a work session:
   milestone-done <milestone>   check off a milestone
   status               print counts for each sprint
 
+Commands for more than one session at the same time (docs/build/parallel.md):
+  schedule <sprint-id>   print each card of a sprint with the cards that it must come after: its `Depends on`,
+                       and the card before it that has the same file in `Files`. With its skills and its state
+  ready [<sprint-id>]  print the cards that can start now, each on one line `READY <task-id>`
+
 Commands for a writer of the plan:
   check                        examine all plan files; print counts for each file and milestone
   check <sprint-file> ...      print the errors of these files, grouped by card, each with its fix
@@ -2179,6 +2184,92 @@ def cmd_milestones():
     print("OK %s has the card counts of %d sprint files" % (rel(MILESTONES), len(plan.sprints)))
 
 
+# ---------- more than one session at the same time ----------
+
+def schedule_of(plan, sprint):
+    """card id -> the cards of the sprint that must be done before it, in the sequence of the file.
+    These are the cards of `Depends on`, and for each file of `Files` the nearest earlier card with the
+    same file, if it is not before this card already. Thus two cards that can run at the same time
+    never have the same file."""
+    cards = plan.sprints[sprint]["cards"]
+    after, closure, last = {}, {}, {}
+    for c in cards:
+        cid = c["id"]
+        direct = [d for d in deps(c) if d in after]
+        seen = set()
+        for d in direct:
+            seen |= closure[d] | {d}
+        for _, path in c["files"]:
+            prev = last.get(path)
+            if prev and prev != cid and prev not in seen:
+                direct.append(prev)
+                seen |= closure[prev] | {prev}
+        for _, path in c["files"]:
+            last[path] = cid
+        order = [x["id"] for x in cards]
+        direct = sorted(set(direct), key=order.index)
+        after[cid] = [d for d in direct if not any(d in closure[o] for o in direct if o != d)]
+        closure[cid] = seen
+    return after
+
+
+def card_skills(sprint):
+    """card id -> the text of its cell in the table of the section Skills ('none' if there is no row)."""
+    out = {}
+    for line in section("\n".join(read(sprint_path(sprint))), "\n## Skills", "\n## \x00").split("\n"):
+        m = re.match(r"^\| (M\d-S\d+b?-T\d\d[b-d]?) \| (.*?) \| .* \|\s*$", line)
+        if m:
+            out[m.group(1)] = m.group(2).replace("`", "")
+    return out
+
+
+def open_sprint(arg):
+    if arg:
+        if not SPRINT_RE.match(arg) or not os.path.exists(sprint_path(arg)):
+            die("no sprint file for " + arg)
+        return arg
+    for sprint, done in load_progress()["sprints"]:
+        if not done:
+            return sprint
+    die("each sprint is done")
+
+
+def cmd_schedule(sprint):
+    sprint = open_sprint(sprint)
+    plan, pr = Plan(), load_progress()
+    after, skills = schedule_of(plan, sprint), card_skills(sprint)
+    level = {}
+    for cid in after:
+        level[cid] = 1 + max([level[d] for d in after[cid]], default=0)
+        added = [d for d in after[cid] if d not in deps(plan.cards[cid])]
+        print("%-12s after: %-34s skills: %s  [%s]%s" % (
+            cid, ", ".join(after[cid]) or "none", skills.get(cid, "none"), pr["state"].get(cid, "open"),
+            "  (same file: %s)" % ", ".join(added) if added else ""))
+    width = max(list(level.values()).count(n) for n in set(level.values()))
+    print("%s: %d cards, %d in sequence at the least, at most %d at the same time"
+          % (sprint, len(after), max(level.values()), width))
+
+
+def cmd_ready(sprint):
+    sprint = open_sprint(sprint)
+    plan, pr = Plan(), load_progress()
+    state = pr["state"]
+    if sprint not in NO_PREPARATION and sprint not in pr["prepared"]:
+        print("PREPARE %s  Prepare the sprint before its first task." % sprint)
+        return
+    after = schedule_of(plan, sprint)
+    ready = [c for c in after if state.get(c) not in ("done", "started", "blocked")
+             and all(state.get(d) == "done" for d in after[c])]
+    for cid in ready:
+        print("READY %s  %s" % (cid, plan.cards[cid]["title"]))
+    running = [c for c in after if state.get(c) == "started"]
+    if running:
+        print("IN WORK " + ", ".join(running))
+    if not ready and not running:
+        left = [c for c in after if state.get(c) != "done"]
+        print("BLOCKED %s  %s" % (sprint, ", ".join(left)) if left else "SPRINT-CHECK %s  All tasks are done." % sprint)
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -2208,6 +2299,10 @@ def main(argv):
         cmd_milestone_done(args[0])
     elif cmd == "status":
         cmd_status()
+    elif cmd == "schedule" and len(args) <= 1:
+        cmd_schedule(args[0] if args else "")
+    elif cmd == "ready" and len(args) <= 1:
+        cmd_ready(args[0] if args else "")
     elif cmd == "check":
         cmd_check(list(args))
     elif cmd == "names" and len(args) <= 1:

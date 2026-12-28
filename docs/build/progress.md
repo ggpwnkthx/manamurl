@@ -25,10 +25,10 @@ Write what is done, what is left, and the command that fails now. The session th
 
 ## Sprints
 
-- [ ] M0-S1 Repository, toolchain and checks
-- [ ] M0-S2 Store
-- [ ] M0-S3 Data model
-- [ ] M0-S4 Logs, error messages and controller start
+- [x] M0-S1 Repository, toolchain and checks
+- [x] M0-S2 Store
+- [x] M0-S3 Data model
+- [x] M0-S4 Logs, error messages and controller start
 - [ ] M1-S1 Engine commands and results
 - [ ] M1-S2 Local host
 - [ ] M1-S3 Image build
@@ -100,4 +100,136 @@ Write what is done, what is left, and the command that fails now. The session th
 ## Task log
 
 One line for each event, oldest first: `<date> <task> started|done|blocked <Q-n>|open`, and `<date> <sprint> prepared`.
-
+2026-12-28 M0-S1-T01 started
+2026-12-28 M0-S1-T01 done
+2026-12-28 M0-S1-T02 started
+2026-12-28 M0-S1-T02 done
+2026-12-28 M0-S1-T03 started
+2026-12-28 M0-S1-T03 done
+2026-12-28 M0-S1-T04 started
+2026-12-28 M0-S1-T04 done
+2026-12-28 M0-S1-T05 started
+2026-12-28 M0-S1-T05 done
+2026-12-28 M0-S1-T06 started
+2026-12-28 M0-S1-T06 done
+2026-12-28 M0-S1-T07 started
+2026-12-28 M0-S1-T07 done
+2026-12-28 M0-S1-T08 started
+2026-12-28 M0-S1-T08 done
+2026-12-28 M0-S1-T12 started
+2026-12-28 M0-S1-T12 done
+2026-12-28 M0-S1-T10 started
+2026-12-28 M0-S1-T10 done
+2026-12-28 M0-S1-T09 started
+2026-12-28 M0-S1-T09 done
+2026-12-28 M0-S1-T11 started
+2026-12-28 M0-S1-T11 done
+2026-12-28 M0-S1-T13 started
+2026-12-28 M0-S1-T13 done
+2026-12-28 M0-S1-T14 started
+2026-12-28 M0-S1-T14 done
+2026-12-28 M0-S2 prepared
+2026-12-28 M0-S2-T01 started
+2026-12-28 M0-S2-T01 done
+2026-12-28 M0-S2-T01b started
+2026-12-28 M0-S2-T01b done
+2026-12-28 M0-S2-T02 started
+2026-12-28 M0-S2-T02 done
+2026-12-28 M0-S2-T03 started
+2026-12-28 M0-S2-T03 done
+2026-12-28 M0-S2-T04 started
+2026-12-28 M0-S2-T04 done
+2026-12-28 M0-S2-T05 started
+2026-12-28 M0-S2-T05 done
+2026-12-28 M0-S2-T06 started
+2026-12-28 M0-S2-T06 done
+2026-12-28 M0-S2-T07 started
+2026-12-28 M0-S2-T07 done
+2026-12-28 M0-S2-T08 started
+2026-12-28 M0-S2-T08 done
+2026-12-28 M0-S2-T09 started
+2026-12-28 M0-S2-T09 done
+2026-12-28 M0-S2-T10 started
+2026-12-28 M0-S2-T10 done
+2026-12-28 M0-S2-T11 started
+2026-12-28 M0-S2-T11 done
+2026-12-28 M0-S2-T12 started
+2026-12-28 M0-S2-T12 done
+2026-12-28 M0-S3 prepared
+2026-12-28 M0-S3-T01 started
+2026-12-28 M0-S3-T01 done
+2026-12-28 M0-S3-T04 started
+2026-12-28 M0-S3-T04 done
+2026-12-28 M0-S3-T02 started
+2026-12-28 M0-S3-T02 done
+2026-12-28 M0-S3-T12 started
+2026-12-28 M0-S3-T12 done
+2026-12-28 M0-S3-T02b started
+2026-12-28 M0-S3-T02b done
+2026-12-28 M0-S3-T13 started
+2026-12-28 M0-S3-T13 done
+2026-12-28 M0-S3-T14 started
+2026-12-28 M0-S3-T14 done
+2026-12-28 M0-S3-T02c started
+2026-12-28 M0-S3-T02c done
+2026-12-28 M0-S3-T05 started
+2026-12-28 M0-S3-T05 done
+2026-12-28 M0-S3-T03 started
+2026-12-28 M0-S3-T03 done
+2026-12-28 M0-S3-T05b started
+2026-12-28 M0-S3-T05b done
+2026-12-28 M0-S3-T06 started
+2026-12-28 M0-S3-T06 done
+2026-12-28 M0-S3-T06b started
+2026-12-28 M0-S3-T06b done
+2026-12-28 M0-S3-T06c started
+2026-12-28 M0-S3-T06c done
+2026-12-28 M0-S3-T10 started
+2026-12-28 M0-S3-T10 done
+2026-12-28 M0-S3-T07 started
+2026-12-28 M0-S3-T07 done
+2026-12-28 M0-S3-T07b started
+2026-12-28 M0-S3-T07b done
+2026-12-28 M0-S3-T07c started
+2026-12-28 M0-S3-T07c done
+2026-12-28 M0-S3-T08 started
+2026-12-28 M0-S3-T08 done
+2026-12-28 M0-S3-T11 started
+2026-12-28 M0-S3-T11 done
+2026-12-28 M0-S3-T09 started
+2026-12-28 M0-S3-T09 done
+2026-12-28 M0-S3-T09b started
+2026-12-28 M0-S3-T09b done
+2026-12-28 M0-S3-T14b started
+2026-12-28 M0-S3-T14b done
+2026-12-28 M0-S4 prepared
+2026-12-28 M0-S4-T01 started
+2026-12-28 M0-S4-T01 done
+2026-12-28 M0-S4-T01b started
+2026-12-28 M0-S4-T01b done
+2026-12-28 M0-S4-T02 started
+2026-12-28 M0-S4-T02 done
+2026-12-28 M0-S4-T06 started
+2026-12-28 M0-S4-T06 done
+2026-12-28 M0-S4-T05 started
+2026-12-28 M0-S4-T05 done
+2026-12-28 M0-S4-T03 started
+2026-12-28 M0-S4-T03 done
+2026-12-28 M0-S4-T04 started
+2026-12-28 M0-S4-T04 done
+2026-12-28 M0-S4-T12 started
+2026-12-28 M0-S4-T12 done
+2026-12-28 M0-S4-T07 started
+2026-12-28 M0-S4-T07 done
+2026-12-28 M0-S4-T10 started
+2026-12-28 M0-S4-T10 done
+2026-12-28 M0-S4-T08 started
+2026-12-28 M0-S4-T08 done
+2026-12-28 M0-S4-T09 started
+2026-12-28 M0-S4-T09 done
+2026-12-28 M0-S4-T11 started
+2026-12-28 M0-S4-T11 done
+2026-12-28 M0-S4-T13 started
+2026-12-28 M0-S4-T13 done
+2026-12-28 M0-S4-T14 started
+2026-12-28 M0-S4-T14 done

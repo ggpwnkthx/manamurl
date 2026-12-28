@@ -12,7 +12,7 @@ To change a decision, a person edits this file first. A task card never does.
 The plan builds a new implementation in an empty source tree.
 
 - The build tree is a new git repository, or a new branch without other files.
-- The build tree contains `docs/specs/` and `docs/build/` unchanged, and nothing else, before M0-S1-T01.
+- The build tree contains `docs/specs/` and `docs/build/` unchanged before M0-S1-T01. Besides them the root can have `LICENSE`, `.gitattributes`, and a minimal `package.json` and `.gitignore` that M0-S1-T01 replaces.
 - All paths in the plan are relative to the root of the build tree.
 - The only sources of a task are the specifications, this plan and the files that earlier tasks made.
   Reason: each behavior then has one origin that a person can examine.
@@ -260,6 +260,13 @@ One file: `bun test <path>`. One test: `bun test <path> -t "<start of the test n
 - A test does not sleep. It sets the test clock or waits for an event with a time limit.
   Exception: a test that measures real time. These are the tests below `tests/perf/`, and a unit test of a time limit of a child process (the clock of a child cannot be set).
   Such a test says so in a comment at its wait, and uses `systemClock`. `MANAMURL_PERF_SHORT=1` makes each performance test take one twentieth of its samples (a minimum of 3) and mark its record `complete: false`.
+- The temporary files of a test are in memory. `src/testing/isolation.ts` takes `/dev/shm`, or `/tmp` if that is a file system in memory, with 256 MiB free, and sets `TMPDIR` to it. A test makes its directories with `mkdtemp(join(tmpdir(), ...))` and names no fixed path. Reason: the store syncs each write. On a disk the unit suite of M0 took 110 s on a busy machine, in memory 7 s, and the tests that start processes no longer came near a time limit. A loss of power is not a subject of a unit test.
+- No test repeats a step of `bun run check`: no test runs the type check, the lint, the rule check or the build of the whole tree. Reason: the step runs anyway, and its time grows with the tree.
+- A test whose verification asks for a long real time (STO-28: 1,000 writes with a delay of 20 ms) does a tenth of it in the usual run and all of it with `MANAMURL_TEST_FULL=1`, which `.github/workflows/check.yml` sets. A card that adds such a test says so.
+- A test that repeats a thing to find a rare fault (two processes that start at the same moment) runs its rounds at the same time, not one after the other.
+- A new test that takes more than 1 s in the usual run needs a reason in a comment. `bun test --reporter=junit --reporter-outfile=<file> src scripts` gives the time of each test.
+- The script `test` of `package.json` is `bun test --timeout 30000 src scripts`: the time limit of each test of the unit suite is 30000 ms. (The option `timeout` of `bunfig.toml` and `setDefaultTimeout` in a preload file do not hold for each file with this version of Bun.) Reason: the limit of 5 s of the test runner is too short for a test that starts a child process (a compiled program, a helper below `src/testing/`, `bun` or `tsc`) or opens the store several times, when other sessions use the machine.
+  The limit is not a measurement. No card raises it, and no test gives itself a higher one, to make a test pass. A test that must show a duration measures it and asserts it.
 - A test leaves nothing: no file outside its temporary directory, no process, no container.
 - Never delete a test, weaken an assertion or raise a time limit to make a test pass. Correct the code, or write a question.
 

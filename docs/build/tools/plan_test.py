@@ -12,6 +12,7 @@ files that the test writes), `question`, `next` with the preparation of a sprint
 Only the standard library. It changes no file of the plan.
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -112,7 +113,7 @@ CASES = [
     ("an assertion that is not exact", "tests-vague",
      sub("| The output for `override.ts` contains `TS4114`. |", "| The check works correctly for `override.ts`. |")),
     ("a count of tests that differs from the table", "tests-count",
-     sub("Expected: exit code 0; `5 pass`, `0 fail`.", "Expected: exit code 0; `4 pass`, `0 fail`.")),
+     sub("Expected: exit code 0; `4 pass`, `0 fail`.", "Expected: exit code 0; `3 pass`, `0 fail`.")),
     ("a command without an expected result", "acceptance",
      sub("Expected: `2 pass`, `0 fail`; five lines `STEP <n> OK` and the last line `M0-S1 DEMO PASSED`; exit code 0.",
          "Expected: `2 pass`, `0 fail`; exit code 0.")),
@@ -308,6 +309,30 @@ def build_cases(tmp):
     expect(bad, "prepare-done records the preparation, and next gives the first card",
            code == 0 and out.startswith("OK M0-S2 prepared") and out2.startswith("TASK M0-S2-T01 ")
            and "M0-S2 prepared" in open(progress, encoding="utf-8").read() and code3 == 2, out + out2 + out3)
+    code, out = run_plan(tmp, "schedule", "M0-S1")
+    expect(bad, "schedule prints each card with the cards that it comes after, and its skills",
+           code == 0 and re.search(r"M0-S1-T11 +after: M0-S1-T08, M0-S1-T10 ", out) is not None
+           and re.search(r"M0-S1-T04 +after: M0-S1-T03 +skills: mattpocock/skills/tdd ", out) is not None
+           and "M0-S1: 14 cards, 9 in sequence at the least, at most 5 at the same time" in out, out)
+    sprint1 = os.path.join(tmp, SPRINT)
+    first = open(sprint1, encoding="utf-8").read()
+    with open(sprint1, "w", encoding="utf-8") as f:
+        f.write(re.sub(r"(### M0-S1-T0[78] .*?\n- Files: [^\n]*)", r"\1; change `package.json`", first, flags=re.S))
+    code, out = run_plan(tmp, "schedule", "M0-S1")
+    expect(bad, "schedule puts two cards with the same file one after the other",
+           code == 0 and re.search(r"M0-S1-T08 +after: M0-S1-T07 .*\(same file: M0-S1-T07\)", out) is not None
+           and re.search(r"M0-S1-T07 +after: M0-S1-T06 ", out) is not None, out)
+    with open(sprint1, "w", encoding="utf-8") as f:
+        f.write(first)
+    code, out = run_plan(tmp, "ready")
+    run_plan(tmp, "start", "M0-S2-T01")
+    code2, out2 = run_plan(tmp, "ready", "M0-S2")
+    run_plan(tmp, "done", "M0-S2-T01")
+    code3, out3 = run_plan(tmp, "ready", "M0-S2")
+    expect(bad, "ready gives the cards that can start, not a card in work, and then the cards after it",
+           code == 0 and out.startswith("READY M0-S2-T01 ") and out.count("READY") == 1
+           and "READY" not in out2 and "IN WORK M0-S2-T01" in out2
+           and out3.startswith("READY M0-S2-T01b ") and "IN WORK" not in out3, out + out2 + out3)
     return bad
 
 
