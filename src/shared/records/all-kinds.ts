@@ -51,6 +51,14 @@ import {
   skillRepositoryKind,
 } from "./skills";
 import { attemptKind, goalKind, taskEventKind, taskKind } from "./tasks";
+import {
+  confirmationRequestKind,
+  savedCommandKind,
+  scheduleKind,
+  scheduleRunKind,
+  settingKind,
+  templateKind,
+} from "./texts";
 
 export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   controllerIdentityKind,
@@ -100,4 +108,10 @@ export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   skillDecisionKind,
   givenSkillKind,
   assessmentKind,
+  templateKind,
+  savedCommandKind,
+  scheduleKind,
+  scheduleRunKind,
+  settingKind,
+  confirmationRequestKind,
 ];
