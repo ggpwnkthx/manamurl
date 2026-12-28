@@ -1472,31 +1472,31 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `protocol` as `started` and `
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/writing-for-agents`, `EveryInc/compound-engineering-plugin/ce-optimize`, `obra/superpowers/systematic-debugging`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/writing-for-agents`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S2-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds goal records and orchestrator start seams, tested across controller restarts. |
-| M5-S2-T01b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds orchestrate CLI and server handler seams, tested through a real server and CLI. |
-| M5-S2-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds task and attempt records and the start-before-operation seam, tested with store ordering. |
-| M5-S2-T02b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds task planning and spawn command options, tested through the in-process route and store. |
-| M5-S2-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds dependency resolution and cycle checks, tested through spawn, change and the task queue. |
-| M5-S2-T04 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds crew and place limits with parallel task starts, tested through spawn, queue and the store. |
-| M5-S2-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Counts attempts against the start limit across restarts, tested with paused tasks and questions. |
-| M5-S2-T05b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds person notices and the start-limit handler, tested through queue limits, inbox and calls. |
-| M5-S2-T06 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Recovers interrupted starts across restarts without duplicate attempts or workspaces, tested on the bench. |
-| M5-S2-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds retry intentions and workspace replacement across restarts, tested through store and operations. |
-| M5-S2-T08 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Keeps old workspaces and sends notice and news once, tested through removal operations. |
-| M5-S2-T09 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Drops and changes tasks with blocked-task notices, tested through dispatch and the task store. |
-| M5-S2-T09b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds task drop CLI commands and handlers, tested through a real server and effect confirmations. |
-| M5-S2-T10 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Builds the board and task details seams, tested with live state, unsafe text and stored history. |
-| M5-S2-T10b | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Prints the board and task details with quoted agent text, tested through the in-process commands. |
-| M5-S2-T11 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds diff and terminal operations with a 1000-line cap, tested through dispatch and the bench. |
-| M5-S2-T11b | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Adds diff and read commands with line limits and cut text, tested through the in-process route. |
-| M5-S2-T12 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds text delivery and one-time force permissions, tested through dispatch and workspace operations. |
-| M5-S2-T12b | `mattpocock/skills/tdd` | Prints send outcomes and refusals through the in-process agent command route, tested with bench results. |
-| M5-S2-T13 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds crew settings and goals CLI changes, tested through a real server and CLI. |
-| M5-S2-T13b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds task state objects and the tasks CLI, tested through a real server and CLI. |
-| M5-S2-T13c | `mattpocock/skills/tdd` | Resets and removes orchestrators with effect confirmation, tested through the real server and CLI. |
-| M5-S2-T14 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes the continuation prompt with goals and tasks, tested through stored goals and unknown board state. |
-| M5-S2-T15 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Runs dependent tasks and a retry in real workspaces end to end and adds the demonstration. |
+| M5-S2-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds goal records and orchestrator start seams, tested across a store restart. |
+| M5-S2-T01b | `mattpocock/skills/tdd` | Adds the orchestrate CLI command tested as a real process against a server. |
+| M5-S2-T02 | `mattpocock/skills/codebase-design` | Defines task and attempt records and start seams that later cards build on. |
+| M5-S2-T02b | none | Plans tasks and spawn options through the existing agent command route. |
+| M5-S2-T03 | none | Checks task dependencies and cycles through the task queue and store. |
+| M5-S2-T04 | `mattpocock/skills/codebase-design` | Adds the crew type and parallel place scheduling seam used by later cards. |
+| M5-S2-T05 | `mattpocock/skills/tdd` | Counts attempts against the start limit across a controller store restart. |
+| M5-S2-T05b | `mattpocock/skills/codebase-design` | Adds the person notices interface that later supervision cards build on. |
+| M5-S2-T06 | `mattpocock/skills/tdd` | Recovers interrupted starts across a controller store restart without duplicates. |
+| M5-S2-T07 | `mattpocock/skills/tdd` | Replaces workspaces after a retry across a controller store restart. |
+| M5-S2-T08 | none | Keeps old workspaces and sends removal news through existing operations. |
+| M5-S2-T09 | none | Changes and drops planned tasks with blocked-task news in the store. |
+| M5-S2-T09b | `mattpocock/skills/tdd` | Drops tasks through the real CLI process and checks effect changes against stored state. |
+| M5-S2-T10 | `mattpocock/skills/codebase-design` | Adds board and task detail types and read seams that later cards use. |
+| M5-S2-T10b | none | Prints the board and task details through the existing agent command route. |
+| M5-S2-T11 | none | Adds diff and terminal reads to existing workspace operations and bench. |
+| M5-S2-T11b | none | Prints diff and terminal output through the existing agent command route. |
+| M5-S2-T12 | none | Sends task text and one-time input permissions over existing operations. |
+| M5-S2-T12b | none | Prints send outcomes and refusals through the existing agent command route. |
+| M5-S2-T13 | `mattpocock/skills/tdd` | Changes crew settings and goals from the real CLI process against a server. |
+| M5-S2-T13b | `mattpocock/skills/tdd` | Lists and shows tasks from the real CLI process against a server. |
+| M5-S2-T13c | `mattpocock/skills/tdd` | Resets and removes orchestrators from the real CLI process with effect checks. |
+| M5-S2-T14 | `mattpocock/skills/writing-for-agents` | Writes the continuation prompt with goals and tasks that the orchestrator reads. |
+| M5-S2-T15 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Runs dependent tasks and a retry in real workspaces and adds the demonstration. |

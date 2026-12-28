@@ -1085,25 +1085,25 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows a question and a report as qu
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S3-T01 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Builds the news batch seam and board text for the orchestrator, tested with restarts and quotes. |
-| M5-S3-T01b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Builds the supervision watch seam and change delivery, tested across a controller restart. |
-| M5-S3-T02 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes reminder and delay notices to the orchestrator, tested through batches and restarts. |
-| M5-S3-T03 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes unexplained-stop notices and wait reasons, tested through batches and controller restarts. |
-| M5-S3-T03b | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Sends agent-state news and long unknown notices with quoted detail, tested through the bench. |
-| M5-S3-T04 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Shows lost contact and sends each loss notice once, tested across controller restarts and inbox. |
-| M5-S3-T04b | none | Renders unreachable task names in Inbox entries, covered by page tests. |
-| M5-S3-T05 | `mattpocock/skills/tdd` | Keeps or releases places for interrupted agents, tested through bench states and controller operations. |
-| M5-S3-T06 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Writes usage-limit notices with end-time states, tested through batches and restarts. |
-| M5-S3-T07 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Writes continue-after-limit messages and delivery gates, tested through combined batches and restarts. |
-| M5-S3-T08 | `mattpocock/skills/tdd` | Recovers a failed orchestrator turn and keeps waiting news until it works, tested across restarts. |
-| M5-S3-T09 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds inbox listing and answer commands with entry selection, tested through a real server and CLI. |
-| M5-S3-T10 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds inbox approve and refuse commands with content checks, tested through the real server and CLI. |
-| M5-S3-T10b | `mattpocock/skills/tdd` | Extends inbox approvals to addresses, confirmations and skills, tested through a real server and CLI. |
-| M5-S3-T11 | `mattpocock/skills/tdd` | Adds takeover commands that show owners and confirm, tested through a real server and CLI. |
-| M5-S3-T11b | `mattpocock/skills/tdd` | Shows saved work and confirms host loss through a real server and CLI. |
-| M5-S3-T12 | `mattpocock/skills/tdd` | Adds the network-mode question to project add, tested through a real server and interactive CLI. |
-| M5-S3-T13 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Shows news batches, restarts and freed places end to end and adds the demonstration. |
+| M5-S3-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the news batch seam and tests delivery across a controller store restart. |
+| M5-S3-T01b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the supervision watch seam and tests change delivery across a restart. |
+| M5-S3-T02 | `mattpocock/skills/tdd` | Sends reminders once and tests that a controller restart repeats none. |
+| M5-S3-T03 | `mattpocock/skills/tdd` | Sends unexplained-stop notices once and tests them across a controller restart. |
+| M5-S3-T03b | none | Sends agent-state news and unknown-state notices through existing news seams. |
+| M5-S3-T04 | `mattpocock/skills/tdd` | Shows lost contact and tests each loss notice once across a controller restart. |
+| M5-S3-T04b | none | Renders unreachable task entries in the Inbox page from existing facts. |
+| M5-S3-T05 | none | Keeps or releases task places for interrupted agents from stored state. |
+| M5-S3-T06 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the limit source seam and tests limit notices across a controller restart. |
+| M5-S3-T07 | `mattpocock/skills/tdd` | Continues interrupted agents after limits and tests restarts without repeats. |
+| M5-S3-T08 | `mattpocock/skills/tdd` | Recovers failed orchestrator turns and tests notices across a controller restart. |
+| M5-S3-T09 | `mattpocock/skills/tdd` | Adds inbox CLI commands tested as real processes against a server socket. |
+| M5-S3-T10 | `mattpocock/skills/tdd` | Adds approve and refuse CLI commands tested as real processes against a server. |
+| M5-S3-T10b | `mattpocock/skills/tdd` | Extends approval confirmations tested as real CLI processes against a server. |
+| M5-S3-T11 | `mattpocock/skills/tdd` | Adds takeover commands tested as real CLI processes against a real server. |
+| M5-S3-T11b | `mattpocock/skills/tdd` | Shows saved work and confirms host loss through real CLI processes and a server. |
+| M5-S3-T12 | `mattpocock/skills/tdd` | Adds the network-mode question tested through a real CLI process and server. |
+| M5-S3-T13 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Shows news, restarts and freed places end to end and adds the demonstration. |
