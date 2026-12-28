@@ -1158,3 +1158,32 @@ bun scripts/dev/demo-m3-s3.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows `idle` with the source `event`. Step 5 shows `waiting`. Step 6 shows `exited` and `3`. The last line is `M3-S3 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `zod-schemas`, `agent-harness-integration`, `e2e-engine-tests`, `cli-design`, `fail-closed-results`, `child-process-cli`, `message-link-protocol`, `pty-terminal`, `sqlite-bun`, `idempotent-operations`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M3-S3-T01 | `zod-schemas`, `fail-closed-results` | It validates harness definitions with zod and refuses incomplete or unreadable entries. |
+| M3-S3-T01b | none | Only project and adoption wiring to pass harness names through. |
+| M3-S3-T02 | `agent-harness-integration`, `pty-terminal` | It builds a scripted harness stand-in with raw terminal input, bracketed paste and hook events. |
+| M3-S3-T02b | none | Only bundles the scripted program and writes its harness definition file. |
+| M3-S3-T02c | `child-process-cli` | It builds agent argv and env arrays without a shell and keeps each prompt as one argument. |
+| M3-S3-T02d | none | Only writes harness files through the supervisor fs.write handler. |
+| M3-S3-T03 | `e2e-engine-tests`, `agent-harness-integration` | It starts the scripted harness in a workspace and drives it through an end-to-end terminal test. |
+| M3-S3-T03b | none | Only prepends a setup failure notice to the agent prompt. |
+| M3-S3-T04 | `e2e-engine-tests`, `agent-harness-integration` | It moves lifecycle end-to-end tests and demos to the scripted harness across targets. |
+| M3-S3-T05 | none | Only supervisor agent-run bookkeeping, environment variables and process end events. |
+| M3-S3-T06 | `child-process-cli`, `message-link-protocol` | It sends hook events as JSON lines to the supervisor socket with a timeout and silent exit. |
+| M3-S3-T06b | `message-link-protocol` | It accepts hook requests over the guest socket only for the present agent run. |
+| M3-S3-T07 | none | Only pure state-machine transitions and generic event parsing. |
+| M3-S3-T08 | none | Only feeds harness hook events into the agent-run machine state. |
+| M3-S3-T08b | `zod-schemas`, `sqlite-bun` | It validates agent status data and stores agent run records in SQLite. |
+| M3-S3-T08c | `cli-design` | It adds the agent state column to ls and status output and updates tests. |
+| M3-S3-T09 | `idempotent-operations`, `zod-schemas` | It adds agent.launch with operation-based examination and avoids resending the task prompt. |
+| M3-S3-T09b | `cli-design`, `e2e-engine-tests` | It adds the launch command and counts prompt records in the end-to-end agent test. |
+| M3-S3-T10 | `fail-closed-results` | It refuses unknown or untrusted harnesses before selection and returns exact failures. |
+| M3-S3-T10b | `cli-design` | It prints harness terms and status warnings to stderr before a selection call. |
+| M3-S3-T11 | `demo-scripts` | It adds a numbered demonstration script with STEP lines, cleanup and a pass line. |
