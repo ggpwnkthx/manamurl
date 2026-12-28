@@ -1387,3 +1387,35 @@ bun scripts/dev/demo-m4-s7.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 names an undo point. Step 3 shows a refusal. Step 4 shows the two notes with quoted lines. Step 5 shows `file-conflict`. The last line is `M4-S7 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `fail-closed-results`, `react-function-components`, `react-unit-tests`, `git-cli`, `e2e-engine-tests`, `idempotent-operations`, `diff-and-review-ui`, `schedules-and-timers`, `codemirror-6`, `safe-text-rendering`, `zod-schemas`, `sqlite-bun`, `outside-text-safety`, `browser-tests-puppeteer`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M4-S7-T01 | `git-cli`, `fail-closed-results` | Runs merge-base, diff and refs in git and maps failed commands to results. |
+| M4-S7-T01b | `e2e-engine-tests`, `fail-closed-results` | Exposes `repo.diff` through the controller with its failure causes and tests a real workspace. |
+| M4-S7-T02 | `git-cli`, `fail-closed-results` | Reads per-file diffs including untracked files and cuts them at the byte limit. |
+| M4-S7-T03 | `react-function-components`, `react-unit-tests` | Builds the Changes view list, selection and single-file read. |
+| M4-S7-T04 | `diff-and-review-ui`, `safe-text-rendering`, `react-unit-tests` | Draws diff hunks with line numbers, cut notices and visible control characters. |
+| M4-S7-T05 | `git-cli`, `fail-closed-results`, `schedules-and-timers` | Watches `git status` on a clock and publishes change summaries only on success. |
+| M4-S7-T05b | `zod-schemas`, `react-function-components`, `fail-closed-results` | Checks change summaries in controller state and shows stale and viewed marks in the view. |
+| M4-S7-T06 | `git-cli`, `idempotent-operations`, `fail-closed-results` | Takes an undo point first, then applies a reverse hunk with git and refuses unknown results. |
+| M4-S7-T06b | `git-cli`, `idempotent-operations`, `fail-closed-results` | Restores or discards whole files with git and serializes undo requests. |
+| M4-S7-T06c | `fail-closed-results` | Maps supervisor undo errors to interface codes and never resends an unknown. |
+| M4-S7-T07 | `react-function-components`, `react-unit-tests`, `e2e-engine-tests` | Adds undo buttons, undo-point dialogs and an end-to-end undo test. |
+| M4-S7-T08 | `sqlite-bun`, `fail-closed-results` | Stores notes transactionally with fixed limits and refused overflows. |
+| M4-S7-T09 | `diff-and-review-ui`, `react-function-components`, `react-unit-tests` | Places notes on diff lines and adds the inline note editor and deletion. |
+| M4-S7-T10 | `outside-text-safety` | Quotes untrusted file text into a note message with safe backtick blocks. |
+| M4-S7-T10b | `idempotent-operations`, `fail-closed-results` | Marks notes as sending and queues one delivery without losing the result. |
+| M4-S7-T11 | `idempotent-operations`, `fail-closed-results` | Records sent, maybe and refused results and repairs sending notes on start. |
+| M4-S7-T11b | `react-function-components`, `react-unit-tests`, `e2e-engine-tests` | Shows note delivery status, adds the send-notes button and tests it end to end. |
+| M4-S7-T12 | `fail-closed-results` | Maps file list and read failures to exact causes and messages. |
+| M4-S7-T12b | `react-function-components`, `react-unit-tests` | Builds the FileTree view with lazy directory reads and failure display. |
+| M4-S7-T12c | `codemirror-6`, `react-function-components`, `react-unit-tests` | Opens text in a read-only CodeMirror editor and images by content kind. |
+| M4-S7-T13 | `schedules-and-timers`, `react-function-components`, `fail-closed-results` | Refreshes open files on timers and notices, keeping old contents and stale marks on failure. |
+| M4-S7-T14 | `idempotent-operations` | Implements the pure draft state machine for edits, reads, conflicts and saves. |
+| M4-S7-T14b | `codemirror-6`, `react-function-components`, `e2e-engine-tests` | Edits files with CodeMirror, saves versions and tests conflicts end to end. |
+| M4-S7-T15 | `browser-tests-puppeteer`, `demo-scripts`, `e2e-engine-tests` | Tests review in a real browser and writes a demonstration against a real workspace. |
