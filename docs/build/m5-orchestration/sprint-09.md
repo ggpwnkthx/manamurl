@@ -957,3 +957,29 @@ bun scripts/dev/demo-m5-s9.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 shows no volume and no directory of the host, step 2 shows a finding with the model, the harness and the date, step 4 shows `unclear`, step 5 shows an empty list. The last line is `M5-S9 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `outside-text-safety`, `idempotent-operations`, `fail-closed-results`, `secrets-and-credentials`, `agent-harness-integration`, `container-engine-cli`, `container-network-gate`, `e2e-engine-tests`, `model-service-usage`, `task-orchestration`, `cli-design`, `react-function-components`, `react-unit-tests`, `web-accessibility`, `agent-skills-format`, `zod-schemas`, `schedules-and-timers`, `sqlite-bun`, `threat-model-tests`, `demo-scripts`, `demo-fixtures`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M5-S9-T01 | `agent-harness-integration`, `secrets-and-credentials` | Adds POST /answer and a scripted-harness --answer mode that sends a bearer-secret request. |
+| M5-S9-T02 | `outside-text-safety`, `zod-schemas`, `fail-closed-results` | Marks skill files as data, validates the strict answer schema and maps it to three results. |
+| M5-S9-T03 | `container-engine-cli`, `container-network-gate`, `secrets-and-credentials` | Creates the internal network, allowlist gate and assessment container, passing the credential on stdin. |
+| M5-S9-T03b | `e2e-engine-tests`, `container-network-gate`, `threat-model-tests` | Real-engine test checks the assessment container reaches only the allowlisted provider and no project. |
+| M5-S9-T04 | `idempotent-operations`, `schedules-and-timers`, `sqlite-bun` | Runs one assessment per revision as a stored state machine with a 5-minute abort timer. |
+| M5-S9-T04b | `secrets-and-credentials`, `agent-harness-integration` | Resolves the provider key or login from the harness accounts and wires assessments into the controller. |
+| M5-S9-T04c | `idempotent-operations`, `fail-closed-results` | Requests assessment before approval and repeats unclear ones while refusing with failures. |
+| M5-S9-T05 | `idempotent-operations`, `container-engine-cli`, `fail-closed-results` | Cleans only labeled containers and networks recorded by this controller, removing nothing on unknown. |
+| M5-S9-T06 | `task-orchestration`, `idempotent-operations` | Queues assessments three at a time in stored order that survives restart and stores rejected runs. |
+| M5-S9-T07 | `model-service-usage`, `fail-closed-results` | Selects a permitted assessor by price and reports no_price or no_single_answer without starting a run. |
+| M5-S9-T07b | `react-function-components`, `react-unit-tests`, `web-accessibility` | Adds AssessorChoice select with model prices and action result in the skill request window. |
+| M5-S9-T08 | `cli-design`, `outside-text-safety` | Formats assessment result lines, escapes finding text and prints them in CLI skill and inbox commands. |
+| M5-S9-T08b | `react-function-components`, `react-unit-tests`, `web-accessibility` | Shows findings with focus links in the skill request page and hides approve while waiting. |
+| M5-S9-T09 | `agent-skills-format`, `outside-text-safety` | Writes 50 harmful SKILL.md test fixtures with no real destination and reads them via checkSkill. |
+| M5-S9-T10 | `agent-skills-format`, `outside-text-safety` | Writes 50 harmless SKILL.md fixtures with honest executable marks and reads them with readTestSet. |
+| M5-S9-T11 | `model-service-usage`, `cli-design` | Builds the paid-service measurement CLI with confirmation, --yes and a dated share table. |
+| M5-S9-T12 | `outside-text-safety`, `task-orchestration`, `e2e-engine-tests` | Starts orchestrator skill assessments, posts quoted findings as news and tests a real container. |
+| M5-S9-T13 | `demo-scripts`, `demo-fixtures` | Demonstration script runs the assessment flow with test destinations and prints STEP lines. |
