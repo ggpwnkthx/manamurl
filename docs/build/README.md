@@ -18,6 +18,7 @@ Read them in this sequence.
 | --- | --- | --- |
 | `README.md` | This file | A person, one time |
 | `AGENTS.md` | The standing rules of each work session: the loop for one task, the commands, what never to do | The executor, at the start of each session |
+| `parallel.md` | How an orchestrator gives the cards of a sprint to more than one session at the same time: the schedule, the merge, the questions | An orchestrator, one time |
 | `milestones.md` | One page: for each milestone its goal, its deliveries, its exit demonstration and its sprints with the number of cards | A person |
 | `conventions.md` | The technology decisions: stack, layout, naming, result type, test kinds, stand-ins, and the decisions for more than one milestone | The executor when a card names a section. Each writer of a sprint file, fully |
 | `names.md` | The one path and the one name of each thing that cards of three or more later sprints use, made from the cards | Each writer of a sprint file. The plan tool |
@@ -28,7 +29,7 @@ Read them in this sequence.
 | `m<n>-<name>/sprint-<nn>.md` | One sprint: header, deliveries, the task cards, the sprint check, the demonstration | The executor, one card at a time |
 | `progress.md` | Which milestones, sprints and tasks are done, and a handover note | The plan tool. The executor through the tool |
 | `questions.md` | What the executor could not decide, and the answers of a person | The executor writes. A person answers |
-| `prompts/` | Five prompt templates that a person gives to the executor: `next-task`, `continue`, `prepare-sprint`, `sprint-check`, `review-sprint` | A person |
+| `prompts/` | Six prompt templates that a person or an orchestrator gives to the executor: `next-task`, `parallel-task`, `continue`, `prepare-sprint`, `sprint-check`, `review-sprint` | A person |
 | `tools/plan.py`, `tools/plan_test.py` | The plan tool: next action, one card with its types, the comparison of a card with the source, requirement text, the names, the carried rows, progress records, questions, the check. And the test of the tool | All |
 | `reviews/` | The result of each sprint review (made by `prompts/review-sprint.md`) | A person |
 
@@ -37,6 +38,7 @@ Read them in this sequence.
 ## Setup by a person, one time
 
 1. Make the build tree: a new git repository, or a new branch without other files. It contains only `docs/specs/` and `docs/build/`.
+   A license file, a `.gitattributes` file and a minimal `package.json` and `.gitignore` at the root do no harm: M0-S1-T01 replaces the last two.
 2. Copy the context file to the root: `cp docs/build/AGENTS.md AGENTS.md`. The executor must load it at the start of each session.
 3. Make the files of `docs/build/prompts/` available as prompt templates of your executor, by a copy or a link into the directory where it looks for them.
 4. Give the machine what the milestones need:
@@ -63,6 +65,8 @@ One session does one task card. A new session for each card keeps the context sh
 
 Each sprint after the first starts with one preparation session, and ends with one sprint check and one review:
 `PREPARE`, then the tasks, then `SPRINT-CHECK`, then the review.
+
+The cards of one sprint can also run in more than one session at the same time: `parallel.md` says how. The sprints and the milestones stay in sequence.
 
 You can run this in a loop without a person. The loop must stop when the next action is not a task:
 
@@ -166,6 +170,8 @@ python3 docs/build/tools/plan.py verify M2-S1-T03      # each Uses entry of the 
 python3 docs/build/tools/plan.py verify M2-S1          # the same for all cards of a sprint, in short form
 python3 docs/build/tools/plan.py req ISO-7 ISO-9       # requirement text and verification text
 python3 docs/build/tools/plan.py status                # done and open tasks of each sprint
+python3 docs/build/tools/plan.py schedule M2-S1       # each card of a sprint with the cards that it must come after (parallel.md)
+python3 docs/build/tools/plan.py ready                 # the cards that can start now, for more than one session
 python3 docs/build/tools/plan.py question M2-S1-T03 "The limit is not given"   # add an entry to questions.md; prints Q-<n>
 python3 docs/build/tools/plan.py names workspaceNames  # where a shared name is: file, signature, giving card, using cards
 python3 docs/build/tools/plan.py types                 # the type names inside signatures that no card gives, for each milestone

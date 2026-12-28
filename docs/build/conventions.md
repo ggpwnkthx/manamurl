@@ -12,7 +12,7 @@ To change a decision, a person edits this file first. A task card never does.
 The plan builds a new implementation in an empty source tree.
 
 - The build tree is a new git repository, or a new branch without other files.
-- The build tree contains `docs/specs/` and `docs/build/` unchanged, and nothing else, before M0-S1-T01.
+- The build tree contains `docs/specs/` and `docs/build/` unchanged before M0-S1-T01. Besides them the root can have `LICENSE`, `.gitattributes`, and a minimal `package.json` and `.gitignore` that M0-S1-T01 replaces.
 - All paths in the plan are relative to the root of the build tree.
 - The only sources of a task are the specifications, this plan and the files that earlier tasks made.
   Reason: each behavior then has one origin that a person can examine.

@@ -56,7 +56,7 @@ Expected: a Bun version of 1.3.5 or newer; a git version; the line `TASK M0-S1-T
 
 **Steps**
 1. Run `bun --version` and write its output as the only line of `.bun-version`.
-2. Create `package.json` with `"name": "manamurl"`, `"version": "0.1.0"`, `"private": true` and `"type": "module"`.
+2. Create `package.json` with `"name": "manamurl"`, `"version": "0.1.0"`, `"private": true` and `"type": "module"`. If the root has a `package.json` or a `.gitignore` already, replace its contents: this card decides them.
 3. Add `"scripts"` with exactly these nine entries: `"typecheck": "tsc --noEmit"`, `"lint": "biome check ."`, `"format": "biome check --write ."`, `"test": "bun test src scripts"`, `"test:e2e": "bun test tests/e2e"`, `"test:browser": "bun test tests/browser"`, `"build": "bun scripts/build.ts"`, `"trace": "bun scripts/trace.ts"`.
    The ninth is `"check": "bun run typecheck && bun run lint && bun run test && bun run build"`.
 4. Run `bun add --exact --dev typescript @types/bun @biomejs/biome`. The command writes `bun.lock`.

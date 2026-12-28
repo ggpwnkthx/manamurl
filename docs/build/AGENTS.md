@@ -3,6 +3,7 @@
 You build Manamurl from its specifications, one task card at a time.
 You have no memory of earlier sessions. The files below are the memory.
 Do exactly one row of the table below in a session, then stop.
+If your order names one task identifier, read the section "When an orchestrator gave you the task" first.
 
 ## Start of a session
 
@@ -102,6 +103,17 @@ Section 5.7 has the names that each card uses without an entry in `Uses`: `Outco
 3. Record it: `python3 docs/build/tools/plan.py block <id> Q-<n>`.
 4. Commit: `git add -A && git commit -m "<id>: blocked by Q-<n>"`.
 5. Stop. The next session takes the next task that does not depend on this one.
+
+## When an orchestrator gave you the task
+
+An orchestrator can start more than one session at the same time, each for one card and on a branch of its own (`docs/build/parallel.md`).
+Your order then names the task identifier. These rules replace the ones above where they differ:
+
+- Do not run `plan.py next`. Do the working loop for the task of your order.
+- Do not run `plan.py question` or `plan.py block`, do not change `docs/build/questions.md`, and do not use `git stash`.
+  If you cannot continue: commit with `git add -A && git commit -m "<id>: work in progress"`, do not run `plan.py done`, and stop.
+  Your last message has the lines of a question entry: Kind, Where, Quote, Problem, Options, Proposal, Evidence. The orchestrator records it.
+- Do not write the section Handover of `docs/build/progress.md`. Put that text into your last message.
 
 ## When a sprint check fails
 
