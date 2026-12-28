@@ -1468,3 +1468,35 @@ bun scripts/dev/demo-m5-s2.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `protocol` as `started` and `client` as a task that waits for `protocol`. Step 4 shows a task that starts after `--resume`. The last line is `M5-S2 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `task-orchestration`, `fail-closed-results`, `idempotent-operations`, `cli-design`, `outside-text-safety`, `agent-harness-integration`, `bun-serve-http-websocket`, `message-link-protocol`, `demo-scripts`, `e2e-engine-tests`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M5-S2-T01 | `idempotent-operations`, `task-orchestration`, `fail-closed-results` | Stores the goal and reserves the orchestrator before start, keeping the reservation on unknown. |
+| M5-S2-T01b | `cli-design`, `bun-serve-http-websocket`, `task-orchestration` | Adds the orchestrator.begin server handler and the orchestrate command that starts the one orchestrator. |
+| M5-S2-T02 | `task-orchestration`, `idempotent-operations`, `fail-closed-results` | Writes the attempt before the start, ends it on failure, and leaves it open on unknown while the queue runs. |
+| M5-S2-T02b | `task-orchestration`, `cli-design`, `fail-closed-results` | Plans a task with validated options in one transaction and prints whether spawn starts or waits. |
+| M5-S2-T03 | `task-orchestration`, `idempotent-operations` | Resolves dependencies and cycles in the task queue and changes only the task and its events together. |
+| M5-S2-T04 | `task-orchestration`, `idempotent-operations`, `fail-closed-results` | Counts used places and crew limits, runs the queue in parallel, and does not free places of unknown state. |
+| M5-S2-T05 | `task-orchestration`, `idempotent-operations` | Counts attempts against the start limit, writes holds and renews the limit without deleting attempt history. |
+| M5-S2-T05b | `task-orchestration`, `idempotent-operations` | Tells the person once about the start limit, ends the notice on renewal, and adds orchestrator.pause. |
+| M5-S2-T06 | `idempotent-operations`, `fail-closed-results`, `task-orchestration` | Recovers open attempts after restart, repeating only on a known absent list and holding when the host is unknown. |
+| M5-S2-T07 | `idempotent-operations`, `task-orchestration`, `fail-closed-results` | Stores the retry intention, removes the old workspace before a new attempt, and keeps holds on failure or unknown. |
+| M5-S2-T08 | `idempotent-operations`, `task-orchestration`, `fail-closed-results` | Keeps the old workspace on an incomplete snapshot, stops it, tells the person and orchestrator, and starts a new one. |
+| M5-S2-T09 | `task-orchestration`, `idempotent-operations`, `cli-design` | Drops a task in one transaction with news of blocked tasks and reports the workspace removal in rm. |
+| M5-S2-T09b | `cli-design`, `task-orchestration`, `fail-closed-results` | Adds the task.drop effect and handler with loss confirmation and the CLI task drop command. |
+| M5-S2-T10 | `task-orchestration`, `outside-text-safety`, `fail-closed-results` | Renders board rows and task details, strips agent text, and returns unknown on a failed store read. |
+| M5-S2-T10b | `cli-design`, `outside-text-safety`, `task-orchestration` | Prints the orchestrator board, task prompt, quoted questions and report, and event history in ls and show. |
+| M5-S2-T11 | `fail-closed-results`, `message-link-protocol`, `task-orchestration` | Reads diff and terminal over the workspace link, finds the task target, and keeps broken links as unknown. |
+| M5-S2-T11b | `cli-design`, `outside-text-safety`, `fail-closed-results` | Prints diff and terminal commands with cut notices, usage checks, escaped text and outcome output. |
+| M5-S2-T12 | `task-orchestration`, `fail-closed-results`, `agent-harness-integration` | Sends text to a task agent, refuses a harness prompt without a person, and records the message event. |
+| M5-S2-T12b | `cli-design`, `fail-closed-results` | Prints sent, waiting or restarted texts from send and routes failures to printOutcome without resending. |
+| M5-S2-T13 | `task-orchestration`, `cli-design`, `outside-text-safety` | Adds goals from issues as quoted text, validates the crew and extends orchestrate with settings options. |
+| M5-S2-T13b | `cli-design`, `outside-text-safety`, `task-orchestration` | Prints the task table, problems and details, wrapping agent text with inlineOutside and offering JSON. |
+| M5-S2-T13c | `task-orchestration`, `idempotent-operations`, `cli-design` | Removes or resets an orchestrator with effects and loss confirmation after pausing starts and clearing goals. |
+| M5-S2-T14 | `task-orchestration`, `agent-harness-integration`, `fail-closed-results` | Builds the continuation text with goals and tasks and gives it to a new orchestrator conversation. |
+| M5-S2-T15 | `demo-scripts`, `e2e-engine-tests` | Adds the real-workspace orchestration e2e test and the numbered M5-S2 demonstration script. |
