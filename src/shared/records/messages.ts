@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RecordActor, Timestamp } from "./common";
+import { RecordActor, SourcedText, Timestamp } from "./common";
 import { BranchName, LongId, ShortId } from "./identifiers";
 import { defineKind, type RecordKind } from "./record-kind";
 
@@ -41,7 +41,7 @@ export const queueStatusKind: RecordKind<QueueStatusRecord> = defineKind<QueueSt
 export const agentMessageSchema = z.strictObject({
   receiverId: ShortId,
   id: LongId,
-  text: z.string(),
+  text: SourcedText,
   source: RecordActor,
   at: Timestamp,
   group: z.string().optional(),
@@ -59,7 +59,7 @@ export const agentMessageKind: RecordKind<AgentMessageRecord> = defineKind<Agent
 export const questionSchema = z.strictObject({
   senderId: ShortId,
   id: LongId,
-  text: z.string(),
+  text: SourcedText,
   receiverId: ShortId,
   at: Timestamp,
   answer: z.string().optional(),
@@ -78,7 +78,7 @@ export const questionKind: RecordKind<QuestionRecord> = defineKind<QuestionRecor
 export const reportSchema = z.strictObject({
   senderId: ShortId,
   number: z.number().int().min(1),
-  text: z.string(),
+  text: SourcedText,
   receiverId: ShortId,
   at: Timestamp,
   received: z.boolean(),

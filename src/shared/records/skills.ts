@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { RecordActor, Timestamp } from "./common";
+import { RecordActor, SourcedText, Timestamp } from "./common";
 import { LibrarySkillName, ShortId } from "./identifiers";
 import { defineKind, type RecordKind } from "./record-kind";
 
@@ -15,6 +15,7 @@ export type SkillFile = z.infer<typeof skillFileSchema>;
 
 export const librarySkillSchema = z.strictObject({
   name: LibrarySkillName,
+  description: SourcedText,
   source: z.string(),
   revision: z.string(),
   projects: projectsSchema,
