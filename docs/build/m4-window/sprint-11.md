@@ -1222,30 +1222,30 @@ Expected: the browser tests pass, and the script prints a sign-in link and `M4 D
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `web-accessibility`, `browser-tests-puppeteer`, `react-function-components`, `react-unit-tests`, `plain-css-tokens`, `technical-writing`, `codemirror-6`, `schedules-and-timers`, `xterm-browser`, `demo-scripts`, `e2e-engine-tests`
+Sprint list: `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `EveryInc/compound-engineering-plugin/ce-noslop`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M4-S11-T01 | `web-accessibility`, `browser-tests-puppeteer` | It runs axe-core on each page in a real browser and records known faults. |
-| M4-S11-T02 | `web-accessibility`, `react-function-components`, `browser-tests-puppeteer` | It adds headings, regions and skip focus and tests focus in a browser. |
-| M4-S11-T03 | `web-accessibility`, `react-unit-tests`, `react-function-components` | It builds an accessible modal dialog with focus trapping and React tests. |
-| M4-S11-T04 | `web-accessibility`, `react-function-components`, `browser-tests-puppeteer` | It keeps focus across state updates and tests focus behavior in a browser. |
-| M4-S11-T05 | `web-accessibility`, `react-function-components`, `browser-tests-puppeteer` | It adds accessible arrow-key navigation to grids, trees and tabs. |
-| M4-S11-T05b | `web-accessibility`, `codemirror-6`, `browser-tests-puppeteer` | It makes lists, the CodeMirror editor and the preview keyboard-accessible. |
-| M4-S11-T06 | `web-accessibility`, `react-function-components`, `react-unit-tests` | It centralizes shortcuts, lets users disable them and tests the React UI. |
-| M4-S11-T06b | `web-accessibility`, `browser-tests-puppeteer` | It scopes single-key shortcuts to their part and tests them in a browser. |
-| M4-S11-T07 | `web-accessibility`, `react-unit-tests`, `browser-tests-puppeteer` | It gives drag actions keyboard alternatives and tests them with a mouse blocked. |
-| M4-S11-T07b | `web-accessibility`, `plain-css-tokens`, `react-function-components` | It adds a keyboard separator and visible focus styles without hover. |
-| M4-S11-T08 | `web-accessibility`, `browser-tests-puppeteer`, `react-function-components` | It checks accessible names via the browser accessibility tree and fixes controls. |
-| M4-S11-T08b | `web-accessibility`, `react-function-components`, `react-unit-tests` | It connects each field error with its input using ARIA and tests the forms. |
-| M4-S11-T09 | `web-accessibility`, `react-function-components`, `react-unit-tests` | It shows status signs and data tables as text without relying on color. |
-| M4-S11-T10 | `web-accessibility`, `schedules-and-timers`, `react-unit-tests` | It announces state changes through live regions with clock-based batching. |
-| M4-S11-T11 | `plain-css-tokens`, `web-accessibility`, `browser-tests-puppeteer` | It defines CSS color tokens with contrast checks and visible focus outlines. |
-| M4-S11-T11b | `plain-css-tokens`, `web-accessibility`, `browser-tests-puppeteer` | It applies color tokens and forced-colors rules across views and tests contrast. |
-| M4-S11-T12 | `plain-css-tokens`, `xterm-browser`, `browser-tests-puppeteer` | It scales root text size in rem and resizes the xterm terminal accordingly. |
-| M4-S11-T12b | `plain-css-tokens`, `web-accessibility`, `browser-tests-puppeteer` | It prevents clipping at 200 percent zoom and narrow widths with responsive CSS. |
-| M4-S11-T13 | `react-function-components`, `web-accessibility`, `browser-tests-puppeteer` | It builds a responsive DataTable that keeps table semantics on narrow screens. |
-| M4-S11-T13b | `plain-css-tokens`, `web-accessibility`, `browser-tests-puppeteer` | It stops motion for reduced-motion users and enlarges pointer targets. |
-| M4-S11-T14 | `web-accessibility`, `browser-tests-puppeteer`, `react-function-components` | It tests all window tasks with keyboard only and fixes unreachable controls. |
-| M4-S11-T15 | `web-accessibility`, `technical-writing` | It writes WCAG result records and a script that validates examination records. |
-| M4-S11-T15b | `demo-scripts`, `technical-writing`, `e2e-engine-tests` | It writes the M4 exit demo script, manual steps and an end-to-end test. |
+| M4-S11-T01 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design` | Builds the page harness and axe checker seam and tests every page in a real browser. |
+| M4-S11-T02 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Adds headings and page structure and tests focus in a real browser. |
+| M4-S11-T03 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Holds focus in modal dialogs and tests focus order in a real browser. |
+| M4-S11-T04 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Keeps focus across state changes and tests focus in a real browser. |
+| M4-S11-T05 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design` | Adds arrow-key navigation seam and tests tables, trees and tabs in a real browser. |
+| M4-S11-T05b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Makes lists, editor and preview leave with the keyboard and tests in a real browser. |
+| M4-S11-T06 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design` | Defines shortcuts and tests listing and disabling them in a real browser. |
+| M4-S11-T06b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Limits single-character shortcuts to their part and tests them in a real browser. |
+| M4-S11-T07 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Adds keyboard alternatives to drag actions and tests them in a real browser. |
+| M4-S11-T07b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Shows resize and move controls without a pointer and tests in a real browser. |
+| M4-S11-T08 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Names each control and tests accessible names in a real browser. |
+| M4-S11-T08b | `mattpocock/skills/codebase-design` | Defines the Field component and error connection seam that later forms build on. |
+| M4-S11-T09 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Shows status without color through text components and tests status in a real browser. |
+| M4-S11-T10 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Announces state changes with live regions and tests announcements in a real browser. |
+| M4-S11-T11 | `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Defines color tokens and contrast pairs, refactors views and tests contrast in a browser. |
+| M4-S11-T11b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Refactors earlier views to color tokens and forced colors and tests them in a real browser. |
+| M4-S11-T12 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Follows text size in rem and tests resizing in a real browser. |
+| M4-S11-T12b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Prevents clipped text at 200 percent and narrow widths and tests in a real browser. |
+| M4-S11-T13 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design` | Defines responsive DataTable seam and tests narrow table layout in a real browser. |
+| M4-S11-T13b | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Stops motion and enlarges targets, testing both in a real browser. |
+| M4-S11-T14 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Tests all window tasks with keyboard only and fixes unreachable controls in a browser. |
+| M4-S11-T15 | `EveryInc/compound-engineering-plugin/ce-noslop` | Writes WCAG result records, examination guide and checks for people. |
+| M4-S11-T15b | `obra/superpowers/systematic-debugging`, `EveryInc/compound-engineering-plugin/ce-noslop` | Writes the M4 exit demo script and manual steps; traces any failed exit step. |

@@ -1056,28 +1056,28 @@ Expected: one line `STEP <n> OK` for each delivery. The last line is `M4-S13 DEM
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `react-unit-tests`, `react-function-components`, `fail-closed-results`, `e2e-engine-tests`, `browser-tests-puppeteer`, `cli-design`, `message-link-protocol`, `search-and-timeline`, `safe-text-rendering`, `zod-schemas`, `bun-serve-http-websocket`, `github-actions`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `EveryInc/compound-engineering-plugin/ce-optimize`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M4-S13-T01 | `react-function-components`, `react-unit-tests` | It renders controller problems in Shell and announces each new problem once. |
-| M4-S13-T02 | `fail-closed-results` | It turns lost state sources and ownership failures into inbox entries with causes. |
-| M4-S13-T02b | `react-function-components`, `react-unit-tests`, `safe-text-rendering` | It renders agent questions and lost-source notices safely in the needs list. |
-| M4-S13-T03 | `zod-schemas`, `fail-closed-results` | It adds the answeredAt schema and computes stored-state words with explicit unknowns. |
-| M4-S13-T03b | `react-function-components`, `react-unit-tests` | It shows stored-state details and unknown states in WorkspaceState with tests. |
-| M4-S13-T03c | `cli-design`, `fail-closed-results` | It prints state details in manamurl ls and preserves JSON output and unknown states. |
-| M4-S13-T04 | `react-function-components`, `fail-closed-results`, `e2e-engine-tests` | It isolates bad records, renders them, and tests adopted workspace state with a real engine. |
-| M4-S13-T05 | `browser-tests-puppeteer` | It opens real browser sessions, records WebSocket protocols and tests shared state. |
-| M4-S13-T06 | `fail-closed-results`, `bun-serve-http-websocket` | It tests cut lists, omitted fields and oversized request bodies against the real server. |
-| M4-S13-T07 | `browser-tests-puppeteer`, `react-unit-tests` | It audits and tests browser local storage for drafts and view preferences. |
-| M4-S13-T08 | `message-link-protocol`, `fail-closed-results`, `e2e-engine-tests` | It refuses unsafe saves without version support and proves undo points end to end. |
-| M4-S13-T08b | `react-function-components`, `react-unit-tests` | It keeps the draft and disables Save after a refused unsafe write in OpenFileView. |
-| M4-S13-T09 | `react-function-components`, `react-unit-tests` | It builds PublishDialog with branch status, draft persistence and two result rows. |
-| M4-S13-T09b | `react-function-components`, `react-unit-tests` | It builds PullDialog with dirty-work warnings and copied branch results. |
-| M4-S13-T10 | `fail-closed-results` | It adds commits to publication entries and marks unavailable commit data as unknown. |
-| M4-S13-T10b | `react-function-components`, `react-unit-tests` | It renders publication details and pull-request checks with unknown-value rows. |
-| M4-S13-T11 | `cli-design`, `search-and-timeline`, `e2e-engine-tests` | It prints search hits, gaps and exit codes in the CLI and tests them end to end. |
-| M4-S13-T11b | `search-and-timeline`, `react-unit-tests` | It shares gap text and one record reader across search UI and supervisor tests. |
-| M4-S13-T12 | `cli-design`, `message-link-protocol` | It streams diffs file by file through the CLI and removes the list's diff text. |
-| M4-S13-T13 | `browser-tests-puppeteer`, `github-actions` | It tests stale queue positions in a browser and adds browser tests to the workflow. |
-| M4-S13-T14 | `demo-scripts`, `browser-tests-puppeteer`, `e2e-engine-tests` | It adds the carried-parts demo script and end-to-end test with server, browser and CLI. |
+| M4-S13-T01 | none | Shows controller problems in Shell and problem objects in component unit tests. |
+| M4-S13-T02 | none | Turns agent notices and lost sources into inbox entries in controller unit tests. |
+| M4-S13-T02b | none | Shows agent notices in the needs list in component unit tests. |
+| M4-S13-T03 | none | Computes stored-state words and last-answer facts in controller unit tests. |
+| M4-S13-T03b | none | Shows stored state and last answer in WorkspaceState unit tests. |
+| M4-S13-T03c | `mattpocock/skills/tdd` | Prints adopted and unreachable workspaces in the real CLI command and tests output. |
+| M4-S13-T04 | `mattpocock/skills/tdd` | Tests adopted workspace state and bad records end to end with a real engine. |
+| M4-S13-T05 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Opens real browser sessions and records WebSocket protocols in a real-browser test. |
+| M4-S13-T06 | `mattpocock/skills/tdd` | Tests omitted fields, cut lists and oversized bodies against the real server. |
+| M4-S13-T07 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `EveryInc/compound-engineering-plugin/ce-optimize` | Tests browser storage and measures agent-state transfer under one second in a real browser. |
+| M4-S13-T08 | `mattpocock/skills/tdd` | Refuses unsafe saves and tests undo points end to end with a real engine. |
+| M4-S13-T08b | none | Keeps drafts after a refused save in OpenFileView component unit tests. |
+| M4-S13-T09 | none | Builds PublishDialog with status, draft persistence and two result rows in unit tests. |
+| M4-S13-T09b | none | Builds PullDialog with dirty-work warnings and copied branch results in unit tests. |
+| M4-S13-T10 | none | Adds commits to publication entries and marks unknown commit data in unit tests. |
+| M4-S13-T10b | none | Shows publication facts and pull-request checks in component unit tests. |
+| M4-S13-T11 | `mattpocock/skills/tdd` | Prints CLI search hits and gaps and tests the command end to end with a real engine. |
+| M4-S13-T11b | `EveryInc/compound-engineering-plugin/ce-simplify-code` | Moves search results onto one shared reader and gap text while keeping behavior. |
+| M4-S13-T12 | `EveryInc/compound-engineering-plugin/ce-simplify-code` | Rewrites CLI diff to read files one after another while keeping its output. |
+| M4-S13-T13 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser` | Refuses old queue positions in a real-browser test and updates the e2e workflow. |
+| M4-S13-T14 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging` | Adds the carried-parts demo and real-browser test; traces failed steps of this exit card. |
