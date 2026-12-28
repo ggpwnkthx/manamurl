@@ -1,4 +1,12 @@
 import {
+  deviceKind,
+  devicePermissionKind,
+  forwardKind,
+  previewKind,
+  publishedBranchKind,
+  pullRequestKind,
+} from "./connections";
+import {
   controllerIdentityKind,
   harnessOnHostKind,
   harnessVersionKind,
@@ -24,5 +32,11 @@ export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   auditResultKind,
   failedStartKind,
   removalKind,
+  forwardKind,
+  previewKind,
+  publishedBranchKind,
+  pullRequestKind,
+  deviceKind,
+  devicePermissionKind,
   OPERATION,
 ];
