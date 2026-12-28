@@ -260,8 +260,8 @@ One file: `bun test <path>`. One test: `bun test <path> -t "<start of the test n
 - A test does not sleep. It sets the test clock or waits for an event with a time limit.
   Exception: a test that measures real time. These are the tests below `tests/perf/`, and a unit test of a time limit of a child process (the clock of a child cannot be set).
   Such a test says so in a comment at its wait, and uses `systemClock`. `MANAMURL_PERF_SHORT=1` makes each performance test take one twentieth of its samples (a minimum of 3) and mark its record `complete: false`.
-- A test that starts a child process of the build tree (a compiled program, a helper below `src/testing/`, `bun` or `tsc`) gives itself a time limit of 30000 ms, as the third argument of `test`.
-  Reason: the limit of 5 s of the test runner is too short when other sessions use the machine. The limit is not a measurement, and it is not raised later to make a test pass.
+- `src/testing/isolation.ts`, which each test file loads first, sets the time limit of each test to 30000 ms with `setDefaultTimeout`. Reason: the limit of 5 s of the test runner is too short for a test that starts a child process (a compiled program, a helper below `src/testing/`, `bun` or `tsc`) or opens the store several times, when other sessions use the machine.
+  The limit is not a measurement. No card raises it, and no test gives itself a higher one, to make a test pass. A test that must show a duration measures it and asserts it.
 - A test leaves nothing: no file outside its temporary directory, no process, no container.
 - Never delete a test, weaken an assertion or raise a time limit to make a test pass. Correct the code, or write a question.
 

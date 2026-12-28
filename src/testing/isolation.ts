@@ -1,4 +1,4 @@
-import { afterAll, beforeAll } from "bun:test";
+import { afterAll, beforeAll, setDefaultTimeout } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -71,6 +71,11 @@ export function tearDownIsolation(dir: string): void {
     throw new Error(`An engine was called during a unit test: ${firstLine}`);
   }
 }
+
+// The limit of each test. 5 s, the default of the runner, is too short for a test that starts a child
+// process or opens the store several times while other sessions use the machine. It is not a
+// measurement (docs/build/conventions.md section 6.2).
+setDefaultTimeout(30000);
 
 let isolationDirectory: string | undefined;
 
