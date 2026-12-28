@@ -1107,3 +1107,31 @@ bun scripts/dev/demo-m4-s12.ts
 ```
 
 Expected: one line `STEP <n> OK` for each delivery. The last line is `M4-S12 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer`, `fail-closed-results`, `zod-schemas`, `container-engine-cli`, `container-network-gate`, `idempotent-operations`, `schedules-and-timers`, `secrets-and-credentials`, `demo-scripts`, `e2e-engine-tests`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M4-S12-T01 | `zod-schemas`, `fail-closed-results` | It adds API schemas for new state facts and marks every unknown value with a cause. |
+| M4-S12-T01b | `container-engine-cli`, `fail-closed-results` | It reads container stats, logs and volume sizes and keeps unknown values unknown. |
+| M4-S12-T01c | `container-network-gate`, `fail-closed-results`, `idempotent-operations` | It replaces a workspace gate with new allowlist rules and keeps the old gate on failure. |
+| M4-S12-T02 | `react-function-components`, `react-unit-tests` | It renders host load, nesting and containers with known-value fallbacks and tests. |
+| M4-S12-T03 | `react-function-components`, `react-unit-tests` | It adds the host login policy form and moves AddHost into a React component. |
+| M4-S12-T04 | `react-function-components`, `react-unit-tests` | It builds the EffectQuestion dialog that lists deletions, losses and confirmations. |
+| M4-S12-T05 | `react-function-components`, `react-unit-tests` | It renders lost-host and takeover controls with effect dialogs and tests. |
+| M4-S12-T06 | `react-function-components`, `react-unit-tests` | It builds the SourceLook form with stale-answer handling and React tests. |
+| M4-S12-T06b | `react-function-components`, `react-unit-tests` | It adds the two-step AddProject form with main-branch selection and tests. |
+| M4-S12-T07 | `react-function-components`, `react-unit-tests` | It adds network and harness choice components with radio controls and tests. |
+| M4-S12-T08 | `react-function-components`, `react-unit-tests` | It shows project refresh, settings and image facts plus a publish warning dialog. |
+| M4-S12-T09 | `react-function-components`, `react-unit-tests` | It builds the paginated DataTable for project issues and a git cause display. |
+| M4-S12-T10 | `react-function-components`, `react-unit-tests` | It adds harness version settings with retry dialogs and React tests. |
+| M4-S12-T11 | `schedules-and-timers`, `react-function-components`, `react-unit-tests` | It debounces secret-left checks with an injected clock and waits before start. |
+| M4-S12-T11b | `secrets-and-credentials`, `react-function-components`, `react-unit-tests` | It warns about refresh-token limits and lists agents with old secret values. |
+| M4-S12-T12 | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | It adds saved-work and mirror tables and includes the part in browser accessibility tests. |
+| M4-S12-T13 | `react-function-components`, `react-unit-tests` | It adds the failure explanation dialog and agent state facts with tests. |
+| M4-S12-T14 | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | It builds the Environment network view and adds it to browser accessibility pages. |
+| M4-S12-T14b | `react-function-components`, `react-unit-tests` | It adds usage and isolation parts with known-value fallbacks and unit tests. |
+| M4-S12-T15 | `demo-scripts`, `browser-tests-puppeteer`, `e2e-engine-tests` | It adds a browser demo script and test with a real server, engine and browser. |
