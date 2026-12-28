@@ -1455,7 +1455,7 @@ The last line is `M3-S10 DEMO PASSED`.
 ## Skills
 
 Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `git-cli`, `fail-closed-results`, `e2e-engine-tests`, `git-hosting-pull-requests`, `cli-design`, `outside-text-safety`, `idempotent-operations`, `secrets-and-credentials`, `zod-schemas`, `container-engine-cli`, `tar-ustar`, `child-process-cli`, `search-and-timeline`, `pty-terminal`, `demo-scripts`
+Sprint list: `git-cli`, `e2e-engine-tests`, `fail-closed-results`, `git-hosting-pull-requests`, `cli-design`, `outside-text-safety`, `idempotent-operations`, `secrets-and-credentials`, `working-tree-snapshots`, `zod-schemas`, `container-engine-cli`, `tar-ustar`, `search-and-timeline`, `pty-terminal`, `demo-scripts`
 
 | Task | Skills | Why |
 | --- | --- | --- |
@@ -1472,10 +1472,10 @@ Sprint list: `git-cli`, `fail-closed-results`, `e2e-engine-tests`, `git-hosting-
 | M3-S10-T06b | `git-cli`, `container-engine-cli`, `e2e-engine-tests` | Sends submodule bundles into the container, checks out safe paths, and tests with real engine. |
 | M3-S10-T07 | `fail-closed-results`, `outside-text-safety`, `e2e-engine-tests` | Reports absent data causes, quotes paths for the agent, and tests starts that continue. |
 | M3-S10-T08 | `git-hosting-pull-requests`, `git-cli`, `e2e-engine-tests` | Collects and uploads LFS objects before the push and tests publication with the real engine. |
-| M3-S10-T09 | `git-cli`, `child-process-cli`, `fail-closed-results` | Builds staged and working trees with safe git plumbing, env, timeouts and mapped exit results. |
+| M3-S10-T09 | `git-cli`, `working-tree-snapshots`, `fail-closed-results` | Builds staged and working trees with safe git plumbing, env, timeouts and mapped exit results. |
 | M3-S10-T09b | `git-cli`, `zod-schemas`, `idempotent-operations` | Adds checkpoint schemas, reserves checkpoint refs atomically, and lists or reads them by number. |
-| M3-S10-T10 | `git-cli`, `fail-closed-results` | Walks the tree for omitted items, compares disk with git tree, marks complete only on success. |
-| M3-S10-T11 | `git-cli`, `idempotent-operations`, `fail-closed-results` | Restores a checkpoint with an undo point, verifies disk hashes, and reports stayed or failed paths. |
+| M3-S10-T10 | `working-tree-snapshots`, `git-cli`, `fail-closed-results` | Walks the tree for omitted items, compares disk with git tree, marks complete only on success. |
+| M3-S10-T11 | `git-cli`, `working-tree-snapshots`, `idempotent-operations` | Restores a checkpoint with an undo point, verifies disk hashes, and reports stayed or failed paths. |
 | M3-S10-T12 | `git-cli`, `idempotent-operations`, `e2e-engine-tests` | Makes before/after turn checkpoints, deduplicates trees, prunes old automatic refs, tests with engine. |
 | M3-S10-T13 | `git-cli`, `idempotent-operations` | Plans restore files and commits with git diff and computes a stable effect identifier for confirmation. |
 | M3-S10-T13b | `cli-design`, `git-cli`, `e2e-engine-tests` | Adds checkpoint CLI with effect re-check, origin branch check, restore prompts, and e2e test. |
