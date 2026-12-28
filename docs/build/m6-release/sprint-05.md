@@ -1357,7 +1357,6 @@ bun scripts/dev/demo-m6-s5.ts
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows one container identifier two times. Step 3 shows a commit from the recovered mirror. Step 4 shows a refusal with the machine move as the cause. Step 5 shows the path of the saved work. The last line is `M6-S5 DEMO PASSED`.
 
 ## Skills
-## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`

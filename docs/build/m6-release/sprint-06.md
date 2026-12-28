@@ -1344,7 +1344,6 @@ bun scripts/dev/demo-m6-s6.ts
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows the measured values of L-3, L-4, L-5, L-7 and L-8 next to their limits. Step 4 names the limit L-3 as above its limit. The last line is `M6-S6 DEMO PASSED`.
 
 ## Skills
-## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`

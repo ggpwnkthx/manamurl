@@ -59,7 +59,7 @@ def check(paths):
     for path in paths:
         text = open(path).read()
         ids = [c[0] for c in cards(text)]
-        if text.count("\n## Skills\n") != 1:
+        if len(re.findall(r"^## Skills$", text, re.M)) != 1:
             err(path, "needs exactly one section `## Skills`")
             continue
         section = text.split("\n## Skills\n", 1)[1]
