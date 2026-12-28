@@ -1081,24 +1081,24 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 names Podman as `found` with its ve
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `idempotent-operations`, `container-engine-cli`, `zod-schemas`, `child-process-cli`, `schedules-and-timers`, `sqlite-bun`, `structured-logs-diagnostics`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research`, `mattpocock/skills/domain-modeling`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M1-S2-T01 | `sqlite-bun` | Implements host record reads and writes with store transactions and an idempotent local host. |
-| M1-S2-T02 | `container-engine-cli`, `zod-schemas`, `fail-closed-results` | Parses Podman and Docker info JSON schemas and turns absent fields into not known values. |
-| M1-S2-T03 | `child-process-cli`, `fail-closed-results` | Runs one shell read of system facts and keeps absent, empty or refused values as not known. |
-| M1-S2-T04 | `fail-closed-results` | Selects an engine from success results and records each failed attempt as a cause. |
-| M1-S2-T05 | `idempotent-operations`, `fail-closed-results` | Examines host reads together, stores the selected engine once and keeps failure causes. |
-| M1-S2-T06 | `idempotent-operations`, `container-engine-cli` | Creates or reads the labelled host-mark volume and detects a second host with the same mark. |
-| M1-S2-T07 | none | Only pure validation of new and changed host values with named refusals. |
-| M1-S2-T08 | `idempotent-operations`, `fail-closed-results` | Adds a host before examination, keeps it offline with its cause and handles host state transitions. |
-| M1-S2-T09 | `zod-schemas`, `fail-closed-results` | Parses version JSON and container list answers into online or offline status without losing causes. |
-| M1-S2-T10 | `schedules-and-timers`, `fail-closed-results` | Runs per-host check loops on a fixed interval with no overlap and re-examines offline hosts. |
-| M1-S2-T11 | `child-process-cli`, `fail-closed-results` | Reads load, memory and disk through one shell script and reports absent values as not known. |
-| M1-S2-T12 | `fail-closed-results` | Decides start refusal or warning from known and unknown engine, seccomp, mark and load facts. |
-| M1-S2-T13 | none | Only formatting shared host view lines, ages, warnings and not-known causes. |
-| M1-S2-T14 | none | Only raises or ends one keyed offline problem when host state changes. |
-| M1-S2-T15 | `fail-closed-results` | Reports each engine program and tool as found, absent or not known with next-step text. |
-| M1-S2-T15b | `schedules-and-timers`, `structured-logs-diagnostics` | Starts and stops host check loops with the controller and logs first-start engine lines. |
-| M1-S2-T15c | `demo-scripts` | Adds the numbered local-host demonstration script with STEP OK lines and cleanup. |
+| M1-S2-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Reads and writes host records in real store transactions with one local host. |
+| M1-S2-T02 | `mattpocock/skills/tdd`, `mattpocock/skills/research`, `mattpocock/skills/codebase-design` | Parses Podman and Docker info JSON into known facts and checks a real engine. |
+| M1-S2-T03 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Runs a shell probe for system facts and records absent values as not known. |
+| M1-S2-T04 | none | Selects an engine from successful attempts and records each failed cause. |
+| M1-S2-T05 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Examines a host through its engine and stores the chosen engine once. |
+| M1-S2-T06 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Creates the labelled host-mark volume and detects a second host with the same mark. |
+| M1-S2-T07 | none | Validates new and changed host values with named refusals. |
+| M1-S2-T08 | `mattpocock/skills/domain-modeling`, `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Names host states and builds the host service seam with status and access tests. |
+| M1-S2-T09 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Checks a host from engine answers and defines the reconcile seam later cards fill. |
+| M1-S2-T10 | `mattpocock/skills/codebase-design` | Runs non-overlapping per-host check loops on a fixed interval with timers. |
+| M1-S2-T11 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Reads load, memory and disk through a shell script and handles absent values. |
+| M1-S2-T12 | none | Decides start refusal or warning from known and unknown host facts. |
+| M1-S2-T13 | `mattpocock/skills/codebase-design` | Makes shared host view lines that the command line and window clients use. |
+| M1-S2-T14 | none | Raises or ends one keyed offline problem when host state changes. |
+| M1-S2-T15 | `mattpocock/skills/tdd` | Reports each engine program and tool as found, absent or not known with causes. |
+| M1-S2-T15b | `mattpocock/skills/tdd` | Starts host checks with the controller and reports missing engines on first start. |
+| M1-S2-T15c | `obra/superpowers/systematic-debugging` | Adds the local host demonstration script whose failed step must be traced. |
