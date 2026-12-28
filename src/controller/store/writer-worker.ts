@@ -61,9 +61,26 @@ function commitWrites(
   id: number,
   writes: StoreWrite[],
   faults: StoreFaults | undefined,
+  flagBuffer: SharedArrayBuffer,
 ): FromWorker {
   if (database === null) {
     return { type: "refused", id, message: "store is not open" };
+  }
+  if (faults?.delayMs !== undefined && faults.delayMs > 0) {
+    const delay = new Int32Array(new SharedArrayBuffer(4));
+    Atomics.wait(delay, 0, 0, faults.delayMs);
+  }
+  if (faults?.pause !== undefined) {
+    const pause = new Int32Array(faults.pause);
+    Atomics.store(pause, 1, 1);
+    while (Atomics.load(pause, 0) === 1) {
+      Atomics.wait(pause, 0, 1);
+    }
+  }
+  const flag = new Int32Array(flagBuffer);
+  const previousFlag = Atomics.compareExchange(flag, 0, 0, 2);
+  if (previousFlag === 1) {
+    return { type: "cancelled", id };
   }
   try {
     const remove = database.query("DELETE FROM records WHERE kind = ? AND key = ?");
@@ -121,7 +138,7 @@ self.onmessage = (event: MessageEvent<ToWorker>) => {
       self.postMessage(openDatabase(message.path, message.version));
       break;
     case "commit":
-      self.postMessage(commitWrites(message.id, message.writes, message.faults));
+      self.postMessage(commitWrites(message.id, message.writes, message.faults, message.flag));
       break;
     case "close":
       self.postMessage(closeDatabase());

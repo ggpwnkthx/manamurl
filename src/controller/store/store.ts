@@ -2,12 +2,14 @@ import { join } from "node:path";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import type { Found, Outcome } from "../../shared/outcome";
-import { ABSENT, failure, found, success } from "../../shared/outcome";
+import { ABSENT, failure, found, success, unknown } from "../../shared/outcome";
 import type { RecordKey, RecordKind } from "../../shared/records/record-kind";
 import type { StoreFaults } from "./faults";
 import type { FromWorker, StoreWrite, ToWorker } from "./messages";
 
 export const CONTROLLER_SCHEMA_VERSION = 1; // STO-12
+export const WRITE_BLOCK_LIMIT_MS = 10; // STO-28
+export const WRITE_TIME_LIMIT_MS = 5000; // STO-29
 
 export type StoreRefusal = "invalid" | "not_writable" | "write_timeout" | "bad_record";
 
@@ -89,6 +91,7 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
   );
   const databasePath = join(options.stateDirectory, "store.db");
   const faults = options.faults;
+  const clock = options.clock;
 
   const first = await new Promise<FromWorker>((resolve) => {
     worker.onmessage = (event: MessageEvent<FromWorker>) => {
@@ -134,6 +137,7 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     const message = event.data;
     switch (message.type) {
       case "committed":
+      case "cancelled":
       case "refused": {
         const resolve = pendingCommits.get(message.id);
         pendingCommits.delete(message.id);
@@ -156,10 +160,11 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     id: number,
     writes: StoreWrite[],
     currentFaults: StoreFaults | undefined,
+    flag: SharedArrayBuffer,
   ): Promise<FromWorker> {
     return new Promise<FromWorker>((resolve) => {
       pendingCommits.set(id, resolve);
-      const message: ToWorker = { type: "commit", id, writes, faults: currentFaults };
+      const message: ToWorker = { type: "commit", id, writes, faults: currentFaults, flag };
       worker.postMessage(message);
     });
   }
@@ -196,7 +201,8 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
   async function runTransact<R extends string>(
     change: (tx: Transaction) => Outcome<true, R>,
     requested: boolean,
-  ): Promise<Outcome<Committed, StoreRefusal | R>> {
+    answer: (result: Outcome<Committed, StoreRefusal | R>) => void,
+  ): Promise<void> {
     const writes: StoreWrite[] = [];
     const overlay = new Map<string, Map<string, MemoryRecord | null>>();
     let nextRevision = currentRevision;
@@ -297,27 +303,57 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
       throw new Bug(`a store change gave an unknown result: ${result.cause}`);
     }
     if (result.kind === "failure") {
-      return failure(result.reason, result.message, result.externalText);
+      answer(failure(result.reason, result.message, result.externalText));
+      return;
     }
     if (invalidMessage !== null) {
-      return failure("invalid", invalidMessage);
+      answer(failure("invalid", invalidMessage));
+      return;
     }
     if (writes.length === 0) {
-      return success({ revision: currentRevision, changes: [] });
+      answer(success({ revision: currentRevision, changes: [] }));
+      return;
     }
 
     const id = nextCommitId;
     nextCommitId += 1;
-    const reply = await sendCommit(id, writes, faults);
+    const flagBuffer = new SharedArrayBuffer(4);
+    const flag = new Int32Array(flagBuffer);
+    let answered = false;
+    const give = (outcome: Outcome<Committed, StoreRefusal | R>): void => {
+      if (answered) {
+        return;
+      }
+      answered = true;
+      answer(outcome);
+    };
 
+    const replyPromise = sendCommit(id, writes, faults, flagBuffer);
+    const cancelTimer = clock.after(WRITE_TIME_LIMIT_MS, () => {
+      const oldFlag = Atomics.compareExchange(flag, 0, 0, 1);
+      if (oldFlag === 0) {
+        give(failure("write_timeout", "the write took more than 5 seconds"));
+      } else if (oldFlag === 2) {
+        give(unknown("timeout", "the write took more than 5 seconds"));
+      }
+    });
+    const reply = await replyPromise;
+    cancelTimer();
+
+    if (reply.type === "cancelled") {
+      give(failure("write_timeout", "the write took more than 5 seconds"));
+      return;
+    }
     if (reply.type === "refused") {
       reportWriteFailure(reply.message, requested);
-      return failure("not_writable", reply.message);
+      give(failure("not_writable", reply.message));
+      return;
     }
     if (reply.type !== "committed" || reply.id !== id) {
       const message = "unexpected answer from the writer thread";
       reportWriteFailure(message, requested);
-      return failure("not_writable", message);
+      give(failure("not_writable", message));
+      return;
     }
 
     for (const write of writes) {
@@ -338,15 +374,17 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
         currentRevision = write.revision;
       }
     }
-    return success({
-      revision: currentRevision,
-      changes: writes.map((write) => ({
-        kind: write.kind,
-        parts: parseRowKey(write.key),
-        revision: write.revision,
-        deleted: write.value === null,
-      })),
-    });
+    give(
+      success({
+        revision: currentRevision,
+        changes: writes.map((write) => ({
+          kind: write.kind,
+          parts: parseRowKey(write.key),
+          revision: write.revision,
+          deleted: write.value === null,
+        })),
+      }),
+    );
   }
 
   function transact<R extends string>(
@@ -354,12 +392,19 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     options?: { requested: boolean },
   ): Promise<Outcome<Committed, StoreRefusal | R>> {
     const requested = options?.requested ?? true;
-    const result = tail.then(() => runTransact(change, requested));
-    tail = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    return result;
+    return new Promise<Outcome<Committed, StoreRefusal | R>>((resolve, reject) => {
+      const run = tail.then(() => runTransact(change, requested, resolve));
+      tail = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      run.then(
+        () => undefined,
+        (error: unknown) => {
+          reject(error);
+        },
+      );
+    });
   }
 
   function onWriteFailure(
@@ -380,7 +425,7 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
       return failure(result.reason, result.message, result.externalText);
     }
     if (result.kind === "unknown") {
-      throw new Bug(`a store change gave an unknown result: ${result.cause}`);
+      return unknown(result.cause, result.message, result.externalText);
     }
     const changed = result.value.changes[0];
     if (changed === undefined) {
