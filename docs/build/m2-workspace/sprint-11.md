@@ -673,12 +673,12 @@ Expected: each script prints `STEP <n> OK` for each step. The last lines are `M2
 
 ## Skills
 Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `e2e-engine-tests`, `fail-closed-results`, `schedules-and-timers`, `container-engine-cli`, `containerfile-images`, `git-cli`, `message-link-protocol`, `structured-logs-diagnostics`, `demo-scripts`
+Sprint list: `e2e-engine-tests`, `fail-closed-results`, `schedules-and-timers`, `container-engine-cli`, `settings-files`, `containerfile-images`, `git-cli`, `message-link-protocol`, `structured-logs-diagnostics`, `demo-scripts`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M2-S11-T01 | `fail-closed-results`, `containerfile-images`, `e2e-engine-tests` | Builds image values from settings and stops before a build when the certificate file is unreadable. |
-| M2-S11-T02 | `fail-closed-results`, `schedules-and-timers` | Refuses workspace creation on invalid settings with the file path and tests the delayed file event on the clock. |
+| M2-S11-T01 | `settings-files`, `fail-closed-results`, `e2e-engine-tests` | Builds image values from settings and stops before a build when the certificate file is unreadable. |
+| M2-S11-T02 | `settings-files`, `fail-closed-results`, `schedules-and-timers` | Refuses workspace creation on invalid settings with the file path and tests the delayed file event on the clock. |
 | M2-S11-T02b | `e2e-engine-tests`, `container-engine-cli` | Builds the shared e2e lifecycle helper on a real controller and engine, with project creation and cleanup. |
 | M2-S11-T03 | `containerfile-images`, `e2e-engine-tests` | Builds workspace images from a custom image digest and tests custom starts on a real engine. |
 | M2-S11-T04 | `e2e-engine-tests`, `containerfile-images` | Tests two simultaneous starts sharing one image build and a stop that does not end the shared build. |
@@ -688,4 +688,4 @@ Sprint list: `e2e-engine-tests`, `fail-closed-results`, `schedules-and-timers`, 
 | M2-S11-T08 | `fail-closed-results`, `schedules-and-timers` | Tests that unknown host reads stop object creation while unknown load continues, advancing the clock to timeout. |
 | M2-S11-T09 | `message-link-protocol`, `fail-closed-results`, `schedules-and-timers` | Tests link call success, failure and silence as unknown with dropped frames, malformed answers and clock timeout. |
 | M2-S11-T10 | `structured-logs-diagnostics`, `container-engine-cli`, `e2e-engine-tests` | Reads per-container logs through ps and logs with unknown answers, then verifies output and clean supervisor log in e2e. |
-| M2-S11-T11 | `demo-scripts` | Adds the demo script showing bad certificate, stopped origin, container output and invalid settings refusal. |
+| M2-S11-T11 | `demo-scripts`, `settings-files` | Adds the demo script showing bad certificate, stopped origin, container output and invalid settings refusal. |

@@ -1347,7 +1347,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 3 shows the same address and rows as 
 ## Skills
 
 Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `react-function-components`, `react-unit-tests`, `fail-closed-results`, `browser-tests-puppeteer`, `zod-schemas`, `web-accessibility`, `secrets-and-credentials`, `demo-scripts`, `plain-css-tokens`, `pty-terminal`, `safe-text-rendering`
+Sprint list: `react-function-components`, `react-unit-tests`, `fail-closed-results`, `browser-tests-puppeteer`, `zod-schemas`, `web-accessibility`, `secrets-and-credentials`, `safe-text-rendering`, `plain-css-tokens`, `xterm-browser`, `demo-scripts`
 
 | Task | Skills | Why |
 | --- | --- | --- |
@@ -1373,5 +1373,5 @@ Sprint list: `react-function-components`, `react-unit-tests`, `fail-closed-resul
 | M4-S3-T12b | `secrets-and-credentials`, `react-function-components`, `react-unit-tests` | Login and secret forms use SecretField, never show stored values and clear or keep input on result. |
 | M4-S3-T13 | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | Builds the new-agent form with value levels, drafts and restart variants, plus browser draft tests. |
 | M4-S3-T14 | `plain-css-tokens`, `browser-tests-puppeteer`, `web-accessibility` | Adds responsive CSS layouts, accessible navigation labels and browser tests at each width. |
-| M4-S3-T14b | `react-function-components`, `pty-terminal`, `react-unit-tests` | Adds touch terminal key buttons with ANSI bytes, application cursor mode and focus preservation. |
+| M4-S3-T14b | `xterm-browser`, `react-function-components`, `react-unit-tests` | Adds touch terminal key buttons with ANSI bytes, application cursor mode and focus preservation. |
 | M4-S3-T15 | `demo-scripts`, `browser-tests-puppeteer` | Demonstrates pages, filters, reload and screenshots in a browser with STEP lines and cleanup. |

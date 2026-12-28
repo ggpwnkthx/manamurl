@@ -1399,7 +1399,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows a refusal. Step 3 shows a tex
 ## Skills
 
 Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: `fail-closed-results`, `serial-devices-ffi`, `message-link-protocol`, `schedules-and-timers`, `idempotent-operations`, `cli-design`, `structured-logs-diagnostics`, `e2e-engine-tests`, `port-forwards`, `zod-schemas`, `outside-text-safety`, `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer`, `demo-scripts`
+Sprint list: `fail-closed-results`, `serial-devices-ffi`, `schedules-and-timers`, `message-link-protocol`, `idempotent-operations`, `cli-design`, `e2e-engine-tests`, `structured-logs-diagnostics`, `port-forwards`, `zod-schemas`, `outside-text-safety`, `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer`, `demo-scripts`
 
 | Task | Skills | Why |
 | --- | --- | --- |
@@ -1413,7 +1413,7 @@ Sprint list: `fail-closed-results`, `serial-devices-ffi`, `message-link-protocol
 | M6-S2-T06 | `idempotent-operations`, `fail-closed-results` | Stores device permission records and suspends them transactionally with clear refusals. |
 | M6-S2-T06b | `message-link-protocol`, `e2e-engine-tests`, `fail-closed-results` | Sends devices.put to workspace links, handles absent functions, and adds end-to-end device tests. |
 | M6-S2-T07 | `cli-design`, `outside-text-safety` | Adds devices and device share commands with risk facts, inlineOutside names and confirmation. |
-| M6-S2-T08 | `message-link-protocol` | Parses and encodes RFC 2217 telnet option and serial-command frames with 255 escaping. |
+| M6-S2-T08 | `serial-devices-ffi` | Parses and encodes RFC 2217 telnet option and serial-command frames with 255 escaping. |
 | M6-S2-T08b | `serial-devices-ffi`, `message-link-protocol` | Applies speed and format through RFC 2217 commands and answers with the kernel's present values. |
 | M6-S2-T09 | `schedules-and-timers`, `serial-devices-ffi` | Pairs DTR and RTS changes within a clock wait and writes control lines in one call. |
 | M6-S2-T09b | `schedules-and-timers`, `serial-devices-ffi` | Plays timed Espressif reset line sequences through the control-line scheduler. |
