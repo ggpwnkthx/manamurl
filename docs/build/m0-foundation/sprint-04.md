@@ -860,3 +860,26 @@ bun scripts/dev/demo-m0-s4.ts
 ```
 
 Expected: the first ends with `M0 DEMO PASSED`, the second with `M0-S4 DEMO PASSED`. Step 3 of the second shows `Cause:` and `Next step:`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `structured-logs-diagnostics`, `fail-closed-results`, `outside-text-safety`, `secrets-and-credentials`, `child-process-cli`, `demo-scripts`, `cli-design`, `sqlite-bun`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M0-S4-T01 | `structured-logs-diagnostics` | Writes JSON log entries, creates the 0600 log file and logs controller start after opening the store. |
+| M0-S4-T01b | `child-process-cli`, `cli-design` | Adds controller dev script with --seed flag, READY output, SIGTERM stop and process tests. |
+| M0-S4-T02 | `structured-logs-diagnostics` | Rotates oversized logs and prunes old or excess log files without deleting controller.log. |
+| M0-S4-T03 | `secrets-and-credentials`, `outside-text-safety`, `structured-logs-diagnostics` | Redacts registered secrets from log fields and limits person text to about metadata. |
+| M0-S4-T04 | `structured-logs-diagnostics` | Adds table 2 log event makers, level filtering and readLogEntries selection over log files. |
+| M0-S4-T05 | none | Stores the 200 newest failed-start explanations and reads the newest per workspace. |
+| M0-S4-T06 | `fail-closed-results`, `outside-text-safety` | Builds coded error bodies with what, cause and next fields and renders external text safely. |
+| M0-S4-T07 | `structured-logs-diagnostics`, `fail-closed-results`, `outside-text-safety` | Logs request failures with request IDs, names records and wraps container output as outside text. |
+| M0-S4-T08 | `structured-logs-diagnostics` | Deduplicates in-memory problems by key, reports code and cause changes and notifies listeners. |
+| M0-S4-T09 | `fail-closed-results`, `structured-logs-diagnostics` | Runs background tasks that never reject, logging failures and raising one problem per task. |
+| M0-S4-T10 | `structured-logs-diagnostics`, `secrets-and-credentials`, `outside-text-safety` | Keeps a bounded supervisor log buffer, fetches with timeout, redacts and writes private copy. |
+| M0-S4-T11 | `structured-logs-diagnostics`, `fail-closed-results` | Logs fatal errors, tells the next start via problem and installs process error handlers. |
+| M0-S4-T12 | `secrets-and-credentials`, `fail-closed-results` | Stores private values in JSON login and key files with serialized atomic writes and registry. |
+| M0-S4-T13 | `demo-scripts`, `child-process-cli` | Writes demo-m0-s4 script demonstrating logs, redaction, lock failure, problems and fatal restart. |
+| M0-S4-T14 | `demo-scripts`, `child-process-cli`, `sqlite-bun` | Writes scripts/demo/m0.ts exit demonstration running check, controller restarts, bad row and modes. |

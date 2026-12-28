@@ -752,3 +752,25 @@ bun scripts/dev/demo-m0-s1.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `0.1.0`. Step 3 shows four paths with the mode `0700`. Step 4 shows one finding with `R1`. The last line is `M0-S1 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `child-process-cli`, `cli-design`, `git-cli`, `fail-closed-results`, `secrets-and-credentials`, `outside-text-safety`, `github-actions`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M0-S1-T01 | none | Sets up package.json, pinned Bun version, gitignore and AGENTS.md with baseline tooling. |
+| M0-S1-T02 | `child-process-cli` | Writes strict tsconfig fixtures and runs tsc as a child process to read its exit code. |
+| M0-S1-T03 | none | Configures Biome formatting, lint rules and ignored directories in biome.json. |
+| M0-S1-T04 | `cli-design`, `child-process-cli` | Builds dist/manamurl with Bun.spawn and handles --version and unknown-command exits. |
+| M0-S1-T05 | `child-process-cli`, `git-cli` | Preloads isolated test directories, stubs podman/docker and runs git commit in a child test. |
+| M0-S1-T06 | `fail-closed-results` | Defines Outcome, success/failure/unknown makers and assertNever with no default helpers. |
+| M0-S1-T07 | `secrets-and-credentials`, `outside-text-safety` | Implements Secret with timingSafeEqual and OutsideText with source marking and control stripping. |
+| M0-S1-T08 | none | Adds Clock, IdSource and test stand-ins TestClock and SequenceIdSource for unit tests. |
+| M0-S1-T09 | `child-process-cli`, `git-cli`, `fail-closed-results` | Builds runProgram with Bun.spawn, git repository helper and free-port listener with outcomes. |
+| M0-S1-T10 | `cli-design` | Writes checkSource text rules and a lint script main that prints findings and exits 1. |
+| M0-S1-T11 | none | Adds import, switch, time and AGENTS.md checks to check-rules.ts. |
+| M0-S1-T12 | none | Resolves XDG paths, creates 0700 directories and checks pathInside containment. |
+| M0-S1-T13 | `cli-design` | Parses sprint requirements, finds test names and exits 1 when a requirement lacks a test. |
+| M0-S1-T14 | `github-actions`, `demo-scripts` | Adds GitHub Actions check workflow test and scripts/dev demo for M0-S1. |

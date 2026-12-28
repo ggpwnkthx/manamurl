@@ -1367,3 +1367,34 @@ bun scripts/dev/demo-m0-s3.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 names the first host. Step 4 shows `refers to absent project`. Step 5 shows one refused definition. The last line is `M0-S3 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `zod-schemas`, `fail-closed-results`, `outside-text-safety`, `idempotent-operations`, `secrets-and-credentials`, `demo-scripts`, `sqlite-bun`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M0-S3-T01 | `zod-schemas` | Defines zod schemas for identifiers and names and generates IDs from IdSource and clock. |
+| M0-S3-T02 | `zod-schemas` | Defines zod strict schemas, types and kinds for controller, machine, host and harness records. |
+| M0-S3-T02b | `zod-schemas` | Defines zod schemas, types and refs for project and workspace records and adds their kinds. |
+| M0-S3-T02c | `zod-schemas` | Validates workspace and host creation input and checks project, host and name uniqueness in transact. |
+| M0-S3-T03 | none | Reserves fresh IDs inside transactions, scans refs for reuse and adds create and rename functions. |
+| M0-S3-T04 | none | Converts prompt text into unique workspace and task names within character limits and suffixes. |
+| M0-S3-T05 | `zod-schemas` | Defines zod schemas, kinds and refs for agent runs, audits, failed starts and removals. |
+| M0-S3-T05b | `zod-schemas` | Defines zod schemas, composite keys and refs for forward, preview, branch, device and permission records. |
+| M0-S3-T06 | `zod-schemas` | Defines zod schemas, keys and refs for goals, tasks, attempts and task events. |
+| M0-S3-T06b | `zod-schemas` | Defines zod message and queue record schemas and appendQueueEntry position logic. |
+| M0-S3-T06c | `zod-schemas` | Defines zod schemas and keys for kept texts, events, own words, marks, notes and test runs. |
+| M0-S3-T07 | `zod-schemas` | Defines zod schemas and keys for login, provider, secret, credential copy and usage records. |
+| M0-S3-T07b | `zod-schemas` | Defines zod schemas, keys and refs for skill library, approval, assessment and related records. |
+| M0-S3-T07c | `zod-schemas` | Defines zod schemas for text records and the exactly-one-of cron/at schedule rule. |
+| M0-S3-T08 | `outside-text-safety`, `fail-closed-results`, `zod-schemas` | Adds SourcedText, Observed last-known values and revision handling with source marking and outcomes. |
+| M0-S3-T09 | none | Collects and deletes workspace-related record keys in one transaction with removal record. |
+| M0-S3-T09b | `idempotent-operations`, `fail-closed-results` | Implements transactional project, host and record removal with loss confirmation and saved work ordering. |
+| M0-S3-T10 | none | Appends task events transactionally and trims the oldest non-exception event at the history limit. |
+| M0-S3-T11 | none | Finds and reports missing references and bad references without modifying any records. |
+| M0-S3-T12 | `secrets-and-credentials`, `fail-closed-results` | Writes controller file paths and atomic private files with 0600/0700 modes and reads missing files. |
+| M0-S3-T13 | `zod-schemas`, `fail-closed-results` | Reads harnesses.json with zod validation per item, duplicate ID checks and private file reading. |
+| M0-S3-T14 | none | Adds guarded localStorage client storage and an import test enforcing one controller writer. |
+| M0-S3-T14b | `demo-scripts`, `sqlite-bun` | Writes demo-m0-s3 script demonstrating creates, removal, missing refs and harness file parsing. |
