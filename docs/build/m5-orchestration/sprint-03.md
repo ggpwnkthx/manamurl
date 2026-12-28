@@ -1085,25 +1085,25 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows a question and a report as qu
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `idempotent-operations`, `task-orchestration`, `cli-design`, `fail-closed-results`, `outside-text-safety`, `schedules-and-timers`, `model-service-usage`, `react-function-components`, `react-unit-tests`, `container-network-gate`, `demo-scripts`, `e2e-engine-tests`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S3-T01 | `outside-text-safety`, `task-orchestration`, `idempotent-operations` | Sends batched board news with agent text as a quote and a batch end that repeats identically. |
-| M5-S3-T01b | `schedules-and-timers`, `task-orchestration`, `idempotent-operations` | Watches orchestrators and tasks on live changes and a clock timer, recording turn ends and rerunning once. |
-| M5-S3-T02 | `task-orchestration`, `idempotent-operations`, `schedules-and-timers` | Sends one reminder for open questions and reports and checks expected delays with the injected clock. |
-| M5-S3-T03 | `task-orchestration`, `schedules-and-timers`, `idempotent-operations` | Examines turn ends, waits before stop notices, and moves the stop through open, told and explained. |
-| M5-S3-T03b | `task-orchestration`, `outside-text-safety`, `idempotent-operations` | Turns agent state notices into one quoted news message for the task orchestrator. |
-| M5-S3-T04 | `task-orchestration`, `idempotent-operations`, `fail-closed-results` | Counts contact losses one notice at a time and lists unreachable tasks in failure entries. |
-| M5-S3-T04b | `react-function-components`, `react-unit-tests` | Shows task names in the Inbox failure components with hooks and tests them with renderInPage. |
-| M5-S3-T05 | `task-orchestration`, `idempotent-operations`, `fail-closed-results` | Releases places only on confirmed stops or lost hosts and keeps unreachable tasks from freeing a place. |
-| M5-S3-T06 | `model-service-usage`, `task-orchestration`, `schedules-and-timers` | Tracks provider usage limits and end times in the project record and sends one change notice. |
-| M5-S3-T07 | `task-orchestration`, `model-service-usage`, `idempotent-operations` | Sends one continuation message when a usage limit ends and teaches the scheduler about ended limits. |
-| M5-S3-T08 | `task-orchestration`, `idempotent-operations` | Tells the person about a failed orchestrator turn, ends the notice on recovery and keeps queued news. |
-| M5-S3-T09 | `cli-design`, `outside-text-safety`, `task-orchestration` | Prints the needs list with escaped text, selects entries and answers questions with the right exit codes. |
-| M5-S3-T10 | `cli-design`, `outside-text-safety`, `fail-closed-results` | Shows publication contents and asks before sending, refusing unknown files and changed commits. |
-| M5-S3-T10b | `cli-design`, `fail-closed-results`, `outside-text-safety` | Shows address, effect and skill contents, asks before sending and handles changed effects. |
-| M5-S3-T11 | `cli-design`, `idempotent-operations`, `fail-closed-results` | Shows workspace owners and the takeover effect, asks, and requests confirmation without a terminal. |
-| M5-S3-T11b | `cli-design`, `fail-closed-results`, `idempotent-operations` | Shows saved work of a lost host and confirms only by typing the exact host name. |
-| M5-S3-T12 | `container-network-gate`, `cli-design` | Adds the network mode offer, allowlist and open choices, and sends the project egress settings. |
-| M5-S3-T13 | `demo-scripts`, `e2e-engine-tests` | Adds the real-engine interruptions e2e test and the numbered M5-S3 demonstration script. |
+| M5-S3-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the news batch seam and tests delivery across a controller store restart. |
+| M5-S3-T01b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the supervision watch seam and tests change delivery across a restart. |
+| M5-S3-T02 | `mattpocock/skills/tdd` | Sends reminders once and tests that a controller restart repeats none. |
+| M5-S3-T03 | `mattpocock/skills/tdd` | Sends unexplained-stop notices once and tests them across a controller restart. |
+| M5-S3-T03b | none | Sends agent-state news and unknown-state notices through existing news seams. |
+| M5-S3-T04 | `mattpocock/skills/tdd` | Shows lost contact and tests each loss notice once across a controller restart. |
+| M5-S3-T04b | none | Renders unreachable task entries in the Inbox page from existing facts. |
+| M5-S3-T05 | none | Keeps or releases task places for interrupted agents from stored state. |
+| M5-S3-T06 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the limit source seam and tests limit notices across a controller restart. |
+| M5-S3-T07 | `mattpocock/skills/tdd` | Continues interrupted agents after limits and tests restarts without repeats. |
+| M5-S3-T08 | `mattpocock/skills/tdd` | Recovers failed orchestrator turns and tests notices across a controller restart. |
+| M5-S3-T09 | `mattpocock/skills/tdd` | Adds inbox CLI commands tested as real processes against a server socket. |
+| M5-S3-T10 | `mattpocock/skills/tdd` | Adds approve and refuse CLI commands tested as real processes against a server. |
+| M5-S3-T10b | `mattpocock/skills/tdd` | Extends approval confirmations tested as real CLI processes against a server. |
+| M5-S3-T11 | `mattpocock/skills/tdd` | Adds takeover commands tested as real CLI processes against a real server. |
+| M5-S3-T11b | `mattpocock/skills/tdd` | Shows saved work and confirms host loss through real CLI processes and a server. |
+| M5-S3-T12 | `mattpocock/skills/tdd` | Adds the network-mode question tested through a real CLI process and server. |
+| M5-S3-T13 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Shows news, restarts and freed places end to end and adds the demonstration. |
