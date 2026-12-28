@@ -643,19 +643,19 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 1 shows `docker` with a version of 27
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `container-engine-cli`, `e2e-engine-tests`, `container-network-gate`, `containerfile-images`, `zod-schemas`, `fail-closed-results`, `nested-container-engine`, `github-actions`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/research`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S14-T01 | `container-engine-cli`, `zod-schemas`, `e2e-engine-tests` | It reads `docker info` facts, fixes their schema and tests a real Docker host. |
-| M3-S14-T02 | `containerfile-images`, `container-engine-cli` | It builds images on Docker with BuildKit and reads Docker image inspect labels. |
-| M3-S14-T03 | `container-engine-cli`, `containerfile-images` | It renders Docker create options and fixes the workspace Containerfile owners. |
-| M3-S14-T04 | `container-engine-cli`, `zod-schemas` | It parses Docker container inspect reports and checks their security options. |
-| M3-S14-T05 | `container-network-gate`, `container-engine-cli`, `e2e-engine-tests` | It creates isolated Docker networks and tests the workspace network egress gate. |
-| M3-S14-T05b | `container-network-gate`, `container-engine-cli` | It inspects Docker network options and refuses prepared networks without isolated. |
-| M3-S14-T06 | `container-engine-cli`, `fail-closed-results` | It maps Docker exit codes and states to not-unknown container results. |
-| M3-S14-T07 | `nested-container-engine`, `container-engine-cli` | It runs the nested engine container on rootful Docker with subordinate identifiers. |
-| M3-S14-T08 | `container-engine-cli`, `e2e-engine-tests` | It adapts docker cp avoidance, file owners and reachability for the Docker target. |
-| M3-S14-T09 | `container-engine-cli`, `e2e-engine-tests` | It orders Docker container, volume and network removal and tests it end to end. |
-| M3-S14-T10 | `e2e-engine-tests`, `github-actions`, `container-engine-cli` | It runs the e2e suite on three targets and sets up Docker in the GitHub workflow. |
-| M3-S14-T11 | `demo-scripts`, `container-engine-cli` | It writes the M3-S14 demo script and accepts docker@local in demo/m3.sh. |
+| M3-S14-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Reads Docker info facts and checks the schema on a real Docker host. |
+| M3-S14-T02 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Builds and finds images on real Docker with BuildKit and Docker error texts. |
+| M3-S14-T03 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Renders Docker container options and tests the workspace containers on real engines. |
+| M3-S14-T04 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Parses real Docker inspect reports and audits workspace settings on real engines. |
+| M3-S14-T05 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Creates isolated Docker networks and tests workspace network limits on real engines. |
+| M3-S14-T05b | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Inspects real Docker networks and refuses reuse without the isolation option. |
+| M3-S14-T06 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Classifies Docker error texts and tests lifecycle results on real Docker runs. |
+| M3-S14-T07 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Runs the nested Docker engine with engine options and tests host user ids. |
+| M3-S14-T08 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/research`, `mattpocock/skills/tdd` | Traces Docker e2e failures to engine options, formats or reachability. |
+| M3-S14-T09 | `mattpocock/skills/tdd`, `mattpocock/skills/research` | Orders Docker removals and tests snapshots and deletion on real Docker. |
+| M3-S14-T10 | `mattpocock/skills/tdd` | Runs the end-to-end suite across three real targets and sets the workflow. |
+| M3-S14-T11 | `obra/superpowers/systematic-debugging` | Adds the Docker exit demo and accepts docker@local; traces failed demo steps. |

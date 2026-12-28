@@ -965,24 +965,24 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows 4 control sockets. Step 4 sho
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `ssh-cli`, `fail-closed-results`, `e2e-engine-tests`, `cli-design`, `git-cli`, `child-process-cli`, `secrets-and-credentials`, `zod-schemas`, `idempotent-operations`, `demo-scripts`, `github-actions`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S13-T01 | `ssh-cli` | It writes the sshd start and stop scripts and an ssh_config for the tests. |
-| M3-S13-T02 | `ssh-cli`, `child-process-cli` | It builds safe ssh arguments and a fake ssh program spawned as a child. |
-| M3-S13-T02b | `ssh-cli`, `e2e-engine-tests` | It routes host engine commands over ssh and runs the ssh end-to-end test. |
-| M3-S13-T03 | `ssh-cli`, `fail-closed-results` | It validates ssh targets and returns a failure without starting ssh. |
-| M3-S13-T04 | `secrets-and-credentials` | It creates the control socket directory with mode 0700 and checks its owner. |
-| M3-S13-T05 | `ssh-cli` | It computes ControlPath hashes per slot and releases session numbers in order. |
-| M3-S13-T06 | `fail-closed-results` | It bounds queued host commands with timeout and interrupted unknown results. |
-| M3-S13-T07 | `git-cli`, `ssh-cli` | It limits git transfers over ssh and wraps git push, fetch and LFS copies. |
-| M3-S13-T08 | `ssh-cli`, `fail-closed-results` | It opens shared ssh control connections in the terminal and reports partial failure. |
-| M3-S13-T08b | `cli-design`, `ssh-cli` | It adds the host login command with --workspaces and terminal ssh sign-in. |
-| M3-S13-T09 | `cli-design`, `ssh-cli` | It prints ssh sign-in hints from the CLI and probes the host after login. |
-| M3-S13-T10 | `git-cli`, `fail-closed-results` | It reads mirror refs with git and reports saved work when the mirror fails. |
-| M3-S13-T10b | `zod-schemas` | It defines the host.lost API schema and maps its reasons to errors. |
-| M3-S13-T11 | `cli-design` | It adds the host lost confirmation command with terminal and non-terminal answers. |
-| M3-S13-T12 | `e2e-engine-tests`, `ssh-cli`, `idempotent-operations` | It adopts returning workspaces under locks and tests the lost host over ssh. |
-| M3-S13-T13 | `e2e-engine-tests`, `ssh-cli` | It runs the whole e2e suite against the real SSH test target. |
-| M3-S13-T14 | `demo-scripts`, `github-actions`, `ssh-cli` | It writes the demo script and wires sshd into the e2e GitHub workflow. |
+| M3-S13-T01 | `mattpocock/skills/tdd` | Starts real sshd scripts and tests them by connecting over ssh. |
+| M3-S13-T02 | `mattpocock/skills/codebase-design` | Builds the ssh route seam and fake ssh stand-in that later cards use. |
+| M3-S13-T02b | `mattpocock/skills/tdd` | Its end-to-end test reaches a real SSH host engine through the ssh route. |
+| M3-S13-T03 | `mattpocock/skills/tdd` | Tests rejected targets and an unknown host key against the real ssh server. |
+| M3-S13-T04 | none | Checks control socket directory mode and owner with temporary directories. |
+| M3-S13-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines slot control paths and session numbers, tested against the real ssh server. |
+| M3-S13-T06 | `mattpocock/skills/codebase-design` | Defines WaitQueue and route command limits that later transfer cards use. |
+| M3-S13-T07 | none | Limits git transfers with queues and wraps existing push, fetch and LFS calls. |
+| M3-S13-T08 | `mattpocock/skills/codebase-design` | Defines openSlots and loginSlots seams that host login and status cards use. |
+| M3-S13-T08b | `mattpocock/skills/tdd` | Tests host login command end to end and reuses real ssh connections after login. |
+| M3-S13-T09 | `mattpocock/skills/tdd` | Tests login hints and online probe end to end against the real ssh server. |
+| M3-S13-T10 | `mattpocock/skills/tdd` | Reads mirror saved commits with real git and tests lost-host effects. |
+| M3-S13-T10b | none | Registers the host.lost call, effect and handlers in controller unit tests. |
+| M3-S13-T11 | `mattpocock/skills/tdd` | Runs the host lost CLI command against a served controller and checks answers. |
+| M3-S13-T12 | `mattpocock/skills/tdd` | Tests lost-host adoption end to end with a real server, engine and ssh. |
+| M3-S13-T13 | `mattpocock/skills/tdd` | Runs the end-to-end suite on the real SSH target and checks host files. |
+| M3-S13-T14 | `obra/superpowers/systematic-debugging` | Adds the SSH exit demonstration and workflow, tracing failed exit steps. |
