@@ -1001,23 +1001,23 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `uid=59000`, `Read-only file 
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `container-engine-cli`, `e2e-engine-tests`, `fail-closed-results`, `idempotent-operations`, `zod-schemas`, `nested-container-engine`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/research`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M2-S1-T01 | `container-engine-cli`, `fail-closed-results` | It wraps engine read, change and inspect calls so absent differs from not known. |
-| M2-S1-T02 | `container-engine-cli`, `e2e-engine-tests` | It renders create arguments and tests the main container on a real engine. |
-| M2-S1-T03 | `container-engine-cli`, `e2e-engine-tests` | It adds no-new-privileges and starts the supervisor command under tini on a real engine. |
-| M2-S1-T04 | `nested-container-engine`, `container-engine-cli` | It builds the workspace seccomp JSON profile and turns it into rules for Linux syscalls. |
-| M2-S1-T05 | `container-engine-cli`, `fail-closed-results`, `e2e-engine-tests` | It creates containers with the seccomp profile on standard input and inspects after an unknown. |
-| M2-S1-T06 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | It creates and verifies labelled volumes and mounts them in the workspace container. |
-| M2-S1-T07 | `container-engine-cli`, `e2e-engine-tests` | It renders tmpfs and resource limits and tests them on a real container. |
-| M2-S1-T08 | `zod-schemas`, `container-engine-cli` | It validates discovery labels with a zod schema and renders name, label and volume arguments. |
-| M2-S1-T09 | `container-engine-cli`, `fail-closed-results`, `e2e-engine-tests` | It runs the short helper container and reads its exit code or returns unknown when interrupted. |
-| M2-S1-T10 | `idempotent-operations`, `container-engine-cli`, `fail-closed-results` | It creates workspace volumes and container again after interruption and checks ownership labels. |
-| M2-S1-T10b | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | It stops and removes workspace containers while keeping volumes and treating absent as success. |
-| M2-S1-T11 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | It compares object labels and refuses to remove a volume used by another workspace. |
-| M2-S1-T12 | `container-engine-cli`, `zod-schemas`, `e2e-engine-tests` | It reads Podman or Docker seccomp evidence, validates it with zod and compares profiles. |
-| M2-S1-T13 | `fail-closed-results`, `container-engine-cli` | It refuses startup with failure or unknown when the engine host lacks proof of seccomp. |
-| M2-S1-T14 | `fail-closed-results`, `container-engine-cli`, `e2e-engine-tests` | It fixes the startup audit sequence and fails an audit with no main container check. |
-| M2-S1-T15 | `demo-scripts`, `container-engine-cli` | It writes the demonstration script showing container limits, profiles and label refusal. |
+| M2-S1-T01 | `mattpocock/skills/codebase-design` | Defines HostEngine facts and result types with a recording stand-in for later cards. |
+| M2-S1-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines ContainerSpec and role types, then starts the container on a real engine. |
+| M2-S1-T03 | `mattpocock/skills/tdd` | Starts the main container with tini and the supervisor and checks them on a real engine. |
+| M2-S1-T04 | `mattpocock/skills/research`, `mattpocock/skills/codebase-design` | Researches Podman's seccomp file and derives FlatProfile, profileFor and decideCall seams. |
+| M2-S1-T05 | `mattpocock/skills/tdd` | Creates a container with its stdin profile and checks it on a real engine. |
+| M2-S1-T06 | `mattpocock/skills/tdd` | Mounts labelled volumes and checks the mounts on a real engine. |
+| M2-S1-T07 | `mattpocock/skills/tdd` | Renders tmpfs and resource limits and checks them in a real container. |
+| M2-S1-T08 | `mattpocock/skills/tdd` | Creates object names and labels and checks them in real containers. |
+| M2-S1-T09 | `mattpocock/skills/tdd` | Runs a helper container command and checks its exit on a real engine. |
+| M2-S1-T10 | `mattpocock/skills/codebase-design` | Creates workspace objects through a recording object model used by later removal cards. |
+| M2-S1-T10b | `mattpocock/skills/tdd` | Stops and removes workspace containers on a real engine while keeping volumes. |
+| M2-S1-T11 | `mattpocock/skills/tdd` | Refuses removal across identities and proves object ownership on a real engine. |
+| M2-S1-T12 | `mattpocock/skills/tdd` | Reads profile identity evidence and checks Podman and Docker behaviour on a real engine. |
+| M2-S1-T13 | none | Refuses hosts without seccomp proof through the existing host check and a plain unit test. |
+| M2-S1-T14 | `mattpocock/skills/tdd` | Verifies the startup audit sequence on a real engine. |
+| M2-S1-T15 | `obra/superpowers/systematic-debugging` | Runs the milestone demo and traces failures until the exit demonstration passes. |

@@ -873,24 +873,25 @@ bun scripts/demo/m2.ts
 Expected: each script prints `STEP <n> OK` for each step. The last lines are `M2-S10 DEMO PASSED` and `M2 DEMO PASSED`. `podman ps -a --filter label=manamurl.managed=1` then lists no container of the scripts.
 
 ## Skills
+
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `nested-container-engine`, `e2e-engine-tests`, `container-engine-cli`, `fail-closed-results`, `containerfile-images`, `demo-scripts`, `schedules-and-timers`, `message-link-protocol`, `threat-model-tests`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/research`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M2-S10-T01 | `containerfile-images`, `nested-container-engine`, `e2e-engine-tests` | Builds and runs the engine image with a rootless Podman service, validates it in an e2e image test. |
-| M2-S10-T02 | `containerfile-images`, `nested-container-engine`, `e2e-engine-tests` | Strips setuid bits and extra file capabilities in the engine Containerfile and tests the built image. |
-| M2-S10-T03 | `nested-container-engine`, `containerfile-images` | Derives subordinate uid ranges from host facts and passes them as an engine image build argument. |
-| M2-S10-T04 | `nested-container-engine`, `container-engine-cli` | Builds pure engine container spec with shared network, volumes, process limit and proxy environment. |
-| M2-S10-T05 | `nested-container-engine`, `container-engine-cli`, `fail-closed-results` | Renders engine create options for capabilities, devices and security, failing on an unknown AppArmor fact. |
-| M2-S10-T06 | `nested-container-engine`, `e2e-engine-tests` | Adds the 14 engine syscalls to the seccomp profile and feeds it to the engine image e2e run. |
-| M2-S10-T06b | `e2e-engine-tests`, `container-engine-cli`, `nested-container-engine` | Creates and starts the engine container on a real engine, handling old container removal and cleanup. |
-| M2-S10-T07 | `container-engine-cli`, `nested-container-engine`, `fail-closed-results` | Audits engine container capabilities, devices and shared network mode, reporting missing main report as not_known. |
-| M2-S10-T08 | `schedules-and-timers`, `fail-closed-results`, `message-link-protocol` | Polls engine ping on the clock with per-request and total limits, returning ready false with cause. |
-| M2-S10-T08b | `container-engine-cli`, `nested-container-engine`, `e2e-engine-tests` | Adds nested engine host variables to the main container env and verifies them in an e2e test. |
-| M2-S10-T09 | `nested-container-engine`, `container-engine-cli`, `fail-closed-results` | Builds the engine image, creates its container, waits, audits and ends start on not_ready or unknown. |
-| M2-S10-T09b | `e2e-engine-tests`, `nested-container-engine`, `container-engine-cli` | Starts a nested workspace on a real engine in an e2e test and reads the engine service environment. |
-| M2-S10-T10 | `nested-container-engine`, `fail-closed-results` | Decides nested engine possibility from host namespace, AppArmor and device facts with repair advice. |
-| M2-S10-T11 | `e2e-engine-tests`, `nested-container-engine`, `threat-model-tests` | Builds a minimal rootfs and proves in e2e that a nested container root has no host privileges. |
-| M2-S10-T12 | `demo-scripts`, `nested-container-engine` | Adds the milestone demo script running nested engine, terminal, nested rootfs and recovery steps with cleanup. |
-| M2-S10-T12b | `demo-scripts`, `nested-container-engine` | Adds the sprint demo script printing nested engine decisions, container audit and engine profile actions. |
+| M2-S10-T01 | `mattpocock/skills/research`, `mattpocock/skills/tdd` | Researches engine image packages and verifies the service in a real container. |
+| M2-S10-T02 | `mattpocock/skills/research`, `mattpocock/skills/tdd` | Researches image privileges and verifies setuid removal in a real container. |
+| M2-S10-T03 | `mattpocock/skills/tdd` | Verifies subuid image behaviour in a real container. |
+| M2-S10-T04 | none | Builds the engine container spec from mounts and capabilities in unit tests. |
+| M2-S10-T05 | none | Renders capabilities and devices for the engine container spec in unit tests. |
+| M2-S10-T06 | `mattpocock/skills/tdd` | Applies the engine seccomp profile and verifies the image in a real container. |
+| M2-S10-T06b | `mattpocock/skills/tdd` | Checks the engine container and shared networking on a real engine. |
+| M2-S10-T07 | `mattpocock/skills/tdd` | Audits engine container facts and checks the audit on a real nested engine. |
+| M2-S10-T08 | `mattpocock/skills/tdd` | Confirms the nested engine and checks wait behaviour against real HTTP servers. |
+| M2-S10-T08b | `mattpocock/skills/tdd` | Gives the main container the engine address and verifies clients on a real engine. |
+| M2-S10-T09 | none | Starts the nested engine before the agent through the existing start step list. |
+| M2-S10-T09b | `mattpocock/skills/tdd` | Starts a workspace with a nested engine and verifies the three-container audit. |
+| M2-S10-T10 | none | Checks host nested engine conditions against the answer in unit tests. |
+| M2-S10-T11 | `mattpocock/skills/tdd` | Runs a nested container without root and verifies ownership in a real engine. |
+| M2-S10-T12 | `obra/superpowers/systematic-debugging` | Runs the milestone exit demonstration and traces failures until every step passes. |
+| M2-S10-T12b | `obra/superpowers/systematic-debugging` | Runs the nested engine demonstration and traces failures until it passes. |
