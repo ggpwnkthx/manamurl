@@ -1085,25 +1085,25 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows a question and a report as qu
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `idempotent-operations`, `task-orchestration`, `cli-design`, `fail-closed-results`, `outside-text-safety`, `schedules-and-timers`, `model-service-usage`, `react-function-components`, `react-unit-tests`, `container-network-gate`, `demo-scripts`, `e2e-engine-tests`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S3-T01 | `outside-text-safety`, `task-orchestration`, `idempotent-operations` | Sends batched board news with agent text as a quote and a batch end that repeats identically. |
-| M5-S3-T01b | `schedules-and-timers`, `task-orchestration`, `idempotent-operations` | Watches orchestrators and tasks on live changes and a clock timer, recording turn ends and rerunning once. |
-| M5-S3-T02 | `task-orchestration`, `idempotent-operations`, `schedules-and-timers` | Sends one reminder for open questions and reports and checks expected delays with the injected clock. |
-| M5-S3-T03 | `task-orchestration`, `schedules-and-timers`, `idempotent-operations` | Examines turn ends, waits before stop notices, and moves the stop through open, told and explained. |
-| M5-S3-T03b | `task-orchestration`, `outside-text-safety`, `idempotent-operations` | Turns agent state notices into one quoted news message for the task orchestrator. |
-| M5-S3-T04 | `task-orchestration`, `idempotent-operations`, `fail-closed-results` | Counts contact losses one notice at a time and lists unreachable tasks in failure entries. |
-| M5-S3-T04b | `react-function-components`, `react-unit-tests` | Shows task names in the Inbox failure components with hooks and tests them with renderInPage. |
-| M5-S3-T05 | `task-orchestration`, `idempotent-operations`, `fail-closed-results` | Releases places only on confirmed stops or lost hosts and keeps unreachable tasks from freeing a place. |
-| M5-S3-T06 | `model-service-usage`, `task-orchestration`, `schedules-and-timers` | Tracks provider usage limits and end times in the project record and sends one change notice. |
-| M5-S3-T07 | `task-orchestration`, `model-service-usage`, `idempotent-operations` | Sends one continuation message when a usage limit ends and teaches the scheduler about ended limits. |
-| M5-S3-T08 | `task-orchestration`, `idempotent-operations` | Tells the person about a failed orchestrator turn, ends the notice on recovery and keeps queued news. |
-| M5-S3-T09 | `cli-design`, `outside-text-safety`, `task-orchestration` | Prints the needs list with escaped text, selects entries and answers questions with the right exit codes. |
-| M5-S3-T10 | `cli-design`, `outside-text-safety`, `fail-closed-results` | Shows publication contents and asks before sending, refusing unknown files and changed commits. |
-| M5-S3-T10b | `cli-design`, `fail-closed-results`, `outside-text-safety` | Shows address, effect and skill contents, asks before sending and handles changed effects. |
-| M5-S3-T11 | `cli-design`, `idempotent-operations`, `fail-closed-results` | Shows workspace owners and the takeover effect, asks, and requests confirmation without a terminal. |
-| M5-S3-T11b | `cli-design`, `fail-closed-results`, `idempotent-operations` | Shows saved work of a lost host and confirms only by typing the exact host name. |
-| M5-S3-T12 | `container-network-gate`, `cli-design` | Adds the network mode offer, allowlist and open choices, and sends the project egress settings. |
-| M5-S3-T13 | `demo-scripts`, `e2e-engine-tests` | Adds the real-engine interruptions e2e test and the numbered M5-S3 demonstration script. |
+| M5-S3-T01 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Builds the news batch seam and board text for the orchestrator, tested with restarts and quotes. |
+| M5-S3-T01b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Builds the supervision watch seam and change delivery, tested across a controller restart. |
+| M5-S3-T02 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes reminder and delay notices to the orchestrator, tested through batches and restarts. |
+| M5-S3-T03 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Writes unexplained-stop notices and wait reasons, tested through batches and controller restarts. |
+| M5-S3-T03b | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Sends agent-state news and long unknown notices with quoted detail, tested through the bench. |
+| M5-S3-T04 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Shows lost contact and sends each loss notice once, tested across controller restarts and inbox. |
+| M5-S3-T04b | none | Renders unreachable task names in Inbox entries, covered by page tests. |
+| M5-S3-T05 | `mattpocock/skills/tdd` | Keeps or releases places for interrupted agents, tested through bench states and controller operations. |
+| M5-S3-T06 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Writes usage-limit notices with end-time states, tested through batches and restarts. |
+| M5-S3-T07 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Writes continue-after-limit messages and delivery gates, tested through combined batches and restarts. |
+| M5-S3-T08 | `mattpocock/skills/tdd` | Recovers a failed orchestrator turn and keeps waiting news until it works, tested across restarts. |
+| M5-S3-T09 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds inbox listing and answer commands with entry selection, tested through a real server and CLI. |
+| M5-S3-T10 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds inbox approve and refuse commands with content checks, tested through the real server and CLI. |
+| M5-S3-T10b | `mattpocock/skills/tdd` | Extends inbox approvals to addresses, confirmations and skills, tested through a real server and CLI. |
+| M5-S3-T11 | `mattpocock/skills/tdd` | Adds takeover commands that show owners and confirm, tested through a real server and CLI. |
+| M5-S3-T11b | `mattpocock/skills/tdd` | Shows saved work and confirms host loss through a real server and CLI. |
+| M5-S3-T12 | `mattpocock/skills/tdd` | Adds the network-mode question to project add, tested through a real server and interactive CLI. |
+| M5-S3-T13 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Shows news batches, restarts and freed places end to end and adds the demonstration. |

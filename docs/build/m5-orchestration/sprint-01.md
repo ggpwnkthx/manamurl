@@ -1492,31 +1492,31 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows the question as a quote and t
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `fail-closed-results`, `cli-design`, `idempotent-operations`, `task-orchestration`, `outside-text-safety`, `zod-schemas`, `message-link-protocol`, `e2e-engine-tests`, `agent-skills-format`, `technical-writing`, `agent-harness-integration`, `bun-serve-http-websocket`, `secrets-and-credentials`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `mattpocock/skills/writing-for-agents`, `EveryInc/compound-engineering-plugin/ce-optimize`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M5-S1-T01 | `zod-schemas`, `fail-closed-results` | Defines AgentRequest and outcome zod schemas and the dispatch of success, failure and unknown. |
-| M5-S1-T01b | `message-link-protocol`, `cli-design`, `zod-schemas` | Sends the request over a Unix socket through the relay and prints the parsed outcome in the command runners. |
-| M5-S1-T02 | `message-link-protocol`, `fail-closed-results` | Routes guest socket lines to the owner link with waitForOwner and maps failure and unknown answers. |
-| M5-S1-T02b | `e2e-engine-tests`, `zod-schemas` | Registers the handler with parameter schema checks and tests a real workspace with forEachTarget. |
-| M5-S1-T03 | `zod-schemas`, `fail-closed-results` | Adds strict command tables, input limit schemas and role refusals as failure results. |
-| M5-S1-T04 | `fail-closed-results`, `message-link-protocol`, `cli-design` | Maps owner absence, lost answers and timeouts to exit codes 1 and 2 and prints outcomes in the command. |
-| M5-S1-T05 | `technical-writing`, `outside-text-safety` | Writes the three role guides with exact commands and the rule that agent text is not an order. |
-| M5-S1-T05b | `cli-design`, `agent-harness-integration` | Prints role help and guide, adds the commands, and puts MANAMURL_ROLE in the agent terminal environment. |
-| M5-S1-T06 | `task-orchestration`, `idempotent-operations` | Chooses the question receiver by role and stores the question in a transaction until it is answered. |
-| M5-S1-T06b | `cli-design`, `fail-closed-results` | Runs ask with usage checks, receipt or answer output, and continues the wait on failure or unknown. |
-| M5-S1-T07 | `idempotent-operations`, `fail-closed-results`, `message-link-protocol` | Resends the same operation id after a lost link and runs changes through runOperation with recorded results. |
-| M5-S1-T08 | `idempotent-operations`, `task-orchestration` | Adds keyed news in transactions, live states, and one-time answering of questions for the orchestrator. |
-| M5-S1-T08b | `outside-text-safety`, `cli-design`, `idempotent-operations` | Prints agent questions as escaped quotes and delivers a late answer exactly once. |
-| M5-S1-T08c | `bun-serve-http-websocket`, `idempotent-operations`, `fail-closed-results` | Adds the inbox.answer server handler with error mapping and a repeat-examining effect. |
-| M5-S1-T09 | `idempotent-operations`, `outside-text-safety`, `cli-design` | Records the report before the receipt, sends quoted news in the same transaction, and prints the receipt. |
-| M5-S1-T10 | `task-orchestration`, `idempotent-operations`, `fail-closed-results` | Starts, lists and removes child workspaces, records removal waits and refuses names that are not children. |
-| M5-S1-T10b | `cli-design`, `task-orchestration` | Parses spawn options, prints agent ls and rm results, and adds removal-wait decision entries. |
-| M5-S1-T11 | `task-orchestration`, `fail-closed-results`, `idempotent-operations` | Waits for a child report or question, treats unreachable as unknown, and confirms reports one time. |
-| M5-S1-T11b | `cli-design`, `fail-closed-results`, `outside-text-safety` | Runs parallel waits, prints quoted results and unknown failures, and acknowledges reports after output. |
-| M5-S1-T12 | `secrets-and-credentials`, `task-orchestration`, `cli-design` | Builds limits and hosts without secrets, finds task problems and devices, and prints status output. |
-| M5-S1-T13 | `agent-skills-format`, `fail-closed-results` | Defines the skill catalog interface with the absent failure, a fake library and the four skill handlers. |
-| M5-S1-T13b | `agent-skills-format`, `cli-design`, `outside-text-safety` | Prints skill list, search, show and assess output with escaped descriptions and quoted text. |
-| M5-S1-T14 | `task-orchestration`, `idempotent-operations`, `cli-design` | Changes a planned task prompt in one transaction with history evidence and refuses started tasks. |
-| M5-S1-T15 | `demo-scripts`, `e2e-engine-tests` | Writes the numbered demonstration script with cleanup and adds the real-workspace e2e exchange. |
+| M5-S1-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines agent request types, dispatch seam and bench, tested through the controller store. |
+| M5-S1-T01b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Builds the agent command runner and owner link seams, tested through the in-process route. |
+| M5-S1-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Connects the agent command to the guest socket and owner relay, tested on real Unix sockets. |
+| M5-S1-T02b | `mattpocock/skills/tdd` | Connects agent requests in the running controller, tested in real containers end to end. |
+| M5-S1-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds command tables and role limits as shared seams, tested through dispatch and the store. |
+| M5-S1-T04 | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Sets the 15-second owner wait and lost-answer outcomes, tested with exact waits and real processes. |
+| M5-S1-T05 | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design` | Writes three role guides and the guide text seam, checked against each role's command table. |
+| M5-S1-T05b | `mattpocock/skills/writing-for-agents` | Writes the role help text and wires it into the agent command's help and guide paths. |
+| M5-S1-T06 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds question records and ask and answer seams, tested through dispatch, clock waits and inbox. |
+| M5-S1-T06b | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Adds the ask wait and patience limit, tested with a real process and fake-clock timeouts. |
+| M5-S1-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds idempotent change repeats over the owner link, tested through dispatch and restarts. |
+| M5-S1-T08 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds question answers and live states, tested through dispatch, store and the bench. |
+| M5-S1-T08b | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Formats quoted questions safely for the inbox and delivers late answers once, tested through the route. |
+| M5-S1-T08c | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the server inbox answer route and serveBench stand-in, tested through a real server. |
+| M5-S1-T09 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds report records and news delivery seams, tested across a controller restart. |
+| M5-S1-T10 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines workspace operations and child ownership seams, tested through dispatch and the store. |
+| M5-S1-T10b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds spawn, ls and rm command parsing and outputs, tested through the in-process route. |
+| M5-S1-T11 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds child wait results and report confirmation seams, tested through dispatch and exact waits. |
+| M5-S1-T11b | `EveryInc/compound-engineering-plugin/ce-optimize`, `mattpocock/skills/tdd` | Prints wait and spawn --wait outcomes with a 90-second limit, tested through in-process commands. |
+| M5-S1-T12 | `mattpocock/skills/tdd` | Adds status limits, problems and device views, tested through dispatch with stored credentials. |
+| M5-S1-T13 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the skill catalog interface and assessment state, tested through dispatch with a stand-in catalog. |
+| M5-S1-T13b | `mattpocock/skills/writing-for-agents`, `mattpocock/skills/tdd` | Prints skill list, find, show and assess output with quoted skill text, tested through the route. |
+| M5-S1-T14 | `mattpocock/skills/tdd` | Changes planned task prompts with history events and race checks, tested through dispatch and the store. |
+| M5-S1-T15 | `obra/superpowers/systematic-debugging`, `mattpocock/skills/tdd` | Shows two real agents exchanging a question, answer and report in containers and adds the demo. |
