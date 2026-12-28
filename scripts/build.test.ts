@@ -1,7 +1,10 @@
 import { beforeAll, expect, test } from "bun:test";
-import { accessSync, constants, existsSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import packageJson from "../package.json";
+import { runProgram } from "../src/testing/run-program";
+import { buildProgram } from "./build";
 
 const root = resolve(import.meta.dir, "..");
 const binaryPath = join(root, "dist/manamurl");
@@ -52,4 +55,23 @@ test("an unknown argument gives exit code 2", async () => {
   expect(result.exitCode).toBe(2);
   expect(result.stdout).toBe("");
   expect(result.stderr).toBe("manamurl: unknown command\n");
+});
+
+test("a compiled program starts the store writer", async () => {
+  const temporary = mkdtempSync(join(tmpdir(), "manamurl-build-"));
+  try {
+    const program = join(temporary, "open-store");
+    const stateDirectory = join(temporary, "state");
+    mkdirSync(stateDirectory);
+    expect(await buildProgram("src/testing/fixtures/store/open-store.ts", program)).toBe(0);
+    const result = await runProgram([program, stateDirectory], { cwd: "/" });
+    expect(result.kind).toBe("success");
+    if (result.kind !== "success") {
+      return;
+    }
+    expect(result.value.exitCode).toBe(0);
+    expect(result.value.stdout).toBe("stored\n");
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
 });

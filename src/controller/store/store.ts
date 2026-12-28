@@ -57,7 +57,12 @@ function firstFaultText(
 }
 
 export async function openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>> {
-  const worker = new Worker(new URL("./writer-worker.ts", import.meta.url).href);
+  // a compiled program finds the worker by its path below --root
+  const worker = new Worker(
+    import.meta.url.includes("$bunfs")
+      ? "./controller/store/writer-worker.ts"
+      : new URL("./writer-worker.ts", import.meta.url).href,
+  );
   const databasePath = join(options.stateDirectory, "store.db");
 
   const first = await new Promise<FromWorker>((resolve) => {
