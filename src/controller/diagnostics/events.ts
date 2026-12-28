@@ -170,4 +170,22 @@ export const logEvents = {
       cause,
     };
   },
+
+  controllerFatal(cause: string): LogInput {
+    return {
+      level: "error",
+      event: "controller.fatal",
+      message: "The controller ended because of an error.",
+      code: "internal-error",
+      cause,
+    };
+  },
+
+  controllerFatalTold(time: string): LogInput {
+    return {
+      level: "info",
+      event: "controller.fatal_told",
+      message: `The next controller was told about the end because of an error at ${time}.`,
+    };
+  },
 };

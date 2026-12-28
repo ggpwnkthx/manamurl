@@ -11,13 +11,14 @@ import { logEvents } from "../diagnostics/events";
 import { createLogger, type Logger } from "../diagnostics/logger";
 import { createProblems, type Problems } from "../diagnostics/problems";
 import { createSecretRegistry, type SecretRegistry } from "../diagnostics/redact";
-import { newRequestId } from "../diagnostics/request-errors";
+import { newRequestId, unexpectedError } from "../diagnostics/request-errors";
 import {
   type ManamurlDirectories,
   makeDirectories,
   resolveDirectories,
 } from "../installation/directories";
 import { type OpenRefusal, openStore, type Store } from "../store/store";
+import { tellLastEnd } from "./fatal";
 
 export type Controller = {
   directories: ManamurlDirectories;
@@ -103,59 +104,87 @@ export async function startController(options: {
       );
     },
   });
-  const openedStore = await openStore({
-    stateDirectory: directories.state,
-    kinds: ALL_RECORD_KINDS,
-    clock: options.clock,
-  });
-  if (openedStore.kind !== "success") {
-    const refusal: OpenRefusal =
-      openedStore.kind === "failure" ? openedStore.reason : "not_writable";
-    const body = makeError({
-      code: "store-not-writable",
-      outcome: "failure",
-      what: "The controller did not start.",
-      cause: { known: true, text: openedStore.message },
-      next: nextStepForRefusal(refusal, directories.state),
-      request: newRequestId(options.ids),
+  let openStoreForCleanup: Store | undefined;
+  try {
+    const openedStore = await openStore({
+      stateDirectory: directories.state,
+      kinds: ALL_RECORD_KINDS,
+      clock: options.clock,
     });
-    return failure("start_failed", renderError(body));
-  }
-  const store = openedStore.value;
-  const removeWriteFailureListener = store.onWriteFailure((writeFailure) => {
-    logger.log(logEvents.storeWriteFailed(writeFailure.message));
-    problems.raise(
-      "store-write",
-      makeError({
+    if (openedStore.kind !== "success") {
+      const refusal: OpenRefusal =
+        openedStore.kind === "failure" ? openedStore.reason : "not_writable";
+      const body = makeError({
         code: "store-not-writable",
         outcome: "failure",
-        what: "The store did not save a change.",
-        cause: { known: true, text: writeFailure.message },
-        next: "Make sure that the disk has free space.",
+        what: "The controller did not start.",
+        cause: { known: true, text: openedStore.message },
+        next: nextStepForRefusal(refusal, directories.state),
         request: newRequestId(options.ids),
-      }),
-    );
-  });
-  const controller: Controller = {
-    directories,
-    store,
-    logger,
-    clock: options.clock,
-    ids: options.ids,
-    registry,
-    problems,
-    async stop(): Promise<void> {
-      logger.log(logEvents.controllerEnd(PRODUCT_VERSION));
-      removeWriteFailureListener();
-      await store.close();
-    },
-  };
-  logger.log(logEvents.controllerStart(PRODUCT_VERSION));
-  if (store.migration !== undefined) {
-    logger.log(logEvents.storeMigration(store.migration.from, store.migration.to));
+      });
+      return failure("start_failed", renderError(body));
+    }
+    const store = openedStore.value;
+    openStoreForCleanup = store;
+    tellLastEnd({
+      stateDirectory: directories.state,
+      logger,
+      problems,
+      ids: options.ids,
+    });
+    const removeWriteFailureListener = store.onWriteFailure((writeFailure) => {
+      logger.log(logEvents.storeWriteFailed(writeFailure.message));
+      problems.raise(
+        "store-write",
+        makeError({
+          code: "store-not-writable",
+          outcome: "failure",
+          what: "The store did not save a change.",
+          cause: { known: true, text: writeFailure.message },
+          next: "Make sure that the disk has free space.",
+          request: newRequestId(options.ids),
+        }),
+      );
+    });
+    const controller: Controller = {
+      directories,
+      store,
+      logger,
+      clock: options.clock,
+      ids: options.ids,
+      registry,
+      problems,
+      async stop(): Promise<void> {
+        logger.log(logEvents.controllerEnd(PRODUCT_VERSION));
+        removeWriteFailureListener();
+        await store.close();
+      },
+    };
+    logger.log(logEvents.controllerStart(PRODUCT_VERSION));
+    if (store.migration !== undefined) {
+      logger.log(logEvents.storeMigration(store.migration.from, store.migration.to));
+    }
+    for (const badRecord of store.badRecords()) {
+      logger.log(logEvents.badRecord(badRecord.kind, badRecord.key, badRecord.cause));
+    }
+    return success(controller);
+  } catch (error) {
+    logger.log(logEvents.controllerFatal(describeError(error)));
+    if (openStoreForCleanup !== undefined) {
+      await openStoreForCleanup.close();
+    }
+    const request = newRequestId(options.ids);
+    const body = unexpectedError(logger, request, "The controller did not start.", error);
+    return failure("start_failed", renderError(body));
   }
-  for (const badRecord of store.badRecords()) {
-    logger.log(logEvents.badRecord(badRecord.kind, badRecord.key, badRecord.cause));
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof Error) {
+    if (error.stack === undefined) {
+      return `${error.name}: ${error.message}`;
+    }
+    return `${error.message}\n${error.stack}`;
   }
-  return success(controller);
+  return String(error);
 }
