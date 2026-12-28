@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
-import { resolve } from "node:path";
-import { checkSource } from "./check-rules";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { checkContextFile, checkSource } from "./check-rules";
 
 const root = resolve(import.meta.dir, "..");
 
@@ -70,4 +72,80 @@ test("the tree has no finding", async () => {
   expect(exitCode).toBe(0);
   expect(stdout.trim()).toBe("0 findings");
   expect(stderr).toBe("");
+});
+
+test("R4 refuses an import across a border", () => {
+  const sharedToController = checkSource(
+    "src/shared/a.ts",
+    'import { b } from "../controller/b";\n',
+  );
+  expect(sharedToController).toHaveLength(1);
+  expect(sharedToController[0]?.rule).toBe("R4");
+
+  const windowToServer = checkSource("src/window/a.ts", 'import { b } from "../server/b";\n');
+  expect(windowToServer).toHaveLength(1);
+  expect(windowToServer[0]?.rule).toBe("R4");
+
+  expect(checkSource("src/server/a.ts", 'import { b } from "../controller/b";\n')).toEqual([]);
+});
+
+test("R4 permits all imports in a test file", () => {
+  const findings = checkSource(
+    "src/shared/a.test.ts",
+    'import { TestClock } from "../testing/test-clock";\n',
+  );
+  expect(findings).toEqual([]);
+});
+
+test("R5 refuses a switch on kind without assertNever", () => {
+  const missing = `switch (r.kind) {
+  case "success":
+    return 1;
+  case "failure":
+    return 2;
+  case "unknown":
+    return 3;
+}
+`;
+  const withoutDefault = checkSource("src/controller/a.ts", missing);
+  expect(withoutDefault).toHaveLength(1);
+  expect(withoutDefault[0]?.rule).toBe("R5");
+
+  const withDefault = `switch (r.kind) {
+  case "success":
+    return 1;
+  case "failure":
+    return 2;
+  case "unknown":
+    return 3;
+  default:
+    return assertNever(r);
+}
+`;
+  expect(checkSource("src/controller/a.ts", withDefault)).toEqual([]);
+});
+
+test("R7 refuses a direct use of time", () => {
+  const controller = checkSource("src/controller/a.ts", "const now = Date.now();\n");
+  expect(controller).toHaveLength(1);
+  expect(controller[0]?.rule).toBe("R7");
+
+  expect(checkSource("src/shared/clock.ts", "const now = Date.now();\n")).toEqual([]);
+});
+
+test("R9 refuses a changed context file", () => {
+  const temporaryRoot = mkdtempSync(join(tmpdir(), "check-rules-context-"));
+  try {
+    mkdirSync(join(temporaryRoot, "docs", "build"), { recursive: true });
+    writeFileSync(join(temporaryRoot, "AGENTS.md"), "same\n");
+    writeFileSync(join(temporaryRoot, "docs", "build", "AGENTS.md"), "same\n");
+    expect(checkContextFile(temporaryRoot)).toEqual([]);
+
+    writeFileSync(join(temporaryRoot, "docs", "build", "AGENTS.md"), "different\n");
+    const findings = checkContextFile(temporaryRoot);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]?.rule).toBe("R9");
+  } finally {
+    rmSync(temporaryRoot, { recursive: true, force: true });
+  }
 });
