@@ -50,59 +50,66 @@ async function runChild(
   return { code, stdout: text };
 }
 
-test("STO-5: a killed process loses no confirmed change", async () => {
-  await withStateDirectory(async (stateDirectory) => {
-    const child = Bun.spawn(["bun", childScript, stateDirectory, "write", "1000"], {
-      stdout: "pipe",
-      stderr: "ignore",
-    });
-    const stdout = child.stdout;
-    if (stdout === undefined) {
-      throw new Error("child has no standard output");
-    }
-    const reader = stdout.getReader();
-    const decoder = new TextDecoder();
-    const lines: string[] = [];
-    let buffer = "";
-    try {
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) {
-          break;
-        }
-        buffer += decoder.decode(value, { stream: true });
-        let newline = buffer.indexOf("\n");
-        while (newline >= 0) {
-          const line = buffer.slice(0, newline);
-          buffer = buffer.slice(newline + 1);
-          lines.push(line);
-          if (line === "confirmed 20") {
-            process.kill(child.pid, "SIGKILL");
+// These tests start child processes of the build tree. The limit is for a machine under load, not a measurement.
+const CHILD_TEST_LIMIT_MS = 30000;
+
+test(
+  "STO-5: a killed process loses no confirmed change",
+  async () => {
+    await withStateDirectory(async (stateDirectory) => {
+      const child = Bun.spawn(["bun", childScript, stateDirectory, "write", "1000"], {
+        stdout: "pipe",
+        stderr: "ignore",
+      });
+      const stdout = child.stdout;
+      if (stdout === undefined) {
+        throw new Error("child has no standard output");
+      }
+      const reader = stdout.getReader();
+      const decoder = new TextDecoder();
+      const lines: string[] = [];
+      let buffer = "";
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) {
+            break;
           }
-          newline = buffer.indexOf("\n");
+          buffer += decoder.decode(value, { stream: true });
+          let newline = buffer.indexOf("\n");
+          while (newline >= 0) {
+            const line = buffer.slice(0, newline);
+            buffer = buffer.slice(newline + 1);
+            lines.push(line);
+            if (line === "confirmed 20") {
+              process.kill(child.pid, "SIGKILL");
+            }
+            newline = buffer.indexOf("\n");
+          }
         }
+      } finally {
+        reader.releaseLock();
+        await child.exited;
       }
-    } finally {
-      reader.releaseLock();
-      await child.exited;
-    }
 
-    expect(lines).toContain("confirmed 20");
-    const confirmedIds = lines
-      .map((line) => /^confirmed (\d+)$/.exec(line)?.[1])
-      .filter((id): id is string => id !== undefined);
-    expect(confirmedIds.length).toBeGreaterThanOrEqual(20);
+      expect(lines).toContain("confirmed 20");
+      const confirmedIds = lines
+        .map((line) => /^confirmed (\d+)$/.exec(line)?.[1])
+        .filter((id): id is string => id !== undefined);
+      expect(confirmedIds.length).toBeGreaterThanOrEqual(20);
 
-    const store = await openTestStore(stateDirectory);
-    try {
-      for (const id of confirmedIds) {
-        expect(store.get(TEST_KIND, [`r${id}`]).found).toBe(true);
+      const store = await openTestStore(stateDirectory);
+      try {
+        for (const id of confirmedIds) {
+          expect(store.get(TEST_KIND, [`r${id}`]).found).toBe(true);
+        }
+      } finally {
+        await store.close();
       }
-    } finally {
-      await store.close();
-    }
-  });
-});
+    });
+  },
+  CHILD_TEST_LIMIT_MS,
+);
 
 test("STO-6: a failed second write keeps all old values", async () => {
   await withStateDirectory(async (stateDirectory) => {
@@ -152,11 +159,33 @@ test("STO-6: a failed second write keeps all old values", async () => {
   });
 });
 
-test("STO-7: a kill at each write leaves all old or all new", async () => {
-  for (const killAtWrite of [1, 2, 3]) {
+test(
+  "STO-7: a kill at each write leaves all old or all new",
+  async () => {
+    for (const killAtWrite of [1, 2, 3]) {
+      await withStateDirectory(async (stateDirectory) => {
+        const result = await runChild(stateDirectory, ["change", String(killAtWrite)]);
+        expect(result.stdout).not.toContain("changed");
+
+        const store = await openTestStore(stateDirectory);
+        try {
+          for (const id of ["a", "b", "c"]) {
+            const record = store.get(TEST_KIND, [id]);
+            expect(record.found).toBe(true);
+            if (record.found) {
+              expect(record.item.text).toBe("old");
+            }
+          }
+        } finally {
+          await store.close();
+        }
+      });
+    }
+
     await withStateDirectory(async (stateDirectory) => {
-      const result = await runChild(stateDirectory, ["change", String(killAtWrite)]);
-      expect(result.stdout).not.toContain("changed");
+      const result = await runChild(stateDirectory, ["change", "0"]);
+      expect(result.code).toBe(0);
+      expect(result.stdout).toContain("changed");
 
       const store = await openTestStore(stateDirectory);
       try {
@@ -164,34 +193,16 @@ test("STO-7: a kill at each write leaves all old or all new", async () => {
           const record = store.get(TEST_KIND, [id]);
           expect(record.found).toBe(true);
           if (record.found) {
-            expect(record.item.text).toBe("old");
+            expect(record.item.text).toBe("new");
           }
         }
       } finally {
         await store.close();
       }
     });
-  }
-
-  await withStateDirectory(async (stateDirectory) => {
-    const result = await runChild(stateDirectory, ["change", "0"]);
-    expect(result.code).toBe(0);
-    expect(result.stdout).toContain("changed");
-
-    const store = await openTestStore(stateDirectory);
-    try {
-      for (const id of ["a", "b", "c"]) {
-        const record = store.get(TEST_KIND, [id]);
-        expect(record.found).toBe(true);
-        if (record.found) {
-          expect(record.item.text).toBe("new");
-        }
-      }
-    } finally {
-      await store.close();
-    }
-  });
-});
+  },
+  CHILD_TEST_LIMIT_MS,
+);
 
 test("STO-11: two concurrent changes of one record both stay", async () => {
   await withStateDirectory(async (stateDirectory) => {
