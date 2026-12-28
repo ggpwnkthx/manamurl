@@ -9,6 +9,7 @@ import { PRODUCT_VERSION } from "../../shared/version";
 import { controllerFiles } from "../data-model/controller-files";
 import { logEvents } from "../diagnostics/events";
 import { createLogger, type Logger } from "../diagnostics/logger";
+import { createProblems, type Problems } from "../diagnostics/problems";
 import { createSecretRegistry, type SecretRegistry } from "../diagnostics/redact";
 import { newRequestId } from "../diagnostics/request-errors";
 import {
@@ -25,6 +26,7 @@ export type Controller = {
   clock: Clock;
   ids: IdSource;
   registry: SecretRegistry;
+  problems: Problems;
   stop(): Promise<void>;
 };
 
@@ -79,6 +81,7 @@ export async function startController(options: {
     });
     return failure("start_failed", renderError(body));
   }
+  const problems = createProblems(options.clock);
   const registry = createSecretRegistry();
   const logger = createLogger({
     file: controllerFiles(directories).logFile("controller.log"),
@@ -87,6 +90,17 @@ export async function startController(options: {
     registry,
     onLogFailure: (message) => {
       process.stderr.write(`The log cannot be written: ${message}\n`);
+      problems.raise(
+        "log-write",
+        makeError({
+          code: "file-not-writable",
+          outcome: "failure",
+          what: "The log cannot be written.",
+          cause: { known: true, text: message },
+          next: "Make sure that the disk has free space.",
+          request: newRequestId(options.ids),
+        }),
+      );
     },
   });
   const openedStore = await openStore({
@@ -110,6 +124,17 @@ export async function startController(options: {
   const store = openedStore.value;
   const removeWriteFailureListener = store.onWriteFailure((writeFailure) => {
     logger.log(logEvents.storeWriteFailed(writeFailure.message));
+    problems.raise(
+      "store-write",
+      makeError({
+        code: "store-not-writable",
+        outcome: "failure",
+        what: "The store did not save a change.",
+        cause: { known: true, text: writeFailure.message },
+        next: "Make sure that the disk has free space.",
+        request: newRequestId(options.ids),
+      }),
+    );
   });
   const controller: Controller = {
     directories,
@@ -118,6 +143,7 @@ export async function startController(options: {
     clock: options.clock,
     ids: options.ids,
     registry,
+    problems,
     async stop(): Promise<void> {
       logger.log(logEvents.controllerEnd(PRODUCT_VERSION));
       removeWriteFailureListener();
