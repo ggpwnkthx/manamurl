@@ -1323,3 +1323,35 @@ bun scripts/dev/demo-m2-s6.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 prints the same process identifier two times. The last line is `M2-S6 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `message-link-protocol`, `fail-closed-results`, `zod-schemas`, `port-forwards`, `idempotent-operations`, `pty-terminal`, `sqlite-bun`, `schedules-and-timers`, `e2e-engine-tests`, `outside-text-safety`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M2-S6-T01 | `message-link-protocol`, `fail-closed-results` | It routes forwarded connection frames and keeps a broken direction distinct from a normal end. |
+| M2-S6-T01b | `message-link-protocol`, `zod-schemas`, `port-forwards` | It opens supervisor loopback connections from tcp.open and pairs a real link in tests. |
+| M2-S6-T01c | `message-link-protocol`, `port-forwards`, `zod-schemas` | It opens controller forwarded channels and restricts supervisor device channels to its range. |
+| M2-S6-T02 | `e2e-engine-tests`, `port-forwards`, `message-link-protocol` | It reaches a real workspace HTTP server over a forwarded link connection in an e2e test. |
+| M2-S6-T03 | `message-link-protocol`, `port-forwards` | It bounds queued forwarded bytes with shares, confirmations and socket backpressure. |
+| M2-S6-T03b | `message-link-protocol`, `port-forwards` | It negotiates tcp.confirm in hello and reports socket draining on both link ends. |
+| M2-S6-T04 | `sqlite-bun`, `idempotent-operations`, `zod-schemas` | It stores operation identifiers with WAL SQLite and validates change answers and inputs. |
+| M2-S6-T05 | `idempotent-operations`, `fail-closed-results`, `message-link-protocol` | It runs recorded changes once, returns unknown after lost effects and retries only reads. |
+| M2-S6-T05b | `idempotent-operations`, `message-link-protocol`, `sqlite-bun` | It records term.open and term.close operations so repeats start or end only one terminal. |
+| M2-S6-T06 | `message-link-protocol`, `zod-schemas` | It adds terminal generations to schemas and refuses old, duplicate or absent session requests. |
+| M2-S6-T06b | `message-link-protocol`, `fail-closed-results` | It sends terminal generations from controller clients and refuses failed attach without a screen. |
+| M2-S6-T07 | `pty-terminal`, `zod-schemas`, `fail-closed-results` | It types terminal text and submit once and reports how much was written or refused. |
+| M2-S6-T07b | `fail-closed-results`, `message-link-protocol` | It sends terminal input exactly once and reports unknown when delivery cannot be known. |
+| M2-S6-T08 | `message-link-protocol`, `zod-schemas` | It publishes revisioned state differences and announces start revisions with full status. |
+| M2-S6-T08b | `message-link-protocol`, `fail-closed-results` | It detects event revision gaps and bad events and reopens the link for full status. |
+| M2-S6-T09 | `pty-terminal`, `message-link-protocol` | It limits terminal output queues, announces lag and returns reattach screens and cut reads. |
+| M2-S6-T09b | `message-link-protocol`, `pty-terminal` | It attaches terminal channels and reattaches after lag while ordering screen before output. |
+| M2-S6-T10 | `fail-closed-results`, `zod-schemas`, `message-link-protocol` | It opens workspace roots safely via file descriptors and exposes bounded fs read and list. |
+| M2-S6-T11 | `idempotent-operations`, `fail-closed-results`, `message-link-protocol` | It writes files atomically with version checks and refuses changes without an undo point. |
+| M2-S6-T12 | `outside-text-safety`, `zod-schemas`, `fail-closed-results` | It marks agent text as outside data and accepts only a supervisor report it requested. |
+| M2-S6-T13 | `schedules-and-timers`, `message-link-protocol`, `zod-schemas` | It reports snapshot progress on a clock interval and sends one final snapshot result event. |
+| M2-S6-T13b | `schedules-and-timers`, `fail-closed-results`, `message-link-protocol` | It watches snapshot progress with a reset timer and link status changes. |
+| M2-S6-T14 | `message-link-protocol`, `pty-terminal`, `e2e-engine-tests` | It keeps terminal processes across link loss and reattaches clients in real workspace tests. |
+| M2-S6-T15 | `demo-scripts`, `message-link-protocol`, `port-forwards` | It writes the demo script showing forwards, operation replay, reattachment and path refusal. |
