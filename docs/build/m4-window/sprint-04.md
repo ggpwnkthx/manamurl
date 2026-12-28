@@ -930,23 +930,23 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows the notice in the second wind
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `react-function-components`, `react-unit-tests`, `fail-closed-results`, `browser-tests-puppeteer`, `e2e-engine-tests`, `idempotent-operations`, `outside-text-safety`, `web-notifications`, `demo-scripts`, `message-link-protocol`, `web-accessibility`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M4-S4-T01 | `fail-closed-results` | Builds pure inbox entries and caches publication file reads, keeping failed file lists as failures. |
-| M4-S4-T01b | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Adds the Inbox page and publication entry with changed files, approve/refuse and commit-changed. |
-| M4-S4-T02 | `outside-text-safety` | Builds question, decision and live-conditions entries while keeping outside words out of Manamurl causes. |
-| M4-S4-T02b | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Adds decision forms, effect previews, entry links and unavailable-method errors for entries. |
-| M4-S4-T03 | `fail-closed-results` | Derives failure and service entries from present state, groups offline hosts and delays contact-loss counts. |
-| M4-S4-T03b | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Adds failure-entry controls, queue actions and links, and explains entries that end by themselves. |
-| M4-S4-T04 | `react-function-components`, `react-unit-tests` | Sorts needs by group, time and id and renders grouped headings and waiting countdown text. |
-| M4-S4-T05 | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Keeps last agent states across contact loss and renders delivery-after-contact and disabled terminal actions. |
-| M4-S4-T06 | `outside-text-safety`, `react-function-components`, `react-unit-tests` | Renders agent text inert in OutsideWords and keeps unsent question answers across failures and retry. |
-| M4-S4-T07 | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Tracks answered versus ended-elsewhere entries, keeps the last entry and drafts, and offers the next entry. |
-| M4-S4-T08 | `react-function-components`, `web-accessibility`, `react-unit-tests` | Adds an accessible archive dialog that lists waiting entries and rechecks when new entries arrive. |
-| M4-S4-T09 | `idempotent-operations`, `fail-closed-results`, `e2e-engine-tests` | Records turns from agent states, enforces a monotonic seen mark and tests it end to end. |
-| M4-S4-T10 | `react-function-components`, `react-unit-tests`, `idempotent-operations` | Shows finished turns, clears exact observed turns and marks turns seen after visible time. |
-| M4-S4-T11 | `web-notifications`, `message-link-protocol` | Coordinates hidden windows with a lock and BroadcastChannel so each new entry sends one notification. |
-| M4-S4-T12 | `web-notifications`, `react-function-components`, `browser-tests-puppeteer` | Adds notification settings, permission fallback, compact safe notification text and browser tests. |
-| M4-S4-T13 | `demo-scripts`, `browser-tests-puppeteer`, `e2e-engine-tests` | Adds a two-window notification browser test, an end-to-end publication test and a cleanup demo. |
+| M4-S4-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the inbox facts and entry seam, with git-backed file reading tested. |
+| M4-S4-T01b | `mattpocock/skills/codebase-design` | Adds the inbox page, entry registry and publication request view. |
+| M4-S4-T02 | `mattpocock/skills/tdd` | Adds question and decision entry kinds, with stable ids tested across a restart. |
+| M4-S4-T02b | none | Adds decision entry forms and controls for questions and choices. |
+| M4-S4-T03 | none | Adds failure and service entry rules, including per-host and contact losses. |
+| M4-S4-T03b | none | Adds controls and links for failure and service inbox entries. |
+| M4-S4-T04 | none | Adds needs list sorting, group headings and pending entry count text. |
+| M4-S4-T05 | `mattpocock/skills/codebase-design` | Adds unreachable workspace entry retention and shared action state component. |
+| M4-S4-T06 | none | Adds question entry answering, retry handling and safe outside text display. |
+| M4-S4-T07 | none | Adds open entry next selection, ended notice and saved draft controls. |
+| M4-S4-T08 | none | Adds archive confirmation listing open entries before archiving an agent. |
+| M4-S4-T09 | `mattpocock/skills/tdd` | Adds completed and seen turn marks, tested across restart and a real harness. |
+| M4-S4-T10 | none | Adds finished turn entries, clear actions and automatic seen marks. |
+| M4-S4-T11 | `mattpocock/skills/codebase-design` | Adds notification coordinator and platform parts seam for cross-window delivery. |
+| M4-S4-T12 | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds notification wording, settings and a real browser permission test. |
+| M4-S4-T13 | `obra/superpowers/systematic-debugging`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds the Inbox demonstration, browser two-window test and real publish flow. |

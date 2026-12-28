@@ -880,22 +880,22 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows "No contact with Manamurl. Th
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `react-function-components`, `browser-tests-puppeteer`, `message-link-protocol`, `react-unit-tests`, `fail-closed-results`, `secrets-and-credentials`, `bun-serve-http-websocket`, `demo-scripts`, `idempotent-operations`, `performance-measurement`, `plain-css-tokens`, `web-accessibility`
+Sprint list: `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design`, `obra/superpowers/systematic-debugging`, `EveryInc/compound-engineering-plugin/ce-optimize`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M4-S2-T01 | `react-function-components` | Installs React tooling and builds the window entry, HTML page and CSS into one artifact. |
-| M4-S2-T01b | `bun-serve-http-websocket` | Embeds window assets in the program and serves them at fixed routes with a CSP header. |
-| M4-S2-T02 | `browser-tests-puppeteer`, `fail-closed-results` | Finds or refuses Chromium, opens a real browser target and skips or fails instead of falsely passing. |
-| M4-S2-T03 | `react-function-components`, `react-unit-tests`, `secrets-and-credentials` | Builds the sign-in screen, keeps the token in session storage and tests it with happy-dom. |
-| M4-S2-T04 | `react-function-components`, `message-link-protocol`, `react-unit-tests` | Builds the external-store client, state WebSocket protocol and stand-in server in React tests. |
-| M4-S2-T05 | `message-link-protocol`, `fail-closed-results`, `secrets-and-credentials` | Retries the state connection with generation guards, clears the token on 401 and restores sign-in. |
-| M4-S2-T06 | `message-link-protocol`, `react-function-components`, `react-unit-tests` | Shows lost, recovering and stale states, tracks recovery revisions and detects a silent socket. |
-| M4-S2-T07 | `message-link-protocol` | Adds periodic revision messages, bounded update history and full-state fallback for old revisions. |
-| M4-S2-T08 | `plain-css-tokens`, `web-accessibility`, `react-function-components` | Maps states to sign words and SVG shapes with theme tokens, contrast and accessible markup. |
-| M4-S2-T09 | `react-function-components`, `react-unit-tests` | Renders host and workspace state components and the first page, with happy-dom component tests. |
-| M4-S2-T10 | `fail-closed-results`, `idempotent-operations`, `react-function-components` | Maps call answers to action states, retries with one operation id and renders errors in place. |
-| M4-S2-T10b | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | Adds Stop and Start controls with action errors and a browser test for English formatting. |
-| M4-S2-T11 | `performance-measurement`, `browser-tests-puppeteer`, `message-link-protocol` | Measures reference state traffic and browser display and input times against fixed limits. |
-| M4-S2-T11b | `secrets-and-credentials`, `react-function-components`, `browser-tests-puppeteer` | Adds the show-stopped preference and browser test proving the token never enters local storage. |
-| M4-S2-T12 | `demo-scripts`, `browser-tests-puppeteer` | Demonstrates sign-in, server restart, stale mark and storage keys with a clean browser script. |
+| M4-S2-T01 | none | Builds the window page, program and style file with one build command. |
+| M4-S2-T01b | `mattpocock/skills/tdd` | Serves the window files from the program, tested with the built binary over HTTP. |
+| M4-S2-T02 | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the browser test target seam and a real browser test against the server. |
+| M4-S2-T03 | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds sign-in screen and code removal, tested in a real browser against the server. |
+| M4-S2-T04 | `mattpocock/skills/codebase-design` | Adds the client store, window context hooks and stand-in server seam later cards use. |
+| M4-S2-T05 | none | Adds connection retries with generations and token refusal handling in the window. |
+| M4-S2-T06 | none | Shows connecting, lost and stale marks and detects silent connections. |
+| M4-S2-T07 | `mattpocock/skills/tdd` | Adds state revisions, history limits and heartbeat, tested over real state sockets. |
+| M4-S2-T08 | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/codebase-design` | Defines shared state signs and component, checked in the spec and a real browser. |
+| M4-S2-T09 | `mattpocock/skills/codebase-design` | Adds shared workspace and host state components and the first page list. |
+| M4-S2-T10 | `mattpocock/skills/codebase-design` | Adds the server calls and action hook seam that later window actions use. |
+| M4-S2-T10b | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds stop and start actions to rows, with an English text test in a real browser. |
+| M4-S2-T11 | `EveryInc/compound-engineering-plugin/ce-optimize`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Measures state traffic and display times against limits in server and browser tests. |
+| M4-S2-T11b | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Keeps view preferences in local storage, tested in a real browser server session. |
+| M4-S2-T12 | `obra/superpowers/systematic-debugging`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds the window demonstration and browser restart recovery test, tracing failures. |

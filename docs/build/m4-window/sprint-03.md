@@ -1347,31 +1347,31 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 3 shows the same address and rows as 
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `react-function-components`, `react-unit-tests`, `fail-closed-results`, `browser-tests-puppeteer`, `zod-schemas`, `web-accessibility`, `secrets-and-credentials`, `safe-text-rendering`, `plain-css-tokens`, `xterm-browser`, `demo-scripts`
+Sprint list: `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M4-S3-T01 | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | Implements address parsing, history navigation and the Shell nav, with unit and browser tests. |
-| M4-S3-T02 | `react-function-components`, `react-unit-tests`, `web-accessibility` | Builds the memoised agent table with sortable headers, address filters and aria-sort. |
-| M4-S3-T03 | `react-function-components`, `web-accessibility`, `react-unit-tests` | Builds agent view tabs, view conditions and a focus-returning Dialog, tested with happy-dom. |
-| M4-S3-T03b | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Adds agent action buttons and an EffectDialog that blocks confirmation while effects are unknown. |
-| M4-S3-T04 | `zod-schemas`, `react-function-components`, `react-unit-tests` | Parses InboxEntry defaults, counts waiting needs live and shows counts and open entries in React. |
-| M4-S3-T04b | `zod-schemas`, `fail-closed-results` | Defines the task object schema and reads tasks from records without inventing absent waits. |
-| M4-S3-T04c | `react-function-components`, `react-unit-tests` | Renders the overview projects, task counts, agent states and WaitCause text with component tests. |
-| M4-S3-T05 | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Distinguishes absent, stale and removed items and shows removal details and a restart link. |
-| M4-S3-T06 | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Keeps failed, stale and not-known reads distinct with retry and delayed loading in ReadView. |
-| M4-S3-T06b | `react-function-components`, `zod-schemas`, `react-unit-tests` | Isolates view faults with ViewBoundary and moves schema-invalid objects into a bad-object list. |
-| M4-S3-T07 | `secrets-and-credentials`, `react-function-components`, `react-unit-tests` | Drafts unsent text with failure warnings and keeps secret fields out of browser storage. |
-| M4-S3-T08 | `react-function-components`, `react-unit-tests` | Builds board cards and column rules, then renders the column sections and cards in React. |
-| M4-S3-T08b | `react-function-components`, `safe-text-rendering`, `react-unit-tests` | Adds project tabs, paginated plain-text issues and the add-project form with React tests. |
-| M4-S3-T09 | `react-function-components`, `react-unit-tests`, `fail-closed-results` | Adds card move menus, drag handlers, refusal causes and action results, changing columns only on state. |
-| M4-S3-T10 | `react-function-components`, `react-unit-tests` | Computes graph layers and longest chains, then draws the SVG graph and task list with tests. |
-| M4-S3-T11 | `react-function-components`, `react-unit-tests`, `zod-schemas` | Adds setting places, settings parts, schema-checked view preferences and theme and width controls. |
-| M4-S3-T11b | `fail-closed-results` | Implements setting.put through SettingsFile and maps refusals to failure results while exposing causes. |
-| M4-S3-T11c | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Builds settings forms that send only changed fields, keep typed values on refusal and show causes. |
-| M4-S3-T12 | `react-function-components`, `fail-closed-results`, `react-unit-tests` | Host settings list facts and send probe, update, remove and lost with effect dialogs. |
-| M4-S3-T12b | `secrets-and-credentials`, `react-function-components`, `react-unit-tests` | Login and secret forms use SecretField, never show stored values and clear or keep input on result. |
-| M4-S3-T13 | `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer` | Builds the new-agent form with value levels, drafts and restart variants, plus browser draft tests. |
-| M4-S3-T14 | `plain-css-tokens`, `browser-tests-puppeteer`, `web-accessibility` | Adds responsive CSS layouts, accessible navigation labels and browser tests at each width. |
-| M4-S3-T14b | `xterm-browser`, `react-function-components`, `react-unit-tests` | Adds touch terminal key buttons with ANSI bytes, application cursor mode and focus preservation. |
-| M4-S3-T15 | `demo-scripts`, `browser-tests-puppeteer` | Demonstrates pages, filters, reload and screenshots in a browser with STEP lines and cleanup. |
+| M4-S3-T01 | `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds the address parser and shell seam, with a real browser navigation history test. |
+| M4-S3-T02 | none | Adds the agents table with filters, sorting and memoized rows. |
+| M4-S3-T03 | `mattpocock/skills/codebase-design` | Adds the agent view registry and page with view conditions and dialog. |
+| M4-S3-T03b | none | Adds agent action buttons and the effect confirmation dialog. |
+| M4-S3-T04 | `mattpocock/skills/codebase-design` | Adds shared inbox counts, unseen marks and open entry components. |
+| M4-S3-T04b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the shared task object and reader, tested through the real server. |
+| M4-S3-T04c | none | Adds the overview page with project counts, waits and hosts. |
+| M4-S3-T05 | `mattpocock/skills/codebase-design` | Adds the shared absent, removed and stale item view used by later pages. |
+| M4-S3-T06 | `mattpocock/skills/codebase-design` | Adds the shared read hook and view states used by later pages. |
+| M4-S3-T06b | none | Adds the view error boundary and bad object list to the client store. |
+| M4-S3-T07 | `mattpocock/skills/codebase-design` | Adds shared draft storage, draft field and secret field components. |
+| M4-S3-T08 | `mattpocock/skills/codebase-design` | Adds the board model and view that sort cards into named columns. |
+| M4-S3-T08b | `mattpocock/skills/codebase-design` | Adds the project page registry, board and issues views and projects page. |
+| M4-S3-T09 | none | Adds board card move actions, drag and menu handling and refusal causes. |
+| M4-S3-T10 | none | Adds the task graph model, SVG view and task list. |
+| M4-S3-T11 | `mattpocock/skills/codebase-design` | Adds the shared setting places, settings page registry and view preferences. |
+| M4-S3-T11b | `mattpocock/skills/tdd` | Adds the global setting handler and state reader, tested across a restart. |
+| M4-S3-T11c | none | Adds global and project settings forms with save and refusal handling. |
+| M4-S3-T12 | none | Adds host settings forms, examination and effect confirmation actions. |
+| M4-S3-T12b | none | Adds login and secret settings forms that keep values out of storage. |
+| M4-S3-T13 | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds the new agent page with value levels and a real browser draft test. |
+| M4-S3-T14 | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds responsive layout rules, tested at widths in a real browser. |
+| M4-S3-T14b | `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds terminal touch keys with a real browser touch test. |
+| M4-S3-T15 | `obra/superpowers/systematic-debugging`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `mattpocock/skills/tdd` | Adds the pages demonstration and browser reload test, tracing failed steps. |
