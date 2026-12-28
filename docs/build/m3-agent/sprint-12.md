@@ -1221,28 +1221,28 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows the unreadable file and the o
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `idempotent-operations`, `e2e-engine-tests`, `container-engine-cli`, `fail-closed-results`, `git-cli`, `cli-design`, `secrets-and-credentials`, `zod-schemas`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S12-T01 | `container-engine-cli`, `idempotent-operations`, `git-cli` | Deletes containers, volumes and network safely after verifying mirror refs, with absent handling. |
-| M3-S12-T01b | `idempotent-operations`, `e2e-engine-tests`, `fail-closed-results` | Runs removal state transitions after complete snapshot and tests the simple removal end to end. |
-| M3-S12-T02 | `fail-closed-results`, `idempotent-operations` | Implements default-refusal removal decision with exact effect confirmation and explicit outcomes. |
-| M3-S12-T03 | `idempotent-operations`, `container-engine-cli`, `e2e-engine-tests` | Builds removal effect items, checks confirmations, registers workspace.remove, and tests removal. |
-| M3-S12-T04 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | Measures container volume sizes with du and stabilizes effect identifiers so confirmations stay valid. |
-| M3-S12-T05 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | Stops containers for a final snapshot, rejects new omitted items, and handles removal failure. |
-| M3-S12-T06 | `idempotent-operations`, `container-engine-cli`, `e2e-engine-tests` | Ends a starting workspace on removal, stops it, and continues removal with locked state checks. |
-| M3-S12-T07 | `idempotent-operations`, `container-engine-cli`, `e2e-engine-tests` | Resumes removal from stored decision, skips snapshot when volumes are gone, retries on host check. |
-| M3-S12-T07b | `e2e-engine-tests`, `git-cli` | Tests removal records after real removals and damaged git object stores. |
-| M3-S12-T07c | `fail-closed-results` | Reads host state on each call and makes offline and connecting fail as host_not_online. |
-| M3-S12-T08 | `idempotent-operations`, `fail-closed-results` | Forgets lost-host workspaces as removal records and allows later adoption without deleting host objects. |
-| M3-S12-T09 | `idempotent-operations`, `secrets-and-credentials`, `zod-schemas` | Removes project records, marks removing, deletes secrets and logins, and finishes interrupted removals. |
-| M3-S12-T09b | `idempotent-operations`, `fail-closed-results` | Serves project.remove with effects, finishes pending project removals at start, and maps reasons. |
-| M3-S12-T09c | `cli-design` | Adds project rm CLI confirmation and prints removed project, kept mirror and saved work. |
-| M3-S12-T10 | `idempotent-operations`, `fail-closed-results` | Removes orchestrator then other workspaces in order, keeps project on failure, refuses removing projects. |
-| M3-S12-T10b | `e2e-engine-tests`, `git-cli` | Tests project removal with agents through CLI, a damaged workspace and answer prompts. |
-| M3-S12-T11 | `git-cli`, `idempotent-operations`, `fail-closed-results` | Keeps or deletes mirrors by git refs, lists removed mirrors, and cleans LFS and extras. |
-| M3-S12-T11b | `cli-design` | Adds removed --projects table of kept project mirrors with size and saved counts. |
-| M3-S12-T11c | `e2e-engine-tests`, `git-cli` | Serves project.removed and tests reading saved work using only printed path and git ref. |
-| M3-S12-T12 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | Records host cleanup, removes repository volumes online or later, and tests project removal. |
-| M3-S12-T13 | `demo-scripts`, `e2e-engine-tests`, `container-engine-cli` | Adds sprint demo and M3 exit shell script with target check, cleanup and engine object verification. |
+| M3-S12-T01 | none | Deletes workspace containers, volumes and network only after the mirror holds the saved references. |
+| M3-S12-T01b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines removeWorkspace and its removal types, and tests complete removal against real targets. |
+| M3-S12-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the pure removal decision, and e2e tests confirm loss refusal and no-work removal. |
+| M3-S12-T03 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Shows removal effects with real targets and moves the saveWork mapping out of removeWorkspace. |
+| M3-S12-T04 | `mattpocock/skills/tdd` | Its e2e test shows ignored files and real volume sizes and keeps the effect valid as sizes change. |
+| M3-S12-T05 | `mattpocock/skills/tdd` | Its e2e test saves a file written during removal and handles new loss or failed snapshots. |
+| M3-S12-T06 | `mattpocock/skills/tdd` | Its e2e test removes a workspace during restart and verifies that saved work before the restart returns. |
+| M3-S12-T07 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Continues removals after failures and restarts, moving the post-T14 code into continueRemoval. |
+| M3-S12-T07b | `mattpocock/skills/tdd` | Its e2e test runs a real removal and checks the saved reference, omitted items and missing work record. |
+| M3-S12-T07c | `mattpocock/skills/codebase-design` | Adds hostState to the lifecycle and bench so offline and connecting hosts are distinguishable later. |
+| M3-S12-T08 | none | Replaces the workspace records of a lost host with removal records and lets adoption restore them. |
+| M3-S12-T09 | `mattpocock/skills/codebase-design` | Adds the project removal module, record mark and finish seam used by the API, CLI and later cards. |
+| M3-S12-T09b | `mattpocock/skills/codebase-design` | Defines the project.remove API schema, handler and dependency seam used by the CLI and controller. |
+| M3-S12-T09c | `mattpocock/skills/tdd` | Its tests run project rm over a real server and terminal, confirming the effect before removal. |
+| M3-S12-T10 | none | Removes a project orchestrator first then its other workspaces, keeping the project on failure. |
+| M3-S12-T10b | `mattpocock/skills/tdd` | Its e2e command test removes a project with --agents against a real target and checks kept work. |
+| M3-S12-T11 | `mattpocock/skills/codebase-design` | Defines cleanMirror, removed mirror list and project.removed API after checking real git contents. |
+| M3-S12-T11b | none | Adds the removed --projects option and prints a table of kept mirrors or an empty message. |
+| M3-S12-T11c | `mattpocock/skills/tdd` | Its e2e test reads saved work from the printed mirror path and reference after a real project removal. |
+| M3-S12-T12 | `mattpocock/skills/tdd` | Its e2e test removes project repository volumes on every host and retries them when hosts return. |
+| M3-S12-T13 | `obra/superpowers/systematic-debugging` | The sprint and M3 demonstration scripts must trace failed real removal steps and clean up even on error. |
