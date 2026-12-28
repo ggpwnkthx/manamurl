@@ -1086,7 +1086,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows port 3000 of two workspaces a
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `port-forwards`, `fail-closed-results`, `message-link-protocol`, `idempotent-operations`, `e2e-engine-tests`, `zod-schemas`, `cli-design`, `react-function-components`, `schedules-and-timers`, `outside-text-safety`, `react-unit-tests`, `web-accessibility`, `browser-tests-puppeteer`, `embedded-preview`, `ssh-cli`, `demo-scripts`
 
 | Task | Skills | Why |

@@ -1220,7 +1220,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows the unreadable file and the o
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `idempotent-operations`, `e2e-engine-tests`, `container-engine-cli`, `fail-closed-results`, `git-cli`, `cli-design`, `secrets-and-credentials`, `zod-schemas`, `demo-scripts`
 
 | Task | Skills | Why |

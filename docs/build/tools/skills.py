@@ -8,13 +8,15 @@ import glob, os, re, sys
 from collections import Counter
 
 BUILD = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BASELINE = {"bun-typescript-strict", "bun-test-first"}
+BASELINE = ("obra/superpowers/test-driven-development", "obra/superpowers/verification-before-completion")
+BASELINE_LINE = "Baseline for each task: %s." % ", ".join("`%s`" % n for n in BASELINE)
+REPOSITORIES = ("mattpocock/skills/", "obra/superpowers/", "EveryInc/compound-engineering-plugin/")
 
 
 def catalog():
     text = open(os.path.join(BUILD, "skills.md")).read()
     part = text.split("## Catalog")[1].split("## The section")[0]
-    return set(re.findall(r"^\| `([a-z0-9-]+)` \|", part, re.M))
+    return set(re.findall(r"^\| `([A-Za-z0-9-]+/[A-Za-z0-9-]+/[a-z0-9-]+)` \|", part, re.M))
 
 
 def cards(text):
@@ -63,8 +65,8 @@ def check(paths):
         section = text.split("\n## Skills\n", 1)[1]
         if "\n## " in section:
             err(path, "`## Skills` is not the last section")
-        if "Baseline for each task: `bun-typescript-strict`, `bun-test-first`." not in section:
-            err(path, "the line `Baseline for each task: ...` is missing")
+        if BASELINE_LINE not in section:
+            err(path, "the line `%s` is missing" % BASELINE_LINE)
         m = re.search(r"^Sprint list: (.*)$", section, re.M)
         listed = re.findall(r"`([^`]+)`", m.group(1)) if m else None
         if m is None:
@@ -87,6 +89,8 @@ def check(paths):
             for n in names:
                 if n in BASELINE:
                     err(path, "%s: `%s` is a baseline skill, omit it" % (cid, n))
+                elif not n.startswith(REPOSITORIES):
+                    err(path, "%s: `%s` is not a full path `<owner>/<repository>/<skill>` of the three repositories" % (cid, n))
                 elif n not in known:
                     err(path, "%s: `%s` is not in the catalog of docs/build/skills.md" % (cid, n))
                 count[n] += 1

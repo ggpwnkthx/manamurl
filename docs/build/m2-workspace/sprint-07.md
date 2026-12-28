@@ -1372,7 +1372,7 @@ bun scripts/dev/demo-m2-s7.ts
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 1 shows the states `creating` and `running`. Step 5 shows an explanation with a cause. The last line is `M2-S7 DEMO PASSED`.
 
 ## Skills
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `idempotent-operations`, `container-engine-cli`, `git-cli`, `pty-terminal`, `child-process-cli`, `container-network-gate`, `e2e-engine-tests`, `agent-harness-integration`, `message-link-protocol`, `sqlite-bun`, `outside-text-safety`, `structured-logs-diagnostics`, `schedules-and-timers`, `demo-scripts`
 
 | Task | Skills | Why |

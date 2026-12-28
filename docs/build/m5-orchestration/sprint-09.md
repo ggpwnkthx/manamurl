@@ -960,7 +960,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 shows no volume and no directory of
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `outside-text-safety`, `idempotent-operations`, `fail-closed-results`, `secrets-and-credentials`, `agent-harness-integration`, `container-engine-cli`, `container-network-gate`, `e2e-engine-tests`, `model-service-usage`, `task-orchestration`, `cli-design`, `react-function-components`, `react-unit-tests`, `web-accessibility`, `agent-skills-format`, `zod-schemas`, `schedules-and-timers`, `sqlite-bun`, `threat-model-tests`, `demo-scripts`, `demo-fixtures`
 
 | Task | Skills | Why |

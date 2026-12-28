@@ -887,7 +887,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. In step 2, only the port 443 succeeds. Ste
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `container-network-gate`, `container-engine-cli`, `e2e-engine-tests`, `idempotent-operations`, `cli-design`, `install-and-upgrade`, `containerfile-images`, `outside-text-safety`, `structured-logs-diagnostics`, `fail-closed-results`, `demo-scripts`
 
 | Task | Skills | Why |

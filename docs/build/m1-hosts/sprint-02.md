@@ -1080,7 +1080,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 names Podman as `found` with its ve
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `idempotent-operations`, `container-engine-cli`, `zod-schemas`, `child-process-cli`, `schedules-and-timers`, `sqlite-bun`, `structured-logs-diagnostics`, `demo-scripts`
 
 | Task | Skills | Why |

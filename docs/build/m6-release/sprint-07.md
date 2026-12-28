@@ -1386,7 +1386,7 @@ Expected: `STEP 1 OK` to `STEP 4 OK`. Step 1 prints a table with 47 rows, T-1 to
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `threat-model-tests`, `e2e-engine-tests`, `fail-closed-results`, `container-engine-cli`, `container-network-gate`, `schedules-and-timers`, `cli-design`, `bun-serve-http-websocket`, `browser-tests-puppeteer`, `secrets-and-credentials`, `react-unit-tests`, `outside-text-safety`, `ssh-cli`, `settings-files`, `react-function-components`, `web-accessibility`, `safe-text-rendering`, `git-cli`, `agent-skills-format`, `embedded-preview`, `zod-schemas`, `message-link-protocol`, `idempotent-operations`, `structured-logs-diagnostics`, `demo-scripts`
 
 | Task | Skills | Why |

@@ -1409,7 +1409,7 @@ The last line is `M3-S9 DEMO PASSED`.
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `git-cli`, `fail-closed-results`, `e2e-engine-tests`, `cli-design`, `idempotent-operations`, `secrets-and-credentials`, `child-process-cli`, `zod-schemas`, `outside-text-safety`, `threat-model-tests`, `bun-serve-http-websocket`, `demo-scripts`
 
 | Task | Skills | Why |

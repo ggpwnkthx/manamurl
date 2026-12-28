@@ -863,7 +863,7 @@ Expected: the first ends with `M0 DEMO PASSED`, the second with `M0-S4 DEMO PASS
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `structured-logs-diagnostics`, `fail-closed-results`, `outside-text-safety`, `secrets-and-credentials`, `child-process-cli`, `demo-scripts`, `cli-design`, `sqlite-bun`
 
 | Task | Skills | Why |

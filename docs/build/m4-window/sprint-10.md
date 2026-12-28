@@ -1197,7 +1197,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows a stopped and a removed works
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `search-and-timeline`, `react-function-components`, `react-unit-tests`, `message-link-protocol`, `sqlite-bun`, `browser-tests-puppeteer`, `e2e-engine-tests`, `fail-closed-results`, `schedules-and-timers`, `safe-text-rendering`, `xterm-browser`, `web-accessibility`, `idempotent-operations`, `demo-scripts`
 
 | Task | Skills | Why |

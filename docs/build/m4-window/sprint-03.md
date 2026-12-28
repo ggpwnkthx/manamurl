@@ -1346,7 +1346,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 3 shows the same address and rows as 
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `react-function-components`, `react-unit-tests`, `fail-closed-results`, `browser-tests-puppeteer`, `zod-schemas`, `web-accessibility`, `secrets-and-credentials`, `safe-text-rendering`, `plain-css-tokens`, `xterm-browser`, `demo-scripts`
 
 | Task | Skills | Why |

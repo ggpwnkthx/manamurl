@@ -1142,7 +1142,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows the characters `<script>` as 
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `react-function-components`, `zod-schemas`, `react-unit-tests`, `fail-closed-results`, `browser-tests-puppeteer`, `e2e-engine-tests`, `idempotent-operations`, `outside-text-safety`, `search-and-timeline`, `safe-text-rendering`, `sqlite-bun`, `message-link-protocol`, `agent-harness-integration`, `container-engine-cli`, `schedules-and-timers`, `performance-measurement`, `demo-scripts`, `web-accessibility`
 
 | Task | Skills | Why |

@@ -1430,7 +1430,7 @@ The second command needs the public package registry and no account. It prints e
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `e2e-engine-tests`, `zod-schemas`, `agent-harness-integration`, `container-engine-cli`, `containerfile-images`, `bun-serve-http-websocket`, `sqlite-bun`, `schedules-and-timers`, `message-link-protocol`, `model-service-usage`, `agent-skills-format`, `outside-text-safety`, `secrets-and-credentials`, `cli-design`, `demo-scripts`
 
 | Task | Skills | Why |

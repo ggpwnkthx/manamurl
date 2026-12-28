@@ -912,7 +912,7 @@ bun scripts/dev/demo-m2-s8.ts
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows the same file before and after the restart. Step 6 shows an adopted workspace. The last line is `M2-S8 DEMO PASSED`.
 
 ## Skills
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `idempotent-operations`, `fail-closed-results`, `e2e-engine-tests`, `message-link-protocol`, `container-engine-cli`, `structured-logs-diagnostics`, `containerfile-images`, `zod-schemas`, `demo-scripts`
 
 | Task | Skills | Why |

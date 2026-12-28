@@ -864,7 +864,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows `absent`. Step 4 shows `not k
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `container-engine-cli`, `child-process-cli`, `zod-schemas`, `idempotent-operations`, `e2e-engine-tests`, `ssh-cli`, `tar-ustar`, `github-actions`, `demo-scripts`
 
 | Task | Skills | Why |

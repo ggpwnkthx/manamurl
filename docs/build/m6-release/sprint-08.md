@@ -1282,7 +1282,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 prints each item with its level. St
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `cli-design`, `e2e-engine-tests`, `react-function-components`, `browser-tests-puppeteer`, `react-unit-tests`, `fail-closed-results`, `container-engine-cli`, `technical-writing`, `task-orchestration`, `idempotent-operations`, `web-accessibility`, `structured-logs-diagnostics`, `zod-schemas`, `performance-measurement`, `git-cli`, `port-forwards`, `ssh-cli`, `serial-devices-ffi`, `embedded-preview`, `agent-harness-integration`, `demo-scripts`
 
 | Task | Skills | Why |

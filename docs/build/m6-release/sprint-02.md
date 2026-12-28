@@ -1398,7 +1398,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows a refusal. Step 3 shows a tex
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `serial-devices-ffi`, `schedules-and-timers`, `message-link-protocol`, `idempotent-operations`, `cli-design`, `e2e-engine-tests`, `structured-logs-diagnostics`, `port-forwards`, `zod-schemas`, `outside-text-safety`, `react-function-components`, `react-unit-tests`, `browser-tests-puppeteer`, `demo-scripts`
 
 | Task | Skills | Why |

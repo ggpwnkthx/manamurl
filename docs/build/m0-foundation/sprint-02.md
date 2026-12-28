@@ -760,7 +760,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 names a process identifier. Step 4 
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `sqlite-bun`, `zod-schemas`, `child-process-cli`, `bun-worker-threads`, `fail-closed-results`, `idempotent-operations`, `demo-scripts`
 
 | Task | Skills | Why |

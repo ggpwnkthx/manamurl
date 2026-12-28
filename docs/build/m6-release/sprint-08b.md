@@ -494,7 +494,7 @@ Expected: `STEP 1 OK` to `STEP 4 OK`. Step 2 prints the two repairs of a copied 
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `serial-devices-ffi`, `e2e-engine-tests`, `browser-tests-puppeteer`, `react-function-components`, `message-link-protocol`, `idempotent-operations`, `cli-design`, `secrets-and-credentials`, `install-and-upgrade`, `container-engine-cli`, `demo-fixtures`, `child-process-cli`, `react-unit-tests`, `web-accessibility`, `demo-scripts`
 
 | Task | Skills | Why |

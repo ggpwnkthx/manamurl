@@ -706,7 +706,7 @@ Expected: one line `STEP <n> OK` for each delivery. The last line is `M5-S12 DEM
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `agent-skills-format`, `e2e-engine-tests`, `fail-closed-results`, `react-function-components`, `react-unit-tests`, `idempotent-operations`, `model-service-usage`, `secrets-and-credentials`, `task-orchestration`, `threat-model-tests`, `agent-harness-integration`, `browser-tests-puppeteer`, `bun-serve-http-websocket`, `cli-design`, `demo-fixtures`, `demo-scripts`, `message-link-protocol`, `search-and-timeline`, `sqlite-bun`, `web-accessibility`
 
 | Task | Skills | Why |

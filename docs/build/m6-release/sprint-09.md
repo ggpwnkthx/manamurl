@@ -1290,7 +1290,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK` and the last line `M6 DEMO PASSED`. The lin
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `child-process-cli`, `cli-design`, `technical-writing`, `screen-reader-tests`, `e2e-engine-tests`, `install-and-upgrade`, `git-cli`, `release-signing`, `github-actions`, `zod-schemas`, `containerfile-images`, `web-accessibility`, `model-service-usage`, `agent-skills-format`, `agent-harness-integration`, `demo-fixtures`, `xterm-browser`, `schedules-and-timers`, `bun-serve-http-websocket`, `ssh-cli`, `sqlite-bun`, `git-hosting-pull-requests`, `performance-measurement`, `demo-scripts`, `backup-age-encryption`
 
 | Task | Skills | Why |

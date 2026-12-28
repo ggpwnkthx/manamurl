@@ -996,7 +996,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `unknown (screen, ...)`. Step
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `schedules-and-timers`, `pty-terminal`, `zod-schemas`, `outside-text-safety`, `e2e-engine-tests`, `structured-logs-diagnostics`, `fail-closed-results`, `cli-design`, `sqlite-bun`, `agent-harness-integration`, `demo-scripts`, `container-engine-cli`
 
 | Task | Skills | Why |

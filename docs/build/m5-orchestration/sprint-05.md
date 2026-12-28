@@ -929,7 +929,7 @@ Expected: `STEP 1 OK` to `STEP 4 OK`. Step 2 shows a guide with at most 1500 wor
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `technical-writing`, `task-orchestration`, `agent-harness-integration`, `git-cli`, `zod-schemas`, `cli-design`, `outside-text-safety`, `agent-skills-format`, `fail-closed-results`, `e2e-engine-tests`, `demo-scripts`
 
 | Task | Skills | Why |

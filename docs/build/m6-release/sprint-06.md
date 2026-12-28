@@ -1345,7 +1345,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows the measured values of L-3, L
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `performance-measurement`, `child-process-cli`, `e2e-engine-tests`, `zod-schemas`, `bun-serve-http-websocket`, `sqlite-bun`, `task-orchestration`, `cli-design`, `bun-worker-threads`, `fail-closed-results`, `schedules-and-timers`, `github-actions`, `idempotent-operations`, `react-function-components`, `react-unit-tests`, `ssh-cli`, `port-forwards`, `container-engine-cli`, `browser-tests-puppeteer`, `demo-scripts`
 
 | Task | Skills | Why |

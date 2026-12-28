@@ -1286,7 +1286,7 @@ Expected: `STEP 1 OK` to `STEP 6 OK`. Step 3 shows a started test run, its resul
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `task-orchestration`, `git-cli`, `cli-design`, `idempotent-operations`, `e2e-engine-tests`, `zod-schemas`, `message-link-protocol`, `child-process-cli`, `outside-text-safety`, `container-engine-cli`, `demo-scripts`
 
 | Task | Skills | Why |

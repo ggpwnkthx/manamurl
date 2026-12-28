@@ -877,7 +877,7 @@ Each requirement of the sprint, with the cards that implement it. `carried` name
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `e2e-engine-tests`, `container-engine-cli`, `outside-text-safety`, `containerfile-images`, `demo-scripts`
 
 | Task | Skills | Why |

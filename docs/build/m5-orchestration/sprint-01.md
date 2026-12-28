@@ -1491,7 +1491,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 3 shows the question as a quote and t
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `cli-design`, `idempotent-operations`, `task-orchestration`, `outside-text-safety`, `zod-schemas`, `message-link-protocol`, `e2e-engine-tests`, `agent-skills-format`, `technical-writing`, `agent-harness-integration`, `bun-serve-http-websocket`, `secrets-and-credentials`, `demo-scripts`
 
 | Task | Skills | Why |

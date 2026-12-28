@@ -1374,7 +1374,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 shows 20 percent with its source an
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `model-service-usage`, `schedules-and-timers`, `agent-harness-integration`, `idempotent-operations`, `cli-design`, `secrets-and-credentials`, `zod-schemas`, `react-function-components`, `react-unit-tests`, `task-orchestration`, `bun-serve-http-websocket`, `e2e-engine-tests`, `sqlite-bun`, `message-link-protocol`, `fail-closed-results`, `structured-logs-diagnostics`, `web-accessibility`, `container-network-gate`, `demo-scripts`
 
 | Task | Skills | Why |

@@ -1033,7 +1033,7 @@ bun scripts/dev/demo-m2-s9.ts
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 3 shows a refusal with the owner. Step 6 shows two results of one command. The last line is `M2-S9 DEMO PASSED`.
 
 ## Skills
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `fail-closed-results`, `idempotent-operations`, `message-link-protocol`, `zod-schemas`, `container-engine-cli`, `secrets-and-credentials`, `e2e-engine-tests`, `schedules-and-timers`, `structured-logs-diagnostics`, `git-cli`, `demo-scripts`
 
 | Task | Skills | Why |

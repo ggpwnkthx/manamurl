@@ -1358,7 +1358,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows one container identifier two 
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `cli-design`, `install-and-upgrade`, `fail-closed-results`, `backup-age-encryption`, `idempotent-operations`, `secrets-and-credentials`, `e2e-engine-tests`, `sqlite-bun`, `git-cli`, `child-process-cli`, `container-engine-cli`, `react-function-components`, `browser-tests-puppeteer`, `demo-scripts`
 
 | Task | Skills | Why |

@@ -1221,7 +1221,7 @@ Expected: the browser tests pass, and the script prints a sign-in link and `M4 D
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `web-accessibility`, `browser-tests-puppeteer`, `react-function-components`, `react-unit-tests`, `plain-css-tokens`, `technical-writing`, `codemirror-6`, `schedules-and-timers`, `xterm-browser`, `demo-scripts`, `e2e-engine-tests`
 
 | Task | Skills | Why |

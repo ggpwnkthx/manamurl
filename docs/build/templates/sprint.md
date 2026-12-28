@@ -87,12 +87,12 @@ Expected: <the lines that a person must see>.
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
-Sprint list: <`git-cli`, `secrets-and-credentials` | none>
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
+Sprint list: <`mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | none>
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| <M2-S1-T01> | <`container-engine-cli` | none> | <One sentence: the work of the card that needs the skills.> |
+| <M2-S1-T01> | <`mattpocock/skills/tdd` | none> | <One sentence: the work of the card that needs the skills.> |
 ````
 
 ## Rules for a sprint file
@@ -146,4 +146,5 @@ Sprint check and demonstration:
 Skills:
 
 - The section `## Skills` has one row for each card, in the sequence of the cards. `docs/build/skills.md` has the catalog and the rules.
+  A skill is written with its full path, `<owner>/<repository>/<skill>`.
   Examine it with `python3 docs/build/tools/skills.py check docs/build/<directory>/sprint-<nn>.md`. It must print `0 errors`.

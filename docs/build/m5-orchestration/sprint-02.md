@@ -1471,7 +1471,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `protocol` as `started` and `
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `task-orchestration`, `fail-closed-results`, `idempotent-operations`, `cli-design`, `outside-text-safety`, `agent-harness-integration`, `bun-serve-http-websocket`, `message-link-protocol`, `demo-scripts`, `e2e-engine-tests`
 
 | Task | Skills | Why |

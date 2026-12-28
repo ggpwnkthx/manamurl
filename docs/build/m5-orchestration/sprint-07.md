@@ -1175,7 +1175,7 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 1 shows the bad definition with its e
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `agent-harness-integration`, `cli-design`, `outside-text-safety`, `model-service-usage`, `idempotent-operations`, `e2e-engine-tests`, `schedules-and-timers`, `container-engine-cli`, `react-function-components`, `react-unit-tests`, `zod-schemas`, `secrets-and-credentials`, `pty-terminal`, `message-link-protocol`, `fail-closed-results`, `search-and-timeline`, `web-accessibility`, `demo-scripts`
 
 | Task | Skills | Why |

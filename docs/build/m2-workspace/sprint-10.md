@@ -873,7 +873,7 @@ bun scripts/demo/m2.ts
 Expected: each script prints `STEP <n> OK` for each step. The last lines are `M2-S10 DEMO PASSED` and `M2 DEMO PASSED`. `podman ps -a --filter label=manamurl.managed=1` then lists no container of the scripts.
 
 ## Skills
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `nested-container-engine`, `e2e-engine-tests`, `container-engine-cli`, `fail-closed-results`, `containerfile-images`, `demo-scripts`, `schedules-and-timers`, `message-link-protocol`, `threat-model-tests`
 
 | Task | Skills | Why |

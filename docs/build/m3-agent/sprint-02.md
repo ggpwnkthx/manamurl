@@ -1450,7 +1450,7 @@ Expected: `STEP 1 OK` to `STEP 8 OK`. Step 4 shows the workspace `demo` with `ru
 
 ## Skills
 
-Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
 Sprint list: `cli-design`, `fail-closed-results`, `zod-schemas`, `pty-terminal`, `child-process-cli`, `idempotent-operations`, `e2e-engine-tests`, `message-link-protocol`, `bun-serve-http-websocket`, `git-cli`, `outside-text-safety`, `secrets-and-credentials`, `container-engine-cli`, `sqlite-bun`, `demo-scripts`
 
 | Task | Skills | Why |
