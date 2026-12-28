@@ -1072,3 +1072,30 @@ bun scripts/dev/demo-m3-s8.ts
 
 Expected: `STEP 1 OK` to `STEP 7 OK`. Step 2 shows a later expiration time. Step 3 shows one message for two failed tries. Step 6 names the secret that does not go to the host.
 The last line is `M3-S8 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `secrets-and-credentials`, `e2e-engine-tests`, `fail-closed-results`, `cli-design`, `idempotent-operations`, `schedules-and-timers`, `zod-schemas`, `demo-scripts`, `demo-fixtures`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M3-S8-T01 | `secrets-and-credentials`, `e2e-engine-tests` | It renews a login in a room, passing the refresh token through env and redacting failure text, with a test. |
+| M3-S8-T02 | `secrets-and-credentials`, `fail-closed-results` | It accepts new credentials only for the same account and a later expiry, refusing each bad case. |
+| M3-S8-T03 | `secrets-and-credentials`, `idempotent-operations`, `fail-closed-results` | It stores renewed values before sending copies, closes the room each try, and reports problems once. |
+| M3-S8-T04 | `schedules-and-timers`, `secrets-and-credentials` | It checks renewals each minute on the clock and starts them at the computed lead time with retries. |
+| M3-S8-T05 | `secrets-and-credentials`, `fail-closed-results` | It picks an eligible host for renewal and refuses when no online host permits logins. |
+| M3-S8-T06 | `secrets-and-credentials`, `zod-schemas` | It stores named project secrets in the key file and defines API methods that never return values. |
+| M3-S8-T07 | `secrets-and-credentials`, `fail-closed-results` | It checks secret count and byte limits before writing and returns refusals naming the limit. |
+| M3-S8-T08 | `secrets-and-credentials`, `fail-closed-results`, `e2e-engine-tests` | It refuses to start with a damaged secret file and never overwrites it, with an end-to-end test. |
+| M3-S8-T09 | `secrets-and-credentials`, `e2e-engine-tests` | It selects project and shared secrets for harness and shell env and records what each terminal got. |
+| M3-S8-T09b | `secrets-and-credentials`, `e2e-engine-tests` | It passes setup command secrets through the link before `term.open` and tests the setup environment. |
+| M3-S8-T10 | `secrets-and-credentials`, `fail-closed-results`, `e2e-engine-tests` | It omits non-required project secrets on policy-off hosts, returns the omitted names, and tests starts. |
+| M3-S8-T10b | `cli-design`, `secrets-and-credentials` | It prints omitted secrets to stderr before new, start, restart and launch and stops on call failure. |
+| M3-S8-T11 | `secrets-and-credentials`, `fail-closed-results`, `e2e-engine-tests` | It compares recorded secret timestamps with running terminals to list workspaces with old values. |
+| M3-S8-T12 | `cli-design`, `secrets-and-credentials`, `e2e-engine-tests` | It adds secret set, rm and list commands with hidden input and refusal of values in arguments. |
+| M3-S8-T13 | `cli-design`, `secrets-and-credentials`, `e2e-engine-tests` | It adds login listing, logout and renew commands with confirmation and end-to-end CLI tests. |
+| M3-S8-T14 | `secrets-and-credentials`, `fail-closed-results` | It validates and stores custom provider definitions and keys, exposing their models only where shared. |
+| M3-S8-T14b | `cli-design`, `secrets-and-credentials`, `e2e-engine-tests` | It adds provider add, remove and share commands with secret input, confirmation and CLI tests. |
+| M3-S8-T14c | `secrets-and-credentials` | It passes provider keys as environment variables only to selected projects and harnesses. |
+| M3-S8-T15 | `demo-scripts`, `secrets-and-credentials`, `demo-fixtures` | It writes the demo script with account server fixtures, login renewal, secrets and logout steps. |
