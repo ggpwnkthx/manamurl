@@ -1357,33 +1357,34 @@ bun scripts/dev/demo-m6-s5.ts
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows one container identifier two times. Step 3 shows a commit from the recovered mirror. Step 4 shows a refusal with the machine move as the cause. Step 5 shows the path of the saved work. The last line is `M6-S5 DEMO PASSED`.
 
 ## Skills
+## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `cli-design`, `install-and-upgrade`, `fail-closed-results`, `backup-age-encryption`, `idempotent-operations`, `secrets-and-credentials`, `e2e-engine-tests`, `sqlite-bun`, `git-cli`, `child-process-cli`, `container-engine-cli`, `react-function-components`, `browser-tests-puppeteer`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M6-S5-T01 | `install-and-upgrade`, `child-process-cli`, `e2e-engine-tests` | Builds a platform program file and runs it with a clean environment in unit and e2e tests. |
-| M6-S5-T01b | `install-and-upgrade`, `git-cli`, `child-process-cli` | Tests source installation from git ls-files and a changed package refusal with bun install. |
-| M6-S5-T02 | `install-and-upgrade`, `sqlite-bun` | Checks schema release ranges, reads store schema versions and builds release fixtures. |
-| M6-S5-T03 | `install-and-upgrade`, `fail-closed-results` | Embeds build version and marks protocol-refused workspaces as needing a restart without stopping them. |
-| M6-S5-T03b | `cli-design`, `install-and-upgrade`, `e2e-engine-tests` | Prints restart causes in status and tests that running workspaces survive an upgrade e2e. |
-| M6-S5-T04 | `cli-design` | Compares CLI and server versions and prints a version notice and next step before commands. |
-| M6-S5-T04b | `cli-design`, `install-and-upgrade` | Reports store migration progress from server stderr and waits without a timeout. |
-| M6-S5-T05 | `fail-closed-results`, `secrets-and-credentials` | Finds JSON error positions, keeps unreadable settings files and never prints secret file contents. |
-| M6-S5-T06 | `install-and-upgrade`, `sqlite-bun`, `cli-design` | Restores an earlier store copy under exclusive database lock and adds the downgrade command. |
-| M6-S5-T07 | `backup-age-encryption`, `sqlite-bun` | Copies the store with VACUUM INTO and writes backup parts and a description archive. |
-| M6-S5-T07b | `cli-design`, `backup-age-encryption` | Adds the backup command that works with or without a controller and lists absent volumes. |
-| M6-S5-T08 | `git-cli`, `backup-age-encryption` | Bundles saved-work refs, verifies bundles and collects Git LFS objects for the backup. |
-| M6-S5-T09 | `backup-age-encryption`, `secrets-and-credentials` | Encrypts credential files with age in a worker and prompts for a passphrase without logging it. |
-| M6-S5-T10 | `backup-age-encryption`, `git-cli`, `install-and-upgrade` | Reads backup archives safely, keeps present data copies and restores store, settings, bundles and credentials. |
-| M6-S5-T10b | `cli-design`, `backup-age-encryption`, `secrets-and-credentials` | Adds recover command confirmation and secret passphrase prompt with not-opened credentials next steps. |
-| M6-S5-T11 | `idempotent-operations`, `fail-closed-results` | Records machine moves and refuses workspace changes from the old machine with clear errors. |
-| M6-S5-T11b | `cli-design`, `idempotent-operations`, `fail-closed-results` | Adds backup --move warnings and cancel-move confirmation that requires typing no. |
-| M6-S5-T12 | `idempotent-operations`, `e2e-engine-tests`, `fail-closed-results` | Reconciles workspaces after recovery without deleting unknown objects and tests it end-to-end. |
-| M6-S5-T13 | `container-engine-cli`, `idempotent-operations`, `fail-closed-results` | Builds an uninstall plan from ownership records and engine objects and releases workspaces only with confirmations. |
-| M6-S5-T13b | `cli-design`, `fail-closed-results` | Prints uninstall plans, asks before deletions and deletes saved work only after typing its count. |
-| M6-S5-T14 | `container-engine-cli`, `idempotent-operations`, `e2e-engine-tests` | Deletes only this controller's engine objects after ownership checks and tests uninstall end-to-end. |
-| M6-S5-T15 | `install-and-upgrade`, `secrets-and-credentials`, `cli-design` | Deletes directories and program file last, and prints remaining login and browser data next steps. |
-| M6-S5-T15b | `browser-tests-puppeteer`, `react-function-components`, `secrets-and-credentials` | Clears browser storage and token on sign-out and verifies the signed-out page in a browser test. |
-| M6-S5-T15c | `demo-scripts` | Writes demo-m6-s5 with STEP lines showing program file, upgrade, backup, recover, move and uninstall. |
+| M6-S5-T01 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds the platform table and build options that later cards use, tested with a built program. |
+| M6-S5-T01b | `mattpocock/skills/tdd` | Tests source install with bun install and a registry server, including the changed package. |
+| M6-S5-T02 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds the release schema and upgrade seam, tested with a real built program and store fixture. |
+| M6-S5-T03 | `mattpocock/skills/tdd` | Embeds build version and restart cause, with a test that runs the built program file. |
+| M6-S5-T03b | `mattpocock/skills/tdd` | Its e2e test starts two built program files and checks status after the upgrade restart. |
+| M6-S5-T04 | none | Compares CLI and server versions and prints a version notice and next step before commands. |
+| M6-S5-T04b | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds migration callback and stderr protocol between CLI and server, tested over a real store file. |
+| M6-S5-T05 | none | Finds JSON error positions and keeps unreadable settings files and secret file contents out of messages. |
+| M6-S5-T06 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds the store access seam and downgrade function, tested by reopening a real store file and child lock. |
+| M6-S5-T07 | `mattpocock/skills/codebase-design` | Defines the backup interface and store copyTo seam that later backup and recover cards build on. |
+| M6-S5-T07b | none | Adds the backup command with and without a controller and prints the volumes absent from the file. |
+| M6-S5-T08 | `mattpocock/skills/tdd` | Bundles saved-work refs and LFS objects, tested with real git fetch, fsck and git LFS data. |
+| M6-S5-T09 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds the credential worker seam and passphrase prompt, tested with a built program file. |
+| M6-S5-T10 | `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design` | Adds the recovery seam, tested by restoring real git bundles, store and settings files. |
+| M6-S5-T10b | none | Adds the recover command questions and passphrase prompt with not-opened login next steps. |
+| M6-S5-T11 | `mattpocock/skills/codebase-design` | Defines the machine-move refusal seam and refused method set that later cards use. |
+| M6-S5-T11b | none | Adds backup --move warnings and cancel-move confirmation that requires typing no. |
+| M6-S5-T12 | `mattpocock/skills/tdd` | Reconciles recovered workspaces without deleting unknown objects and checks the next start end-to-end. |
+| M6-S5-T13 | `mattpocock/skills/codebase-design` | Defines the uninstall plan types and release seam that the uninstall command and run build on. |
+| M6-S5-T13b | none | Adds the uninstall command that prints the plan, asks before deletes and counts saved work. |
+| M6-S5-T14 | `mattpocock/skills/tdd` | Deletes only this controller's objects and tests uninstall end-to-end against the running server. |
+| M6-S5-T15 | none | Deletes directories and the program file, and prints remaining login and browser data next steps. |
+| M6-S5-T15b | `EveryInc/compound-engineering-plugin/ce-test-browser` | Clears browser storage and token on sign-out, verified by a browser test of the window. |
+| M6-S5-T15c | `obra/superpowers/systematic-debugging` | Writes the sprint demonstration script whose failing steps must be traced to their cause. |
