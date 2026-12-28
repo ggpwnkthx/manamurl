@@ -14,6 +14,14 @@ import {
   hostKind,
   machineMoveKind,
 } from "./hosts";
+import {
+  agentMessageKind,
+  publicationRequestKind,
+  questionKind,
+  queueEntryKind,
+  queueStatusKind,
+  reportKind,
+} from "./messages";
 import { OPERATION } from "./operation";
 import { projectKind, workspaceKind } from "./projects";
 import type { RecordKind } from "./record-kind";
@@ -37,6 +45,12 @@ export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   taskKind,
   attemptKind,
   taskEventKind,
+  queueEntryKind,
+  queueStatusKind,
+  agentMessageKind,
+  questionKind,
+  reportKind,
+  publicationRequestKind,
   forwardKind,
   previewKind,
   publishedBranchKind,
