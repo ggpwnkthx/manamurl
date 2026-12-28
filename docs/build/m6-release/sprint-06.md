@@ -1342,3 +1342,35 @@ bun scripts/dev/demo-m6-s6.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows the measured values of L-3, L-4, L-5, L-7 and L-8 next to their limits. Step 4 names the limit L-3 as above its limit. The last line is `M6-S6 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `performance-measurement`, `child-process-cli`, `e2e-engine-tests`, `zod-schemas`, `bun-serve-http-websocket`, `sqlite-bun`, `task-orchestration`, `cli-design`, `fail-closed-results`, `schedules-and-timers`, `github-actions`, `idempotent-operations`, `react-function-components`, `react-unit-tests`, `ssh-cli`, `port-forwards`, `container-engine-cli`, `browser-tests-puppeteer`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M6-S6-T01 | `performance-measurement`, `zod-schemas` | Writes LIMITS, judge and measurement records; needs limit verdicts and record schema. |
+| M6-S6-T01b | `performance-measurement`, `child-process-cli` | Spawns serve as a child, waits for health with timeout, records L-3 response times. |
+| M6-S6-T01c | `performance-measurement`, `child-process-cli` | Extends fake engine and ssh with run and delay; writes reference workload records. |
+| M6-S6-T02 | `performance-measurement`, `child-process-cli` | Starts controller with reference workload over fake engine and ssh PATH, then cleans up. |
+| M6-S6-T02b | `performance-measurement`, `bun-serve-http-websocket` | Opens event and terminal sockets, sends timed changes and terminal frames, counts bytes. |
+| M6-S6-T03 | `performance-measurement`, `fail-closed-results` | Preloads worker meter, reads block and write log, runs workload concurrently, records L-4. |
+| M6-S6-T04 | `bun-serve-http-websocket` | Counts `/ws/events` connections and closes the 17th with limit code and reason. |
+| M6-S6-T04b | `performance-measurement`, `schedules-and-timers` | Records L-3 and L-4 with silent and ten hosts, waits for host checks and many probes. |
+| M6-S6-T05 | `performance-measurement`, `sqlite-bun` | Writes aged store rows in transactions, restarts server and records start times. |
+| M6-S6-T06 | `performance-measurement` | Measures full state message and single-change update sizes with two window probes. |
+| M6-S6-T07 | `github-actions`, `performance-measurement`, `child-process-cli` | Adds delay proxy, runs short perf test as child, adds perf job and workflow checks. |
+| M6-S6-T08 | `sqlite-bun`, `idempotent-operations` | Counts active workspaces in start transaction and refuses host_full above L-14. |
+| M6-S6-T08b | `task-orchestration` | Holds queued tasks on host_full without attempt, resumes on commit events. |
+| M6-S6-T09 | `performance-measurement`, `task-orchestration` | Queues concurrent host starts in sequence with wait step and little-memory warning. |
+| M6-S6-T09b | `cli-design` | Formats start step time and wait for ls and status column output. |
+| M6-S6-T09c | `react-function-components`, `react-unit-tests` | Renders start note in workspace state and redraws each second with injected clock timer. |
+| M6-S6-T10 | `performance-measurement`, `e2e-engine-tests` | Measures local start to idle terminal across targets, removes workspace and records L-1. |
+| M6-S6-T10b | `performance-measurement`, `ssh-cli` | Adds delayed SSH host via sshd and TCP relay, then records remote and parallel starts. |
+| M6-S6-T11 | `performance-measurement`, `port-forwards` | Drives forward with Python servers, measures transfer rate and terminal latency L-17 and L-6. |
+| M6-S6-T12 | `performance-measurement`, `container-engine-cli`, `e2e-engine-tests` | Parses /proc memory and ticks, reads container processes via engine exec and stats, records limits. |
+| M6-S6-T13 | `performance-measurement`, `e2e-engine-tests`, `cli-design` | Runs 20 real workspaces for capacity and tests host maximum with CLI set and status. |
+| M6-S6-T14 | `performance-measurement` | Runs long changes and idle periods, reads process memory and ticks, records L-10 and L-16. |
+| M6-S6-T14b | `performance-measurement`, `browser-tests-puppeteer` | Launches Chromium via puppeteer-core, opens workload page and records renderer memory L-12. |
+| M6-S6-T15 | `performance-measurement`, `zod-schemas`, `demo-scripts` | Reads measurement schema records, renders limit table and release gaps, writes demo script. |

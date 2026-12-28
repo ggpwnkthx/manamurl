@@ -1287,3 +1287,35 @@ sh scripts/demo/m6.sh
 ```
 
 Expected: `STEP 1 OK` to `STEP 5 OK` and the last line `M6 DEMO PASSED`. The line before it has the path `docs/release/checklist.md` for the steps by hand.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `fail-closed-results`, `child-process-cli`, `cli-design`, `technical-writing`, `screen-reader-tests`, `e2e-engine-tests`, `install-and-upgrade`, `git-cli`, `release-signing`, `github-actions`, `zod-schemas`, `containerfile-images`, `web-accessibility`, `model-service-usage`, `agent-skills-format`, `agent-harness-integration`, `demo-fixtures`, `xterm-browser`, `schedules-and-timers`, `bun-serve-http-websocket`, `ssh-cli`, `sqlite-bun`, `git-hosting-pull-requests`, `performance-measurement`, `demo-scripts`, `backup-age-encryption`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M6-S9-T01 | `install-and-upgrade`, `child-process-cli`, `git-cli` | Builds versioned platform program files with git tag checks, checksums, cleanup and package script. |
+| M6-S9-T02 | `containerfile-images`, `fail-closed-results` | Scans image build files for downloaded parts, requires license texts and writes NOTICE and LICENSE steps. |
+| M6-S9-T03 | `git-cli`, `fail-closed-results`, `technical-writing` | Compares changed schema, protocol, settings and security commits with CHANGES.md and writes interface docs. |
+| M6-S9-T03b | `zod-schemas`, `fail-closed-results` | Walks zod JSON schema fields to detect removed JSON output fields and refuses without change list line. |
+| M6-S9-T04 | `fail-closed-results`, `child-process-cli`, `zod-schemas` | Runs suite commands into revision results, requires exact pass suites and validates result files in gate. |
+| M6-S9-T04b | `fail-closed-results`, `git-cli`, `child-process-cli` | Adds level, limit, license and status-page gate checks and writes automatic level result records. |
+| M6-S9-T04c | `child-process-cli`, `fail-closed-results` | Runs guide evaluation command with timeout, parses RELEASE OK and fractions, records guide output. |
+| M6-S9-T04d | `agent-skills-format`, `web-accessibility`, `agent-harness-integration` | Checks status fixtures, skill assessment dates and accessibility exams and WCAG rows in gate. |
+| M6-S9-T05 | `release-signing`, `child-process-cli`, `technical-writing` | Signs SHA256SUMS with cosign and verifies identity, checks missing files, renders release text and publishes. |
+| M6-S9-T05b | `github-actions`, `release-signing`, `e2e-engine-tests` | Writes release workflow with pinned actions, suite matrix, SSH setup, result upload and publish permissions. |
+| M6-S9-T06 | `containerfile-images`, `fail-closed-results`, `cli-design` | Fetches registry digest, records pinned base image, updates pins and checks end-to-end results digest. |
+| M6-S9-T07 | `screen-reader-tests`, `demo-fixtures`, `child-process-cli` | Builds screen reader session and transcript files with demo serve child and node-only imports. |
+| M6-S9-T07b | `screen-reader-tests`, `child-process-cli` | Creates separate exact-version screen reader package wrapping NVDA, VoiceOver and Orca with Playwright. |
+| M6-S9-T08 | `screen-reader-tests`, `github-actions` | Adds Playwright reader projects, search transcripts and GitHub workflow jobs uploading transcripts. |
+| M6-S9-T08b | `screen-reader-tests`, `web-accessibility`, `xterm-browser` | Runs accessibility tasks and terminal and preview speech checks with each screen reader and keyboard. |
+| M6-S9-T09 | `github-actions`, `fail-closed-results`, `child-process-cli` | Reruns failed screen reader tests once, writes results, updates workflows and gate required suites. |
+| M6-S9-T10 | `install-and-upgrade`, `schedules-and-timers`, `bun-serve-http-websocket` | Tests release check clock against local server and unchanged program file attributes and permissions. |
+| M6-S9-T11 | `cli-design` | Reads command catalog tables, maps server methods to commands and tests both directions. |
+| M6-S9-T12 | `e2e-engine-tests`, `cli-design`, `ssh-cli` | Runs host, project and workspace catalog commands as real processes with hosts, git, harness and checks. |
+| M6-S9-T12b | `e2e-engine-tests`, `cli-design`, `model-service-usage` | Runs work and service catalog commands with agents, git host, devices, providers and skill repositories. |
+| M6-S9-T12c | `e2e-engine-tests`, `cli-design`, `sqlite-bun` | Runs decision and maintenance commands, edits a store row with sqlite, and checks complete catalog coverage. |
+| M6-S9-T13 | `technical-writing`, `git-hosting-pull-requests`, `model-service-usage` | Writes manual real-model and git-host test procedures with commands, expectations and record JSON blocks. |
+| M6-S9-T13b | `technical-writing`, `release-signing`, `performance-measurement` | Writes release checklist with person checks, records commands, signatures and release steps. |
+| M6-S9-T14 | `demo-scripts`, `install-and-upgrade`, `backup-age-encryption` | Builds milestone demo script: machine checks, release install, forward, backup, upgrade and suites. |

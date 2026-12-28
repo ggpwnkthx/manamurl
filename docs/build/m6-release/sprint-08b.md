@@ -491,3 +491,20 @@ bun scripts/dev/demo-m6-s8b.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 4 OK`. Step 2 prints the two repairs of a copied controller. Step 3 prints the device as free and then as not connected. The last line is `M6-S8b DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `serial-devices-ffi`, `e2e-engine-tests`, `browser-tests-puppeteer`, `react-function-components`, `message-link-protocol`, `idempotent-operations`, `cli-design`, `secrets-and-credentials`, `install-and-upgrade`, `container-engine-cli`, `demo-fixtures`, `child-process-cli`, `react-unit-tests`, `web-accessibility`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M6-S8b-T01 | none | Only compares method name tables and handler keys with a constant exclusion list. |
+| M6-S8b-T02 | `message-link-protocol`, `e2e-engine-tests`, `serial-devices-ffi` | Tests link catalog methods, unknown method errors, supervisor handlers and wrong controller over real workspace. |
+| M6-S8b-T03 | `idempotent-operations`, `cli-design` | Renews controller identity store first, adds serve --new-controller output and copied-controller next steps. |
+| M6-S8b-T04 | `e2e-engine-tests`, `secrets-and-credentials`, `serial-devices-ffi` | Removes project secrets, device and login permissions, then re-adds project and checks state files. |
+| M6-S8b-T05 | `e2e-engine-tests`, `install-and-upgrade`, `container-engine-cli` | Walks changed files under home, temp and runtime roots, filters engine paths and matches controller files. |
+| M6-S8b-T06 | `browser-tests-puppeteer`, `demo-fixtures`, `child-process-cli` | Starts demo serve child, reads sign-in link, tests offline recovery, terminal typing and file save reload. |
+| M6-S8b-T07 | `react-function-components`, `browser-tests-puppeteer`, `serial-devices-ffi` | Shows live forward and device conditions, adds devices to Environment view and tests browser state change. |
+| M6-S8b-T08 | `react-function-components`, `react-unit-tests`, `web-accessibility` | Renders automatic contact table with checkboxes, sends full setting.put values and shows newest version. |
+| M6-S8b-T09 | `demo-scripts`, `serial-devices-ffi` | Runs handler and link tests, repairs copied controller, adds and removes serial device in demo script. |
