@@ -1194,3 +1194,31 @@ bun scripts/dev/demo-m4-s10.ts
 ```
 
 Expected: `STEP 1 OK` to `STEP 6 OK`. Step 2 shows a stopped and a removed workspace with their hits. Step 3 shows the search gap and a time below 3 seconds. The last line is `M4-S10 DEMO PASSED`.
+
+## Skills
+
+Baseline for each task: `bun-typescript-strict`, `bun-test-first`.
+Sprint list: `search-and-timeline`, `react-function-components`, `react-unit-tests`, `message-link-protocol`, `sqlite-bun`, `browser-tests-puppeteer`, `e2e-engine-tests`, `fail-closed-results`, `schedules-and-timers`, `safe-text-rendering`, `xterm-browser`, `web-accessibility`, `idempotent-operations`, `demo-scripts`
+
+| Task | Skills | Why |
+| --- | --- | --- |
+| M4-S10-T01 | `sqlite-bun` | It stores kept texts in a transaction and trims them to a byte limit. |
+| M4-S10-T02 | `search-and-timeline` | It parses queries and searches kept texts with ranked passages. |
+| M4-S10-T03 | `search-and-timeline`, `message-link-protocol` | It searches supervisor record files and defines the search link messages. |
+| M4-S10-T03b | `message-link-protocol`, `e2e-engine-tests` | It asks supervisors over the link and tests the search end to end with a real engine. |
+| M4-S10-T04 | `search-and-timeline`, `fail-closed-results` | It joins and limits hits and marks late or unknown supervisor answers. |
+| M4-S10-T05 | `search-and-timeline`, `message-link-protocol` | It reads own words after a cursor in the supervisor and defines the words link schema. |
+| M4-S10-T05b | `search-and-timeline`, `sqlite-bun`, `message-link-protocol` | It stores each turn's own words with limits and flushes them over the link. |
+| M4-S10-T06 | `sqlite-bun`, `schedules-and-timers` | It deletes kept text on a schedule and wipes deleted bytes in SQLite. |
+| M4-S10-T06b | `react-function-components`, `react-unit-tests` | It adds the kept-text setting and delete dialogs as React components with unit tests. |
+| M4-S10-T07 | `fail-closed-results`, `search-and-timeline`, `e2e-engine-tests` | It reports search gaps with causes and tests them end to end with a real engine. |
+| M4-S10-T08 | `react-function-components`, `react-unit-tests`, `safe-text-rendering` | It renders search results and marks passages as safe text in React. |
+| M4-S10-T09 | `xterm-browser`, `browser-tests-puppeteer`, `react-function-components` | It opens hits in the terminal and chat and tests the path in a real browser. |
+| M4-S10-T10 | `react-function-components`, `react-unit-tests`, `web-accessibility` | It adds an accessible combobox quick search with keyboard navigation and unit tests. |
+| M4-S10-T11 | `search-and-timeline`, `react-function-components`, `react-unit-tests` | It maps activity events to timeline steps and renders the timeline view. |
+| M4-S10-T12 | `search-and-timeline`, `react-function-components`, `react-unit-tests` | It groups timeline steps into turns with honest summaries and renders them. |
+| M4-S10-T13 | `sqlite-bun`, `idempotent-operations` | It stores controller events idempotently with a limit in SQLite. |
+| M4-S10-T13b | `search-and-timeline`, `message-link-protocol` | It records agent test runs from activity events and sends them over the link. |
+| M4-S10-T13c | `search-and-timeline`, `react-function-components`, `react-unit-tests` | It shows gap steps, approximate times and test runs in the timeline views. |
+| M4-S10-T14 | `search-and-timeline`, `react-function-components`, `react-unit-tests` | It filters timeline steps by kind, words and file with React views and tests. |
+| M4-S10-T15 | `demo-scripts`, `browser-tests-puppeteer` | It adds a search demo script and real-browser tests for timeline and search. |
