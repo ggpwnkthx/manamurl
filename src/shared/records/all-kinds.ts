@@ -9,6 +9,7 @@ import {
 import { OPERATION } from "./operation";
 import { projectKind, workspaceKind } from "./projects";
 import type { RecordKind } from "./record-kind";
+import { agentRunKind, auditResultKind, failedStartKind, removalKind } from "./runs";
 
 export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   controllerIdentityKind,
@@ -19,5 +20,9 @@ export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   hostCleanupKind,
   projectKind,
   workspaceKind,
+  agentRunKind,
+  auditResultKind,
+  failedStartKind,
+  removalKind,
   OPERATION,
 ];
