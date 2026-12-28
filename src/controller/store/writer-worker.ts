@@ -151,6 +151,8 @@ function openDatabase(message: Extract<ToWorker, { type: "open" }>): FromWorker 
       revision = Number(revisionRow.value);
     }
 
+    chmodSync(message.path, 0o600);
+    chmodSync(join(dirname(message.path), "store.db-wal"), 0o600);
     database = db;
     const rows = db.query("SELECT kind, key, value, revision FROM records").all() as StoreRow[];
     if (migration !== undefined) {
