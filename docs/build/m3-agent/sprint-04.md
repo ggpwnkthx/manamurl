@@ -997,24 +997,24 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows `unknown (screen, ...)`. Step
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-optimize`, `obra/superpowers/systematic-debugging`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-optimize`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
 | M3-S4-T01 | `mattpocock/skills/codebase-design` | Defines the RecordReader seam and machine signal fields that later status cards read and extend. |
-| M3-S4-T02 | `mattpocock/skills/codebase-design` | Defines the WeakSignal type and weak-signal machine seam that later status cards call. |
-| M3-S4-T02b | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Extends the agent run seam with screen and output, tested with a real terminal process. |
+| M3-S4-T02 | none | Adds weak-signal rules that let terminal activity and screen text only take trust away. |
+| M3-S4-T02b | `mattpocock/skills/tdd` | Feeds terminal output to the agent run and examines its screen, tested with a real terminal process. |
 | M3-S4-T03 | `mattpocock/skills/tdd` | Adds the contradiction timer and proves it in the real engine end-to-end agent test. |
-| M3-S4-T04 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines SourceWatch and tests source stopping against a real workspace and quiet harness. |
-| M3-S4-T05 | `mattpocock/skills/codebase-design` | Defines AgentNotices and the problem object type that later status and window cards use. |
+| M3-S4-T04 | `mattpocock/skills/tdd` | Marks stopped event sources and continues from the record, tested against a real workspace. |
+| M3-S4-T05 | none | Creates one notice per agent run when a status source stops and stores it in problem state. |
 | M3-S4-T05b | none | Passes the harness tested flag through commands and the term.open link fields. |
 | M3-S4-T05c | none | Masks idle for untested harness versions in the existing state machine and agent run. |
 | M3-S4-T06 | `mattpocock/skills/tdd` | Limits detail text and checks the waiting question in the real end-to-end agent test. |
 | M3-S4-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-optimize` | Defines the receive seam and tests status isolation and latency in real end-to-end runs. |
 | M3-S4-T08 | `mattpocock/skills/codebase-design` | Defines the AgentView type and view seam that readers and later window cards use. |
 | M3-S4-T08b | none | Formats agent source, age, question and notices in existing CLI columns and status output. |
-| M3-S4-T08c | `mattpocock/skills/codebase-design` | Defines the OrchestratorNews seam and routes long unknown notices to orchestrator or person. |
-| M3-S4-T09 | `mattpocock/skills/codebase-design` | Defines the needs table, quote and news seams that later window and orchestrator cards use. |
+| M3-S4-T08c | none | Sends one notice after five unknown minutes to the orchestrator or the person. |
+| M3-S4-T09 | none | Builds the needs table, quoted agent text and per-state news for orchestrators and people. |
 | M3-S4-T09b | none | Records final turn text into the existing store and turn event wiring. |
 | M3-S4-T10 | `mattpocock/skills/codebase-design` | Defines fixture types, conditions and player seams that later harness fixture cards use. |
 | M3-S4-T11 | `mattpocock/skills/tdd` | Records scripted harness fixtures from a real built program in a pseudo terminal. |

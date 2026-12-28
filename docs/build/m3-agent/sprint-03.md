@@ -1175,7 +1175,7 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `Ever
 | M3-S3-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Adds the agent step seam and tests the scripted harness in a real workspace and engine. |
 | M3-S3-T03b | `mattpocock/skills/tdd` | Prepends the setup notice and proves it in the end-to-end test with a real workspace. |
 | M3-S3-T04 | `EveryInc/compound-engineering-plugin/ce-simplify-code`, `mattpocock/skills/tdd` | Moves earlier lifecycle tests and demos to the scripted harness and runs them on real targets. |
-| M3-S3-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines agent run types and protocol fields, and checks real process exits and signals. |
+| M3-S3-T05 | `mattpocock/skills/tdd` | Tracks each agent run, its identifier and process end, checked with real exits and signals. |
 | M3-S3-T06 | `mattpocock/skills/tdd` | Sends hook events from the real agent command process to a real Unix socket. |
 | M3-S3-T06b | `mattpocock/skills/tdd` | Accepts present-run hook lines and checks them over the real supervisor guest socket. |
 | M3-S3-T07 | `mattpocock/skills/codebase-design` | Defines status signal types and the pure agent state machine seam later cards use. |
@@ -1184,6 +1184,6 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `Ever
 | M3-S3-T08c | `mattpocock/skills/tdd` | Adds the agent column and checks it in end-to-end tests with the real CLI and workspace. |
 | M3-S3-T09 | none | Adds agent launch handling and idempotent examination on existing lifecycle and terminal APIs. |
 | M3-S3-T09b | `mattpocock/skills/tdd` | Adds the launch command and proves continuation after restart in a real end-to-end workspace. |
-| M3-S3-T10 | `mattpocock/skills/codebase-design` | Defines harness selection checks and the HarnessObject type used by later selection cards. |
+| M3-S3-T10 | none | Refuses unknown or untrusted harnesses before selection with exact failures and checks. |
 | M3-S3-T10b | none | Prints harness terms and status notices before selection over the existing CLI command flow. |
 | M3-S3-T11 | `obra/superpowers/systematic-debugging` | Adds the agent sprint demonstration script whose failed steps must be traced to a cause. |

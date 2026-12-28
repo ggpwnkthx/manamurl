@@ -1456,16 +1456,16 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `Ever
 | Task | Skills | Why |
 | --- | --- | --- |
 | M3-S2-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the command table and context seam, and starts the real CLI program in tests. |
-| M3-S2-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the server-connection seam and runs the real server and CLI processes. |
+| M3-S2-T02 | `mattpocock/skills/tdd` | Runs serve in the foreground and has status read hosts, projects and workspaces from real processes. |
 | M3-S2-T02b | `mattpocock/skills/tdd` | Tests browser opening with real CLI and server processes and browser shell scripts. |
 | M3-S2-T03 | `mattpocock/skills/tdd` | Finds or starts a server as a real process and checks the store lock across processes. |
 | M3-S2-T04 | `mattpocock/skills/codebase-design` | Defines the one output seam, Delivery type and CLI bench later commands build on. |
-| M3-S2-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines selection and repository seams; reads a real git repository and damaged config. |
-| M3-S2-T06 | `mattpocock/skills/codebase-design` | Defines host API methods, Check type and handler seam that later host cards use. |
+| M3-S2-T05 | `mattpocock/skills/tdd` | Selects one object by name and reads a real git repository and damaged config before a change. |
+| M3-S2-T06 | none | Adds host add, update, probe and remove methods and handlers to the server interface. |
 | M3-S2-T06b | none | Adds host and doctor commands and prompts over the existing command table and bench. |
-| M3-S2-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines project API methods and handlers; registers real git repositories and reads branches. |
+| M3-S2-T07 | `mattpocock/skills/tdd` | Adds project add and set methods and handlers, tested with real git repositories and branches. |
 | M3-S2-T07b | none | Adds project add and set commands over the existing command table and bench. |
-| M3-S2-T08 | `mattpocock/skills/codebase-design` | Defines workspace API methods and lifecycle handlers that later workspace cards build on. |
+| M3-S2-T08 | none | Adds workspace create and pin methods and lifecycle handlers over the existing controller. |
 | M3-S2-T08b | `mattpocock/skills/tdd` | Adds new, ls and pin commands and tests a real workspace with the CLI and engine. |
 | M3-S2-T09 | `mattpocock/skills/codebase-design` | Defines effect content types, the Effects seam and confirmation handlers later cards use. |
 | M3-S2-T09b | none | Shows an effect and asks a person for confirmation using in-memory streams. |
@@ -1474,7 +1474,7 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `Ever
 | M3-S2-T10c | `mattpocock/skills/tdd` | Adds lifecycle commands and drives the real CLI, server and engine in end-to-end tests. |
 | M3-S2-T11 | none | Adds rm with loss confirmation and a shared removal result on existing command seams. |
 | M3-S2-T12 | `mattpocock/skills/tdd` | Reads a secret in a real pseudo terminal process and quotes text from outside. |
-| M3-S2-T13 | `mattpocock/skills/codebase-design` | Defines terminal message types and the OpenTerminal seam that socket and attach cards use. |
+| M3-S2-T13 | none | Adds terminal message types and the OpenTerminal seam for controller shell sessions. |
 | M3-S2-T13b | `mattpocock/skills/tdd` | Adds the terminal WebSocket route and tests it over a real server WebSocket connection. |
 | M3-S2-T14 | `EveryInc/compound-engineering-plugin/ce-simplify-code` | Moves the audit step body into a reusable function and exposes it as workspace.audit. |
 | M3-S2-T14b | `mattpocock/skills/tdd` | Adds attach and audit commands tested in a pseudo terminal against real server WebSockets. |

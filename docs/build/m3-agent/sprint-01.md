@@ -987,18 +987,18 @@ Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `Ever
 | Task | Skills | Why |
 | --- | --- | --- |
 | M3-S1-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the server options and running-server seam, with tests over real loopback sockets. |
-| M3-S1-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines token state and contact-file seams and checks token reuse across a real restart. |
+| M3-S1-T02 | `mattpocock/skills/tdd` | Keeps one server token across real restarts and refuses an unreadable token without replacing it. |
 | M3-S1-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the method definition, call target seam and recording stand-in, tested on real sockets. |
-| M3-S1-T04 | `EveryInc/compound-engineering-plugin/ce-noslop`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Writes the error next-step catalog and shared API error schema, tested through real requests. |
+| M3-S1-T04 | `EveryInc/compound-engineering-plugin/ce-noslop`, `mattpocock/skills/tdd` | Writes the error next-step catalog and checks API error answers through real requests. |
 | M3-S1-T05 | `mattpocock/skills/tdd` | Checks Host and Origin refusals through real HTTP requests and raw socket Host headers. |
 | M3-S1-T06 | `mattpocock/skills/tdd` | Tests one-time sign-in code exchange, expiry and rate limits against the real HTTP server. |
-| M3-S1-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the socket route seam and checks token and origin on real WebSocket handshakes. |
+| M3-S1-T07 | `mattpocock/skills/tdd` | Checks token and origin rules on real WebSocket handshakes and never puts the token in the answer. |
 | M3-S1-T08 | `mattpocock/skills/codebase-design` | Defines the handler table, call-target seam and operation repeat logic for later cards. |
 | M3-S1-T08b | `mattpocock/skills/codebase-design` | Adds workspace access helpers, the OpenLink seam and the TestController stand-in for later tests. |
 | M3-S1-T08c | none | Adds a link status getter and a bench controller helper on existing interfaces. |
 | M3-S1-T08d | none | Maps flat project setting keys to nested fields in one lookup table. |
 | M3-S1-T09 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the API client seam and tests lost answers through a real drop-answer proxy. |
-| M3-S1-T10 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines shared state schemas and handler maps, and checks a damaged real store across restart. |
+| M3-S1-T10 | `mattpocock/skills/tdd` | Serves hosts, projects, workspaces and seen marks in one state call, checked through a real store. |
 | M3-S1-T10b | `mattpocock/skills/tdd` | Wires state handlers into the real server and checks a seen mark survives a restart. |
 | M3-S1-T10c | `mattpocock/skills/tdd` | Serves only after migration and checks store faults and damaged records through real requests. |
 | M3-S1-T11 | `obra/superpowers/systematic-debugging` | Adds the sprint demonstration script whose failed step must be traced to its cause. |
