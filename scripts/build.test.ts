@@ -27,6 +27,9 @@ async function run(arguments_: string[]): Promise<{
   return { exitCode, stdout, stderr };
 }
 
+// These tests build and start programs. The limit is for a machine under load, not a measurement.
+const CHILD_TEST_LIMIT_MS = 30000;
+
 beforeAll(async () => {
   const child = Bun.spawn(["bun", "scripts/build.ts"], {
     cwd: root,
@@ -34,44 +37,56 @@ beforeAll(async () => {
     stderr: "pipe",
   });
   await child.exited;
-});
+}, CHILD_TEST_LIMIT_MS);
 
 test("the build makes dist/manamurl", () => {
   expect(existsSync(binaryPath)).toBe(true);
   accessSync(binaryPath, constants.X_OK);
 });
 
-test("--version and -v print the product version", async () => {
-  for (const argument of ["--version", "-v"]) {
-    const result = await run([argument]);
-    expect(result.exitCode).toBe(0);
-    expect(result.stdout).toBe(`${packageJson.version}\n`);
-    expect(result.stderr).toBe("");
-  }
-});
-
-test("an unknown argument gives exit code 2", async () => {
-  const result = await run(["nothing"]);
-  expect(result.exitCode).toBe(2);
-  expect(result.stdout).toBe("");
-  expect(result.stderr).toBe("manamurl: unknown command\n");
-});
-
-test("a compiled program starts the store writer", async () => {
-  const temporary = mkdtempSync(join(tmpdir(), "manamurl-build-"));
-  try {
-    const program = join(temporary, "open-store");
-    const stateDirectory = join(temporary, "state");
-    mkdirSync(stateDirectory);
-    expect(await buildProgram("src/testing/fixtures/store/open-store.ts", program)).toBe(0);
-    const result = await runProgram([program, stateDirectory], { cwd: "/" });
-    expect(result.kind).toBe("success");
-    if (result.kind !== "success") {
-      return;
+test(
+  "--version and -v print the product version",
+  async () => {
+    for (const argument of ["--version", "-v"]) {
+      const result = await run([argument]);
+      expect(result.exitCode).toBe(0);
+      expect(result.stdout).toBe(`${packageJson.version}\n`);
+      expect(result.stderr).toBe("");
     }
-    expect(result.value.exitCode).toBe(0);
-    expect(result.value.stdout).toBe("stored\n");
-  } finally {
-    rmSync(temporary, { recursive: true, force: true });
-  }
-});
+  },
+  CHILD_TEST_LIMIT_MS,
+);
+
+test(
+  "an unknown argument gives exit code 2",
+  async () => {
+    const result = await run(["nothing"]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe("manamurl: unknown command\n");
+  },
+  CHILD_TEST_LIMIT_MS,
+);
+
+test(
+  "a compiled program starts the store writer",
+  async () => {
+    const temporary = mkdtempSync(join(tmpdir(), "manamurl-build-"));
+    try {
+      const program = join(temporary, "open-store");
+      const stateDirectory = join(temporary, "state");
+      mkdirSync(stateDirectory);
+      expect(await buildProgram("src/testing/fixtures/store/open-store.ts", program)).toBe(0);
+      const result = await runProgram([program, stateDirectory], { cwd: "/" });
+      expect(result.kind).toBe("success");
+      if (result.kind !== "success") {
+        return;
+      }
+      expect(result.value.exitCode).toBe(0);
+      expect(result.value.stdout).toBe("stored\n");
+    } finally {
+      rmSync(temporary, { recursive: true, force: true });
+    }
+  },
+  CHILD_TEST_LIMIT_MS,
+);
