@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Bug } from "../../shared/bug";
+import type { IdSource } from "../../shared/id-source";
 import { ALL_RECORD_KINDS } from "../../shared/records/all-kinds";
 import { type HostRecord, hostKind } from "../../shared/records/hosts";
 import {
@@ -14,6 +15,20 @@ import {
 import { TestClock } from "../../testing/test-clock";
 import { openStore, type Store } from "../store/store";
 import { createHostRecord, createWorkspaceRecord } from "./create";
+
+class FillIdSource implements IdSource {
+  private call = 0;
+
+  randomId(length: number): string {
+    return "0".repeat(length);
+  }
+
+  randomBytes(count: number): Uint8Array {
+    const call = this.call;
+    this.call += 1;
+    return new Uint8Array(count).fill(call);
+  }
+}
 
 async function requireStore(directory: string, clock: TestClock): Promise<Store> {
   const opened = await openStore({
@@ -57,9 +72,16 @@ function host(id: string, name: string): HostRecord {
   };
 }
 
-function workspace(projectId: string, hostId: string): WorkspaceRecord {
+function newHost(name: string): Omit<HostRecord, "id"> {
   return {
-    id: "bbbbbbbbbb",
+    name,
+    logins: true,
+    maxWorkspaces: 2,
+  };
+}
+
+function workspace(projectId: string, hostId: string): Omit<WorkspaceRecord, "id"> {
+  return {
     name: "demo-workspace",
     projectId,
     hostId,
@@ -84,7 +106,7 @@ test("DAT-10: a workspace without a host, without a project and with two hosts i
     const withTwoHosts = { ...base, hostId: ["local", "b"] };
 
     for (const candidate of [withoutHost, withoutProject, withTwoHosts]) {
-      const result = await createWorkspaceRecord(store, candidate);
+      const result = await createWorkspaceRecord(store, new FillIdSource(), candidate);
       expect(result.kind).toBe("failure");
       if (result.kind === "failure") {
         expect(result.reason).toBe("invalid");
@@ -101,6 +123,7 @@ test("DAT-10: a workspace of an absent host or project is refused", async () => 
 
     const absentHost = await createWorkspaceRecord(
       store,
+      new FillIdSource(),
       workspace(existingProject.id, "ffffffffff"),
     );
     expect(absentHost.kind).toBe("failure");
@@ -113,6 +136,7 @@ test("DAT-10: a workspace of an absent host or project is refused", async () => 
 
     const absentProject = await createWorkspaceRecord(
       store,
+      new FillIdSource(),
       workspace("eeeeeeeeee", existingHost.id),
     );
     expect(absentProject.kind).toBe("failure");
@@ -132,21 +156,22 @@ test("DAT-10: a workspace with one host and one project is stored", async () => 
     expect((await store.put(hostKind, existingHost)).kind).toBe("success");
 
     const record = workspace(existingProject.id, existingHost.id);
-    const result = await createWorkspaceRecord(store, record);
+    const result = await createWorkspaceRecord(store, new FillIdSource(), record);
+    const expected: WorkspaceRecord = { ...record, id: "0000000000" };
     expect(result.kind).toBe("success");
     if (result.kind === "success") {
-      expect(result.value).toEqual(record);
+      expect(result.value).toEqual(expected);
     }
-    expect(store.list(workspaceKind).map((stored) => stored.value)).toEqual([record]);
+    expect(store.list(workspaceKind).map((stored) => stored.value)).toEqual([expected]);
   });
 });
 
 test("DAT-40: a host name differs in more than capital letters", async () => {
   await withStore(async (store) => {
-    const first = await createHostRecord(store, host("1010101010", "Build"));
+    const first = await createHostRecord(store, new FillIdSource(), newHost("Build"));
     expect(first.kind).toBe("success");
 
-    const second = await createHostRecord(store, host("2020202020", "build"));
+    const second = await createHostRecord(store, new FillIdSource(), newHost("build"));
     expect(second.kind).toBe("failure");
     if (second.kind === "failure") {
       expect(second.reason).toBe("name_in_use");
