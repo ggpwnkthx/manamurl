@@ -1087,25 +1087,25 @@ Expected: `STEP 1 OK` to `STEP 5 OK`. Step 2 shows port 3000 of two workspaces a
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `port-forwards`, `fail-closed-results`, `message-link-protocol`, `idempotent-operations`, `e2e-engine-tests`, `zod-schemas`, `cli-design`, `react-function-components`, `schedules-and-timers`, `outside-text-safety`, `react-unit-tests`, `web-accessibility`, `browser-tests-puppeteer`, `embedded-preview`, `ssh-cli`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-simplify-code`, `EveryInc/compound-engineering-plugin/ce-test-browser`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M6-S1-T01 | `port-forwards`, `message-link-protocol`, `e2e-engine-tests` | Opens local TCP listeners, joins them to workspace channels, and adds shared e2e workspace steps. |
-| M6-S1-T02 | `port-forwards` | Connects to 127.0.0.1 then ::1 with a timed connect for workspace port forwards. |
-| M6-S1-T03 | `zod-schemas` | Reads /proc socket tables, checks workspacePortSchema and maps inodes to program names. |
-| M6-S1-T04 | `message-link-protocol`, `schedules-and-timers` | Watches /proc ports on a clock and publishes only changed port entries over the link. |
-| M6-S1-T05 | `fail-closed-results`, `zod-schemas` | Keeps each workspace port view in controller state and distinguishes unknown from empty. |
-| M6-S1-T06 | `port-forwards` | Picks a free local port by opening candidate listeners and handles exact-port refusals. |
-| M6-S1-T07 | `idempotent-operations`, `fail-closed-results` | Stores forward records, opens listeners with rollback, and reports each forward state. |
-| M6-S1-T07b | `fail-closed-results` | Maps forward refusals to server error codes and leaves unknown requests refused to agents. |
-| M6-S1-T08 | `cli-design`, `outside-text-safety`, `port-forwards` | Adds the ports and forward commands with tables, inlineOutside program names and exit codes. |
-| M6-S1-T09 | `port-forwards`, `idempotent-operations` | Reopens and moves exact-port forwards atomically while keeping the old listener on failure. |
-| M6-S1-T09b | `cli-design`, `port-forwards` | Prints the moved-forward line for exact local ports in the forward command. |
-| M6-S1-T10 | `idempotent-operations`, `fail-closed-results` | Auto-opens project-list ports, records failures to the person, and leaves records on exit. |
-| M6-S1-T11 | `idempotent-operations`, `fail-closed-results` | Restores stored forwards on workspace start and closes them with workspace state changes. |
-| M6-S1-T12 | `message-link-protocol`, `fail-closed-results` | Waits on link loss, breaks connections with reset, and attaches causes to broken forwards. |
-| M6-S1-T13 | `message-link-protocol`, `port-forwards` | Limits forwarded connections per workspace and pauses reads on unconfirmed channel data. |
-| M6-S1-T14 | `react-function-components`, `react-unit-tests`, `web-accessibility` | Builds the React ports panel with accessible labels, status messages and open/close actions. |
-| M6-S1-T14b | `browser-tests-puppeteer`, `react-function-components`, `embedded-preview` | Mounts PortsPanel in PreviewView and drives open/close of a forward in a browser test. |
-| M6-S1-T15 | `e2e-engine-tests`, `ssh-cli`, `demo-scripts` | Tests remote forward cases over SSH and writes the demo-m6-s1 script with STEP lines. |
+| M6-S1-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines channel and listener interfaces and tests forwarding to a real workspace server. |
+| M6-S1-T02 | `mattpocock/skills/tdd` | Falls back between real loopback servers and is tested end to end through a forward. |
+| M6-S1-T03 | `mattpocock/skills/tdd` | Reads real /proc socket tables and maps a real child process to its listening port. |
+| M6-S1-T04 | `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Defines the ports view protocol and moves old port reading out of status. |
+| M6-S1-T05 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the PortList seam and checks state changes against a real workspace and container. |
+| M6-S1-T06 | `mattpocock/skills/tdd` | Selects free local ports by opening real listeners on both loopback addresses. |
+| M6-S1-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the forwards store seam and opens real local listeners for stored forwards. |
+| M6-S1-T07b | `mattpocock/skills/tdd` | Adds person-only port handlers and tests them through a running controller and workspace socket. |
+| M6-S1-T08 | `mattpocock/skills/tdd` | Adds ports and forward commands tested end to end against the running CLI. |
+| M6-S1-T09 | `mattpocock/skills/tdd` | Moves exact-port forwards between real listeners and verifies live connections. |
+| M6-S1-T09b | `mattpocock/skills/tdd` | Prints moved-forward lines and tests exact local port opening on a real workspace. |
+| M6-S1-T10 | `mattpocock/skills/tdd` | Opens project-list ports automatically and tests the forward against a real workspace. |
+| M6-S1-T11 | `mattpocock/skills/tdd` | Restores forwards on real listeners and tests surviving controller and workspace restarts. |
+| M6-S1-T12 | `mattpocock/skills/tdd` | Waits for links and resets real connections, tested end to end on a workspace. |
+| M6-S1-T13 | `mattpocock/skills/tdd`, `EveryInc/compound-engineering-plugin/ce-simplify-code` | Enforces connection limits with real socket tests and rewrites preview forwarding onto the shared listener. |
+| M6-S1-T14 | none | Builds the ports panel with labels, status messages and open/close actions in component tests. |
+| M6-S1-T14b | `EveryInc/compound-engineering-plugin/ce-test-browser` | Adds PortsPanel to the preview view and opens and closes a forward in a real browser. |
+| M6-S1-T15 | `mattpocock/skills/tdd`, `obra/superpowers/systematic-debugging` | Tests remote forwards with a real server and ssh, and adds the sprint demonstration. |
