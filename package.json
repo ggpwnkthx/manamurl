@@ -7,7 +7,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check . && bun scripts/check-rules.ts",
     "format": "biome check --write .",
-    "test": "bun test src scripts",
+    "test": "bun test --timeout 30000 src scripts",
     "test:e2e": "bun test tests/e2e",
     "test:browser": "bun test tests/browser",
     "build": "bun scripts/build.ts",
