@@ -982,23 +982,23 @@ Expected: `STEP 1 OK` to `STEP 7 OK`. Step 1 shows `manamurl` and the mode `0600
 ## Skills
 
 Baseline for each task: `obra/superpowers/test-driven-development`, `obra/superpowers/verification-before-completion`.
-Sprint list: `bun-serve-http-websocket`, `secrets-and-credentials`, `fail-closed-results`, `zod-schemas`, `idempotent-operations`, `structured-logs-diagnostics`, `sqlite-bun`, `demo-scripts`
+Sprint list: `mattpocock/skills/tdd`, `mattpocock/skills/codebase-design`, `EveryInc/compound-engineering-plugin/ce-noslop`, `obra/superpowers/systematic-debugging`
 
 | Task | Skills | Why |
 | --- | --- | --- |
-| M3-S1-T01 | `bun-serve-http-websocket` | It starts a Bun.serve loopback server answering GET /health and maps listen errors to a failure. |
-| M3-S1-T02 | `secrets-and-credentials`, `fail-closed-results` | It stores a 0600 token contact file and keeps a refused token instead of making a new one. |
-| M3-S1-T03 | `bun-serve-http-websocket`, `zod-schemas`, `secrets-and-credentials` | It routes POST calls, validates parameters with zod and checks the bearer token with Secret.equals. |
-| M3-S1-T04 | `fail-closed-results`, `structured-logs-diagnostics`, `zod-schemas` | It maps success, failure and unknown outcomes to error fields and logs failures with a request id. |
-| M3-S1-T05 | `bun-serve-http-websocket` | It checks Host and Origin headers before routes and refuses cross-site requests. |
-| M3-S1-T06 | `secrets-and-credentials`, `bun-serve-http-websocket` | It issues and exchanges hashed sign-in codes with rate limits and a token response. |
-| M3-S1-T07 | `bun-serve-http-websocket`, `secrets-and-credentials` | It accepts WebSocket upgrades only with the token in the subprotocol header. |
-| M3-S1-T08 | `idempotent-operations`, `fail-closed-results` | It records operations by hash so a repeated change runs once and an interrupted one is examined. |
-| M3-S1-T08b | none | Only controller wiring and test stand-ins with plain logic. |
-| M3-S1-T08c | none | Only reads the link's existing status and adds a bench controller helper. |
-| M3-S1-T08d | none | Only maps flat project setting keys to nested fields. |
-| M3-S1-T09 | `fail-closed-results`, `secrets-and-credentials` | It builds an authenticated API client that turns lost answers into unknown and never leaks tokens. |
-| M3-S1-T10 | `zod-schemas` | It defines zod schemas for server state and builds state objects from stored records. |
-| M3-S1-T10b | `bun-serve-http-websocket` | It wires the state handlers into the HTTP server and tests it through the API client. |
-| M3-S1-T10c | `fail-closed-results`, `sqlite-bun` | It serves only after the store migration and reports store faults to clients. |
-| M3-S1-T11 | `demo-scripts` | It adds a numbered demonstration script with STEP lines, cleanup and a pass line. |
+| M3-S1-T01 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the server options and running-server seam, with tests over real loopback sockets. |
+| M3-S1-T02 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines token state and contact-file seams and checks token reuse across a real restart. |
+| M3-S1-T03 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the method definition, call target seam and recording stand-in, tested on real sockets. |
+| M3-S1-T04 | `EveryInc/compound-engineering-plugin/ce-noslop`, `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Writes the error next-step catalog and shared API error schema, tested through real requests. |
+| M3-S1-T05 | `mattpocock/skills/tdd` | Checks Host and Origin refusals through real HTTP requests and raw socket Host headers. |
+| M3-S1-T06 | `mattpocock/skills/tdd` | Tests one-time sign-in code exchange, expiry and rate limits against the real HTTP server. |
+| M3-S1-T07 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the socket route seam and checks token and origin on real WebSocket handshakes. |
+| M3-S1-T08 | `mattpocock/skills/codebase-design` | Defines the handler table, call-target seam and operation repeat logic for later cards. |
+| M3-S1-T08b | `mattpocock/skills/codebase-design` | Adds workspace access helpers, the OpenLink seam and the TestController stand-in for later tests. |
+| M3-S1-T08c | none | Adds a link status getter and a bench controller helper on existing interfaces. |
+| M3-S1-T08d | none | Maps flat project setting keys to nested fields in one lookup table. |
+| M3-S1-T09 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines the API client seam and tests lost answers through a real drop-answer proxy. |
+| M3-S1-T10 | `mattpocock/skills/codebase-design`, `mattpocock/skills/tdd` | Defines shared state schemas and handler maps, and checks a damaged real store across restart. |
+| M3-S1-T10b | `mattpocock/skills/tdd` | Wires state handlers into the real server and checks a seen mark survives a restart. |
+| M3-S1-T10c | `mattpocock/skills/tdd` | Serves only after migration and checks store faults and damaged records through real requests. |
+| M3-S1-T11 | `obra/superpowers/systematic-debugging` | Adds the sprint demonstration script whose failed step must be traced to its cause. |
