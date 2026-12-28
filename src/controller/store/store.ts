@@ -1,4 +1,4 @@
-import { readdir, readFile, unlink, writeFile } from "node:fs/promises";
+import { chmod, readdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
@@ -184,6 +184,7 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
   }
 
   await writeFile(ownerPath, JSON.stringify({ pid: process.pid }), { mode: 0o600 });
+  await chmod(ownerPath, 0o600);
 
   const migration = first.migration;
   if (migration !== undefined) {
