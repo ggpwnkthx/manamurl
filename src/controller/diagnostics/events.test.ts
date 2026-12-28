@@ -183,6 +183,18 @@ test("DGN-3: each event of table 2 has its name and level", () => {
       level: "error",
       values: ["task-outside-01", "request-outside-01", "cause-outside-01"],
     },
+    {
+      input: logEvents.controllerFatal("cause-fatal-01"),
+      event: "controller.fatal",
+      level: "error",
+      values: ["cause-fatal-01"],
+    },
+    {
+      input: logEvents.controllerFatalTold("time-fatal-01"),
+      event: "controller.fatal_told",
+      level: "info",
+      values: ["time-fatal-01"],
+    },
   ];
 
   for (const call of calls) {
@@ -191,7 +203,7 @@ test("DGN-3: each event of table 2 has its name and level", () => {
 
   const text = readFileSync(join(directory, "controller.log"), "utf8");
   const lines = text.split("\n").filter((line) => line !== "");
-  expect(lines).toHaveLength(17);
+  expect(lines).toHaveLength(19);
   for (let index = 0; index < calls.length; index++) {
     const call = calls[index];
     const line = lines[index];
