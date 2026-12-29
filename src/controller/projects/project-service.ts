@@ -2,6 +2,7 @@ import { chmod, mkdir, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
+import type { StoredCustomImage } from "../../shared/custom-image";
 import type { IdSource } from "../../shared/id-source";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { checkSettings, type KnownValues } from "../../shared/project-settings";
@@ -9,8 +10,10 @@ import { newShortId } from "../../shared/records/identifiers";
 import { type ActionCaller, onlyPerson } from "../caller";
 import { controllerFiles } from "../data-model/controller-files";
 import type { EngineRefusal } from "../engine-results/classify";
+import type { EngineAccess } from "../engine-results/engine";
 import { listBranches, makeMirror, readOrigin } from "../git-flow/mirror";
 import type { GitRefusal } from "../git-flow/run-git";
+import { requestCustomImage } from "../images/custom-image";
 import type { ManamurlDirectories } from "../installation/directories";
 import { chooseName } from "./project-name";
 import type { ProjectInput, ProjectRecords, StoredProject } from "./project-records";
@@ -49,6 +52,7 @@ export type ProjectServiceDeps = {
   clock: Clock;
   ids: IdSource;
   hostIds: () => readonly string[];
+  engineOf: (hostId: string) => Outcome<EngineAccess, "host_not_online">;
 };
 
 export interface ProjectService {
@@ -68,6 +72,11 @@ export interface ProjectService {
     values: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<Outcome<StoredProject, SetRefusal>>;
+  updateImage(
+    caller: ActionCaller,
+    projectId: string,
+    signal?: AbortSignal,
+  ): Promise<Outcome<StoredProject, SetRefusal | "no_custom_image">>;
   knownValues(projectId: string): Promise<Outcome<KnownValues, GitRefusal | "not_found">>;
   problems(projectId: string): Promise<Outcome<SettingProblem[], GitRefusal | "not_found">>;
 }
@@ -75,6 +84,7 @@ export interface ProjectService {
 export const CHANGING_METHODS = {
   add: true,
   set: true,
+  updateImage: true,
   knownValues: false,
   problems: false,
 } satisfies Record<keyof ProjectService, boolean>;
@@ -292,6 +302,32 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       defaultMainBranch = origin.defaultBranch.item;
     }
 
+    let requestedImage: { image: string; result: StoredCustomImage } | undefined;
+    if (Object.hasOwn(checked.value.set, "image")) {
+      const image = checked.value.set.image;
+      if (typeof image !== "string") {
+        throw new Bug("checkSettings accepted an image that is not a string");
+      }
+      let host = "local";
+      if (typeof checked.value.set.host === "string") {
+        host = checked.value.set.host;
+      } else if (!checked.value.useDefault.includes("host")) {
+        const storedHost = project.item.settings.host;
+        if (typeof storedHost === "string") {
+          host = storedHost;
+        }
+      }
+      const engine = deps.engineOf(host);
+      if (engine.kind !== "success") {
+        return engine;
+      }
+      const gotImage = await requestCustomImage(engine.value, image, deps.clock, signal);
+      if (gotImage.kind !== "success") {
+        return gotImage;
+      }
+      requestedImage = { image, result: gotImage.value };
+    }
+
     const saved = await deps.records.update(projectId, (old, otherNames) => {
       const nextSettings: Record<string, unknown> = { ...old.settings };
       const presentHarness =
@@ -325,7 +361,17 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       if (defaultMainBranch !== undefined) {
         nextSettings.mainBranch = defaultMainBranch;
       }
-      return success({ ...old, name: nextName, settings: nextSettings });
+      const nextRecord = { ...old, name: nextName, settings: nextSettings };
+      if (requestedImage !== undefined) {
+        nextSettings.image = requestedImage.image;
+        nextRecord.imageDigest = requestedImage.result.digest;
+        nextRecord.imageDigestAt = requestedImage.result.at;
+      }
+      if (checked.value.useDefault.includes("image")) {
+        delete nextRecord.imageDigest;
+        delete nextRecord.imageDigestAt;
+      }
+      return success(nextRecord);
     });
 
     switch (saved.kind) {
@@ -333,6 +379,55 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
         return success(saved.value);
       case "failure":
         if (saved.reason === "name_in_use" || saved.reason === "not_found") {
+          return failure(saved.reason, saved.message, saved.externalText);
+        }
+        return failure("not_saved", saved.message);
+      case "unknown":
+        return unknown(saved.cause, saved.message, saved.externalText);
+      default:
+        return assertNever(saved);
+    }
+  }
+
+  async function updateImage(
+    caller: ActionCaller,
+    projectId: string,
+    signal?: AbortSignal,
+  ): Promise<Outcome<StoredProject, SetRefusal | "no_custom_image">> {
+    const person = onlyPerson(caller, "update the custom image");
+    if (person.kind !== "success") {
+      return person;
+    }
+    const project = deps.records.get(projectId);
+    if (!project.found) {
+      return failure("not_found", `There is no project ${projectId}.`);
+    }
+    const image = project.item.settings.image;
+    if (typeof image !== "string") {
+      return failure("no_custom_image", "The project has no custom image.");
+    }
+    const storedHost = project.item.settings.host;
+    const host = typeof storedHost === "string" ? storedHost : "local";
+    const engine = deps.engineOf(host);
+    if (engine.kind !== "success") {
+      return engine;
+    }
+    const gotImage = await requestCustomImage(engine.value, image, deps.clock, signal);
+    if (gotImage.kind !== "success") {
+      return gotImage;
+    }
+    const saved = await deps.records.update(projectId, (old) =>
+      success({
+        ...old,
+        imageDigest: gotImage.value.digest,
+        imageDigestAt: gotImage.value.at,
+      }),
+    );
+    switch (saved.kind) {
+      case "success":
+        return success(saved.value);
+      case "failure":
+        if (saved.reason === "not_found") {
           return failure(saved.reason, saved.message, saved.externalText);
         }
         return failure("not_saved", saved.message);
@@ -357,7 +452,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     return success(findSettingProblems(project.item, known.value));
   }
 
-  return { add, set, knownValues, problems };
+  return { add, set, updateImage, knownValues, problems };
 }
 
 export async function removeUnfinishedMirrors(directories: ManamurlDirectories): Promise<void> {
