@@ -230,3 +230,183 @@ Answer: Option a. The agent of M1-S4-T11 may change `src/controller/hosts/check-
 - Status: answered
 
 Answer: Option a. After `stripControlCharacters`, replace each match of `/\s+/g` by one space and trim the text.
+
+## Q-14 The refusal for the keys name and mainBranch in the settings of add is not given
+
+- Task: M1-S5-T05b
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T05b step 6
+- Quote: "`name` and `mainBranch` are not permitted there."
+- Problem: The card gives no reason and no message for the settings of `add` that have the key `name` or `mainBranch`. `checkSettings` accepts the two keys.
+- Options: (a) `failure("not_permitted", ...)` with one line `<key>: there is no such setting.` for each of the two keys, with the other lines of `checkSettings` (b) a different fixed message
+- Proposal: a, because `checkSettings` has this line for a key that is not permitted.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. Before `checkSettings`, take the keys `name` and `mainBranch` out of the settings of `add`. Each one that was there gives the line `<key>: there is no such setting.`. The result is `failure("not_permitted", <these lines, then the lines of checkSettings, joined with a line feed>)`, and the copy does not start.
+
+## Q-15 The result of refresh is not given for a records.update that is not success
+
+- Task: M1-S5-T09
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T09 step 1, signature of Refresher.refresh
+- Quote: "other writes `message` to `refreshFailure`, keeping `refreshedAt`."
+- Problem: `refresh` has the reasons of `GitRefusal` and `not_found`. `records.update` can give a `failure` or an `unknown`, and the card does not say what `refresh` gives then.
+- Options: (a) add the reason `not_saved`: `not_found` and an `unknown` go back, each other `failure` gives `failure("not_saved", <its message>)` (b) give `unknown`
+- Proposal: a, because `add` and `set` do the same (M1-S5-T04, M1-S5-T05b).
+- Evidence: none
+- Status: answered
+
+Answer: Option a. The agent of M1-S5-T09 adds `"not_saved"` to the reasons of `Refresher.refresh`. A `not_found` and an `unknown` of `records.update` go back; each other `failure` gives `failure("not_saved", <its message>)`. This holds after a fetch with `success` and after one without.
+
+## Q-16 The result of baseForStart is not given for a listBranches that is not success
+
+- Task: M1-S5-T09
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T09 steps 3 to 5, signature of Refresher.baseForStart
+- Quote: "Then it reads the branch commits with `listBranches(deps.clock, controllerFiles(deps.directories).mirror(projectId))`."
+- Problem: `listBranches` can give a `failure` of `GitRefusal` or an `unknown`. `baseForStart` has only the reasons `no_base_commit` and `not_found`.
+- Options: (a) add `GitRefusal` to the reasons of `baseForStart`, and the result of `listBranches` goes back unchanged (b) give `no_base_commit` for each of them
+- Proposal: a, because the cause of the failure stays, and an `unknown` is not made a `failure` (conventions section 5).
+- Evidence: none
+- Status: answered
+
+Answer: Option a. The agent of M1-S5-T09 adds `GitRefusal` to the reasons of `Refresher.baseForStart`. A result of `listBranches` that is not `success` goes back unchanged.
+
+## Q-17 The message of the unknown result for an absent head reference is not given
+
+- Task: M1-S5-T10
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T10 step 7
+- Quote: "An absent reference after a `success` is `unknown` with `bad_answer`."
+- Problem: The card does not give the message of this result.
+- Options: (a) `CAUSE_TEXT.bad_answer` of `src/shared/outcome.ts` (b) a sentence of its own
+- Proposal: a, because the other `bad_answer` results of the controller use it.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. The result is `unknown("bad_answer", CAUSE_TEXT.bad_answer)`. The agent may import `CAUSE_TEXT` from `src/shared/outcome.ts`.
+
+## Q-18 The cause text of a bad value is given only for allow
+
+- Task: M1-S5-T11
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T11 step 5
+- Quote: "A bad value gives an error with the name (`build.registry` for a value in `build`) and the cause `The value must be <what the rule permits>.`, for `allow` `a list of names`."
+- Problem: The text for `<what the rule permits>` is given only for `allow`. The person reads these causes, and M1-S5-T12 and M1-S5-T12c show them.
+- Options: (a) one fixed text for each rule (b) the agent selects the texts
+- Proposal: a, because the person reads the texts.
+- Evidence: `grep -rn "The value must be" src tests scripts` finds nothing
+- Status: answered
+
+Answer: Option a. The texts after `The value must be ` are: `baseImage`: `an image name`. `build.network`: `a network name without white space that does not start with -`. `build.caFile`: `an absolute path`. `allow`: `a list of names`. `modelCatalog`: `an http or https address, or off`. `automaticMoves`, `releaseCheck` and `defaultSkillRepos`: `true or false`. `keptTextDays`: `an integer from 0 to 3650`. `usageBias` and `build`: `an object`. Each cause ends with a period. `build.registry` has the message of `parseRegistryAddress`, as the card says.
+
+## Q-19 The sequence of unknownNames is not given
+
+- Task: M1-S5-T11
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T11 step 6 and the test `PRJ-26: an unknown name is told`
+- Quote: "An unknown name, also `build.<name>`, is not an error: it is in `unknownNames`, and the other values apply."
+- Problem: The test compares `unknownNames` with a list in a sequence, and the card does not give the sequence.
+- Options: (a) the sequence of the names in the JSON text, with the names of `build` at the position of `build` (b) the sequence of the alphabet
+- Proposal: a, because the person finds the names in the file in this sequence.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. The names are in the sequence of the keys of the parsed object; the unknown names of `build`, as `build.<name>`, are at the position of the key `build`, in the sequence of its keys.
+
+## Q-20 buildSettingsOf cannot have the signature of Gives, because readCertificateFile gives a Promise
+
+- Task: M1-S5-T11b
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T11b line Gives and step 2
+- Quote: "`buildSettingsOf(settings: GlobalSettings, processor: "x86_64" | "arm64"): Outcome<BuildSettings, "file_not_readable" | "no_certificate">`"
+- Problem: `readCertificateFile` in `src/controller/images/certificates.ts` is `async`. A function that calls it cannot give an `Outcome` without a `Promise`.
+- Options: (a) `buildSettingsOf` gives `Promise<Outcome<BuildSettings, "file_not_readable" | "no_certificate">>`, and its callers and tests use `await` (b) read the file in a second way without a `Promise`
+- Proposal: a, because the source is the reference and one way to read a certificate file is sufficient.
+- Evidence: `src/controller/images/certificates.ts` line 6: `export async function readCertificateFile(path: string): Promise<Outcome<string[], "file_not_readable" | "no_certificate">>`
+- Status: answered
+
+Answer: Option a. The agent of M1-S5-T11b makes `buildSettingsOf` an `async` function that gives `Promise<Outcome<BuildSettings, "file_not_readable" | "no_certificate">>`. Its tests and each later card that calls it use `await`; for a later card the source is the reference.
+
+## Q-21 The message for a new unknown name and for more than one entry is not given
+
+- Task: M1-S5-T12b
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T12b step 2
+- Quote: "An error or a new unknown name gives `failure("not_permitted", <setting>: <cause>)`."
+- Problem: `parseGlobalSettings` gives an unknown name without a cause. The card does not say which text it gets, and how two entries are joined.
+- Options: (a) `<name>: unknown name` for each new unknown name, after the entries of the errors, with one space between two entries (b) a different text
+- Proposal: a, because M1-S5-T12c step 3 has the same form.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. The message has `<setting>: <cause>` for each error, then `<name>: unknown name` for each unknown name that the file did not have before the change, with one space between two entries.
+
+## Q-22 The function, the message and the code of the event settings.not_correct are not given
+
+- Task: M1-S5-T12c
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T12c step 5
+- Quote: "In `events.ts`, add the event `settings.not_correct` with the level `warn` and the text of `cause`, in the form of the other functions of this file."
+- Problem: The name of the function, its message and its `code` are not given. The other functions for `warn` in the file have a fixed message and a code.
+- Options: (a) `settingsNotCorrect(cause: string): LogInput` with `{ level: "warn", event: "settings.not_correct", message: "The global settings file is not correct.", code: "settings-not-valid", cause }` (b) a different message or code
+- Proposal: a, because the `ErrorBody` of step 2 has the same code and the same sentence.
+- Evidence: `storeWriteFailed` in `src/controller/diagnostics/events.ts`
+- Status: answered
+
+Answer: Option a, with the fields in the form that `storeWriteFailed` in `src/controller/diagnostics/events.ts` has: where that function and this answer differ in the name or the type of a field, the function of the file is the reference.
+
+## Q-23 The result of setSource is not given for a records.update that is not success
+
+- Task: M1-S5-T13
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T13 step 6
+- Quote: "Else write the new `source` with `records.update`, then call `refresher.refresh`."
+- Problem: The card does not say what `setSource` gives if `records.update` is not `success`.
+- Options: (a) `not_found` and an `unknown` go back; each other `failure` gives `failure("not_saved", <its message>)` (b) a different mapping
+- Proposal: a, because `add`, `set` and `refresh` do the same (M1-S5-T04, M1-S5-T05b, Q-15).
+- Evidence: none
+- Status: answered
+
+Answer: Option a. `refresher.refresh` is not called then, and the `finally` deletes `<mirror>.check`.
+
+## Q-24 Step 2 calls buildSettingsOf without await, and Q-20 makes it async
+
+- Task: M1-S5-T15c
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T15c step 2 and the entry `buildSettingsOf` of Uses
+- Quote: "Gets `settings` from `buildSettingsOf(settings.state().settings, processor)`"
+- Problem: The answer to Q-20 makes `buildSettingsOf` give a `Promise`. Step 2 and the entry of `Uses` have the signature without it.
+- Options: (a) step 2 uses `await buildSettingsOf(...)` and then the `Outcome` as written (b) `buildSettingsOf` stays without a `Promise`
+- Proposal: a, because Q-20 decided it.
+- Evidence: `src/controller/images/certificates.ts` line 6
+- Status: answered
+
+Answer: Option a. Step 2 uses `await buildSettingsOf(...)`. The source that M1-S5-T11b makes is the reference for the signature.
+
+## Q-25 Step 2 writes hostIds as a value, and M1-S5-T05b made it a function
+
+- Task: M1-S5-T15
+- Date: 2026-12-29
+- Kind: two texts disagree
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T15 step 2 and M1-S5-T05b step 1
+- Quote: "`hostIds: records.list().map((host) => host.id)`"
+- Problem: M1-S5-T05b calls `hostIds()`, a function. A value that is made one time at the start does not have a host that a person adds later.
+- Options: (a) `hostIds: () => records.list().map((host) => host.id)` (b) the value of the start
+- Proposal: a, because the type of the source is the reference and a new host must be a permitted value.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. `hostIds` is the function `() => records.list().map((host) => host.id)`, in the type that `ProjectServiceDeps` of the source has.

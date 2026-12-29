@@ -33,7 +33,7 @@ Write what is done, what is left, and the command that fails now. The session th
 - [x] M1-S2 Local host
 - [x] M1-S3 Image build
 - [x] M1-S4 Image upkeep and host removal
-- [ ] M1-S5 Projects, settings and mirror
+- [x] M1-S5 Projects, settings and mirror
 - [ ] M2-S1 Workspace containers
 - [ ] M2-S2 Audit
 - [ ] M2-S3 Network gate
@@ -373,3 +373,52 @@ One line for each event, oldest first: `<date> <task> started|done|blocked <Q-n>
 2026-12-29 M1-S4-T11b done
 2026-12-29 M1-S4-T11c started
 2026-12-29 M1-S4-T11c done
+2026-12-29 M1-S5 prepared
+2026-12-29 M1-S5-T01 started
+2026-12-29 M1-S5-T01 done
+2026-12-29 M1-S5-T03 started
+2026-12-29 M1-S5-T03 done
+2026-12-29 M1-S5-T02 started
+2026-12-29 M1-S5-T02 done
+2026-12-29 M1-S5-T03b started
+2026-12-29 M1-S5-T03b done
+2026-12-29 M1-S5-T04 started
+2026-12-29 M1-S5-T04 done
+2026-12-29 M1-S5-T05 started
+2026-12-29 M1-S5-T05 done
+2026-12-29 M1-S5-T14 started
+2026-12-29 M1-S5-T14 done
+2026-12-29 M1-S5-T09 started
+2026-12-29 M1-S5-T09 done
+2026-12-29 M1-S5-T11 started
+2026-12-29 M1-S5-T11 done
+2026-12-29 M1-S5-T05b started
+2026-12-29 M1-S5-T05b done
+2026-12-29 M1-S5-T14b started
+2026-12-29 M1-S5-T14b done
+2026-12-29 M1-S5-T11b started
+2026-12-29 M1-S5-T11b done
+2026-12-29 M1-S5-T10 started
+2026-12-29 M1-S5-T10 done
+2026-12-29 M1-S5-T06 started
+2026-12-29 M1-S5-T06 done
+2026-12-29 M1-S5-T07 started
+2026-12-29 M1-S5-T07 done
+2026-12-29 M1-S5-T12 started
+2026-12-29 M1-S5-T12 done
+2026-12-29 M1-S5-T08 started
+2026-12-29 M1-S5-T08 done
+2026-12-29 M1-S5-T12b started
+2026-12-29 M1-S5-T12b done
+2026-12-29 M1-S5-T13 started
+2026-12-29 M1-S5-T13 done
+2026-12-29 M1-S5-T12c started
+2026-12-29 M1-S5-T12c done
+2026-12-29 M1-S5-T14c started
+2026-12-29 M1-S5-T14c done
+2026-12-29 M1-S5-T15 started
+2026-12-29 M1-S5-T15 done
+2026-12-29 M1-S5-T15b started
+2026-12-29 M1-S5-T15b done
+2026-12-29 M1-S5-T15c started
+2026-12-29 M1-S5-T15c done

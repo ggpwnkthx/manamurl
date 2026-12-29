@@ -232,6 +232,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `ProjectRecord` in `src/shared/records/projects.ts`: `type ProjectRecord = { id: string; name: string; source: string; settings: Record<string, unknown>; imageDigest?: string; imageDigestAt?: number; approvedAddresses: string[]; refreshedAt?: number; refreshFailure?: string }` (M0-S3-T02b)
   - `isIdentifierUsed` in `src/controller/data-model/reserve.ts`: `isIdentifierUsed(tx: Transaction, kind: RecordKind<unknown>, id: string, kinds: readonly RecordKind<unknown>[]): boolean` (M0-S3-T03)
   - `exampleProject` in `src/testing/record-examples.ts`: `exampleProject(change?: Partial<ProjectRecord>): ProjectRecord` (M1-S4-T09)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** One file writes the project records, and two changes at the same time cannot give the same name to two projects.
 
@@ -291,17 +292,27 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `chooseName` in `src/controller/projects/project-name.ts`: `chooseName(input: { fromPerson?: string; source: SourceAddress }, used: readonly string[]): Outcome<string, "name_in_use" | "name_not_valid">` (M1-S5-T03)
   - `readOrigin` in `src/controller/git-flow/mirror.ts`: `readOrigin(clock: Clock, source: string, signal?: AbortSignal): Promise<Outcome<Origin, GitRefusal>>` (M1-S5-T02)
   - `makeMirror` in `src/controller/git-flow/mirror.ts`: `makeMirror(clock: Clock, mirror: string, source: string, signal?: AbortSignal): Promise<Outcome<true, GitRefusal>>` (M1-S5-T02)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
+  - `GitServer` in `src/testing/git-server.ts`: `type GitServer = { url(name: string): string; requests(): string[]; hanging(): number; setMode(mode: "normal" | "cut" | "hang" | "refuse"): void; stop(): Promise<void> }` (M1-S5-T02, source)
+  - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02, source)
+  - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02, source)
 
 **Goal.** A project gets its record only after its mirror is complete, and each failure tells the cause and leaves nothing.
 
 **Steps**
-1. In `project-service.ts`, export `ProjectService` and `createProjectService`. `add` does these steps in sequence: `onlyPerson` with the action `add a project`; `parseSource`; `checkDirectory` for a directory; `chooseName` with the present names; `readOrigin`; the checks of step 2 and step 3; `makeMirror`; `records.add` with a second `chooseName`.
+1. In `project-service.ts`, export `ProjectService` and `createProjectService`. `add` does these steps in sequence: `onlyPerson` with the action `add a project`; `parseSource`; `checkDirectory` for a directory; `chooseName` with the present names; `readOrigin`; the checks of step 2 and step 3; `makeMirror`; `records.add` with a second `chooseName`. A result that is not `success` goes back unchanged.
 2. The texts of the steps 2 and 3 are an addition to the specification. An origin without a branch gives `failure("no_commit", "The repository has no commit. Make the first commit, then add the project again.")`.
 3. Without a default branch and without `mainBranch`, give `failure("main_branch_needed", "The origin has no default branch. Select the main branch: <the branch names with a comma and a space between them>.")`. A `mainBranch` that the origin does not have gives `failure("main_branch_absent", "The origin has no branch <name>. Its branches: <the same list>.")`.
-4. The identifier is `newShortId(ids)`, and the mirror is at `controllerFiles(directories).mirror(id)`. Make its parent directory with the mode 0700. The record has the name, `source` (the text of the person), `settings: { mainBranch }`, `approvedAddresses: []` and `refreshedAt` with the time before the copy.
-5. If `records.add` fails, delete the mirror. Give its reason and message if the reason is `name_in_use`, else `failure("not_saved", <its message>)`.
-6. Export `removeUnfinishedMirrors`. It deletes each entry of the parent directory of the mirrors that ends with `.new` or `.check`: a copy did not end. An absent directory is not an error.
-7. In `project-deps.ts`, export `testProjectDeps` for the tests: all directories are below `home`, which it makes if it is absent, the records are in a store there, the clock is a `TestClock`, and the fields of `change` replace the others. A later card that adds a field to `ProjectServiceDeps` adds its value here.
+4. The main branch is `mainBranch` if given, else the default branch of the origin (table 1).
+5. The identifier is `newShortId(ids)`, and the mirror is at `controllerFiles(directories).mirror(id)`. Make its parent directory with the mode 0700. The record has the name, `source` (the text of the person), `settings: { mainBranch }`, `approvedAddresses: []` and `refreshedAt` with the time before the copy.
+6. If `records.add` does not give `success`, delete the mirror. Give the result of `records.add` unchanged for `name_in_use` and for an `unknown`; for another `failure`, give `failure("not_saved", <its message>)`.
+7. Export `removeUnfinishedMirrors`. It deletes each entry of the parent directory of the mirrors that ends with `.new` or `.check`: a copy did not end. An absent directory is not an error.
+8. In `project-deps.ts`, export `testProjectDeps` for the tests: all directories are below `home`, which it makes if it is absent, the records are in a store there opened with `openStore` and `ALL_RECORD_KINDS`, the clock is a `TestClock`, the ids are a `SequenceIdSource`, and the fields of `change` replace the others. A later card that adds a field to `ProjectServiceDeps` adds its value here.
 
 **Tests**
 
@@ -348,10 +359,11 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 1. Export the types of `Gives` and `PROJECT_SETTINGS` with one entry for each row of table 1 in its sequence, without the row "Source address" (M1-S5-T13 changes it). `label` is the text of the column "Setting", `option` that of the second column, and `permitted` that of "Permitted values", without a period at its end. Write no backticks into these texts.
 2. `defaultValue`: `name`, `mainBranch`, `memoryMb`, `cpus`, `image`, `setup` and `testCommand` have `undefined`; `host` `local`; `harness` `claude`; `model` `default`; `nested` `false`; `networkMode` `public`; `allow` and `ports` `[]`; `pids` 4096; `newerImages` `true`; `testMinutes` 10; `publish` and `publicSkills` `ask`.
 3. `name` has 1 to 100 characters without control characters. `host`, `mainBranch` and `harness` must be in the sets of `KnownValues`. `model` must be `default` or a text of 1 to 200 characters (addition to the specification) for which `modelPermitted` is `true`. `harness` of `KnownValues` is the present harness of the project. `nested` and `newerImages` are Boolean values.
-4. `memoryMb` is an integer from 1024, `pids` one from 256, `testMinutes` one from 1 to 60, and `cpus` a finite number above 0. A text such as `4g` is refused. `setup` and `testCommand` have a maximum of 4096 characters. `image` matches the pattern of PRJ-12.
-5. `allow` and `ports` are lists without double entries. Export `isAllowlistName`: an optional `*.`, a server name of letters, digits, `-` and `.` that starts and ends with a letter or a digit, and an optional `:` with a port from 1 to 65535.
-6. Export `checkSettings`. The values `""`, `null` and `[]` put the key into `useDefault`, except for `name`, which has no default and is refused. All other values go through `check`. If the command has a harness, `check` of `model` gets it as `known.harness`.
-7. If one value is refused, give `failure("not_permitted", ...)`. `message` has one line for each bad value: `<label> (<option>): <value> is not permitted. Permitted: <permitted>.`. `<value>` is the JSON text of the value, not longer than 100 characters. An unknown key gives the line `<key>: there is no such setting.`.
+4. `networkMode` is `open`, `public` or `allowlist`; `publish` is `ask`, `allow` or `deny`; `publicSkills` is `off` or `ask` (table 1). `setup` and `testCommand` are text of a maximum of 4096 characters.
+5. `memoryMb` is an integer from 1024, `pids` one from 256, `testMinutes` one from 1 to 60, and `cpus` a finite number above 0. A text such as `4g` is refused. `image` is text matching `^[a-z0-9][A-Za-z0-9._:/@-]{0,250}$` (PRJ-12).
+6. `allow` and `ports` are lists without double entries. Each entry of `allow` is a string for which `isAllowlistName` is `true`, and each entry of `ports` is an integer from 1 to 65535 (table 1). Export `isAllowlistName`: an optional `*.`, a server name of letters, digits, `-` and `.` that starts and ends with a letter or a digit, and an optional `:` with a port from 1 to 65535.
+7. Export `checkSettings`. An unknown key is refused whatever its value (step 8). For a known key, the values `""`, `null` and `[]` put the key into `useDefault`, except for `name`, which has no default and is refused. All other values go through `check`. If the command has a harness, `check` of `model` gets it as `known.harness`.
+8. If one value is refused, give `failure("not_permitted", ...)`. `message` has one line for each bad value: `<label> (<option>): <value> is not permitted. Permitted: <permitted>.`. `<value>` is the JSON text of the value, not longer than 100 characters. An unknown key gives the line `<key>: there is no such setting.`.
 
 **Tests**
 
@@ -402,18 +414,19 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `ProjectServiceDeps` in `src/controller/projects/project-service.ts`: `type ProjectServiceDeps = { records: ProjectRecords; directories: ManamurlDirectories; clock: Clock; ids: IdSource }` (M1-S5-T04)
   - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02)
   - `readOrigin` in `src/controller/git-flow/mirror.ts`: `readOrigin(clock: Clock, source: string, signal?: AbortSignal): Promise<Outcome<Origin, GitRefusal>>` (M1-S5-T02)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
   - `GitRefusal` in `src/controller/git-flow/run-git.ts`: `type GitRefusal = "git_refused" | "git_absent"` (M1-S5-T01)
   - `EngineRefusal` in `src/controller/engine-results/classify.ts`: `type EngineRefusal = "name_in_use" | "object_in_use" | "refused"` (M1-S1-T06)
 
 **Goal.** A command with project settings writes all its values or nothing.
 
 **Steps**
-1. Add `hostIds` to `ProjectServiceDeps`, with `["local"]` in `testProjectDeps`. Add `knownValues` to `ProjectService`: the stored harness or `claude`, the hosts of `hostIds()`, the branches of the mirror from `listBranches`, the one harness `claude`, and a `modelPermitted` that is always `true`. M3-S3 and M5-S7 replace the last two.
-2. Add `set`. It calls `onlyPerson` with the action `change project settings` first, then finds the project (`not_found`), then calls `checkSettings` with the known values. A result that is not `success` goes back to the caller.
-3. If `useDefault` has `mainBranch`, call `readOrigin` and take its default branch. Without one, give `main_branch_needed` with the message of `add`.
-4. Write all values in one call of `records.update`. `name` goes into the field `name`; a name of a different project gives `failure("name_in_use", "A different project has the name <name>.")`. Each other value goes into `settings` below its key.
-5. For each key of `useDefault` except `mainBranch`, delete the key from `settings`. A stored project thus has only the values that a person selected, and the main branch.
-6. Add `settings` to the input of `add`, for example the host and the network mode that the person selects. After `readOrigin`, check it with `checkSettings` and the branches of the origin. A refusal goes back before the copy starts. Else the values go into `settings` of the new record. The keys `name` and `mainBranch` are not permitted there.
+1. Add `hostIds` to `ProjectServiceDeps`, with `["local"]` in `testProjectDeps`. Add `knownValues`: it finds the project, else `failure("not_found", "There is no project <projectId>.")` (M1-S5-T03b). `listBranches(deps.clock, controllerFiles(deps.directories).mirror(projectId))` that is not `success` goes back.
+2. Known values: stored harness or `claude`, hosts of `hostIds()`, branches of `listBranches`, harnesses `{ "claude" }`, and `modelPermitted` always `true`. M3-S3 and M5-S7 replace the last two.
+3. Add `set`: call `onlyPerson` with action `change project settings`; a result that is not `success` goes back. Find the project; absent gives the `not_found` message of step 1. Call `knownValues(projectId)` and `checkSettings(values, known)`; not `success` goes back.
+4. If `useDefault` has `mainBranch`, call `readOrigin`; not `success` goes back. No default branch gives `failure("main_branch_needed", "The origin has no default branch. Select the main branch: <the branch names with a comma and a space between them>.")` (M1-S5-T04); else use it as `mainBranch`.
+5. Write all values in one `records.update`: `name` sets field `name`; a name of a different project gives `failure("name_in_use", "A different project has the name <name>.")`. Other values set `settings[key]`; delete keys in `useDefault` except `mainBranch`. If not `success`: `name_in_use`, `not_found`, `unknown` go back; other `failure` gives `failure("not_saved", <its message>)` (M1-S5-T04).
+6. Add `settings` to input of `add`. After `readOrigin`, call `checkSettings` with harness `claude`, hosts `hostIds()`, origin branches, harnesses `{ "claude" }` and `modelPermitted` always `true`. A refusal goes back before the copy. Else values go to new record `settings`. `name` and `mainBranch` are not permitted there.
 
 **Tests**
 
@@ -458,10 +471,10 @@ Expected: `9 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Export `WorkspaceValues` and the pure function `valuesForWorkspace`. For each field, take the value of the request, else that of `project.settings` with the same key, else `defaultValue` of `PROJECT_SETTINGS`. `memoryMb` and `cpus` without a value are `ABSENT`.
-2. If the request has a harness that is different from that of the project, and no model, the model is `default`.
-3. The network mode is `open` only if the request or the project has exactly the value `open`. A stored value that is none of the three modes throws a `Bug`: M1-S5-T07 refuses the start before this call.
-4. Copy the list `allow`. The result has no connection to the project record. M2-S7 stores it with the workspace, and a restart reads it from there.
-5. In `ProjectService.set`: if the values have a harness that is different from the present one (the stored value or the default) and no model, delete `model` from `settings`. Its default is `default`.
+2. If the request has a harness that is different from the project's harness (the stored value, else the default `claude`), and the request has no `model`, the model is `default`.
+3. The network mode is the request's value if it has one, else the project's stored value if it has one, else `public`. Thus the result is `open` only if the request has `open`, or the request has none and the project has `open` (PRJ-52). A selected value that is none of the three modes throws a `Bug`: M1-S5-T07 refuses the start before this call.
+4. Copy the selected list `allow`. The result has no connection to the request array or to the project record (PRJ-14). M2-S7 stores it with the workspace, and a restart reads it from there.
+5. In `ProjectService.set`, when building the values that M1-S5-T05b writes with `records.update`: if the checked `set` has a `harness` that is different from the present one (the stored value or `claude`), and the checked `set` has no `model`, delete `model` from the project settings (PRJ-15). Its default is `default`.
 
 **Tests**
 
@@ -511,10 +524,10 @@ Expected: `13 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `setting-problems.ts`, export `findSettingProblems`. For each entry of `PROJECT_SETTINGS` with a stored value in `project.settings`, call `check`. A refusal gives a problem with the label, the option, the JSON text of the value and the cause `Permitted: <permitted>.`. It changes no record.
-2. Export `mayStartProject`. A problem counts if a start needs its setting: `mainBranch`, `host`, `harness`, `model`, `nested`, `networkMode`, `allow`, `memoryMb`, `cpus`, `pids`, `image` and `newerImages`. One whose key is also in `request` does not count.
+2. Export `mayStartProject`. A problem counts if a start needs its setting: `mainBranch`, `host`, `harness`, `model`, `nested`, `networkMode`, `allow`, `memoryMb`, `cpus`, `pids`, `image` and `newerImages`. One whose key is present in `request` with a value that is not `undefined` does not count.
 3. If a problem counts, give `failure("setting_not_correct", ...)`. `message` has one line for each one: `<label>: <value> is not correct. <cause> Run "manamurl project set <project name> <option> <value>".`, with the word `<value>` at the end as it is.
 4. In `project-service.ts`, export the constant `CHANGING_METHODS` with `satisfies Record<keyof ProjectService, boolean>`. It is `true` for each method that changes data. A new method of the service without an entry thus fails the type check.
-5. Add `problems` to `ProjectService`. It calls `findSettingProblems` with `knownValues(projectId)`.
+5. Add `problems` to `ProjectService`. It calls `knownValues(projectId)`; a result that is not `success` goes back to the caller. It then finds the project record; an absent project gives `failure("not_found", "There is no project <projectId>.")` (M1-S5-T03b). Otherwise it gives `success(findSettingProblems(record, known))`.
 
 **Tests**
 
@@ -566,10 +579,11 @@ Expected: `13 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Add `engineOf` to `ProjectServiceDeps`. In `testProjectDeps`, it gives `failure("host_not_online", "The host is not online.")`.
-2. In `set`, if the checked values have an `image`, call `requestCustomImage` with the engine of the default host of the project: the host of the same command, else `settings.host`, else `local`. A result that is not `success` goes back to the caller, and no value of the command is stored.
-3. Its `success` writes `settings.image`, `imageDigest` and `imageDigestAt` (`at` of the result) in the same call of `records.update` as the other values. An empty value for `image` deletes the three.
-4. Add `updateImage` and set it to `true` in `CHANGING_METHODS`. It calls `onlyPerson` with the action `update the custom image`, then `requestCustomImage` with the stored name, and writes the new `imageDigest` and `imageDigestAt`. A project without a custom image gives `failure("no_custom_image", "The project has no custom image.")`.
-5. Add the method to the table of the test for PRJ-19 in `project-service.test.ts`.
+2. In `set`, if `checked.set` has an `image`, compute the default host after this command: `checked.set.host` if present, else `local` if `host` is in `checked.useDefault`, else stored `settings.host`, else `local`. Call `engineOf` for it; not `success` goes back.
+3. Then call `requestCustomImage(engine, checked.set.image, deps.clock, signal)` with the text in `checked.set.image`; not `success` goes back and no value is stored. Its `success` writes `settings.image`, `imageDigest` and `imageDigestAt` in the same `records.update`; if `useDefault` has `image`, delete the three (PRJ-16).
+4. Add `updateImage`, `true` in `CHANGING_METHODS`: call `onlyPerson` with action `update the custom image`; not `success` goes back. Find the project; absent gives the `not_found` message of M1-S5-T03b. If `project.settings.image` is not a text, give `failure("no_custom_image", "The project has no custom image.")`.
+5. Call `engineOf` for `project.settings.host` else `local`; not `success` goes back. Call `requestCustomImage(engine, project.settings.image, deps.clock, signal)`; not `success` goes back.
+6. Its `success` writes `digest` and `at` as `imageDigest` and `imageDigestAt` in one `records.update`. If not `success`: `not_found` and `unknown` go back; other `failure` gives `failure("not_saved", <its message>)` (M1-S5-T04). Add the method to the PRJ-19 table in `project-service.test.ts`.
 
 **Tests**
 
@@ -615,19 +629,21 @@ Expected: `14 pass`, `0 fail`; exit code 0.
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02)
   - `GitServer` in `src/testing/git-server.ts`: `type GitServer = { url(name: string): string; requests(): string[]; hanging(): number; setMode(mode: "normal" | "cut" | "hang" | "refuse"): void; stop(): Promise<void> }` (M1-S5-T02)
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
   - `makeMirror` in `src/controller/git-flow/mirror.ts`: `makeMirror(clock: Clock, mirror: string, source: string, signal?: AbortSignal): Promise<Outcome<true, GitRefusal>>` (M1-S5-T02)
 
 **Goal.** The mirror gets the commits of the origin before a start and every 2 minutes, and an origin that does not answer does not stop the work.
 
 **Steps**
-1. In `refresh.ts`, export `REFRESH_INTERVAL_MS = 120000 // GIT-2` and `createRefresher`. `refresh` calls `fetchOrigin` with the mirror and the `source` of the project. A `success` writes `refreshedAt` (the time before the fetch) and deletes `refreshFailure`. Each other result writes its `message` into `refreshFailure` and keeps `refreshedAt`.
+1. In `refresh.ts`, export `REFRESH_INTERVAL_MS = 120000 // GIT-2` and `createRefresher`. `refresh` finds the project; absent gives `not_found` as in M1-S5-T03b. `fetchOrigin` gets mirror `controllerFiles(deps.directories).mirror(projectId)` and source. `success` writes `refreshedAt` (time before fetch), deletes `refreshFailure`; other writes `message` to `refreshFailure`, keeping `refreshedAt`.
 2. For one mirror, only one fetch runs at a time. A request during a fetch waits for its end and then starts a new one, because the running one can have read the origin before the new commit. All requests that wait share the new one.
-3. `baseForStart` calls `refresh`, then reads the commit of the branch with `listBranches`. M2-S7 calls it before it makes an object.
-4. If the refresh was a `success`, give the commit. If it was not and the branch is there, give `success` with `stale`: the cause and `refreshedAt` of the record. If the branch is absent, give `failure("no_base_commit", "The mirror has no branch <branch>.")`, and after a failed refresh also ` Last refresh: <cause>.` at its end.
-5. `start` begins one loop. Each project of `records.list()` with `countRunning` above 0 gets a `refresh` at each interval, measured from the start of the one before. If a refresh takes longer than the interval, the next one starts after its end. A slow origin of one project does not delay a different project.
-6. `stop` ends all timers, aborts the fetches with an `AbortController`, and waits for their end. After it, no fetch starts.
-7. In `refresh-view.ts`, export `refreshLines`. The first line is `commits of the origin: read <n> s ago`, with `min` from 60 seconds and `h` from 60 minutes, rounded down. With a `failure`, add `last refresh failed: <failure>` and `last successful refresh: <refreshedAt as an ISO text in UTC>`.
+3. `baseForStart` calls `refresh`; `failure("not_found", "There is no project <projectId>.")` goes back. Then it reads the branch commits with `listBranches(deps.clock, controllerFiles(deps.directories).mirror(projectId))`. M2-S7 calls it before it makes an object.
+4. If refresh was `success`, give the branch commit. If not and the branch exists, give `success` with `stale`: `cause` is the `refreshFailure` after refresh (message of its result), `at` is its `refreshedAt`.
+5. If the branch is absent, give `failure("no_base_commit", "The mirror has no branch <branch>.")`, and after failed refresh also ` Last refresh: <cause>.` at its end.
+6. `start` begins one loop. At each interval it reads `records.list()`. Each project with `countRunning(projectId)` above 0 gets a `refresh`; with 0 none. The next interval is from the start of its previous refresh. If a refresh takes longer, next starts after its end. A slow origin does not delay another project.
+7. `stop` ends all timers, aborts the fetches with an `AbortController`, and waits for their end. After it, no fetch starts.
+8. In `refresh-view.ts`, export `refreshLines`. First line `commits of the origin: read <n> s ago`, with `min` from 60 s and `h` from 60 min, rounded down. With `failure`, add `last refresh failed: <failure>` and `last successful refresh: <refreshedAt as ISO text in UTC>`.
 
 **Tests**
 
@@ -680,11 +696,12 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Export `workspaceRef`. It gives `refs/manamurl/<workspace identifier>/<name>`. An identifier that does not match `^[a-z0-9]{6,32}$` throws a `Bug`.
-2. Export `readRef`. It runs `for-each-ref --format=%(objectname) <ref>` in the mirror. No output is `ABSENT`.
-3. Export `keepBase`. It first calls `readRef`. The same commit gives `success(true)`. A different one gives `failure("base_is_different", "The workspace has a different base commit in the mirror.")`.
-4. If the reference is absent, `keepBase` runs `update-ref <ref> <commit> <40 zeros>`: git then refuses to replace a reference that came in the meantime. A result that is not `success` goes back to the caller.
+2. Export `readRef`. It runs `for-each-ref --format=%(objectname) <ref>` in the mirror. A result that is not `success` goes back to the caller. Empty output (after trimming whitespace) is `success` with `found: false`; otherwise it gives `found(<the commit text>)`.
+3. Export `keepBase`. It first calls `readRef`; a result that is not `success` goes back to the caller. If the reference is absent, continue with step 4. The same commit gives `success(true)`. A different one gives `failure("base_is_different", "The workspace has a different base commit in the mirror.")`.
+4. If the reference is absent, `keepBase` runs `update-ref <ref> <commit> <40 zeros>`: git then refuses to replace a reference that came in the meantime. A result that is not `success` goes back to the caller; otherwise it gives `success(true)`.
 5. Export `CommitSource` and `takeCommits`. In this sprint, a directory is the stand-in for the repository of a workspace. M3-S9 adds the way through `<engine> exec -i`.
-6. `takeCommits` runs `fetch --no-tags --no-write-fetch-head --no-recurse-submodules -- <path> +refs/heads/<branch>:<head reference>` in the mirror, as a call with `transfer`. Then it gives the commit that `readRef` reads from the mirror. An absent reference after a `success` is `unknown` with `bad_answer`.
+6. `takeCommits` runs `fetch --no-tags --no-write-fetch-head --no-recurse-submodules -- <path> +refs/heads/<branch>:<head reference>` in the mirror, as a call with `transfer`, where `<head reference>` is `workspaceRef(workspaceId, "head")`. A result of the fetch that is not `success` goes back to the caller.
+7. Then it calls `readRef(clock, mirror, <head reference>)`; a result that is not `success` goes back to the caller. If the reference is found, it gives `success` with `commit` equal to the commit text of `readRef`. An absent reference after a `success` is `unknown` with `bad_answer`.
 7. Do not add a remote to the mirror. Do not read a settings file, an attributes file or a hook of the source.
 
 **Tests**
@@ -733,7 +750,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Export `GlobalSettings` and `DEFAULT_GLOBAL_SETTINGS`: `build.registry` `https://registry.npmjs.org`, `allow` with the eight names of table 3 in its sequence, `modelCatalog` `https://models.dev/api.json`, `usageBias` `{}`, `automaticMoves` `true`, `releaseCheck` `false` and `keptTextDays` 90. `baseImage`, `build.network`, `build.caFile` and `defaultSkillRepos` are absent.
-2. Export `parseGlobalSettings`. Text that is not a JSON object gives one error with the setting `file` and the cause `The file is not a JSON object.`. Else each name of the object replaces the default of its setting.
+2. Export `parseGlobalSettings`. Text that is not a JSON object gives one error with the setting `file` and the cause `The file is not a JSON object.`. Else each known name of the object replaces the default of its setting; each known name in `build` replaces the field of the default `build` with that name.
 3. Rules: `baseImage` matches `^[a-z0-9][A-Za-z0-9._:/@-]{0,250}$`. `build.network` has no white space and does not start with `-`. `build.registry` uses `parseRegistryAddress`. `build.caFile` is an absolute path. `allow` is a list, and `isAllowlistName` is `true` for each entry. `modelCatalog` is an `http` or `https` address, or `off`.
 4. `automaticMoves`, `releaseCheck` and `defaultSkillRepos` are Boolean values, `keptTextDays` is an integer from 0 to 3650, and `usageBias` and `build` are objects. M5-S6 checks the fields of `usageBias`.
 5. A bad value gives an error with the name (`build.registry` for a value in `build`) and the cause `The value must be <what the rule permits>.`, for `allow` `a list of names`. For `build.registry`, the cause is the message of `parseRegistryAddress`. Do not repeat the value in the cause.
@@ -784,7 +801,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Export `buildSettingsOf`. `osImage` is `settings.baseImage`, else `DEFAULT_OS_IMAGE`. `registry` is `settings.build.registry`. `network` is there only if `settings.build.network` has a value. `processor` is the parameter: the caller takes it from the facts of the host.
-2. With `settings.build.caFile`, `certificates` has the texts of `readCertificateFile`. A `failure` of it goes back to the caller. Without `caFile`, `certificates` is `[]`.
+2. With `settings.build.caFile`, `certificates` has the texts of `await readCertificateFile(settings.build.caFile)`. A `failure` of it goes back to the caller. Without `caFile`, `certificates` is `[]`.
 3. Read the certificate file at each call. Keep nothing between two calls, so that a corrected file has an effect at the next start.
 
 **Tests**
@@ -868,7 +885,6 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 - Gives:
   - `SettingsFile` in `src/controller/settings/settings-file.ts`: `interface SettingsFile { state(): SettingsState; set(caller: ActionCaller, setting: string, value: unknown): Promise<Outcome<true, "person_only" | "settings_not_correct" | "not_permitted" | "not_writable">>; close(): void }`
 - Uses:
-  - `SettingsState` in `src/controller/settings/settings-file.ts`: `type SettingsState = { settings: GlobalSettings; errors: SettingError[]; unknownNames: string[]; mayMakeWorkspace: Outcome<true, "settings_not_correct"> }` (M1-S5-T12)
   - `parseGlobalSettings` in `src/shared/global-settings.ts`: `parseGlobalSettings(text: string): ParsedSettings` (M1-S5-T11)
   - `ActionCaller` in `src/controller/caller.ts`: `type ActionCaller = { kind: "person" } | { kind: "agent"; workspaceId: string }` (M1-S5-T03b)
   - `onlyPerson` in `src/controller/caller.ts`: `onlyPerson(caller: ActionCaller, action: string): Outcome<true, "person_only">` (M1-S5-T03b)
@@ -880,9 +896,9 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Steps**
 1. Add `set` to `SettingsFile`. It first calls `onlyPerson` with the action `change global settings`. Then it reads the file again. If the file has an error, give `failure("settings_not_correct", <the message of M1-S5-T12>)` and write nothing. All calls of `set` run one after the other.
 2. Change only the one value in the parsed object, also a name such as `build.network`; make the object `build` if it is absent. The value `null` deletes the name. Check the new text (`JSON.stringify(object, null, 2)` and a line end) with `parseGlobalSettings`. An error or a new unknown name gives `failure("not_permitted", <setting>: <cause>)`.
-3. To write: make a temporary file in the directory of the file that `realpath` gives, with the mode of the old file, or 0600 for a new one. Write the full text, call `fsync`, close it, and rename it over that file. After an error, delete the temporary file and give `failure("not_writable", <the text of the error>)`.
+3. To write: if `realpath(path)` succeeds, use that file; else use `join(realpath(dirname(path)), basename(path))`. Make a temporary file in its directory, with the mode of the old file or 0600 for a new one. Write the full text, call `fsync`, close it, and rename it over that file. After an error, delete the temporary file and give `failure("not_writable", <the text of the error>)`.
 4. After a write, read the file and call `onChange` before `set` ends. The later event of the watch then finds the same state.
-5. Create `scripts/dev/write-setting.ts`. It takes a path as its argument, prints `READY` and calls `set` as a person for `keptTextDays` with 1, 2, 3 and so on up to 3650, again and again without an end.
+5. Create `scripts/dev/write-setting.ts`. It takes a path as its argument, opens the settings file with `openSettingsFile` and `systemClock` (the `onChange` does nothing), prints `READY` and calls `set` as a person for `keptTextDays` with 1, 2, 3 and so on up to 3650, again and again without an end.
 
 **Tests**
 
@@ -983,6 +999,11 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `onlyPerson` in `src/controller/caller.ts`: `onlyPerson(caller: ActionCaller, action: string): Outcome<true, "person_only">` (M1-S5-T03b)
   - `checkSettings` in `src/shared/project-settings.ts`: `checkSettings(values: Record<string, unknown>, known: KnownValues): Outcome<CheckedSettings, "not_permitted">` (M1-S5-T05)
   - `testProjectDeps` in `src/testing/project-deps.ts`: `testProjectDeps(home: string, change?: Partial<ProjectServiceDeps>): Promise<ProjectServiceDeps>` (M1-S5-T04)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
+  - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02, source)
+  - `GitServer` in `src/testing/git-server.ts`: `type GitServer = { url(name: string): string; requests(): string[]; hanging(): number; setMode(mode: "normal" | "cut" | "hang" | "refuse"): void; stop(): Promise<void> }` (M1-S5-T02, source)
 
 **Goal.** A project can move to a new address only if the repository there is the same one, and it keeps all that the controller has.
 
@@ -992,7 +1013,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 3. Read the base commits: `baseCommit` of each record of `store.list(workspaceKind)` with this `projectId`, also the archived ones. If `store.badRecords()` has a record of the kind `workspace`, give `failure("record_not_readable", "The record of the workspace <key> is not readable.")`: its base commit is not known.
 4. Copy the new address to `<mirror>.check` with `makeMirror`. This repository shares no objects with the mirror, because the check would then find each old commit. A result that is not `success` goes back to the caller, and the old source address stays.
 5. Run `cat-file -e <commit>^{commit}` in `<mirror>.check` for each base commit. If some are absent, give `failure("base_commit_absent", "The new repository does not have the base commit of: <name> (<commit>), ...")`.
-6. Else write the new `source` with `records.update`, then call `refresher.refresh`. Its result does not change the answer: a failure is in `refreshFailure` of the record. Delete `<mirror>.check` in all cases, in a `finally`.
+6. Else write the new `source` with `records.update`, then call `refresher.refresh`. Its result does not change the answer: a failure is in `refreshFailure` of the record. Put steps 4 to 6 in a `try` whose `finally` deletes `<mirror>.check`, so a check that is not `success` also leaves no `.check` directory.
 7. In `set`, refuse the key `source` with `failure("not_permitted", "Source address (--source): use setSource for this value.")` before `checkSettings`. The mirror stays at its path, and nothing changes the names below `refs/manamurl/`.
 
 **Tests**
@@ -1037,7 +1058,7 @@ Expected: `16 pass`, `0 fail`; exit code 0.
 **Goal.** The two clients get the same offers and warnings for a project.
 
 **Steps**
-1. Export `directoryLines`: one line for each branch, then `Each agent of this project can read all these branches, also those that you never published.`.
+1. Export `directoryLines`: one line for each branch, the name of the branch itself (GIT-51), then `Each agent of this project can read all these branches, also those that you never published.`.
 2. Export `networkOffer`. It gives first `public` with `selected: true`, no destinations and the text `Agents reach the internet, but not the network of the host.`. Then it gives `allowlist` with `selected: false`, the given names as `destinations` and the text `Agents reach only these names.`. The two texts are an addition to the specification.
 3. The mode `open` is not in the offer. Export `OPEN_NETWORK_TEXT` for a person who selects it: `Agents then also reach the network of the host.`.
 4. Export `publishWarning`. `allow` gives `Agents of this project then publish without a further approval.`. `ask` and `deny` give `ABSENT`.
@@ -1046,7 +1067,7 @@ Expected: `16 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-51 GIT-52: the lines name each branch and the agents` | `src/shared/project-view.test.ts` | `directoryLines(["main", "dev", "x"])` is these three texts and then the sentence of step 1. |
+| `GIT-51 GIT-52: the lines name each branch and the agents` | `src/shared/project-view.test.ts` | `directoryLines(["main", "dev", "x"])` is `main`, `dev` and `x` on separate lines, in that order, and then the sentence of step 1. |
 | `PRJ-51: the offer has the allowlist with its destinations` | same | `networkOffer(["a.example", "pypi.org"])` has two entries. The second one has `mode` `allowlist`, the two names and `selected` `false`. The first one has `mode` `public` and `selected` `true`. |
 | `PRJ-63: the setting allow has its warning` | same | `allow` gives `found: true` with the text of step 4. `ask` and `deny` give `found: false`. |
 
@@ -1134,8 +1155,9 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Add `harnessDestinations` to `ProjectServiceDeps`. M3-S6 gives the destinations of the harness. Until then it gives `[]`, also in `testProjectDeps`.
-2. Add `preview` to `ProjectService`, with `false` in `CHANGING_METHODS`. It calls `parseSource`, `checkDirectory` for a directory, `readOrigin` and `chooseName`, and writes nothing. A result that is not `success` goes back to the caller. An origin without a branch gives `no_commit` with the message of `add`.
-3. `fromDirectory` is `true` for a directory. `allowlist` has the names of `harnessDestinations()`, then those of `DEFAULT_GLOBAL_SETTINGS.allow`, each name one time.
+2. Add `preview` to `ProjectService`, with `false` in `CHANGING_METHODS`. It calls `parseSource`, `checkDirectory` for a directory, `chooseName` with the present names and `readOrigin` with `signal`, as `add` does (M1-S5-T04), and writes nothing.
+3. A result that is not `success` goes back to the caller. `name` is the result of `chooseName`, and `branches` are `origin.branches`. An origin without a branch gives `failure("no_commit", "The repository has no commit. Make the first commit, then add the project again.")` (M1-S5-T04).
+4. `fromDirectory` is `true` for a directory. `allowlist` has the names of `harnessDestinations()`, then those of `DEFAULT_GLOBAL_SETTINGS.allow`, each name one time, keeping the first occurrence.
 
 **Tests**
 
@@ -1170,8 +1192,8 @@ Expected: `13 pass`, `0 fail`; exit code 0.
   - `src/testing/project-child.ts`: `bun src/testing/project-child.ts <source>: starts the controller of MANAMURL_HOME, adds the project, prints ADDED <id> or REFUSED <reason>, and waits for SIGTERM`
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; clock: Clock; ids: IdSource; registry: SecretRegistry; problems: Problems; hosts: HostService; settings: SettingsFile; projects: ProjectService; refresher: Refresher; stop(): Promise<void> }`
 - Uses:
-  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b)
-  - `Controller.hosts` in `src/controller/components/start-controller.ts`: `hosts: HostService` (M1-S2-T15b)
+  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b, source)
+  - `Controller.hosts` in `src/controller/components/start-controller.ts`: `hosts: HostService` (M1-S2-T15b, source)
   - `openProjectRecords` in `src/controller/projects/project-records.ts`: `openProjectRecords(store: Store): ProjectRecords` (M1-S5-T03b)
   - `removeUnfinishedMirrors` in `src/controller/projects/project-service.ts`: `removeUnfinishedMirrors(directories: ManamurlDirectories): Promise<void>` (M1-S5-T04)
   - `createRefresher` in `src/controller/git-flow/refresh.ts`: `createRefresher(deps: RefresherDeps): Refresher` (M1-S5-T09)
@@ -1179,17 +1201,32 @@ Expected: `13 pass`, `0 fail`; exit code 0.
   - `keepBase` in `src/controller/git-flow/workspace-refs.ts`: `keepBase(clock: Clock, mirror: string, workspaceId: string, commit: string): Promise<Outcome<true, GitRefusal | "base_is_different">>` (M1-S5-T10)
   - `takeCommits` in `src/controller/git-flow/workspace-refs.ts`: `takeCommits(clock: Clock, mirror: string, workspaceId: string, source: CommitSource, branch: string): Promise<Outcome<{ commit: string }, GitRefusal>>` (M1-S5-T10)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02)
-  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
+  - `ProjectService.add` in `src/controller/projects/project-service.ts`: `add(caller: ActionCaller, input: { source: string; name?: string; mainBranch?: string; settings?: Record<string, unknown> }, signal?: AbortSignal): Promise<Outcome<StoredProject, AddRefusal | "not_permitted">>` (M1-S5-T05b)
+  - `ProjectService.problems` in `src/controller/projects/project-service.ts`: `problems(projectId: string): Promise<Outcome<SettingProblem[], GitRefusal | "not_found">>` (M1-S5-T07)
+  - `ProjectService.setSource` in `src/controller/projects/project-service.ts`: `setSource(caller: ActionCaller, projectId: string, source: string, signal?: AbortSignal): Promise<Outcome<StoredProject, AddRefusal | "not_found" | "record_not_readable" | "base_commit_absent">>` (M1-S5-T13)
+  - `Refresher` in `src/controller/git-flow/refresh.ts`: `interface Refresher { refresh(projectId: string): Promise<Outcome<true, GitRefusal | "not_found">>; baseForStart(projectId: string, branch: string): Promise<Outcome<StartBase, "no_base_commit" | "not_found">>; start(): void; stop(): Promise<void> }` (M1-S5-T09)
+  - `RefresherDeps` in `src/controller/git-flow/refresh.ts`: `type RefresherDeps = { clock: Clock; records: ProjectRecords; directories: ManamurlDirectories; countRunning(projectId: string): number }` (M1-S5-T09)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `HostService.status` in `src/controller/hosts/host-service.ts`: `status(hostId: string): HostStatus` (M1-S2-T08, source)
+  - `HostService.access` in `src/controller/hosts/host-service.ts`: `access(hostId: string): Outcome<HostAccess, "not_found" | "not_supported">` (M1-S2-T08, source)
+  - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02, source)
 
 **Goal.** The controller has hosts, images and projects together, and no program of a repository runs on the machine of the person.
 
 **Steps**
-1. In `startController`, after the host service: call `removeUnfinishedMirrors`, then `openProjectRecords(store)`, then `createRefresher` with a `countRunning` that gives 0 until M2-S7. Start the refresher. Put it into the new field `refresher` of `Controller`.
-2. Call `createProjectService`. `hostIds` gives the identifiers of the host records. `harnessDestinations` gives `[]`. `engineOf` gives the access of the stored engine for a host with the state `online` in `hosts.status(id)`, else `failure("host_not_online", "The host is not online.")`. Put the result into the new field `projects`.
-3. `stop` first stops the refresher, then the host checks, then closes the store.
-4. Create `project-child.ts` as its entry in `Gives` says. It prints `READY` before the addition.
-5. In `projects.test.ts`, make a repository with one commit (`* filter=x` in `.gitattributes`). Then add the executable hooks `reference-transaction`, `pre-receive`, `update`, `post-update`, `post-checkout`, `pre-auto-gc` and `pre-push`, and the settings `core.fsmonitor`, `uploadpack.packObjectsHook`, `diff.external` and `filter.x.smudge`. Each program makes a file in the directory `ran`.
-6. With this repository, do an addition, `refresh`, `keepBase`, `takeCommits` (the repository is the source) and `setSource` (to a `git clone --mirror` of it). Before the addition and at the end, make the SHA-256 of each file of the repository directory.
+1. In `startController`, after the host service: call `removeUnfinishedMirrors(directories)`, then open the project records with `openProjectRecords(store)`. Call `createRefresher` with `{ clock: options.clock, records: projectRecords, directories, countRunning: () => 0 }`, call its `start()`, and put it into the new field `refresher`.
+2. Call `createProjectService` with `records: projectRecords`, `directories`, `clock: options.clock`, `ids: options.ids`, `hostIds: records.list().map((host) => host.id)`, `harnessDestinations: () => []` and the `engineOf` of step 3. Put the result into the new field `projects`.
+3. `engineOf(id)` reads `status = hosts.status(id)`, `access = hosts.access(id)` and `host = records.get(id)`. If `status.state` is not `online`, `access` is not `success`, `host` is not `found`, or `kind = host.item.engine ?? status.facts?.engine.kind` is `undefined`, give `failure("host_not_online", "The host is not online.")`; else `success(access.value.programs[kind])`.
+4. `stop` first stops the refresher, then the host checks, then closes the store.
+5. Create `project-child.ts` as its entry in `Gives` says. It starts the controller with `env: process.env`, `systemClock` and `systemIdSource`, prints `READY` before the addition, prints `ADDED <id>` on `success` or `REFUSED <reason>` on `failure`, and on `SIGTERM` stops the controller and exits.
+6. In `projects.test.ts`, make a repository with one commit (`* filter=x` in `.gitattributes`), then add the executable hooks `reference-transaction`, `pre-receive`, `update`, `post-update`, `post-checkout`, `pre-auto-gc`, `pre-push`, and settings `core.fsmonitor`, `uploadpack.packObjectsHook`, `diff.external`, `filter.x.smudge`. Each program makes a file in `ran`.
+7. With this repository, add the project as a person, call `refresh`, `keepBase` and `takeCommits` (source `{ kind: "directory", path: repo.path }`, branch `main`, workspace `w1`, commit `repo.head`), then `setSource` to a `git clone --mirror` made with `runProgram`. All five give `success`; use `controllerFiles(controller.directories).mirror(id)` as `mirror`.
+8. For PRJ-5, start `startGitServer(dirname(repo.path))` in mode `hang`; source is `server.url(basename(repo.path))`. At `hanging()` 1, kill the child with `SIGKILL`, stop the server, then start the controller. Stop controllers, servers, children in `finally`; remove directories. Any `afterAll` uses `engine = target.engine` set in a test or `beforeAll`.
 
 **Tests**
 
@@ -1222,26 +1259,37 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 - Files: create `scripts/dev/demo-m1-s5.ts`
 - Gives: none
 - Uses:
-  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b)
-  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
+  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b, source)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
   - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
   - `Controller.refresher` in `src/controller/components/start-controller.ts`: `refresher: Refresher` (M1-S5-T15)
   - `Controller.settings` in `src/controller/components/start-controller.ts`: `settings: SettingsFile` (M1-S5-T12c)
+  - `Controller.directories` in `src/controller/components/start-controller.ts`: `directories: ManamurlDirectories` (M1-S2-T15b, source)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M1-S2-T15b, source)
+  - `Controller.clock` in `src/controller/components/start-controller.ts`: `clock: Clock` (M1-S2-T15b, source)
   - `directoryLines` in `src/shared/project-view.ts`: `directoryLines(branches: readonly string[]): string[]` (M1-S5-T14)
   - `refreshLines` in `src/shared/refresh-view.ts`: `refreshLines(view: { refreshedAt: number; failure?: string }, now: number): string[]` (M1-S5-T09)
   - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02)
-  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02)
-  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08)
-  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `ProjectService.preview` in `src/controller/projects/project-service.ts`: `preview(source: string, signal?: AbortSignal): Promise<Outcome<ProjectPreview, AddRefusal>>` (M1-S5-T14c)
+  - `ProjectService.add` in `src/controller/projects/project-service.ts`: `add(caller: ActionCaller, input: { source: string; name?: string; mainBranch?: string; settings?: Record<string, unknown> }, signal?: AbortSignal): Promise<Outcome<StoredProject, AddRefusal | "not_permitted">>` (M1-S5-T05b)
+  - `ProjectService.set` in `src/controller/projects/project-service.ts`: `set(caller: ActionCaller, projectId: string, values: Record<string, unknown>, signal?: AbortSignal): Promise<Outcome<StoredProject, SetRefusal>>` (M1-S5-T05b)
+  - `Refresher` in `src/controller/git-flow/refresh.ts`: `interface Refresher { refresh(projectId: string): Promise<Outcome<true, GitRefusal | "not_found">>; baseForStart(projectId: string, branch: string): Promise<Outcome<StartBase, "no_base_commit" | "not_found">>; start(): void; stop(): Promise<void> }` (M1-S5-T09)
+  - `SettingsFile` in `src/controller/settings/settings-file.ts`: `interface SettingsFile { state(): SettingsState; set(caller: ActionCaller, setting: string, value: unknown): Promise<Outcome<true, "person_only" | "settings_not_correct" | "not_permitted" | "not_writable">>; close(): void }` (M1-S5-T12b)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
 
 **Goal.** One script shows the addition of a project, its settings and the refresh.
 
 **Steps**
-1. The script starts a controller with a temporary `MANAMURL_HOME`, makes a repository with the branches `dev`, `main` and `x`, and starts a git server for it. Step 1 calls `preview` with the path of the repository and prints `directoryLines`.
-2. Step 2 adds the project from the address of the git server and prints the names of `listBranches` for its mirror. Step 3 calls `set` with `{ cpus: 2, memoryMb: "4g" }` and prints the message of the refusal. It fails if `cpus` is stored.
-3. Step 4 stops the git server, calls `refresh` and prints `refreshLines` for the record in `store.list(projectKind)`. Step 5 writes `{"alow": []}` into the global settings file, waits at most 5000 ms for `unknownNames`, and prints them.
-4. The script prints `STEP <n> OK: <text>` after each step and `M1-S5 DEMO PASSED` as the last line. At the first step that fails, it prints `STEP <n> FAILED: <cause>` and exits with 1. In each case it stops the controller and the server and deletes its directories.
+1. The script starts a controller with a temporary `MANAMURL_HOME`, `systemClock` and `systemIdSource`. It makes a repository with `makeGitRepository({})`, creates `dev` and `x` with `runProgram`, and starts a git server with `startGitServer(dirname(repo.path))`. Step 1 calls `controller.projects.preview(repo.path)` and prints each line of `directoryLines` of its `branches`.
+2. Step 2 adds the project from `server.url(basename(repo.path))` as a person and prints the names of `listBranches` for `controllerFiles(controller.directories).mirror(id)`. Step 3 calls `controller.projects.set` as a person with `{ cpus: 2, memoryMb: "4g" }`, prints the message of the failure, and fails if `controller.store.get(projectKind, [id])` has `cpus` in `settings`.
+3. Step 4 stops the git server, calls `controller.refresher.refresh(id)` and prints `refreshLines` of `{ refreshedAt: record.refreshedAt ?? 0, failure: record.refreshFailure }` with `controller.clock.now()`, where `record` is in `controller.store.list(projectKind)`. The refresh failure is expected.
+4. Step 5 writes `{"alow": []}` into the global settings file at `controllerFiles(controller.directories).globalSettings`, waits at most 5000 ms for `controller.settings.state().unknownNames` to contain `alow`, and prints them.
+5. The script prints `STEP <n> OK: <text>` after each step and `M1-S5 DEMO PASSED` as the last line. At the first step that fails, it prints `STEP <n> FAILED: <cause>` and exits with 1. In each case it stops the controller and the server and deletes the temporary home and repository.
 
 **Tests**
 
@@ -1269,27 +1317,45 @@ Expected: `STEP 1 OK` to `STEP 5 OK`, then the last line `M1-S5 DEMO PASSED`; ex
 - Files: create `scripts/demo/m1.ts`
 - Gives: none
 - Uses:
-  - `enginePrograms` in `src/controller/hosts/select-engine.ts`: `enginePrograms(route: HostRoute, clock: Clock): EnginePrograms` (M1-S2-T04)
-  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b)
-  - `Controller.hosts` in `src/controller/components/start-controller.ts`: `hosts: HostService` (M1-S2-T15b)
+  - `enginePrograms` in `src/controller/hosts/select-engine.ts`: `enginePrograms(route: HostRoute, clock: Clock): EnginePrograms` (M1-S2-T04, source)
+  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b, source)
+  - `Controller.hosts` in `src/controller/components/start-controller.ts`: `hosts: HostService` (M1-S2-T15b, source)
   - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
-  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08)
-  - `checkHost` in `src/controller/hosts/host-check.ts`: `checkHost(deps: CheckDeps, hostId: string, engine: EngineAccess, status: HostStatus): Promise<HostStatus>` (M1-S2-T09)
-  - `productPrograms` in `src/controller/images/workspace-image.ts`: `productPrograms(): ManamurlFiles` (M1-S3-T12b)
+  - `Controller.settings` in `src/controller/components/start-controller.ts`: `settings: SettingsFile` (M1-S5-T12c)
+  - `Controller.directories` in `src/controller/components/start-controller.ts`: `directories: ManamurlDirectories` (M1-S2-T15b, source)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M1-S2-T15b, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `checkHost` in `src/controller/hosts/host-check.ts`: `checkHost(deps: CheckDeps, hostId: string, engine: EngineAccess, status: HostStatus): Promise<HostStatus>` (M1-S2-T09, source)
+  - `CheckDeps` in `src/controller/hosts/host-check.ts`: `type CheckDeps = { records: HostRecords; clock: Clock; reconcile: ReconcileHost; starts: (hostId: string) => { inProgress: number; failedInLastHour: number } }` (M1-S2-T11, source)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
+  - `openHostRecords` in `src/controller/hosts/host-records.ts`: `openHostRecords(store: Store, ids: IdSource): HostRecords` (M1-S2-T01, source)
+  - `hostKind` in `src/shared/records/hosts.ts`: `const hostKind: RecordKind<HostRecord>` (M0-S3-T02, source)
+  - `HostService.status` in `src/controller/hosts/host-service.ts`: `status(hostId: string): HostStatus` (M1-S2-T08, source)
+  - `HostService.access` in `src/controller/hosts/host-service.ts`: `access(hostId: string): Outcome<HostAccess, "not_found" | "not_supported">` (M1-S2-T08, source)
+  - `HostAccess` in `src/controller/hosts/examination.ts`: `type HostAccess = { route: HostRoute; programs: EnginePrograms; clock: Clock; ids: IdSource }` (M1-S2-T06, source)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
+  - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02)
+  - `ProjectService.add` in `src/controller/projects/project-service.ts`: `add(caller: ActionCaller, input: { source: string; name?: string; mainBranch?: string; settings?: Record<string, unknown> }, signal?: AbortSignal): Promise<Outcome<StoredProject, AddRefusal | "not_permitted">>` (M1-S5-T05b)
+  - `SettingsFile` in `src/controller/settings/settings-file.ts`: `interface SettingsFile { state(): SettingsState; set(caller: ActionCaller, setting: string, value: unknown): Promise<Outcome<true, "person_only" | "settings_not_correct" | "not_permitted" | "not_writable">>; close(): void }` (M1-S5-T12b)
+  - `SettingsState` in `src/controller/settings/settings-file.ts`: `type SettingsState = { settings: GlobalSettings; errors: SettingError[]; unknownNames: string[]; mayMakeWorkspace: Outcome<true, "settings_not_correct"> }` (M1-S5-T12)
+  - `productPrograms` in `src/controller/images/workspace-image.ts`: `productPrograms(): ManamurlFiles` (M1-S3-T12b, source)
   - `buildSettingsOf` in `src/controller/images/build-settings.ts`: `buildSettingsOf(settings: GlobalSettings, processor: "x86_64" | "arm64"): Outcome<BuildSettings, "file_not_readable" | "no_certificate">` (M1-S5-T11b)
-  - `ensureWorkspaceImages` in `src/controller/images/image-set.ts`: `ensureWorkspaceImages(builder: ImageBuilder, request: ImageSetRequest): Promise<ImageResult<ImageSet>>` (M1-S3-T15)
-  - `createImageBuilder` in `src/controller/images/image-builder.ts`: `createImageBuilder(): ImageBuilder` (M1-S3-T04)
-  - `inspectObject` in `src/controller/engine-results/objects.ts`: `inspectObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<Found<ObjectData>, EngineRefusal>>` (M1-S1-T08)
-  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `ensureWorkspaceImages` in `src/controller/images/image-set.ts`: `ensureWorkspaceImages(builder: ImageBuilder, request: ImageSetRequest): Promise<ImageResult<ImageSet>>` (M1-S3-T15, source)
+  - `createImageBuilder` in `src/controller/images/image-builder.ts`: `createImageBuilder(): ImageBuilder` (M1-S3-T04, source)
+  - `inspectObject` in `src/controller/engine-results/objects.ts`: `inspectObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<Found<ObjectData>, EngineRefusal>>` (M1-S1-T08, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** One command shows the milestone with `podman` on this machine: a host, its images, a project, and a host whose engine does not answer.
 
 **Steps**
-1. The script starts a controller with a temporary `MANAMURL_HOME`, `systemClock` and `programs: enginePrograms({ kind: "local" }, systemClock)`, and waits at most 60000 ms for the state `online` of the host `local`. Step 1 prints the engine, its version, the mode (`rootless` or `root`) and the state from `facts` of `hosts.status("local")`.
-2. Step 2 calls `ensureWorkspaceImages` with `buildSettingsOf(settings.state().settings, <processor of the facts>)` and `productPrograms()`. It prints the name, the labels and the `id` of each image with `inspectObject`. Then it calls it again and prints `reused` if `built` is empty.
-3. Step 3 makes a git repository with the branches `main` and `dev`, adds it with `projects.add` as a person, and prints the branches of the mirror.
-4. Step 4 writes a shell script `podman` that runs `exec sleep 1000`. Call `checkHost` with the local host ID, an engine using this program and a test clock, and the current status. Give the check the same clock, host records, a no-op reconcile and zero start counts. Advance the clock by 60000 ms after 500 ms.
-5. Step 4 prints `containers: not known: <cause>` from `containers` of the new status, and compares the host record in the store before and after. It fails if the record changed or if the cause is not `Time limit`.
+1. The script starts a controller with a temporary `MANAMURL_HOME`, `systemClock`, `systemIdSource` and `programs: enginePrograms({ kind: "local" }, systemClock)`, waits at most 60000 ms for `state` `online` and `facts` of `hosts.status(LOCAL_HOST_ID)`, then step 1 prints the engine kind, version, mode (`rootless` or `root`) and state.
+2. Step 2 uses `processor` from `facts.system.processor` (if not known, fail with its `cause`); other failures use `message`. Gets `settings` from `buildSettingsOf(settings.state().settings, processor)`, then calls `ensureWorkspaceImages` with a builder, `hostId` `LOCAL_HOST_ID`, the `podman` program from `hosts.access(LOCAL_HOST_ID)`, `settings`, `programs: productPrograms()` and no-op progress.
+3. Step 2 prints the name, labels and `id` of each returned image with `inspectObject`, calls `ensureWorkspaceImages` again and prints `reused` if `built` is empty. Step 3 makes a git repository with branches `main` and `dev`, adds `repo.path` with `projects.add` as a person and prints `listBranches` for the mirror `controllerFiles(controller.directories).mirror(id)`.
+4. Write an executable `#!/bin/sh` script `podman` in a temp dir (`exec sleep 1000`), makes `clock = new TestClock(0)`, and calls `checkHost` with `LOCAL_HOST_ID`, engine `{ kind: "podman", program: script, route: { kind: "local" }, clock }`, `controller.hosts.status(LOCAL_HOST_ID)`, records from `openHostRecords(controller.store, systemIdSource)`, that clock, a no-op reconcile and zero start counts.
+5. Before `checkHost`, note `controller.store.get(hostKind, [LOCAL_HOST_ID])`. Advance the clock by 60000 ms after 500 ms. Step 4 prints `containers: not known: <cause>` from the new status and fails if the record changed or the cause is not `Time limit`.
 6. The script prints `STEP <n> OK: <text>` after each step and `M1 DEMO PASSED` as the last line. At the first step that fails, it prints `STEP <n> FAILED: <cause>` and exits with 1. In each case it ends its processes and deletes its directories.
 
 **Tests**

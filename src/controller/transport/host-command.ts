@@ -2,9 +2,10 @@ import type { Clock } from "../../shared/clock";
 import { CAUSE_TEXT, type Outcome, success, unknown } from "../../shared/outcome";
 import { quoteCommand } from "./quote";
 
-export type HostRoute =
-  | { kind: "local"; env?: Readonly<Record<string, string>> }
-  | { kind: "shell"; prefix: readonly string[]; env?: Readonly<Record<string, string>> };
+export type HostRoute = ({ kind: "local" } | { kind: "shell"; prefix: readonly string[] }) & {
+  env?: Readonly<Record<string, string>>;
+  withoutEnv?: readonly string[];
+};
 
 export type HostCommand = {
   argv: readonly string[];
@@ -55,8 +56,12 @@ export async function runHostCommand(
     return unknown("interrupted", CAUSE_TEXT.interrupted, "");
   }
 
+  const baseEnv: Record<string, string | undefined> = { ...process.env };
+  for (const name of route.withoutEnv ?? []) {
+    delete baseEnv[name];
+  }
   const env: Record<string, string | undefined> = {
-    ...process.env,
+    ...baseEnv,
     LC_ALL: "C",
     ...(route.env ?? {}),
   };
