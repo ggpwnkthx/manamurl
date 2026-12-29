@@ -181,6 +181,7 @@ export async function makeTestWorkspace(
     image: images.workspace,
     codeVolume: volumes.code,
     homeVolume: volumes.home,
+    limits: { processes: 512, memoryMiB: 1024, processors: 1.5 },
   });
 
   const createMain = async (): Promise<void> => {

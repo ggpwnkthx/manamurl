@@ -4,6 +4,14 @@ export type ContainerRole = "workspace" | "egress" | "engine" | "helper" | "room
 
 export type VolumeMount = { name: string; at: string; readOnly: boolean };
 
+export type TmpfsMount = { at: string; sizeMiB?: number };
+
+export type ResourceLimits = {
+  processes: number;
+  memoryMiB?: number;
+  processors?: number;
+};
+
 export type ContainerSpec = {
   name: string;
   role: ContainerRole;
@@ -11,6 +19,8 @@ export type ContainerSpec = {
   command: string[];
   network: { kind: "none" };
   volumes: VolumeMount[];
+  tmpfs: TmpfsMount[];
+  limits: ResourceLimits;
 };
 
 export type SpecReason =
@@ -45,6 +55,28 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
       return failure("bad_path", `${volume.at} is not a mount path`);
     }
   }
+  for (const mount of spec.tmpfs) {
+    if (!MOUNT_PATH.test(mount.at) || mount.at.split("/").includes("..")) {
+      return failure("bad_path", `${mount.at} is not a mount path`);
+    }
+  }
+  if (!Number.isInteger(spec.limits.processes) || spec.limits.processes < 1) {
+    return failure("bad_limit", "processes is not a permitted limit");
+  }
+  const memoryMiB = spec.limits.memoryMiB;
+  if (memoryMiB !== undefined && (!Number.isFinite(memoryMiB) || memoryMiB < 0)) {
+    return failure("bad_limit", "memoryMiB is not a permitted limit");
+  }
+  const processors = spec.limits.processors;
+  if (processors !== undefined && (!Number.isFinite(processors) || processors < 0)) {
+    return failure("bad_limit", "processors is not a permitted limit");
+  }
+  const limitArgs = [
+    "--pids-limit",
+    `${spec.limits.processes}`,
+    ...(memoryMiB !== undefined && memoryMiB > 0 ? ["--memory", `${memoryMiB}m`] : []),
+    ...(processors !== undefined && processors > 0 ? ["--cpus", `${processors}`] : []),
+  ];
   return success([
     "create",
     "--name",
@@ -64,6 +96,11 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
       "--volume",
       `${volume.name}:${volume.at}${volume.readOnly ? ":ro" : ""}`,
     ]),
+    ...spec.tmpfs.flatMap((mount) => [
+      "--tmpfs",
+      `${mount.at}:rw,exec,nosuid,nodev,mode=1777${mount.sizeMiB !== undefined ? `,size=${mount.sizeMiB}m` : ""}`,
+    ]),
+    ...limitArgs,
     spec.image,
     ...spec.command,
   ]);

@@ -13,6 +13,8 @@ function specFor(role: ContainerRole): ContainerSpec {
     command: ["sleep", "infinity"],
     network: { kind: "none" },
     volumes: [],
+    tmpfs: [],
+    limits: { processes: 1 },
   };
 }
 
