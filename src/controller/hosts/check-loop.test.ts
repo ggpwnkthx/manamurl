@@ -17,6 +17,7 @@ import { createHostService } from "./host-service";
 import type { HostStatus } from "./host-state";
 
 const MARK = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const EXAMINATION_TIME_LIMIT_MS = 30000; // HST-20
 const MARK_VOLUME = JSON.stringify([
   { Name: "manamurl-host", Labels: { "manamurl.managed": "1", "manamurl.host": MARK } },
 ]);
@@ -238,25 +239,27 @@ test("HST-21: a host that comes back is examined first", async () => {
       }
       const hostId = added.value.id;
       const engine = engineAccess(fake, clock);
-      const service = createHostService({
+      const serviceDeps = {
         records,
         clock,
         ids,
         accessOf: () =>
           success({
-            route: { kind: "local" },
-            programs: { podman: engine, docker: { ...engine, kind: "docker" } },
+            route: { kind: "local" as const },
+            programs: { podman: engine, docker: { ...engine, kind: "docker" as const } },
             clock,
             ids,
           }),
         countWorkspaces: () => 0,
         canRead: () => true,
         reconcile: async () => {},
-      });
+      };
+      const service = createHostService(serviceDeps);
       fake.setRules(normalRules("5.0.0"));
       service.startChecks();
       try {
         await waitFor(() => statusVersion(service.status(hostId)) === "5.0.0");
+        expect(service.status(hostId).lastGoodCheck).toBe(1000);
 
         fake.setRules([
           { match: ["version"], answer: { hang: true } },
@@ -272,33 +275,144 @@ test("HST-21: a host that comes back is examined first", async () => {
         );
         clock.advance(READ_TIME_LIMIT_MS);
         fake.setRules([
+          { match: ["info"], answer: { hang: true } },
+          { match: ["volume", "inspect", "manamurl-host"], answer: { hang: true } },
+          { match: ["version"], answer: { hang: true } },
+          { match: ["ps"], answer: { hang: true } },
+        ]);
+        await waitFor(() => {
+          const status = service.status(hostId);
+          return status.state === "offline" && status.cause === "Time limit";
+        });
+        const offlineAfterCheck = service.status(hostId);
+        expect(offlineAfterCheck.lastGoodCheck).toBe(1000);
+        expect(offlineAfterCheck.facts).toBeUndefined();
+        expect(offlineAfterCheck.containers.known).toBe(false);
+        await waitFor(() =>
+          fake
+            .calls()
+            .slice(beforeCheck)
+            .some((call) => call.argv[0] === "info"),
+        );
+        clock.advance(EXAMINATION_TIME_LIMIT_MS);
+        await waitFor(() => service.status(hostId) !== offlineAfterCheck);
+        const firstFailedExamination = service.status(hostId);
+        expect(firstFailedExamination.state).toBe("offline");
+        expect(firstFailedExamination.lastGoodCheck).toBe(1000);
+        expect(firstFailedExamination.facts).toBeUndefined();
+        expect(firstFailedExamination.containers.known).toBe(false);
+
+        const beforeRepeated = fake.calls().length;
+        clock.advance(CHECK_INTERVAL_MS - EXAMINATION_TIME_LIMIT_MS);
+        await waitFor(() =>
+          fake
+            .calls()
+            .slice(beforeRepeated)
+            .some((call) => call.argv[0] === "info"),
+        );
+        clock.advance(EXAMINATION_TIME_LIMIT_MS);
+        await waitFor(() => service.status(hostId) !== firstFailedExamination);
+        const secondFailedExamination = service.status(hostId);
+        expect(secondFailedExamination.state).toBe("offline");
+        expect(secondFailedExamination.lastGoodCheck).toBe(1000);
+        expect(secondFailedExamination.facts).toBeUndefined();
+        expect(secondFailedExamination.containers.known).toBe(false);
+
+        fake.setRules([
           { match: ["info"], answer: { stdout: podmanInfo("5.1.0") } },
           { match: ["volume", "inspect", "manamurl-host"], answer: { hang: true } },
           { match: ["version"], answer: { stdout: JSON.stringify({ Version: "5.1.0" }) } },
           { match: ["ps"], answer: { hang: true } },
         ]);
-        await waitFor(() => service.status(hostId).state === "offline");
+        const beforeRecovery = fake.calls().length;
+        clock.advance(CHECK_INTERVAL_MS - EXAMINATION_TIME_LIMIT_MS);
         await waitFor(() =>
           fake
             .calls()
-            .slice(beforeCheck)
+            .slice(beforeRecovery)
             .some((call) => call.argv[0] === "volume" && call.argv[1] === "inspect"),
         );
+        expect(service.status(hostId).state).toBe("offline");
+        expect(service.status(hostId).lastGoodCheck).toBe(1000);
+        expect(service.status(hostId).facts).toBeUndefined();
+
         clock.advance(READ_TIME_LIMIT_MS);
         await waitFor(
           () =>
             service.status(hostId).state === "connecting" &&
             factsVersion(service.status(hostId)) === "5.1.0",
         );
+        expect(service.status(hostId).lastGoodCheck).toBe(1000);
+
         await waitFor(() =>
           fake
             .calls()
-            .slice(beforeCheck)
+            .slice(beforeRecovery)
             .some((call) => call.argv[0] === "ps"),
         );
+        fake.setRules(normalRules("5.1.0"));
         clock.advance(READ_TIME_LIMIT_MS);
-        await waitFor(() => service.status(hostId).state === "online");
-        expect(statusVersion(service.status(hostId))).toBe("5.1.0");
+        await waitFor(() => {
+          const status = service.status(hostId);
+          return (
+            status.state === "online" &&
+            statusVersion(status) === "5.1.0" &&
+            status.lastGoodCheck === clock.now()
+          );
+        });
+        const onlineAgain = service.status(hostId);
+        expect(statusVersion(onlineAgain)).toBe("5.1.0");
+        const storedGood = onlineAgain.lastGoodCheck;
+        expect(storedGood).toBe(clock.now());
+        const stored = records.get(hostId);
+        expect(stored.found).toBe(true);
+        if (!stored.found) {
+          return;
+        }
+        expect(stored.item.lastGoodCheck).toBe(storedGood);
+
+        service.stopChecks();
+        const restarted = createHostService(serviceDeps);
+        try {
+          const freshStatus = restarted.status(hostId);
+          expect(freshStatus.state).toBe("connecting");
+          expect(freshStatus.lastGoodCheck).toBe(storedGood);
+          expect(freshStatus.facts).toBeUndefined();
+
+          fake.setRules([
+            { match: ["info"], answer: { stderr: "engine failed", exitCode: 1 } },
+            { match: ["volume", "inspect", "manamurl-host"], answer: { hang: true } },
+            { match: ["version"], answer: { hang: true } },
+            { match: ["ps"], answer: { hang: true } },
+          ]);
+          restarted.startChecks();
+          await waitFor(() => restarted.status(hostId).state === "offline");
+          const restartedOffline = restarted.status(hostId);
+          expect(restartedOffline.lastGoodCheck).toBe(storedGood);
+          expect(restartedOffline.facts).toBeUndefined();
+          expect(restartedOffline.containers.known).toBe(false);
+          restarted.stopChecks();
+
+          fake.setRules(normalRules("5.1.0"));
+          restarted.startChecks();
+          await waitFor(
+            () =>
+              restarted.status(hostId).state === "online" &&
+              statusVersion(restarted.status(hostId)) === "5.1.0",
+          );
+          const beforeDeleteCalls = fake.calls().length;
+          const removed = await records.remove(hostId);
+          expect(removed.kind).toBe("success");
+          clock.advance(CHECK_INTERVAL_MS);
+          await waitFor(() => restarted.status(hostId).state === "connecting");
+          expect(fake.calls().length).toBe(beforeDeleteCalls);
+          const afterDelete = restarted.status(hostId);
+          expect(afterDelete.facts).toBeUndefined();
+          expect(afterDelete.lastGoodCheck).toBeUndefined();
+          expect(afterDelete.containers.known).toBe(false);
+        } finally {
+          restarted.stopChecks();
+        }
       } finally {
         service.stopChecks();
       }
@@ -310,7 +424,6 @@ test("HST-21: a host that comes back is examined first", async () => {
     await rm(directory, { recursive: true, force: true });
   }
 });
-
 test("HST-46: a host without an answer does not delay another host", async () => {
   const clock = new TestClock(1000);
   let hostAStarts = 0;

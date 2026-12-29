@@ -73,19 +73,30 @@ function startingContainers(): Known<never> {
   return notKnown("no host check since the start");
 }
 
+function withLastGoodCheck(status: HostStatus, lastGoodCheck: number | undefined): HostStatus {
+  if (lastGoodCheck === undefined) {
+    return status;
+  }
+  return { ...status, lastGoodCheck };
+}
+
 function offlineStatus(
   host: HostRecord,
   cause: string,
   externalText: string | undefined,
+  previous?: HostStatus,
 ): HostStatus {
   const hint =
     host.ssh !== undefined && externalText !== undefined
       ? sshHint(host.ssh.target, externalText)
       : undefined;
-  if (hint === undefined) {
-    return { state: "offline", cause, containers: notKnown(cause) };
-  }
-  return { state: "offline", cause, hint, containers: notKnown(cause) };
+  const base: HostStatus = {
+    state: "offline",
+    cause,
+    containers: notKnown(cause),
+  };
+  const withHint: HostStatus = hint === undefined ? base : { ...base, hint };
+  return withLastGoodCheck(withHint, previous?.lastGoodCheck ?? host.lastGoodCheck);
 }
 
 function firstHostName(
@@ -125,11 +136,13 @@ export function createHostService(
     return current.found ? current.item : host;
   }
 
-  function startingStatus(): HostStatus {
-    return { state: "connecting", containers: startingContainers() };
+  function startingStatus(host?: HostRecord): HostStatus {
+    const base: HostStatus = { state: "connecting", containers: startingContainers() };
+    return withLastGoodCheck(base, host?.lastGoodCheck);
   }
 
   function stopLoop(hostId: string): void {
+    statuses.delete(hostId);
     const loop = loops.get(hostId);
     if (loop !== undefined) {
       loops.delete(hostId);
@@ -147,7 +160,12 @@ export function createHostService(
     switch (accessResult.kind) {
       case "failure":
       case "unknown":
-        return offlineStatus(existing.item, accessResult.message, accessResult.externalText);
+        return offlineStatus(
+          existing.item,
+          accessResult.message,
+          accessResult.externalText,
+          statuses.get(hostId),
+        );
       case "success":
         break;
       default:
@@ -160,15 +178,25 @@ export function createHostService(
       return startingStatus();
     }
     switch (examined.kind) {
-      case "success":
-        return {
+      case "success": {
+        const status: HostStatus = {
           state: "online",
           facts: examined.value,
           containers: startingContainers(),
         };
+        return withLastGoodCheck(
+          status,
+          statuses.get(hostId)?.lastGoodCheck ?? current.item.lastGoodCheck,
+        );
+      }
       case "failure":
       case "unknown":
-        return offlineStatus(current.item, examined.message, examined.externalText);
+        return offlineStatus(
+          current.item,
+          examined.message,
+          examined.externalText,
+          statuses.get(hostId),
+        );
       default:
         return assertNever(examined);
     }
@@ -184,16 +212,21 @@ export function createHostService(
     switch (accessResult.kind) {
       case "failure":
       case "unknown":
-        return offlineStatus(existing.item, accessResult.message, accessResult.externalText);
+        return offlineStatus(
+          existing.item,
+          accessResult.message,
+          accessResult.externalText,
+          statuses.get(hostId),
+        );
       case "success":
         break;
       default:
         return assertNever(accessResult);
     }
-    const current = statuses.get(hostId) ?? startingStatus();
+    const current = statuses.get(hostId) ?? startingStatus(existing.item);
     const engineKind = existing.item.engine ?? current.facts?.engine.kind;
     if (engineKind === undefined) {
-      return offlineStatus(existing.item, "the host has no engine", undefined);
+      return offlineStatus(existing.item, "the host has no engine", undefined, current);
     }
     return checkHost(
       { records: deps.records, clock: deps.clock, reconcile },
@@ -209,6 +242,7 @@ export function createHostService(
     }
     let stopRequested = false;
     const stopThis = (): void => {
+      statuses.delete(hostId);
       stopRequested = true;
       const loop = loops.get(hostId);
       if (loop !== undefined) {
@@ -415,7 +449,12 @@ export function createHostService(
     },
 
     status(hostId) {
-      return statuses.get(hostId) ?? startingStatus();
+      const current = statuses.get(hostId);
+      if (current !== undefined) {
+        return current;
+      }
+      const existing = deps.records.get(hostId);
+      return startingStatus(existing.found ? existing.item : undefined);
     },
 
     access(hostId) {
