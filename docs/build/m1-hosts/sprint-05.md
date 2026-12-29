@@ -421,18 +421,12 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** A command with project settings writes all its values or nothing.
 
 **Steps**
-1. Add `hostIds` to `ProjectServiceDeps`, with `["local"]` in `testProjectDeps`.
-2. Add `knownValues` to `ProjectService`. It finds the project; an absent project gives `failure("not_found", "There is no project <projectId>.")` (M1-S5-T03b). It calls `listBranches(deps.clock, controllerFiles(deps.directories).mirror(projectId))`; a result that is not `success` goes back to the caller.
-3. Otherwise the known values are the stored harness or `claude`, the hosts of `hostIds()`, the branch names of `listBranches`, the one harness `claude`, and a `modelPermitted` that is always `true`. M3-S3 and M5-S7 replace the last two.
-4. Add `set`. It calls `onlyPerson` with the action `change project settings` first; a result that is not `success` goes back to the caller.
-5. It then finds the project; an absent project gives `failure("not_found", "There is no project <projectId>.")` (M1-S5-T03b). Then it calls `knownValues(projectId)` and `checkSettings(values, known)`; a result that is not `success` goes back to the caller.
-6. If `useDefault` has `mainBranch`, call `readOrigin` and take its default branch. A result of `readOrigin` that is not `success` goes back to the caller.
-7. Without a default branch, give `failure("main_branch_needed", "The origin has no default branch. Select the main branch: <the branch names with a comma and a space between them>.")` (message of `add`, M1-S5-T04). Otherwise use that default branch as the new `mainBranch`.
-8. Write all values in one call of `records.update`. `name` goes into the field `name`; a name of a different project gives `failure("name_in_use", "A different project has the name <name>.")`. Each other value goes into `settings` below its key.
-9. A result of `records.update` that is not `success`: `failure("name_in_use", ...)`, `failure("not_found", ...)` and an `unknown` go back unchanged; each other `failure` gives `failure("not_saved", <its message>)` (as in `add`, M1-S5-T04).
-10. For each key of `useDefault` except `mainBranch`, delete the key from `settings`. A stored project thus has only the values that a person selected, and the main branch.
-11. Add `settings` to the input of `add`, for example the host and the network mode that the person selects. After `readOrigin`, check it with `checkSettings`, with the harness `claude`, the hosts of `hostIds()`, the branches of the origin from `readOrigin`, the one harness `claude`, and a `modelPermitted` that is always `true`.
-12. A refusal goes back before the copy starts. Else the values go into `settings` of the new record. The keys `name` and `mainBranch` are not permitted there.
+1. Add `hostIds` to `ProjectServiceDeps`, with `["local"]` in `testProjectDeps`. Add `knownValues`: it finds the project, else `failure("not_found", "There is no project <projectId>.")` (M1-S5-T03b). `listBranches(deps.clock, controllerFiles(deps.directories).mirror(projectId))` that is not `success` goes back.
+2. Known values: stored harness or `claude`, hosts of `hostIds()`, branches of `listBranches`, harnesses `{ "claude" }`, and `modelPermitted` always `true`. M3-S3 and M5-S7 replace the last two.
+3. Add `set`: call `onlyPerson` with action `change project settings`; a result that is not `success` goes back. Find the project; absent gives the `not_found` message of step 1. Call `knownValues(projectId)` and `checkSettings(values, known)`; not `success` goes back.
+4. If `useDefault` has `mainBranch`, call `readOrigin`; not `success` goes back. No default branch gives `failure("main_branch_needed", "The origin has no default branch. Select the main branch: <the branch names with a comma and a space between them>.")` (M1-S5-T04); else use it as `mainBranch`.
+5. Write all values in one `records.update`: `name` sets field `name`; a name of a different project gives `failure("name_in_use", "A different project has the name <name>.")`. Other values set `settings[key]`; delete keys in `useDefault` except `mainBranch`. If not `success`: `name_in_use`, `not_found`, `unknown` go back; other `failure` gives `failure("not_saved", <its message>)` (M1-S5-T04).
+6. Add `settings` to input of `add`. After `readOrigin`, call `checkSettings` with harness `claude`, hosts `hostIds()`, origin branches, harnesses `{ "claude" }` and `modelPermitted` always `true`. A refusal goes back before the copy. Else values go to new record `settings`. `name` and `mainBranch` are not permitted there.
 
 **Tests**
 
