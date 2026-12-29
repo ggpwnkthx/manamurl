@@ -114,6 +114,7 @@ test("HST-12: the first good examination stores the engine", async () => {
         route: { kind: "local" },
         programs: programsFor(podman, docker, clock),
         clock,
+        ids: new SequenceIdSource(),
       };
 
       const result = await examineHost(access, records, hostId);
@@ -138,6 +139,7 @@ test("HST-12: the first good examination stores the engine", async () => {
         route: { kind: "local" },
         programs: programsFor(podman, docker, clock),
         clock,
+        ids: new SequenceIdSource(),
       };
       const failed = await examineHost(access, records, hostId);
       expect(failed.kind).not.toBe("success");
@@ -161,6 +163,7 @@ test("HST-12: the first good examination stores the engine", async () => {
         route: { kind: "local" },
         programs: programsFor(podman, docker, clock),
         clock,
+        ids: new SequenceIdSource(),
       };
       const dockerCallsBefore = docker.calls().length;
       const interposed = interposingRecords(records, async () => {
@@ -207,6 +210,7 @@ test("HST-13: a stored engine is not replaced", async () => {
         route: { kind: "local" },
         programs: programsFor(podman, docker, clock),
         clock,
+        ids: new SequenceIdSource(),
       };
 
       const result = await examineHost(access, records, hostId);
@@ -246,6 +250,7 @@ test("HST-17: an examination without system facts keeps the engine facts", async
         route: { kind: "shell", prefix: ["sh", "-c", "exec sleep 1000", "sh"] },
         programs: programsFor(podman, docker, clock),
         clock,
+        ids: new SequenceIdSource(),
       };
 
       const promise = examineHost(access, records, hostId);
