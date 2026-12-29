@@ -2,6 +2,7 @@ import { readdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSyn
 import { chmod, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { quoteWord } from "../../controller/transport/quote";
 import { Bug } from "../../shared/bug";
 
 export type FakeAnswer = {
@@ -27,10 +28,6 @@ export interface FakeEngine {
 
 function isErrno(error: unknown, code: string): boolean {
   return typeof error === "object" && error !== null && "code" in error && error.code === code;
-}
-
-function quoteForShell(value: string): string {
-  return `'${value.replaceAll("'", "'\\''")}'`;
 }
 
 function clearUsedMarkers(directory: string): void {
@@ -79,7 +76,7 @@ function readCalls(path: string): { argv: string[]; stdin: string }[] {
 export async function makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine> {
   const directory = await mkdtemp(join(tmpdir(), "manamurl-fake-engine-"));
   const mainPath = resolve(import.meta.dir, "main.ts");
-  const script = `#!/bin/sh\nexec ${quoteForShell(process.execPath)} ${quoteForShell(mainPath)} ${quoteForShell(directory)} "$@"\n`;
+  const script = `#!/bin/sh\nexec ${quoteWord(process.execPath)} ${quoteWord(mainPath)} ${quoteWord(directory)} "$@"\n`;
   const program = join(directory, kind);
   await writeFile(program, script, { mode: 0o755 });
   await chmod(program, 0o755);
