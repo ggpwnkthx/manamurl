@@ -632,7 +632,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 5. Remove the other images one after the other with `removeObject`, in the sequence of `selectOldImages(images, { currentNames: new Set(), lastGood: new Map(), keptVersions: new Map() })`. `object` is the first name, or the identifier.
 6. `success` gives `removed`. A `failure` and an `unknown` give `stays`; `cause` is `message`, then `: ` and `externalText` if there is one.
 7. If a list of step 2 or step 4 is `failure` or `unknown`, continue with the other one. Add one entry with the object `repository volumes` and the kind `volume`, or `images of Manamurl` and the kind `image`, with `stays` and the cause as in step 6. If one volume is not known, add it with `stays` and the cause as in step 6.
-8. In the end-to-end test, make for each of two controllers one volume `manamurl-repo-<id>` with the two labels, and one `helper` image with a label `manamurl.test` of its own. A container of the second one uses its volume and its image. Call `cleanHost` with the first `<id>` and the two image names as `onlyImages`. Keep `target.engine` in a variable that a test sets and use it in `afterAll`, since `forEachTarget` closes it first.
+8. In an e2e test, make for each of two controllers one volume `manamurl-repo-<id>` with two labels, and one `helper` image with a `manamurl.test` label. A container of the second one uses its volume and its image. Call `cleanHost` with the first `<id>` and the two image names as `onlyImages`. Keep `target.engine` in a variable a test sets and use it in `afterAll`; `forEachTarget` closes it first.
 
 **Tests**
 
