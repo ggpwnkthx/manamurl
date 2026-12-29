@@ -645,13 +645,18 @@ Expected: `14 pass`, `0 fail`; exit code 0.
 **Goal.** The mirror gets the commits of the origin before a start and every 2 minutes, and an origin that does not answer does not stop the work.
 
 **Steps**
-1. In `refresh.ts`, export `REFRESH_INTERVAL_MS = 120000 // GIT-2` and `createRefresher`. `refresh` calls `records.get(projectId)`; an absent project gives `failure("not_found", "There is no project <projectId>.")` (M1-S5-T03b). It calls `fetchOrigin` with the mirror from `controllerFiles(deps.directories).mirror(projectId)` and the `source` of the project. A `success` writes `refreshedAt` (the time before the fetch) and deletes `refreshFailure`. Each other result writes its `message` into `refreshFailure` and keeps `refreshedAt`.
-2. For one mirror, only one fetch runs at a time. A request during a fetch waits for its end and then starts a new one, because the running one can have read the origin before the new commit. All requests that wait share the new one.
-3. `baseForStart` calls `refresh`; `failure("not_found", ...)` goes back to the caller. Then it reads the branches of the mirror with `listBranches(deps.clock, controllerFiles(deps.directories).mirror(projectId))`. M2-S7 calls it before it makes an object.
-4. If the refresh was a `success`, give the commit of the branch. If it was not and the branch is there, give `success` with `stale`: `cause` is the `refreshFailure` of the record after the refresh (the message of the refresh result) and `at` is its `refreshedAt`. If the branch is absent, give `failure("no_base_commit", "The mirror has no branch <branch>.")`, and after a failed refresh also ` Last refresh: <cause>.` at its end.
-5. `start` begins one loop. At each interval it reads `records.list()`. Each project with `countRunning(projectId)` above 0 gets a `refresh`; with 0 it gets none. The next interval of a project is measured from the start of its previous refresh. If a refresh takes longer than the interval, the next one starts after its end. A slow origin of one project does not delay a different project.
-6. `stop` ends all timers, aborts the fetches with an `AbortController`, and waits for their end. After it, no fetch starts.
-7. In `refresh-view.ts`, export `refreshLines`. The first line is `commits of the origin: read <n> s ago`, with `min` from 60 seconds and `h` from 60 minutes, rounded down. With a `failure`, add `last refresh failed: <failure>` and `last successful refresh: <refreshedAt as an ISO text in UTC>`.
+1. In `refresh.ts`, export `REFRESH_INTERVAL_MS = 120000 // GIT-2` and `createRefresher`. `refresh` finds the project; an absent project gives `failure("not_found", "There is no project <projectId>.")` (M1-S5-T03b).
+2. It calls `fetchOrigin` with the mirror from `controllerFiles(deps.directories).mirror(projectId)` and the `source` of the project. A `success` writes `refreshedAt` (the time before the fetch) and deletes `refreshFailure`.
+3. Each other result writes its `message` into `refreshFailure` and keeps `refreshedAt`.
+4. For one mirror, only one fetch runs at a time. A request during a fetch waits for its end and then starts a new one, because the running one can have read the origin before the new commit. All requests that wait share the new one.
+5. `baseForStart` calls `refresh`; `failure("not_found", ...)` goes back to the caller. Then it reads the branches of the mirror with `listBranches(deps.clock, controllerFiles(deps.directories).mirror(projectId))`. M2-S7 calls it before it makes an object.
+6. If the refresh was a `success`, give the commit of the branch.
+7. If it was not and the branch is there, give `success` with `stale`: `cause` is the `refreshFailure` of the record after the refresh (the message of the refresh result) and `at` is its `refreshedAt`.
+8. If the branch is absent, give `failure("no_base_commit", "The mirror has no branch <branch>.")`, and after a failed refresh also ` Last refresh: <cause>.` at its end.
+9. `start` begins one loop. At each interval it reads `records.list()`. Each project with `countRunning(projectId)` above 0 gets a `refresh`; with 0 it gets none. The next interval of a project is measured from the start of its previous refresh. If a refresh takes longer than the interval, the next one starts after its end. A slow origin of one project does not delay a different project.
+10. `stop` ends all timers, aborts the fetches with an `AbortController`, and waits for their end. After it, no fetch starts.
+11. In `refresh-view.ts`, export `refreshLines`. The first line is `commits of the origin: read <n> s ago`, with `min` from 60 seconds and `h` from 60 minutes, rounded down.
+12. With a `failure`, add `last refresh failed: <failure>` and `last successful refresh: <refreshedAt as an ISO text in UTC>`.
 
 **Tests**
 
