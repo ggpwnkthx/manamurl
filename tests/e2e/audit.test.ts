@@ -44,7 +44,7 @@ forEachTarget("audit", (target) => {
     const privilegedChecks = await auditOf(privileged);
     expect(stateOf(privilegedChecks, "privileged")).toBe("fail");
 
-    const withoutUser = await makeTestWorkspace(target, { remove: ["--user"] });
+    const withoutUser = await makeTestWorkspace(target, { remove: ["--user 59000:59000"] });
     workspaces.push(withoutUser);
     const userChecks = await auditOf(withoutUser);
     expect(stateOf(userChecks, "user")).toBe("fail");
