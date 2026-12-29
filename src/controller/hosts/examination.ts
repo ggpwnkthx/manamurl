@@ -1,18 +1,30 @@
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
+import type { IdSource } from "../../shared/id-source";
 import { type Known, known, notKnown } from "../../shared/known";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import type { HostRoute } from "../transport/host-command";
 import type { EngineFacts } from "./engine-facts";
+import { readOrMakeHostMark } from "./host-mark";
 import type { HostRecords } from "./host-records";
 import { type EnginePrograms, engineCauses, selectEngine } from "./select-engine";
 import { readSystemFacts, type SystemFacts } from "./system-facts";
 
-export type HostFacts = { engine: EngineFacts; system: SystemFacts; at: number };
+export type HostFacts = {
+  engine: EngineFacts;
+  system: SystemFacts;
+  mark: Known<string>;
+  at: number;
+};
 
-export type HostAccess = { route: HostRoute; programs: EnginePrograms; clock: Clock };
+export type HostAccess = {
+  route: HostRoute;
+  programs: EnginePrograms;
+  clock: Clock;
+  ids: IdSource;
+};
 
-export type ExaminationFailure = "no_engine_answers" | "absent";
+export type ExaminationFailure = "no_engine_answers" | "absent" | "same_engine";
 
 export const MINIMUM_ENGINE_VERSIONS = { podman: "4.9", docker: "27.1" }; // PRD-26, table 5 of Product definition
 
@@ -137,7 +149,63 @@ export async function examineHost(
     }
   }
 
-  return success({ engine, system, at: access.clock.now() });
+  const at = access.clock.now();
+  const markResult = await readOrMakeHostMark(access.programs[engine.kind], access.ids);
+  let mark: Known<string>;
+  switch (markResult.kind) {
+    case "success": {
+      const value = markResult.value;
+      const current = records.get(hostId);
+      if (!current.found) {
+        return failure("absent", `There is no host ${hostId}.`);
+      }
+      if (current.item.mark === undefined) {
+        const other = records.list().find((entry) => entry.id !== hostId && entry.mark === value);
+        if (other !== undefined) {
+          return failure("same_engine", `the host "${other.name}" has the same engine`);
+        }
+        const updated = await records.update(hostId, (old) => {
+          if (old.mark !== undefined) {
+            return old;
+          }
+          return { ...old, mark: value };
+        });
+        switch (updated.kind) {
+          case "success":
+            if (updated.value.mark === value) {
+              mark = known(value, at);
+            } else if (updated.value.mark !== undefined) {
+              mark = notKnown("the engine has the mark of a different host");
+            } else {
+              throw new Bug("the host record has no mark after the update");
+            }
+            break;
+          case "failure":
+            if (updated.reason === "absent") {
+              return failure("absent", `There is no host ${hostId}.`);
+            }
+            return unknown("error_text_not_known", updated.message, updated.externalText);
+          case "unknown":
+            return unknown(updated.cause, updated.message, updated.externalText);
+          default:
+            return assertNever(updated);
+        }
+      } else if (current.item.mark === value) {
+        mark = known(value, at);
+      } else {
+        mark = notKnown("the engine has the mark of a different host");
+      }
+      break;
+    }
+    case "failure":
+    case "unknown":
+      mark = notKnown(markResult.message);
+      break;
+    default:
+      return assertNever(markResult);
+  }
+
+  return success({ engine, system, mark, at });
 }
 
 function firstTwoNumbers(text: string): readonly [number, number] | undefined {
