@@ -1,7 +1,10 @@
+import { removeObject } from "../../src/controller/engine-results/end-object";
 import { changeEngine, type EngineAccess } from "../../src/controller/engine-results/engine";
+import { cleanHost } from "../../src/controller/hosts/host-cleanup";
 import type { BuildSettings } from "../../src/controller/images/base-image";
 import { requestCustomImage } from "../../src/controller/images/custom-image";
 import { createImageBuilder, type ImageResult } from "../../src/controller/images/image-builder";
+import { listManamurlImages } from "../../src/controller/images/image-list";
 import {
   ensureWorkspaceImages,
   type ImageProgress,
@@ -9,6 +12,7 @@ import {
   type ImageSetRequest,
 } from "../../src/controller/images/image-set";
 import { DEFAULT_OS_IMAGE } from "../../src/controller/images/pins";
+import { pruneImages } from "../../src/controller/images/prune";
 import { selectImage } from "../../src/controller/images/select-image";
 import {
   customWorkspaceImageDefinition,
@@ -17,7 +21,11 @@ import {
 import { Bug } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
 import { customImageLine } from "../../src/shared/custom-image";
+import { hostRemovalLines } from "../../src/shared/host-removal-view";
+import { systemIdSource } from "../../src/shared/id-source";
 import type { Outcome } from "../../src/shared/outcome";
+import { pruneLines } from "../../src/shared/prune-view";
+import { newShortId } from "../../src/shared/records/identifiers";
 import {
   type ContainerRegistry,
   startContainerRegistry,
@@ -188,6 +196,88 @@ async function main(): Promise<number> {
     writeLine(`on: ${on.value.name}`);
     writeLine(`off: ${off.value.name}`);
     writeLine("STEP 3 OK: selected the image with newer images on and off");
+
+    const listed = await listManamurlImages(engine);
+    if (listed.kind !== "success") {
+      return await fail(4, causeOf(listed));
+    }
+    const customWorkspaceName = customImage.value.name;
+    const currentNames = new Set<string>();
+    for (const image of listed.value) {
+      if (image.names.includes(customWorkspaceName)) {
+        continue;
+      }
+      for (const name of image.names) {
+        currentNames.add(name);
+      }
+    }
+    const pruned = await pruneImages(engine, {
+      currentNames,
+      lastGood: new Map(),
+      keptVersions: new Map(),
+    });
+    if (pruned.kind !== "success") {
+      return await fail(4, causeOf(pruned));
+    }
+    for (const line of pruneLines("This machine", pruned.value)) {
+      writeLine(line);
+    }
+    writeLine("STEP 4 OK: removed the old images");
+
+    const id = newShortId(systemIdSource);
+    const volumeName = `manamurl-repo-${id}`;
+    const containerName = `demo-container-${id}`;
+    const volumeCreated = await changeEngine(engine, {
+      args: [
+        "volume",
+        "create",
+        "--label",
+        "manamurl.managed=1",
+        "--label",
+        `manamurl.project=${id}`,
+        volumeName,
+      ],
+    });
+    if (volumeCreated.kind !== "success") {
+      return await fail(5, causeOf(volumeCreated));
+    }
+    const containerCreated = await changeEngine(engine, {
+      args: [
+        "create",
+        "--name",
+        containerName,
+        "--volume",
+        `${volumeName}:/workspace`,
+        images.value.workspace,
+        "sleep",
+        "infinity",
+      ],
+    });
+    if (containerCreated.kind !== "success") {
+      return await fail(5, causeOf(containerCreated));
+    }
+    const ends = await cleanHost(engine, new Set([id]), new Set());
+    for (const line of hostRemovalLines("demo host", ends)) {
+      writeLine(line);
+    }
+    const containerRemoved = await removeObject(engine, {
+      kind: "container",
+      name: containerName,
+    });
+    if (containerRemoved.kind !== "success") {
+      return await fail(5, causeOf(containerRemoved));
+    }
+    const volumeRemoved = await removeObject(engine, { kind: "volume", name: volumeName });
+    if (volumeRemoved.kind !== "success") {
+      return await fail(5, causeOf(volumeRemoved));
+    }
+    writeLine("STEP 5 OK: cleaned the demo host");
+
+    const customRemoved = await removeObject(engine, { kind: "image", name: custom.value.name });
+    if (customRemoved.kind !== "success") {
+      return await fail(5, causeOf(customRemoved));
+    }
+    pulledImage = undefined;
 
     writeLine("M1-S4 DEMO PASSED");
     return 0;
