@@ -1,5 +1,10 @@
 import type { ImageDefinition } from "./build";
-import { BASE_CONTAINERFILE, FETCH_PACKAGE_SH } from "./image-files";
+import {
+  BASE_CONTAINERFILE,
+  CHECK_SYSTEM_SH,
+  FETCH_PACKAGE_SH,
+  INSTALL_PACKAGES_SH,
+} from "./image-files";
 import type { Pins } from "./pins";
 
 export type BuildSettings = {
@@ -36,9 +41,19 @@ export function baseImageDefinition(settings: BuildSettings, pins: Pins): ImageD
         contents: encoder.encode(BASE_CONTAINERFILE),
       },
       {
+        path: "scripts/check-system.sh",
+        mode: 0o755,
+        contents: encoder.encode(CHECK_SYSTEM_SH),
+      },
+      {
         path: "scripts/fetch-package.sh",
         mode: 0o755,
         contents: encoder.encode(FETCH_PACKAGE_SH),
+      },
+      {
+        path: "scripts/install-packages.sh",
+        mode: 0o755,
+        contents: encoder.encode(INSTALL_PACKAGES_SH),
       },
       ...certificateFiles(settings.certificates),
     ],
