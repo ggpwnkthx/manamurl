@@ -140,3 +140,18 @@ Answer: The containers on <host> are not known: <cause>.
 - Status: answered
 
 Answer: Containers on <host> stop at logout. Run loginctl enable-linger <account>.
+
+## Q-8 The Files line omits scripts/dev/controller.test.ts, whose CMP-1 test fails once startController makes the local host
+
+- Task: M1-S2-T15b
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-02.md M1-S2-T15b line Files and step 2
+- Quote: "After the store is open, call `ensureLocalHost`."
+- Problem: Each start now adds the host `local`, so the CMP-1 test of `scripts/dev/controller.test.ts` finds two host records and `bun run check` fails. The line Files does not permit a change of that test.
+- Options: (a) permit the change of the host expectation in that test to `["aaaaaaaaaa", "local"]` (b) do not make the local host in the seeded start
+- Proposal: a, because the local host from the first start is the goal of the card and INS-12.
+- Evidence: `bun run check`: scripts/dev/controller.test.ts CMP-1 (line 68) expects `["aaaaaaaaaa"]` and gets `["aaaaaaaaaa", "local"]`
+- Status: answered
+
+Answer: Option a. The agent of M1-S2-T15b may change only the host expectation of the CMP-1 test in `scripts/dev/controller.test.ts`, with `toEqual` on exactly the two identifiers.
