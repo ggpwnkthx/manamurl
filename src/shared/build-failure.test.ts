@@ -100,3 +100,24 @@ test("IMG-42: an unknown text gives a cause that is not known", () => {
   expect(text.cause).toBe("Not known");
   expect(text.nextStep).toBe("Read the last lines of the output.");
 });
+
+test("IMG-9 IMG-11: the cause has the programs of the script", () => {
+  expect(findBuildCause("manamurl-cause: programs_absent glibc", undefined)).toBe(
+    "programs_absent",
+  );
+  const withPrograms = buildFailureText({
+    type: "workspace",
+    cause: "programs_absent",
+    lines: ["manamurl-cause: programs_absent glibc"],
+  });
+  expect(withPrograms.cause.endsWith(": glibc")).toBe(true);
+  expect(withPrograms.nextStep).toBe(
+    "Use an image with `glibc`, and with `git`, `apt-get` or `dnf`.",
+  );
+  const withoutPrograms = buildFailureText({
+    type: "workspace",
+    cause: "programs_absent",
+    lines: [],
+  });
+  expect(withoutPrograms.cause).toBe("A custom image that does not have the necessary programs");
+});

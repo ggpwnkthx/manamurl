@@ -1,16 +1,22 @@
 import { userInfo } from "node:os";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
+import type { HostObjectEnd } from "../../shared/host-removal-view";
 import type { HostView } from "../../shared/host-view";
 import type { IdSource } from "../../shared/id-source";
 import { type Known, known, notKnown, showKnown } from "../../shared/known";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import type { HostRecord } from "../../shared/records/hosts";
+import { projectKind } from "../../shared/records/projects";
+import { removeHostRecords } from "../data-model/remove-others";
 import type { Problems } from "../diagnostics/problems";
+import type { Store } from "../store/store";
 import { startCheckLoop } from "./check-loop";
 import { examineHost, type HostAccess } from "./examination";
 import { checkHost, type ReconcileHost } from "./host-check";
+import { cleanHost } from "./host-cleanup";
 import { DEFAULT_MAX_WORKSPACES, type HostRecords, type HostStoreRefusal } from "./host-records";
+import { mayRemoveHost, type RemovalRefusal, readHostUse } from "./host-removal";
 import type { HostStatus } from "./host-state";
 import {
   checkHostChange,
@@ -23,6 +29,7 @@ import { noticeStatusChange } from "./offline-notice";
 import type { EnginePrograms } from "./select-engine";
 
 export type HostServiceDeps = {
+  store: Store;
   records: HostRecords;
   clock: Clock;
   ids: IdSource;
@@ -45,6 +52,9 @@ export interface HostService {
     change: HostChange,
   ): Promise<Outcome<HostRecord, HostRefusal | HostStoreRefusal>>;
   status(hostId: string): HostStatus;
+  remove(
+    hostId: string,
+  ): Promise<Outcome<{ stays: HostObjectEnd[] }, RemovalRefusal | "not_found" | "not_saved">>;
   view(hostId: string): Outcome<HostView, "not_found">;
   access(hostId: string): Outcome<HostAccess, "not_found" | "not_supported">;
   startChecks(): void;
@@ -172,6 +182,25 @@ function firstHostName(
     return examinationMessage.slice(prefix.length, examinationMessage.length - suffix.length);
   }
   throw new Bug(`the examination of host ${added.id} gave same_engine with an unexpected message`);
+}
+
+function offlineStays(projectIds: ReadonlySet<string>): HostObjectEnd[] {
+  const entries: HostObjectEnd[] = [];
+  for (const id of projectIds) {
+    entries.push({
+      object: `manamurl-repo-${id}`,
+      kind: "volume",
+      result: "stays",
+      cause: "the host is offline",
+    });
+  }
+  entries.push({
+    object: "images of Manamurl",
+    kind: "image",
+    result: "stays",
+    cause: "the host is offline",
+  });
+  return entries;
 }
 
 export function createHostService(
@@ -541,6 +570,72 @@ export function createHostService(
       }
       const existing = deps.records.get(hostId);
       return startingStatus(existing.found ? existing.item : undefined);
+    },
+
+    async remove(hostId) {
+      const existing = deps.records.get(hostId);
+      if (!existing.found) {
+        return failure("not_found", "The host is not in the store.");
+      }
+      const host = existing.item;
+      const use = readHostUse(deps.store, hostId);
+      const allowed = mayRemoveHost(hostId, use);
+      switch (allowed.kind) {
+        case "failure":
+          return failure(allowed.reason, allowed.message, allowed.externalText);
+        case "unknown":
+          return unknown(allowed.cause, allowed.message, allowed.externalText);
+        case "success":
+          break;
+        default:
+          return assertNever(allowed);
+      }
+      const projectIds = new Set(deps.store.list(projectKind).map((stored) => stored.value.id));
+      const status = statuses.get(hostId) ?? startingStatus(host);
+      let stays: HostObjectEnd[];
+      if (status.state === "online") {
+        const accessResult = deps.accessOf(host);
+        const engineKind = host.engine ?? status.facts?.engine.kind;
+        switch (accessResult.kind) {
+          case "success":
+            if (engineKind === undefined) {
+              stays = offlineStays(projectIds);
+            } else {
+              const cleaned = await cleanHost(accessResult.value.programs[engineKind], projectIds);
+              stays = cleaned.filter((entry) => entry.result === "stays");
+            }
+            break;
+          case "failure":
+            stays = offlineStays(projectIds);
+            break;
+          case "unknown":
+            stays = offlineStays(projectIds);
+            break;
+          default:
+            return assertNever(accessResult);
+        }
+      } else {
+        stays = offlineStays(projectIds);
+      }
+      const hadLoop = loops.has(hostId);
+      stopLoop(hostId);
+      const removed = await removeHostRecords(deps.store, hostId);
+      switch (removed.kind) {
+        case "success":
+          return success({ stays });
+        case "failure":
+          if (hadLoop) {
+            attachLoop(hostId);
+          }
+          return failure("not_saved", removed.message, removed.externalText);
+        case "unknown":
+          if (hadLoop) {
+            attachLoop(hostId);
+          }
+          return failure("not_saved", removed.message, removed.externalText);
+        default:
+          return assertNever(removed);
+      }
     },
 
     view(hostId) {

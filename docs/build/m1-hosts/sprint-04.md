@@ -56,6 +56,7 @@ Expected: exit code 0 for each command; the last line of the third one is `M1-S3
   - `DEFAULT_OS_IMAGE` in `src/controller/images/pins.ts`: `const DEFAULT_OS_IMAGE: string` (M1-S3-T02)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** The controller gets the complete list of the images that Manamurl made, with the containers that use them, and never an image of a different program.
 
@@ -65,7 +66,7 @@ Expected: exit code 0 for each command; the last line of the third one is `M1-S3
 3. Leave out each image whose label `manamurl.image` is not a value of `ImageType`, or that has a name for which `isManamurlImageName` is `false`. An image without a name stays in the list.
 4. Then read all containers, not only those of Manamurl. For Podman: `ps --all --no-trunc --format "{{.ImageID}} {{.Names}}"`, as one argument after `--format`.
 5. For Docker: `ps --all --no-trunc --quiet`, then `container inspect --format "{{.Image}} {{.Name}}"` with all identifiers, if there is one. Remove the `/` at the start of a name. Compare the identifiers of images without the start `sha256:`.
-6. A `failure` or `unknown` of one of these reads is the result of the function: `unknown` with its cause, or `unknown("error_text_not_known", <message>)` for a `failure`. An absent answer to `container inspect` is also `unknown`, with `bad_answer`.
+6. A `failure` or `unknown` of one of these reads is the result of the function: `unknown` with its cause, or `unknown("error_text_not_known", <message>)` for a `failure`. An absent answer to `container inspect` is also `unknown`, with `bad_answer`. In the end-to-end test, store `target.engine` in a variable set in `beforeAll` or a test and use it in `afterAll` (`forEachTarget` closes the target).
 
 **Tests**
 
@@ -124,6 +125,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 5. Export `pruneImages`. It calls `listManamurlImages`. A result that is not `success` goes back to the caller, and nothing is removed.
 6. Else remove each selected image with `removeObject`, one after the other, by its first name, or by its identifier without a name. Continue after a `failure` or an `unknown`: add the image to `failed` with `known: true` for a `failure` and `known: false` for an `unknown`. `cause` is `message`, then `: ` and `externalText` if there is one.
 7. In `classify.ts`, add `dependent child` and `image is in use by` to the texts that give `object_in_use`.
+8. In `tests/e2e/image-upkeep.test.ts`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the `afterAll` of the file runs.
 
 **Tests**
 
@@ -220,6 +222,11 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `workspaceImageDefinition` in `src/controller/images/workspace-image.ts`: `workspaceImageDefinition(from: string, programs: ManamurlFiles, settings: BuildSettings): ImageDefinition` (M1-S3-T12b)
   - `imageName` in `src/controller/images/image-name.ts`: `imageName(definition: ImageDefinition): string` (M1-S3-T03)
   - `startContainerRegistry` in `src/testing/container-registry.ts`: `startContainerRegistry(): Promise<ContainerRegistry>` (M1-S3-T07)
+  - `PULL_TIME_LIMIT_MS` in `src/controller/images/pull.ts`: `const PULL_TIME_LIMIT_MS: number` (M1-S3-T05, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05, source)
+  - `FakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `interface FakeEngine { readonly program: string; setRules(rules: FakeRule[]): void; calls(): { argv: string[]; stdin: string }[]; remove(): void }` (M1-S1-T05, source)
+  - `FakeRule` in `src/testing/fake-engine/fake-engine.ts`: `type FakeRule = { match: readonly string[]; times?: number; answer: FakeAnswer }` (M1-S1-T05, source)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** A custom image has one digest for all hosts, and only a request of a person changes it.
@@ -232,6 +239,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 5. Without such an entry, give `failure("no_digest", "The engine gave no digest for <name>.")`. The repository of a name is the name without its tag: a colon after the last `/` starts the tag, a colon before it belongs to a port. `at` is `clock.now()`.
 6. Export `customImageReference`: the repository of the name, then `@` and the digest. Export `getCustomImage`, which calls `pullImage` with this reference and `call`. It never uses the name with the tag.
 7. In the end-to-end test, use `startContainerRegistry` and an engine access whose `route.env` also has the variables of `engineEnvironment()`. The test compares the contents of an image by its digests in `RepoDigests`.
+8. In `tests/e2e/custom-image.test.ts`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the `afterAll` of the file runs.
 
 **Tests**
 
@@ -280,6 +288,7 @@ Expected: `4 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `DEFAULT_OS_IMAGE` in `src/controller/images/pins.ts`: `const DEFAULT_OS_IMAGE: string` (M1-S3-T02)
   - `buildImage` in `src/controller/images/build.ts`: `buildImage(engine: EngineAccess, name: string, definition: ImageDefinition, call: { signal?: AbortSignal; onOutput?: EngineCall["onOutput"] }): Promise<Outcome<MadeObject, EngineRefusal | "not_ours">>` (M1-S3-T01)
   - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
+  - `removeObject` in `src/controller/engine-results/end-object.ts`: `removeObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<true, EngineRefusal>>` (M1-S1-T11, source)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** A workspace image can come from a custom image, and the build adds `git` if the image does not have it.
@@ -288,11 +297,11 @@ Expected: `4 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 1. Create `images/scripts/prepare-custom.sh` for `/bin/sh` with `set -eu`. If none of the files `/lib64/ld-linux-x86-64.so.2`, `/lib/ld-linux-aarch64.so.1` and `/usr/lib/ld-linux-aarch64.so.1` exists, print `manamurl-cause: programs_absent glibc` and exit with 1. Use only `[`, `echo` and `exit` for this part.
 2. Next, if the directory `/opt/manamurl-build/certificates` has a `.crt` file: copy these files to `/usr/local/share/ca-certificates/` and run `update-ca-certificates` if this program exists, else to `/etc/pki/ca-trust/source/anchors/` and run `update-ca-trust` if that one exists. With neither program, print `manamurl-cause: programs_absent update-ca-certificates or update-ca-trust` and exit with 1.
 3. Next, if `command -v git` fails: with `apt-get`, run `apt-get update --error-on=any` and `apt-get install --yes --no-install-recommends git`; else with `dnf`, run `dnf install --assumeyes git`. If `git` is then still absent, print `manamurl-cause: programs_absent git, apt-get or dnf` and exit with 1.
-4. Last, run `mkdir -p /usr/libexec/docker/cli-plugins` and link `docker-compose` in it to `/opt/manamurl/bin/docker-compose` with `ln -sf`.
+4. Last, run `mkdir -p /usr/libexec/docker/cli-plugins` and link `docker-compose` in it to `/opt/manamurl/bin/docker-compose` with `ln -sf`. In `tests/e2e/custom-image-check.test.ts`, keep `target.engine` in a variable set in `beforeAll` or a test and use it in `afterAll`, because `forEachTarget` closes the target first.
 5. Create `custom.Containerfile`: `ARG BASE_IMAGE`, `ARG FROM_IMAGE`, `FROM ${BASE_IMAGE} AS manamurl`, `FROM ${FROM_IMAGE}`, `USER 0:0`, `COPY scripts/ /opt/manamurl-build/`, `COPY certificates/ /opt/manamurl-build/certificates/`, `RUN sh /opt/manamurl-build/prepare-custom.sh`, `COPY --from=manamurl /opt/manamurl /opt/manamurl`.
 6. In `images/workspace/Containerfile`, add the line `# common end` after `USER 0:0`. `image-files.ts` exports `CUSTOM_CONTAINERFILE` and `PREPARE_CUSTOM_SH`. `customWorkspaceImageDefinition` joins `CUSTOM_CONTAINERFILE` with the text of `WORKSPACE_CONTAINERFILE` after that line, so that the end exists one time.
 7. The definition has the type `workspace`, the arguments `BASE_IMAGE` (`base`) and `FROM_IMAGE` (`from`), the scripts `prepare-custom.sh` and `add-agent-user.sh`, `certificateFiles(settings.certificates)`, the programs and the network. In `definitions.test.ts`, permit `apt-get` lines in `prepare-custom.sh` and `${BASE_IMAGE}` in a `FROM` line, and refuse the text `nogpgcheck`.
-8. The test image for `dnf` comes from `DEFAULT_OS_IMAGE` with `buildImage`: delete `/usr/bin/apt-get`, and add `/usr/bin/dnf`, a script that writes its arguments to `/dnf-arguments` and makes `/usr/bin/git` with the output `git version 0`. Its `USER` is `1000`. Run a program in an image with `run --rm --entrypoint <program> <image>` through `readEngine`. Remove the test images in `afterAll`.
+8. The `dnf` test image comes from `DEFAULT_OS_IMAGE` with `buildImage`: delete `/usr/bin/apt-get`, and add `/usr/bin/dnf`, a script that writes its arguments to `/dnf-arguments` and makes `/usr/bin/git` with output `git version 0`. Its `USER` is `1000`. Run a program in an image with `run --rm --entrypoint <program> <image>` through `readEngine`. Remove test images in `afterAll` with `removeObject`.
 
 **Tests**
 
@@ -335,14 +344,22 @@ Expected: `3 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
   - `buildImage` in `src/controller/images/build.ts`: `buildImage(engine: EngineAccess, name: string, definition: ImageDefinition, call: { signal?: AbortSignal; onOutput?: EngineCall["onOutput"] }): Promise<Outcome<MadeObject, EngineRefusal | "not_ours">>` (M1-S3-T01)
   - `inspectObject` in `src/controller/engine-results/objects.ts`: `inspectObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<Found<ObjectData>, EngineRefusal>>` (M1-S1-T08)
   - `imageName` in `src/controller/images/image-name.ts`: `imageName(definition: ImageDefinition): string` (M1-S3-T03)
+  - `ImageRequest` in `src/controller/images/image-builder.ts`: `type ImageRequest = { hostId: string; engine: EngineAccess; definition: ImageDefinition; signal?: AbortSignal; onOutput?: EngineCall["onOutput"] }` (M1-S3-T04, source)
+  - `productPrograms` in `src/controller/images/workspace-image.ts`: `productPrograms(): ManamurlFiles` (M1-S3-T12b, source)
+  - `targetBaseImage` in `src/testing/target-images.ts`: `targetBaseImage(target: E2eTarget): Promise<string>` (M1-S3-T11, source)
+  - `targetBuildSettings` in `src/testing/target-images.ts`: `targetBuildSettings(target: E2eTarget): BuildSettings` (M1-S3-T11, source)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `removeObject` in `src/controller/engine-results/end-object.ts`: `removeObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<true, EngineRefusal>>` (M1-S1-T11, source)
 
 **Goal.** An image that cannot work stops the build with the names of the programs that it needs.
 
 **Steps**
 1. In `buildFailureText`, for the cause `programs_absent`: find the line of `lines` that contains `manamurl-cause: programs_absent `. If the text after it is not empty, `cause` is `A custom image that does not have the necessary programs: <that text>`. Else the text of table 3 stays.
-2. In the end-to-end test, make the test image without `apt-get` and `dnf` from `DEFAULT_OS_IMAGE` with `RUN rm /usr/bin/apt-get`.
-3. Make the test image without `glibc` with two stages: the first one, from `DEFAULT_OS_IMAGE`, runs `apt-get update` and `apt-get install --yes busybox-static`; the second one is `FROM scratch` with `COPY --from=0 /usr/bin/busybox /bin/sh`.
-4. Build `customWorkspaceImageDefinition` from each one with `createImageBuilder().ensure`, and give the field `build` of the result to `buildFailureText`. Remove the test images in `afterAll`.
+2. In `findBuildCause`, take the first word after `manamurl-cause:` as the cause, so `manamurl-cause: programs_absent glibc` gives `programs_absent`.
+3. In the end-to-end test, make the test image without `apt-get` and `dnf` from `DEFAULT_OS_IMAGE` with `RUN rm /usr/bin/apt-get`.
+4. Make the test image without `glibc` with two stages: the first one, from `DEFAULT_OS_IMAGE`, runs `apt-get update` and `apt-get install --yes busybox-static`; the second one is `FROM scratch` with `COPY --from=0 /usr/bin/busybox /bin/sh`.
+5. Build `customWorkspaceImageDefinition` from each one with `createImageBuilder().ensure`, using `targetBaseImage(target)`, `productPrograms()` and `targetBuildSettings(target)`, and give the field `build` of the result to `buildFailureText`. Remove the test images in `afterAll` with `removeObject`.
+6. In `tests/e2e/custom-image-check.test.ts`, keep `target.engine` in a variable set in `beforeAll` or a test and use it in `afterAll`, because `forEachTarget` closes the target first.
 
 **Tests**
 
@@ -389,9 +406,10 @@ Expected: `4 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
 **Goal.** The programs below `/opt/manamurl` operate in a workspace image from a custom image whose C library is older than that of the base image.
 
 **Steps**
-1. In `beforeAll`, build `customWorkspaceImageDefinition` from `OLD_OS_IMAGE` and `targetBaseImage(target)`, with a time limit of 2700000 ms. Remove this image in `afterAll` and keep `OLD_OS_IMAGE`.
-2. Run each command with `run --rm <image>` through `readEngine`: `node`, `npm`, `bun`, `tini`, `docker` and `podman`, each as `/opt/manamurl/bin/<name> --version`, and `/opt/manamurl/bin/docker compose version`.
-3. For the second Node process, run `/opt/manamurl/bin/node -e 'console.log(require("node:child_process").execFileSync(process.execPath, ["--version"], { encoding: "utf8" }))'`, because a harness starts a process in this way.
+1. In `beforeAll`, build `customWorkspaceImageDefinition` from `OLD_OS_IMAGE` and `targetBaseImage(target)`, using `productPrograms()` and `targetBuildSettings(target)`, with `buildImage` and `imageName`, with a time limit of 2700000 ms. Remove this image in `afterAll` and keep `OLD_OS_IMAGE`.
+2. In `tests/e2e/older-system.test.ts`, keep `target.engine` in a variable set in `beforeAll` or a test and use it in `afterAll`, because `forEachTarget` closes the target first.
+3. Run each command with `run --rm <image>` through `readEngine`: `node`, `npm`, `bun`, `tini`, `docker` and `podman`, each as `/opt/manamurl/bin/<name> --version`, and `/opt/manamurl/bin/docker compose version`.
+4. For the second Node process, run `/opt/manamurl/bin/node -e 'console.log(require("node:child_process").execFileSync(process.execPath, ["--version"], { encoding: "utf8" }))'`, because a harness starts a process in this way.
 
 **Tests**
 
@@ -564,7 +582,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `HST-49: a host with workspaces stays, also with an archived one` | `src/controller/hosts/host-removal.test.ts` | A real store has the workspaces `shop` and `old` (`archived: true`) of the host `aaaaaaaaaa`. The reason is `has_workspaces` with the text `The host has these workspaces: shop, old (archived).` For the host `bbbbbbbbbb` the result is `success`. |
 | `HST-50: a host that a project uses stays` | same | A project `web` with `settings.host` `aaaaaaaaaa` gives `used_by_projects` with a text that starts with `These projects use the host: web. `. |
-| `HST-49: a bad record counts as a use` | same | The test closes the store, writes the value `{}` into a workspace row with `bun:sqlite`, and opens the store again. `mayRemoveHost` for `bbbbbbbbbb` gives `has_workspaces` with the text `The host has these workspaces: <key of the row> (record not readable).` |
+| `HST-49: a bad record counts as a use` | same | The test closes the store, writes the value `{}` into the `records` row of that workspace in `store.db` with `bun:sqlite`, and opens the store again. `mayRemoveHost` for `bbbbbbbbbb` gives `has_workspaces` with the text `The host has these workspaces: `, then `JSON.stringify([id])` for the workspace identifier `id`, then ` (record not readable).` (store key format in `src/controller/store/store.ts`) |
 | `HST-1: the local host stays` | same | `mayRemoveHost("local", { workspaces: [], projects: [], badRecords: [] })` gives `local_host`. |
 
 **Acceptance**
@@ -613,8 +631,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 4. Then list the images with `listManamurlImages`. An image with an entry in `usedBy` gets `stays` with the cause `a container uses it`, and no command.
 5. Remove the other images one after the other with `removeObject`, in the sequence of `selectOldImages(images, { currentNames: new Set(), lastGood: new Map(), keptVersions: new Map() })`. `object` is the first name, or the identifier.
 6. `success` gives `removed`. A `failure` and an `unknown` give `stays`; `cause` is `message`, then `: ` and `externalText` if there is one.
-7. If a list of step 2 or step 4 is `failure` or `unknown`, continue with the other one. Add one entry with the object `repository volumes` and the kind `volume`, or `images of Manamurl` and the kind `image`, with `stays` and the cause. If one volume is not known, add it with `stays` in the same way.
-8. In the end-to-end test, make for each of two controllers one volume `manamurl-repo-<id>` with the two labels, and one `helper` image with a label `manamurl.test` of its own. A container of the second one uses its volume and its image. Call `cleanHost` with the first `<id>` and the two image names as `onlyImages`.
+7. If a list of step 2 or step 4 is `failure` or `unknown`, continue with the other one. Add one entry with the object `repository volumes` and the kind `volume`, or `images of Manamurl` and the kind `image`, with `stays` and the cause as in step 6. If one volume is not known, add it with `stays` and the cause as in step 6.
+8. In an e2e test, make for each of two controllers one volume `manamurl-repo-<id>` with two labels, and one `helper` image with a `manamurl.test` label. A container of the second one uses its volume and its image. Call `cleanHost` with the first `<id>` and the two image names as `onlyImages`. Keep `target.engine` in a variable a test sets and use it in `afterAll`; `forEachTarget` closes it first.
 
 **Tests**
 
@@ -623,7 +641,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | `HST-58: the images and the repository volumes go away` | `src/controller/hosts/host-cleanup.test.ts` | The fake engine has two repository volumes of `projectIds` and three images without a use. `calls()` has two `volume rm` and three `rmi`, and the result has five entries with `removed`. |
 | `HST-59: a volume of an unknown project stays` | same | `manamurl-repo-ffffffffff` with a project that is not in `projectIds`, and `manamurl-repo-aaaaaaaaaa` with the label `manamurl.project=bbbbbbbbbb`, are in no `volume rm`. |
 | `HST-59: an image that a container uses stays` | same | The entry of the image has `stays` and the cause `a container uses it`. `calls()` has no `rmi`, `-f` or `--force`. |
-| `HST-58: a list without an answer is told` | same | `volume ls` answers `Cannot connect to the Docker daemon` with exit code 1. The images are removed, and one entry has the object `repository volumes`, `stays`, and a cause that contains `no connection to the engine service`. |
+| `HST-58: a list without an answer is told` | same | `volume ls` answers `Cannot connect to the Docker daemon` with exit code 1. The images are removed, and one entry has the object `repository volumes`, `stays`, and a cause that contains `No connection to the engine service` (`CAUSE_TEXT.no_engine_service` in `src/shared/outcome.ts`). |
 | `HST-58 HST-59: two controllers on one engine` | `tests/e2e/host-removal.test.ts` | After `cleanHost` for the first controller, its volume and its image are absent. The volume, the container and the image of the second one, and the volume `manamurl-host` if it was there before, are there. |
 
 **Acceptance**
@@ -666,8 +684,13 @@ Expected: `4 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `HostServiceDeps` in `src/controller/hosts/host-service.ts`: `type HostServiceDeps = { records: HostRecords; clock: Clock; ids: IdSource; accessOf: (host: HostRecord) => Outcome<HostAccess, "not_supported">; countWorkspaces: (hostId: string) => number; canRead: (path: string) => boolean }` (M1-S2-T08)
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
   - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
+  - `exampleProject` in `src/testing/record-examples.ts`: `exampleProject(change?: Partial<ProjectRecord>): ProjectRecord` (M1-S4-T09, source)
+  - `exampleWorkspace` in `src/testing/record-examples.ts`: `exampleWorkspace(change?: Partial<WorkspaceRecord>): WorkspaceRecord` (M1-S4-T09, source)
   - `removeHostRecords` in `src/controller/data-model/remove-others.ts`: `removeHostRecords(store: Store, hostId: string): Promise<Outcome<Committed, StoreRefusal | "absent" | "in_use">>` (M0-S3-T09b)
   - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05, source)
 
 **Goal.** The removal of a host ends its checks and its record, and the person gets each object that stays there with the cause.
 
@@ -729,10 +752,10 @@ Expected: `11 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. The engine access is `{ kind: "podman", program: "podman", route: { kind: "local", env: registry.engineEnvironment() }, clock: systemClock }`. The settings are `DEFAULT_OS_IMAGE`, the registry `https://registry.npmjs.org`, no certificates and the processor type of this machine.
-2. Step 1 pushes an image `demo` with the tag `1` and one text file to `startContainerRegistry`, calls `requestCustomImage` and prints `customImageLine`.
-3. Step 2 makes the images of the product with `ensureWorkspaceImages`. Then it builds `customWorkspaceImageDefinition` from `DEFAULT_OS_IMAGE` and the base image, with the added label `manamurl.demo` = `1`, through `ensure` of the same builder, and prints its name.
-4. Step 3 calls `selectImage` for `other_start`, the current name `new`, the last name `old` and `present`, with `newerImages` `true` and then `false`. It prints `on: <name>` and `off: <name>`.
-5. The script prints `STEP <n> OK: <text>` after each step. At the first step that fails, it prints `STEP <n> FAILED: <cause>`, removes its objects and exits with 1.
+2. Step 1 pushes an image `demo` with the tag `1` and one text file to `startContainerRegistry`, calls `requestCustomImage` with the engine access, the name `${registry.address}/demo:1` and `systemClock`, and prints `customImageLine`.
+3. Step 2 makes the images of the product with `ensureWorkspaceImages` for host `local`, the engine access, the settings, `productPrograms()` and an `onProgress` that does nothing. Then it builds `customWorkspaceImageDefinition` from `DEFAULT_OS_IMAGE` and the base image of that result, with the added label `manamurl.demo` = `1`, through `ensure` of the same builder, and prints its name.
+4. Step 3 calls `selectImage` for the workspace `demo`, `other_start`, the current name `new`, the last name `old` and `present`, with `newerImages` `true` and then `false`. It prints `on: <name>` and `off: <name>`.
+5. The script prints `STEP <n> OK: <text>` after each step. At the first step that fails, it prints `STEP <n> FAILED: <cause>`, removes its objects and exits with 1. It stops the registry with `registry.stop()` before it exits, on success and on failure.
 
 **Tests**
 
@@ -767,14 +790,17 @@ Expected: `STEP 1 OK` to `STEP 3 OK`; exit code 0.
   - `hostRemovalLines` in `src/shared/host-removal-view.ts`: `hostRemovalLines(hostName: string, ends: readonly HostObjectEnd[]): string[]` (M1-S4-T11)
   - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
   - `removeObject` in `src/controller/engine-results/end-object.ts`: `removeObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<true, EngineRefusal>>` (M1-S1-T11)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `newShortId` in `src/shared/records/identifiers.ts`: `newShortId(ids: IdSource): string` (M0-S3-T01, source)
 
 **Goal.** The same script shows what the removal of old images and the cleanup of a host do.
 
 **Steps**
 1. Step 4 calls `pruneImages`. `currentNames` has each name of `listManamurlImages` except the custom workspace image of step 2, and the two maps are empty. It prints `pruneLines("This machine", ...)`.
-2. Step 5 creates the volume `manamurl-repo-<id>` with the labels `manamurl.managed=1` and `manamurl.project=<id>`, for a random `<id>` of 10 hexadecimal digits, and a container from the workspace image that uses this volume.
-3. It calls `cleanHost` with this `<id>` and an empty set as `onlyImages`, and prints `hostRemovalLines("demo host", ...)`. Then it removes the container and the volume with `removeObject`.
-4. The script removes the image of step 1. The last line is `M1-S4 DEMO PASSED`.
+2. Step 5 takes a random identifier `id` from `newShortId(systemIdSource)` (10 hexadecimal digits). It creates the volume `manamurl-repo-${id}` with `changeEngine` and the args `volume create --label manamurl.managed=1 --label manamurl.project=${id} manamurl-repo-${id}`.
+3. It creates the container `demo-container-${id}` from the product workspace image with `changeEngine` and the args `create --name demo-container-${id} --volume manamurl-repo-${id}:/workspace <workspace image> sleep infinity`.
+4. It calls `cleanHost` with a set that contains this `id` and an empty set as `onlyImages`, and prints `hostRemovalLines("demo host", ...)`. Then it removes the container and the volume with `removeObject`.
+5. The script removes the custom image fetched in step 1 with `removeObject`. The last line is `M1-S4 DEMO PASSED`.
 
 **Tests**
 

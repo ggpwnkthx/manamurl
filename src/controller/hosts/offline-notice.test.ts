@@ -122,6 +122,7 @@ async function openFixture(runningWorkspaces: number): Promise<Fixture> {
   const accessOf: HostServiceDeps["accessOf"] = (host) =>
     offline ? failure("not_supported", "Time limit") : onlineAccess(host);
   const service = createHostService({
+    store,
     records,
     clock,
     ids,
