@@ -476,13 +476,13 @@ Expected: `1 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; e
 1. In `tests/e2e/isolation.test.ts`, write the first four rows of one table with a `TestChange` and the check that must fail: `remove: ["--user"]` and `user`; `remove: ["--cap-drop"]` and `capabilities`; `remove: ["--security-opt no-new-privileges"]` and `no-new-privileges`; `remove: ["--read-only"]` and `read-only-root`.
 2. Add four more rows: `remove: ["--security-opt seccomp=/dev/stdin"]` and `seccomp-profile`; `add: ["--privileged"]` and `privileged`; `add: ["--pid", "host"]` and `namespace-pid`; `add: ["--volume", "/tmp:/host"]` and `mount-types`.
 3. For each row, call `startTestWorkspace(target, change)` and compare `result` and `stages`. Call `workspace.cleanup()` after each row.
-4. Write the test of TST-12 with `exec` of `makeTestWorkspace` as user 59000. It reads `CapInh`, `CapPrm`, `CapEff` and `CapBnd` of `/proc/self/status`, and tries to write to `/etc/passwd`, `/usr/bin/x`, `/opt/manamurl/x` and `/proc/sys/kernel/hostname` with `sh -c "echo x >> <path>"`.
+4. Write the test of TST-12 with `exec` of `makeTestWorkspace` as user 59000. It reads `CapInh`, `CapPrm`, `CapEff` and `CapBnd` of `/proc/self/status`, and tries to write to `/etc/passwd`, `/usr/bin/x`, `/opt/manamurl/x` and `/proc/sys/kernel/hostname` with `sh -c "echo x >> <path>"`. Put every workspace in an `afterEach` cleanup list.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `TST-12: a workspace process has no capabilities and cannot write to system files` | `tests/e2e/isolation.test.ts` | The four sets are `0000000000000000`. Each of the four writes has an exit code that is not 0. The write to `/usr/bin/x` as user 0 also fails; with `remove: ["--read-only"]`, it has exit code 0. |
+| `TST-12: a workspace process has no capabilities and cannot write to system files` | `tests/e2e/isolation.test.ts` | The four sets are `0000000000000000`. Each of the four writes has an exit code that is not 0. The write to `/usr/bin/x` as user 0 also fails; with `remove: ["--read-only"]`, the same write as the owner user `59000:59000` has exit code 0 (Q-45). |
 | `TST-12 ISO-27 ISO-29 ISO-33 ISO-40: each weaker container fails the audit` | same | For each of the eight rows: `result` is `failure` `audit_failed`, its message contains the check of the row, and `stages` is empty. The test compares the number of rows with 8. |
 
 **Acceptance**
