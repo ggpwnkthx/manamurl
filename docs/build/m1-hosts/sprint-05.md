@@ -471,10 +471,10 @@ Expected: `9 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Export `WorkspaceValues` and the pure function `valuesForWorkspace`. For each field, take the value of the request, else that of `project.settings` with the same key, else `defaultValue` of `PROJECT_SETTINGS`. `memoryMb` and `cpus` without a value are `ABSENT`.
-2. If the request has a harness that is different from that of the project, and no model, the model is `default`.
-3. The network mode is `open` only if the request or the project has exactly the value `open`. A stored value that is none of the three modes throws a `Bug`: M1-S5-T07 refuses the start before this call.
-4. Copy the list `allow`. The result has no connection to the project record. M2-S7 stores it with the workspace, and a restart reads it from there.
-5. In `ProjectService.set`: if the values have a harness that is different from the present one (the stored value or the default) and no model, delete `model` from `settings`. Its default is `default`.
+2. If the request has a harness that is different from the project's harness (the stored value, else the default `claude`), and the request has no `model`, the model is `default`.
+3. The network mode is the request's value if it has one, else the project's stored value if it has one, else `public`. Thus the result is `open` only if the request has `open`, or the request has none and the project has `open` (PRJ-52). A selected value that is none of the three modes throws a `Bug`: M1-S5-T07 refuses the start before this call.
+4. Copy the selected list `allow`. The result has no connection to the request array or to the project record (PRJ-14). M2-S7 stores it with the workspace, and a restart reads it from there.
+5. In `ProjectService.set`, when building the update of step 4 of M1-S5-T05b: if the checked `set` has a `harness` that is different from the present one (the stored value or `claude`), and the checked `set` has no `model`, delete `model` from the project settings that `records.update` writes (PRJ-15). Its default is `default`.
 
 **Tests**
 
