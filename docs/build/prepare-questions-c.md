@@ -17,3 +17,23 @@
 - Options: (a) `failure("no_evidence", <the message of profileFor>)` (b) `failure("different_profile", "the container has a different seccomp profile")`
 - Proposal: a, because there is no expected profile to compare and the refusal stays a lack of evidence rather than a difference.
 - Evidence: M2-S1-T04 step 6 (Q-26) makes `profileFor("engine", ...)` give `failure("role_not_ready", "the engine container comes with M2-S10")`; step 6 of T12 omits it.
+
+## M2-S1-T14: the result of basicAudit for a failed inspect is not given
+
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T14 step 4
+- Quote: "For each target it calls `engine.inspect(\"container\", name)`. Absent gives `failure(\"audit_failed\", \"<name>: the engine has no such container\")`. `unknown` stays `unknown`."
+- Problem: `engine.inspect` can also give a `failure` of `EngineRefusal`, but step 4 gives no result for it, and the failure reason of `Audit` is only `audit_failed`. The tests do not call `basicAudit` with a failed inspect.
+- Options: (a) `failure("audit_failed", "<name>: <message>")`, the same form as step 5 (b) another fixed message
+- Proposal: a, because step 5 already gives this form for a failed `checkProfileIdentity` and the container name and cause stay visible.
+- Evidence: M2-S1-T01 step 5 makes `HostEngine.inspect` give `Outcome<Found<unknown>, EngineRefusal>`; T14 step 4 names only `ABSENT` and `unknown`.
+
+## M2-S1-T14: the order of the inspect and profile checks in basicAudit is not given
+
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T14 steps 4 and 5
+- Quote: "For each target it calls `engine.inspect(\"container\", name)`... Then `basicAudit` calls `checkProfileIdentity`."
+- Problem: The card does not say whether it inspects one target and then checks that profile before the next target, or inspects all targets first and then checks the profiles, nor whether a result other than `success` stops the remaining checks. The tests check only the final result.
+- Options: (a) for each target in the sequence: inspect it and then call `checkProfileIdentity`, and stop at the first result other than `success` (b) inspect all targets first, then call `checkProfileIdentity` for each target, and stop at the first result other than `success`
+- Proposal: a, because a refused target must stop the audit before more engine calls are sent for other targets.
+- Evidence: T14 steps 4 and 5 give no sequence between the two calls; the test `ISO-24: an absent container fails the audit` checks only the reason.

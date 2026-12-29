@@ -897,8 +897,10 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 1. In `startup-sequence.ts`, export the types of Gives and `runStartup`. It runs `create`, `audit` with the targets of `create`, and `checkout`.
 2. If `startNestedEngine` is there, `runStartup` then calls it and calls `audit` with the targets of `create` and the new ones together. The last call is `startAgent`. Each result other than `success` ends the function and goes back unchanged.
 3. Before each `audit`, a list that is empty or has no target with the role `workspace` gives `failure("audit_failed", "the list of containers has no main container")`: an audit of nothing must not pass.
-4. Export `basicAudit`, the stand-in for the audit of M2-S2. For each target it calls `engine.inspect("container", name)`. Absent gives `failure("audit_failed", "<name>: the engine has no such container")`. `unknown` stays `unknown`.
-5. Then `basicAudit` calls `checkProfileIdentity`. A `failure` gives `failure("audit_failed", "<name>: <message>")`, and `unknown` stays `unknown`.
+4. Export `basicAudit`, the stand-in for the audit of M2-S2. For each target it calls `engine.inspect("container", name)`. `success` with `ABSENT` gives `failure("audit_failed", "<name>: the engine has no such container")`; `success` with `found` keeps its `item` as the report. `unknown` stays `unknown`.
+5. Then `basicAudit` calls `checkProfileIdentity(engine, target.role, report)`. A `failure` gives `failure("audit_failed", "<name>: <message>")`, and `unknown` stays `unknown`.
+6. In `tests/e2e/startup-sequence.test.ts`, use `forEachTarget("startup-sequence", ...)` and call `cleanup` in `afterEach` for each workspace the test makes.
+7. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (the images test shows this variable pattern).
 
 **Tests**
 
