@@ -12,6 +12,7 @@ function specFor(role: ContainerRole): ContainerSpec {
     image: "manamurl-test-image",
     command: ["sleep", "infinity"],
     network: { kind: "none" },
+    volumes: [],
   };
 }
 

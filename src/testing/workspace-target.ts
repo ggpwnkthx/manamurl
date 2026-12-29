@@ -8,6 +8,7 @@ import {
 } from "../controller/containers/host-engine";
 import { mainContainerSpec } from "../controller/containers/main-container";
 import { profileFor } from "../controller/containers/seccomp-profile";
+import { ensureVolume } from "../controller/containers/volumes";
 import { readEngineFacts } from "../controller/hosts/engine-facts";
 import { readSystemFacts } from "../controller/hosts/system-facts";
 import { createImageBuilder } from "../controller/images/image-builder";
@@ -24,7 +25,9 @@ export type TestWorkspace = {
   id: string;
   name: string;
   images: { workspace: string; helper: string };
+  volumes: { code: string; home: string };
   exec(argv: string[], user?: string): Promise<ProgramResult>;
+  replace(): Promise<void>;
   cleanup(): Promise<void>;
 };
 
@@ -117,6 +120,40 @@ async function openEngine(target: E2eTarget): Promise<HostEngine> {
   return openHostEngine(target.engine, facts.value);
 }
 
+async function removeContainer(engine: HostEngine, name: string): Promise<void> {
+  const result = await engine.change(["rm", "--force", name]);
+  switch (result.kind) {
+    case "success":
+      return;
+    case "failure":
+      if (result.reason === "absent") {
+        return;
+      }
+      throw new Error(result.message);
+    case "unknown":
+      throw new Error(result.message);
+    default:
+      return assertNever(result);
+  }
+}
+
+async function removeVolume(engine: HostEngine, name: string): Promise<void> {
+  const result = await engine.change(["volume", "rm", name]);
+  switch (result.kind) {
+    case "success":
+      return;
+    case "failure":
+      if (result.reason === "absent") {
+        return;
+      }
+      throw new Error(result.message);
+    case "unknown":
+      throw new Error(result.message);
+    default:
+      return assertNever(result);
+  }
+}
+
 export async function makeTestWorkspace(
   target: E2eTarget,
   change?: TestChange,
@@ -126,37 +163,61 @@ export async function makeTestWorkspace(
   workspaceCounter += 1;
   const id = `${target.runId}${String(workspaceCounter).padStart(4, "0")}`;
   const name = `manamurl-${id}`;
-  const spec = mainContainerSpec({ name, image: images.workspace });
-  if (change === undefined) {
-    const created = await createContainer(engine, spec);
-    if (created.kind !== "success") {
-      throw new Error(created.message);
-    }
-  } else {
-    const rendered = renderCreateArgs(spec);
-    if (rendered.kind !== "success") {
-      throw new Error(rendered.message);
-    }
-    const profile = profileFor(spec.role, engine.facts.architecture);
-    if (profile.kind !== "success") {
-      throw new Error(profile.message);
-    }
-    const createArgs = applyChange(rendered.value, images.workspace, change);
-    const stdin = change.profile ?? JSON.stringify(profile.value);
-    const created = await engine.change(createArgs, stdin);
-    if (created.kind !== "success") {
-      throw new Error(created.message);
+  const volumes = { code: `${name}-code`, home: `${name}-home` };
+  for (const volumeName of [volumes.code, volumes.home]) {
+    const ensured = await ensureVolume(engine, volumeName, {});
+    switch (ensured.kind) {
+      case "success":
+        break;
+      case "failure":
+      case "unknown":
+        throw new Error(ensured.message);
+      default:
+        return assertNever(ensured);
     }
   }
-  const started = await startContainer(engine, name);
-  if (started.kind !== "success") {
-    throw new Error(started.message);
-  }
+  const spec = mainContainerSpec({
+    name,
+    image: images.workspace,
+    codeVolume: volumes.code,
+    homeVolume: volumes.home,
+  });
+
+  const createMain = async (): Promise<void> => {
+    if (change === undefined) {
+      const created = await createContainer(engine, spec);
+      if (created.kind !== "success") {
+        throw new Error(created.message);
+      }
+    } else {
+      const rendered = renderCreateArgs(spec);
+      if (rendered.kind !== "success") {
+        throw new Error(rendered.message);
+      }
+      const profile = profileFor(spec.role, engine.facts.architecture);
+      if (profile.kind !== "success") {
+        throw new Error(profile.message);
+      }
+      const createArgs = applyChange(rendered.value, images.workspace, change);
+      const stdin = change.profile ?? JSON.stringify(profile.value);
+      const created = await engine.change(createArgs, stdin);
+      if (created.kind !== "success") {
+        throw new Error(created.message);
+      }
+    }
+    const started = await startContainer(engine, name);
+    if (started.kind !== "success") {
+      throw new Error(started.message);
+    }
+  };
+
+  await createMain();
   return {
     engine,
     id,
     name,
     images,
+    volumes,
     async exec(argv: string[], user?: string): Promise<ProgramResult> {
       const result = await engine.run(["exec", "--user", user ?? "59000:59000", name, ...argv]);
       switch (result.kind) {
@@ -169,21 +230,14 @@ export async function makeTestWorkspace(
           return assertNever(result);
       }
     },
+    async replace(): Promise<void> {
+      await removeContainer(engine, name);
+      await createMain();
+    },
     async cleanup(): Promise<void> {
-      const result = await engine.change(["rm", "--force", name]);
-      switch (result.kind) {
-        case "success":
-          return;
-        case "failure":
-          if (result.reason === "absent") {
-            return;
-          }
-          throw new Error(result.message);
-        case "unknown":
-          throw new Error(result.message);
-        default:
-          return assertNever(result);
-      }
+      await removeContainer(engine, name);
+      await removeVolume(engine, volumes.code);
+      await removeVolume(engine, volumes.home);
     },
   };
 }
