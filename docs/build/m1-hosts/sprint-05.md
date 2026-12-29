@@ -885,7 +885,6 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 - Gives:
   - `SettingsFile` in `src/controller/settings/settings-file.ts`: `interface SettingsFile { state(): SettingsState; set(caller: ActionCaller, setting: string, value: unknown): Promise<Outcome<true, "person_only" | "settings_not_correct" | "not_permitted" | "not_writable">>; close(): void }`
 - Uses:
-  - `SettingsState` in `src/controller/settings/settings-file.ts`: `type SettingsState = { settings: GlobalSettings; errors: SettingError[]; unknownNames: string[]; mayMakeWorkspace: Outcome<true, "settings_not_correct"> }` (M1-S5-T12)
   - `parseGlobalSettings` in `src/shared/global-settings.ts`: `parseGlobalSettings(text: string): ParsedSettings` (M1-S5-T11)
   - `ActionCaller` in `src/controller/caller.ts`: `type ActionCaller = { kind: "person" } | { kind: "agent"; workspaceId: string }` (M1-S5-T03b)
   - `onlyPerson` in `src/controller/caller.ts`: `onlyPerson(caller: ActionCaller, action: string): Outcome<true, "person_only">` (M1-S5-T03b)
@@ -1059,7 +1058,7 @@ Expected: `16 pass`, `0 fail`; exit code 0.
 **Goal.** The two clients get the same offers and warnings for a project.
 
 **Steps**
-1. Export `directoryLines`: one line for each branch, then `Each agent of this project can read all these branches, also those that you never published.`.
+1. Export `directoryLines`: one line for each branch, the name of the branch itself (GIT-51), then `Each agent of this project can read all these branches, also those that you never published.`.
 2. Export `networkOffer`. It gives first `public` with `selected: true`, no destinations and the text `Agents reach the internet, but not the network of the host.`. Then it gives `allowlist` with `selected: false`, the given names as `destinations` and the text `Agents reach only these names.`. The two texts are an addition to the specification.
 3. The mode `open` is not in the offer. Export `OPEN_NETWORK_TEXT` for a person who selects it: `Agents then also reach the network of the host.`.
 4. Export `publishWarning`. `allow` gives `Agents of this project then publish without a further approval.`. `ask` and `deny` give `ABSENT`.
@@ -1068,7 +1067,7 @@ Expected: `16 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-51 GIT-52: the lines name each branch and the agents` | `src/shared/project-view.test.ts` | `directoryLines(["main", "dev", "x"])` is these three texts and then the sentence of step 1. |
+| `GIT-51 GIT-52: the lines name each branch and the agents` | `src/shared/project-view.test.ts` | `directoryLines(["main", "dev", "x"])` is `main`, `dev` and `x` on separate lines, in that order, and then the sentence of step 1. |
 | `PRJ-51: the offer has the allowlist with its destinations` | same | `networkOffer(["a.example", "pypi.org"])` has two entries. The second one has `mode` `allowlist`, the two names and `selected` `false`. The first one has `mode` `public` and `selected` `true`. |
 | `PRJ-63: the setting allow has its warning` | same | `allow` gives `found: true` with the text of step 4. `ask` and `deny` give `found: false`. |
 
@@ -1156,8 +1155,9 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Add `harnessDestinations` to `ProjectServiceDeps`. M3-S6 gives the destinations of the harness. Until then it gives `[]`, also in `testProjectDeps`.
-2. Add `preview` to `ProjectService`, with `false` in `CHANGING_METHODS`. It calls `parseSource`, `checkDirectory` for a directory, `readOrigin` and `chooseName`, and writes nothing. A result that is not `success` goes back to the caller. An origin without a branch gives `no_commit` with the message of `add`.
-3. `fromDirectory` is `true` for a directory. `allowlist` has the names of `harnessDestinations()`, then those of `DEFAULT_GLOBAL_SETTINGS.allow`, each name one time.
+2. Add `preview` to `ProjectService`, with `false` in `CHANGING_METHODS`. It calls `parseSource`, `checkDirectory` for a directory, `chooseName` with the present names and `readOrigin` with `signal`, as `add` does (M1-S5-T04), and writes nothing.
+3. A result that is not `success` goes back to the caller. `name` is the result of `chooseName`, and `branches` are `origin.branches`. An origin without a branch gives `failure("no_commit", "The repository has no commit. Make the first commit, then add the project again.")` (M1-S5-T04).
+4. `fromDirectory` is `true` for a directory. `allowlist` has the names of `harnessDestinations()`, then those of `DEFAULT_GLOBAL_SETTINGS.allow`, each name one time, keeping the first occurrence.
 
 **Tests**
 
@@ -1192,8 +1192,8 @@ Expected: `13 pass`, `0 fail`; exit code 0.
   - `src/testing/project-child.ts`: `bun src/testing/project-child.ts <source>: starts the controller of MANAMURL_HOME, adds the project, prints ADDED <id> or REFUSED <reason>, and waits for SIGTERM`
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; clock: Clock; ids: IdSource; registry: SecretRegistry; problems: Problems; hosts: HostService; settings: SettingsFile; projects: ProjectService; refresher: Refresher; stop(): Promise<void> }`
 - Uses:
-  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b)
-  - `Controller.hosts` in `src/controller/components/start-controller.ts`: `hosts: HostService` (M1-S2-T15b)
+  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b, source)
+  - `Controller.hosts` in `src/controller/components/start-controller.ts`: `hosts: HostService` (M1-S2-T15b, source)
   - `openProjectRecords` in `src/controller/projects/project-records.ts`: `openProjectRecords(store: Store): ProjectRecords` (M1-S5-T03b)
   - `removeUnfinishedMirrors` in `src/controller/projects/project-service.ts`: `removeUnfinishedMirrors(directories: ManamurlDirectories): Promise<void>` (M1-S5-T04)
   - `createRefresher` in `src/controller/git-flow/refresh.ts`: `createRefresher(deps: RefresherDeps): Refresher` (M1-S5-T09)
@@ -1201,17 +1201,32 @@ Expected: `13 pass`, `0 fail`; exit code 0.
   - `keepBase` in `src/controller/git-flow/workspace-refs.ts`: `keepBase(clock: Clock, mirror: string, workspaceId: string, commit: string): Promise<Outcome<true, GitRefusal | "base_is_different">>` (M1-S5-T10)
   - `takeCommits` in `src/controller/git-flow/workspace-refs.ts`: `takeCommits(clock: Clock, mirror: string, workspaceId: string, source: CommitSource, branch: string): Promise<Outcome<{ commit: string }, GitRefusal>>` (M1-S5-T10)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02)
-  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
+  - `ProjectService.add` in `src/controller/projects/project-service.ts`: `add(caller: ActionCaller, input: { source: string; name?: string; mainBranch?: string; settings?: Record<string, unknown> }, signal?: AbortSignal): Promise<Outcome<StoredProject, AddRefusal | "not_permitted">>` (M1-S5-T05b)
+  - `ProjectService.problems` in `src/controller/projects/project-service.ts`: `problems(projectId: string): Promise<Outcome<SettingProblem[], GitRefusal | "not_found">>` (M1-S5-T07)
+  - `ProjectService.setSource` in `src/controller/projects/project-service.ts`: `setSource(caller: ActionCaller, projectId: string, source: string, signal?: AbortSignal): Promise<Outcome<StoredProject, AddRefusal | "not_found" | "record_not_readable" | "base_commit_absent">>` (M1-S5-T13)
+  - `Refresher` in `src/controller/git-flow/refresh.ts`: `interface Refresher { refresh(projectId: string): Promise<Outcome<true, GitRefusal | "not_found">>; baseForStart(projectId: string, branch: string): Promise<Outcome<StartBase, "no_base_commit" | "not_found">>; start(): void; stop(): Promise<void> }` (M1-S5-T09)
+  - `RefresherDeps` in `src/controller/git-flow/refresh.ts`: `type RefresherDeps = { clock: Clock; records: ProjectRecords; directories: ManamurlDirectories; countRunning(projectId: string): number }` (M1-S5-T09)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `HostService.status` in `src/controller/hosts/host-service.ts`: `status(hostId: string): HostStatus` (M1-S2-T08, source)
+  - `HostService.access` in `src/controller/hosts/host-service.ts`: `access(hostId: string): Outcome<HostAccess, "not_found" | "not_supported">` (M1-S2-T08, source)
+  - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02, source)
 
 **Goal.** The controller has hosts, images and projects together, and no program of a repository runs on the machine of the person.
 
 **Steps**
-1. In `startController`, after the host service: call `removeUnfinishedMirrors`, then `openProjectRecords(store)`, then `createRefresher` with a `countRunning` that gives 0 until M2-S7. Start the refresher. Put it into the new field `refresher` of `Controller`.
-2. Call `createProjectService`. `hostIds` gives the identifiers of the host records. `harnessDestinations` gives `[]`. `engineOf` gives the access of the stored engine for a host with the state `online` in `hosts.status(id)`, else `failure("host_not_online", "The host is not online.")`. Put the result into the new field `projects`.
-3. `stop` first stops the refresher, then the host checks, then closes the store.
-4. Create `project-child.ts` as its entry in `Gives` says. It prints `READY` before the addition.
-5. In `projects.test.ts`, make a repository with one commit (`* filter=x` in `.gitattributes`). Then add the executable hooks `reference-transaction`, `pre-receive`, `update`, `post-update`, `post-checkout`, `pre-auto-gc` and `pre-push`, and the settings `core.fsmonitor`, `uploadpack.packObjectsHook`, `diff.external` and `filter.x.smudge`. Each program makes a file in the directory `ran`.
-6. With this repository, do an addition, `refresh`, `keepBase`, `takeCommits` (the repository is the source) and `setSource` (to a `git clone --mirror` of it). Before the addition and at the end, make the SHA-256 of each file of the repository directory.
+1. In `startController`, after the host service: call `removeUnfinishedMirrors(directories)`, then open the project records with `openProjectRecords(store)`. Call `createRefresher` with `{ clock: options.clock, records: projectRecords, directories, countRunning: () => 0 }`, call its `start()`, and put it into the new field `refresher`.
+2. Call `createProjectService` with `records: projectRecords`, `directories`, `clock: options.clock`, `ids: options.ids`, `hostIds: records.list().map((host) => host.id)`, `harnessDestinations: () => []` and the `engineOf` of step 3. Put the result into the new field `projects`.
+3. `engineOf(id)` reads `status = hosts.status(id)`, `access = hosts.access(id)` and `host = records.get(id)`. If `status.state` is not `online`, `access` is not `success`, `host` is not `found`, or `kind = host.item.engine ?? status.facts?.engine.kind` is `undefined`, give `failure("host_not_online", "The host is not online.")`; else `success(access.value.programs[kind])`.
+4. `stop` first stops the refresher, then the host checks, then closes the store.
+5. Create `project-child.ts` as its entry in `Gives` says. It starts the controller with `env: process.env`, `systemClock` and `systemIdSource`, prints `READY` before the addition, prints `ADDED <id>` on `success` or `REFUSED <reason>` on `failure`, and on `SIGTERM` stops the controller and exits.
+6. In `projects.test.ts`, make a repository with one commit (`* filter=x` in `.gitattributes`), then add the executable hooks `reference-transaction`, `pre-receive`, `update`, `post-update`, `post-checkout`, `pre-auto-gc`, `pre-push`, and settings `core.fsmonitor`, `uploadpack.packObjectsHook`, `diff.external`, `filter.x.smudge`. Each program makes a file in `ran`.
+7. With this repository, add the project as a person, call `refresh`, `keepBase` and `takeCommits` (source `{ kind: "directory", path: repo.path }`, branch `main`, workspace `w1`, commit `repo.head`), then `setSource` to a `git clone --mirror` made with `runProgram`. All five give `success`; use `controllerFiles(controller.directories).mirror(id)` as `mirror`.
+8. For PRJ-5, start `startGitServer(dirname(repo.path))` in mode `hang`; source is `server.url(basename(repo.path))`. At `hanging()` 1, kill the child with `SIGKILL`, stop the server, then start the controller. Stop controllers, servers, children in `finally`; remove directories. Any `afterAll` uses `engine = target.engine` set in a test or `beforeAll`.
 
 **Tests**
 
@@ -1244,26 +1259,37 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 - Files: create `scripts/dev/demo-m1-s5.ts`
 - Gives: none
 - Uses:
-  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b)
-  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
+  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b, source)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
   - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
   - `Controller.refresher` in `src/controller/components/start-controller.ts`: `refresher: Refresher` (M1-S5-T15)
   - `Controller.settings` in `src/controller/components/start-controller.ts`: `settings: SettingsFile` (M1-S5-T12c)
+  - `Controller.directories` in `src/controller/components/start-controller.ts`: `directories: ManamurlDirectories` (M1-S2-T15b, source)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M1-S2-T15b, source)
+  - `Controller.clock` in `src/controller/components/start-controller.ts`: `clock: Clock` (M1-S2-T15b, source)
   - `directoryLines` in `src/shared/project-view.ts`: `directoryLines(branches: readonly string[]): string[]` (M1-S5-T14)
   - `refreshLines` in `src/shared/refresh-view.ts`: `refreshLines(view: { refreshedAt: number; failure?: string }, now: number): string[]` (M1-S5-T09)
   - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02)
-  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02)
-  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08)
-  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `ProjectService.preview` in `src/controller/projects/project-service.ts`: `preview(source: string, signal?: AbortSignal): Promise<Outcome<ProjectPreview, AddRefusal>>` (M1-S5-T14c)
+  - `ProjectService.add` in `src/controller/projects/project-service.ts`: `add(caller: ActionCaller, input: { source: string; name?: string; mainBranch?: string; settings?: Record<string, unknown> }, signal?: AbortSignal): Promise<Outcome<StoredProject, AddRefusal | "not_permitted">>` (M1-S5-T05b)
+  - `ProjectService.set` in `src/controller/projects/project-service.ts`: `set(caller: ActionCaller, projectId: string, values: Record<string, unknown>, signal?: AbortSignal): Promise<Outcome<StoredProject, SetRefusal>>` (M1-S5-T05b)
+  - `Refresher` in `src/controller/git-flow/refresh.ts`: `interface Refresher { refresh(projectId: string): Promise<Outcome<true, GitRefusal | "not_found">>; baseForStart(projectId: string, branch: string): Promise<Outcome<StartBase, "no_base_commit" | "not_found">>; start(): void; stop(): Promise<void> }` (M1-S5-T09)
+  - `SettingsFile` in `src/controller/settings/settings-file.ts`: `interface SettingsFile { state(): SettingsState; set(caller: ActionCaller, setting: string, value: unknown): Promise<Outcome<true, "person_only" | "settings_not_correct" | "not_permitted" | "not_writable">>; close(): void }` (M1-S5-T12b)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
 
 **Goal.** One script shows the addition of a project, its settings and the refresh.
 
 **Steps**
-1. The script starts a controller with a temporary `MANAMURL_HOME`, makes a repository with the branches `dev`, `main` and `x`, and starts a git server for it. Step 1 calls `preview` with the path of the repository and prints `directoryLines`.
-2. Step 2 adds the project from the address of the git server and prints the names of `listBranches` for its mirror. Step 3 calls `set` with `{ cpus: 2, memoryMb: "4g" }` and prints the message of the refusal. It fails if `cpus` is stored.
-3. Step 4 stops the git server, calls `refresh` and prints `refreshLines` for the record in `store.list(projectKind)`. Step 5 writes `{"alow": []}` into the global settings file, waits at most 5000 ms for `unknownNames`, and prints them.
-4. The script prints `STEP <n> OK: <text>` after each step and `M1-S5 DEMO PASSED` as the last line. At the first step that fails, it prints `STEP <n> FAILED: <cause>` and exits with 1. In each case it stops the controller and the server and deletes its directories.
+1. The script starts a controller with a temporary `MANAMURL_HOME`, `systemClock` and `systemIdSource`. It makes a repository with `makeGitRepository({})`, creates `dev` and `x` with `runProgram`, and starts a git server with `startGitServer(dirname(repo.path))`. Step 1 calls `controller.projects.preview(repo.path)` and prints each line of `directoryLines` of its `branches`.
+2. Step 2 adds the project from `server.url(basename(repo.path))` as a person and prints the names of `listBranches` for `controllerFiles(controller.directories).mirror(id)`. Step 3 calls `controller.projects.set` as a person with `{ cpus: 2, memoryMb: "4g" }`, prints the message of the failure, and fails if `controller.store.get(projectKind, [id])` has `cpus` in `settings`.
+3. Step 4 stops the git server, calls `controller.refresher.refresh(id)` and prints `refreshLines` of `{ refreshedAt: record.refreshedAt ?? 0, failure: record.refreshFailure }` with `controller.clock.now()`, where `record` is in `controller.store.list(projectKind)`. The refresh failure is expected.
+4. Step 5 writes `{"alow": []}` into the global settings file at `controllerFiles(controller.directories).globalSettings`, waits at most 5000 ms for `controller.settings.state().unknownNames` to contain `alow`, and prints them.
+5. The script prints `STEP <n> OK: <text>` after each step and `M1-S5 DEMO PASSED` as the last line. At the first step that fails, it prints `STEP <n> FAILED: <cause>` and exits with 1. In each case it stops the controller and the server and deletes the temporary home and repository.
 
 **Tests**
 
@@ -1291,27 +1317,45 @@ Expected: `STEP 1 OK` to `STEP 5 OK`, then the last line `M1-S5 DEMO PASSED`; ex
 - Files: create `scripts/demo/m1.ts`
 - Gives: none
 - Uses:
-  - `enginePrograms` in `src/controller/hosts/select-engine.ts`: `enginePrograms(route: HostRoute, clock: Clock): EnginePrograms` (M1-S2-T04)
-  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b)
-  - `Controller.hosts` in `src/controller/components/start-controller.ts`: `hosts: HostService` (M1-S2-T15b)
+  - `enginePrograms` in `src/controller/hosts/select-engine.ts`: `enginePrograms(route: HostRoute, clock: Clock): EnginePrograms` (M1-S2-T04, source)
+  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b, source)
+  - `Controller.hosts` in `src/controller/components/start-controller.ts`: `hosts: HostService` (M1-S2-T15b, source)
   - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
-  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08)
-  - `checkHost` in `src/controller/hosts/host-check.ts`: `checkHost(deps: CheckDeps, hostId: string, engine: EngineAccess, status: HostStatus): Promise<HostStatus>` (M1-S2-T09)
-  - `productPrograms` in `src/controller/images/workspace-image.ts`: `productPrograms(): ManamurlFiles` (M1-S3-T12b)
+  - `Controller.settings` in `src/controller/components/start-controller.ts`: `settings: SettingsFile` (M1-S5-T12c)
+  - `Controller.directories` in `src/controller/components/start-controller.ts`: `directories: ManamurlDirectories` (M1-S2-T15b, source)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M1-S2-T15b, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `checkHost` in `src/controller/hosts/host-check.ts`: `checkHost(deps: CheckDeps, hostId: string, engine: EngineAccess, status: HostStatus): Promise<HostStatus>` (M1-S2-T09, source)
+  - `CheckDeps` in `src/controller/hosts/host-check.ts`: `type CheckDeps = { records: HostRecords; clock: Clock; reconcile: ReconcileHost; starts: (hostId: string) => { inProgress: number; failedInLastHour: number } }` (M1-S2-T11, source)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
+  - `openHostRecords` in `src/controller/hosts/host-records.ts`: `openHostRecords(store: Store, ids: IdSource): HostRecords` (M1-S2-T01, source)
+  - `hostKind` in `src/shared/records/hosts.ts`: `const hostKind: RecordKind<HostRecord>` (M0-S3-T02, source)
+  - `HostService.status` in `src/controller/hosts/host-service.ts`: `status(hostId: string): HostStatus` (M1-S2-T08, source)
+  - `HostService.access` in `src/controller/hosts/host-service.ts`: `access(hostId: string): Outcome<HostAccess, "not_found" | "not_supported">` (M1-S2-T08, source)
+  - `HostAccess` in `src/controller/hosts/examination.ts`: `type HostAccess = { route: HostRoute; programs: EnginePrograms; clock: Clock; ids: IdSource }` (M1-S2-T06, source)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
+  - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02)
+  - `ProjectService.add` in `src/controller/projects/project-service.ts`: `add(caller: ActionCaller, input: { source: string; name?: string; mainBranch?: string; settings?: Record<string, unknown> }, signal?: AbortSignal): Promise<Outcome<StoredProject, AddRefusal | "not_permitted">>` (M1-S5-T05b)
+  - `SettingsFile` in `src/controller/settings/settings-file.ts`: `interface SettingsFile { state(): SettingsState; set(caller: ActionCaller, setting: string, value: unknown): Promise<Outcome<true, "person_only" | "settings_not_correct" | "not_permitted" | "not_writable">>; close(): void }` (M1-S5-T12b)
+  - `SettingsState` in `src/controller/settings/settings-file.ts`: `type SettingsState = { settings: GlobalSettings; errors: SettingError[]; unknownNames: string[]; mayMakeWorkspace: Outcome<true, "settings_not_correct"> }` (M1-S5-T12)
+  - `productPrograms` in `src/controller/images/workspace-image.ts`: `productPrograms(): ManamurlFiles` (M1-S3-T12b, source)
   - `buildSettingsOf` in `src/controller/images/build-settings.ts`: `buildSettingsOf(settings: GlobalSettings, processor: "x86_64" | "arm64"): Outcome<BuildSettings, "file_not_readable" | "no_certificate">` (M1-S5-T11b)
-  - `ensureWorkspaceImages` in `src/controller/images/image-set.ts`: `ensureWorkspaceImages(builder: ImageBuilder, request: ImageSetRequest): Promise<ImageResult<ImageSet>>` (M1-S3-T15)
-  - `createImageBuilder` in `src/controller/images/image-builder.ts`: `createImageBuilder(): ImageBuilder` (M1-S3-T04)
-  - `inspectObject` in `src/controller/engine-results/objects.ts`: `inspectObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<Found<ObjectData>, EngineRefusal>>` (M1-S1-T08)
-  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `ensureWorkspaceImages` in `src/controller/images/image-set.ts`: `ensureWorkspaceImages(builder: ImageBuilder, request: ImageSetRequest): Promise<ImageResult<ImageSet>>` (M1-S3-T15, source)
+  - `createImageBuilder` in `src/controller/images/image-builder.ts`: `createImageBuilder(): ImageBuilder` (M1-S3-T04, source)
+  - `inspectObject` in `src/controller/engine-results/objects.ts`: `inspectObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<Found<ObjectData>, EngineRefusal>>` (M1-S1-T08, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** One command shows the milestone with `podman` on this machine: a host, its images, a project, and a host whose engine does not answer.
 
 **Steps**
-1. The script starts a controller with a temporary `MANAMURL_HOME`, `systemClock` and `programs: enginePrograms({ kind: "local" }, systemClock)`, and waits at most 60000 ms for the state `online` of the host `local`. Step 1 prints the engine, its version, the mode (`rootless` or `root`) and the state from `facts` of `hosts.status("local")`.
-2. Step 2 calls `ensureWorkspaceImages` with `buildSettingsOf(settings.state().settings, <processor of the facts>)` and `productPrograms()`. It prints the name, the labels and the `id` of each image with `inspectObject`. Then it calls it again and prints `reused` if `built` is empty.
-3. Step 3 makes a git repository with the branches `main` and `dev`, adds it with `projects.add` as a person, and prints the branches of the mirror.
-4. Step 4 writes a shell script `podman` that runs `exec sleep 1000`. Call `checkHost` with the local host ID, an engine using this program and a test clock, and the current status. Give the check the same clock, host records, a no-op reconcile and zero start counts. Advance the clock by 60000 ms after 500 ms.
-5. Step 4 prints `containers: not known: <cause>` from `containers` of the new status, and compares the host record in the store before and after. It fails if the record changed or if the cause is not `Time limit`.
+1. The script starts a controller with a temporary `MANAMURL_HOME`, `systemClock`, `systemIdSource` and `programs: enginePrograms({ kind: "local" }, systemClock)`, waits at most 60000 ms for `state` `online` and `facts` of `hosts.status(LOCAL_HOST_ID)`, then step 1 prints the engine kind, version, mode (`rootless` or `root`) and state.
+2. Step 2 uses `processor` from `facts.system.processor` (if not known, fail with its `cause`); other failures use `message`. Gets `settings` from `buildSettingsOf(settings.state().settings, processor)`, then calls `ensureWorkspaceImages` with a builder, `hostId` `LOCAL_HOST_ID`, the `podman` program from `hosts.access(LOCAL_HOST_ID)`, `settings`, `programs: productPrograms()` and no-op progress.
+3. Step 2 prints the name, labels and `id` of each returned image with `inspectObject`, calls `ensureWorkspaceImages` again and prints `reused` if `built` is empty. Step 3 makes a git repository with branches `main` and `dev`, adds `repo.path` with `projects.add` as a person and prints `listBranches` for the mirror `controllerFiles(controller.directories).mirror(id)`.
+4. Write an executable `#!/bin/sh` script `podman` in a temp dir (`exec sleep 1000`), makes `clock = new TestClock(0)`, and calls `checkHost` with `LOCAL_HOST_ID`, engine `{ kind: "podman", program: script, route: { kind: "local" }, clock }`, `controller.hosts.status(LOCAL_HOST_ID)`, records from `openHostRecords(controller.store, systemIdSource)`, that clock, a no-op reconcile and zero start counts.
+5. Before `checkHost`, note `controller.store.get(hostKind, [LOCAL_HOST_ID])`. Advance the clock by 60000 ms after 500 ms. Step 4 prints `containers: not known: <cause>` from the new status and fails if the record changed or the cause is not `Time limit`.
 6. The script prints `STEP <n> OK: <text>` after each step and `M1 DEMO PASSED` as the last line. At the first step that fails, it prints `STEP <n> FAILED: <cause>` and exits with 1. In each case it ends its processes and deletes its directories.
 
 **Tests**
