@@ -24,6 +24,28 @@ function listBelow(root: string): string[] {
   return entries.sort();
 }
 
+type ChangeResult = Awaited<ReturnType<typeof changeEngine>>;
+
+function requireFoundSuccess(result: ChangeResult) {
+  expect(result.kind).toBe("success");
+  if (result.kind !== "success" || !result.value.found) {
+    throw new Error("the engine did not give a found success");
+  }
+  return result.value.item;
+}
+
+function requireDeniedMkdir(result: ChangeResult): void {
+  expect(result.kind).not.toBe("success");
+  if (result.kind === "success") {
+    throw new Error("the blocked mkdir succeeded");
+  }
+  const stderr = result.externalText ?? "";
+  expect(stderr.toLowerCase()).toContain("mkdir");
+  // Podman reports the seccomp denial as EACCES ("Permission denied") on this host,
+  // other engines report EPERM ("Operation not permitted"). Both are positive denial evidence.
+  expect(stderr).toMatch(/Operation not permitted|Permission denied/);
+}
+
 function profileBytes(blockMkdir: boolean): Uint8Array {
   return encoder.encode(
     JSON.stringify({
@@ -46,14 +68,15 @@ async function buildImage(target: E2eTarget, image: string): Promise<void> {
     args: ["build", "--tag", image, "--label", "manamurl.managed=1", "-"],
     stdin: context,
   });
-  expect(built.kind).toBe("success");
+  const item = requireFoundSuccess(built);
+  expect(item.exitCode).toBe(0);
 }
 
 async function runMkdir(
   engine: EngineAccess,
   image: string,
   blockMkdir: boolean,
-): Promise<Awaited<ReturnType<typeof changeEngine>>> {
+): Promise<ChangeResult> {
   return await changeEngine(engine, {
     args: ["run", "--rm", "--security-opt", "seccomp=/dev/stdin", image, "mkdir", "/tmp/x"],
     stdin: profileBytes(blockMkdir),
@@ -74,15 +97,14 @@ forEachTarget("engine input", (target) => {
       const read = await changeEngine(target.engine, {
         args: ["run", "--rm", image, "cat", "/a.txt"],
       });
-      expect(read.kind).toBe("success");
-      if (read.kind === "success" && read.value.found) {
-        expect(new TextDecoder().decode(read.value.item.stdout)).toBe("manamurl\n");
-      }
+      const readItem = requireFoundSuccess(read);
+      expect(new TextDecoder().decode(readItem.stdout)).toBe("manamurl\n");
 
       const blocked = await runMkdir(target.engine, image, true);
-      expect(blocked.kind).not.toBe("success");
+      requireDeniedMkdir(blocked);
       const allowed = await runMkdir(target.engine, image, false);
-      expect(allowed.kind).toBe("success");
+      const allowedItem = requireFoundSuccess(allowed);
+      expect(allowedItem.exitCode).toBe(0);
     } catch (error) {
       failure = error;
     } finally {
@@ -100,9 +122,10 @@ forEachTarget("engine input", (target) => {
     try {
       await buildImage(target, image);
       const blocked = await runMkdir(target.engine, image, true);
-      expect(blocked.kind).not.toBe("success");
+      requireDeniedMkdir(blocked);
       const allowed = await runMkdir(target.engine, image, false);
-      expect(allowed.kind).toBe("success");
+      const allowedItem = requireFoundSuccess(allowed);
+      expect(allowedItem.exitCode).toBe(0);
 
       const after = { home: listBelow(target.home), temporary: listBelow(tmpdir()) };
       expect(after.home).toEqual(before.home);
