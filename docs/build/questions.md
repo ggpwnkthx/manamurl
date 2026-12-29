@@ -680,3 +680,18 @@ Answer: Option a. For each target in its sequence: inspect it, then call `checkP
 - Status: answered
 
 Answer: Option a. M2-S1-T05 can change the test `ISO-5: the main container and the gate get no-new-privileges` in `src/controller/containers/container-spec.test.ts`: the test requires that exactly one `--security-opt` is followed by `no-new-privileges`, for each of the three roles, and it permits other `--security-opt` pairs. The test name stays. No other test of the file changes.
+
+## Q-44 A card that changes ContainerSpec or MainContainerInput breaks test files of earlier cards that its line Files does not name
+
+- Task: M2-S1-T07
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T07 line Files (and in the same way M2-S1-T08, T09 and T10); tests/e2e/volumes.test.ts
+- Quote: "`type MainContainerInput = { name: string; image: string; codeVolume: string; homeVolume: string; limits: ResourceLimits }`"
+- Problem: `tests/e2e/volumes.test.ts` of M2-S1-T06 calls `mainContainerSpec` without the new necessary field `limits`, so the type check fails. The line Files of M2-S1-T07 does not name that file. Q-30, Q-32 and Q-35 gave the permission for single files only.
+- Options: (a) one rule for the sprint: a card of M2-S1 that adds or changes a necessary field of `ContainerSpec`, `MainContainerInput` or the input of `makeTestWorkspace` can change each test file of an earlier card that builds such a value, only to give the new fields (b) a permission for each file
+- Proposal: a, because the same fault comes again with each card that grows these types.
+- Evidence: `bun run typecheck` after M2-S1-T07: tests/e2e/volumes.test.ts: Property 'limits' is missing
+- Status: answered
+
+Answer: Option a. A card of M2-S1 that adds or changes a necessary field of `ContainerSpec`, `MainContainerInput` or the input of `makeTestWorkspace` can change each test file of an earlier card (below `src/` and `tests/e2e/`) that builds such a value, only to give the new fields with values that keep the meaning of the test. No assertion and no test name changes. The last message of the session names each such file.
