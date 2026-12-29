@@ -305,9 +305,10 @@ test("HST-15: a change of the engine is refused through the service", async () =
   }
   expect(changed.reason).toBe("host_in_use");
   expect(fixture.records.get(added.value.id)).toEqual(before);
+  await renameQueuedBehindExaminationKeepsSavedEngineAndMark();
 });
 
-test("HST-15: a rename queued behind an examination keeps the saved engine and mark", async () => {
+async function renameQueuedBehindExaminationKeepsSavedEngineAndMark(): Promise<void> {
   const fixture = await openFixture();
   const added = await fixture.records.add({
     name: "build",
@@ -396,7 +397,7 @@ test("HST-15: a rename queued behind an examination keeps the saved engine and m
     expect(afterOther.item.engine).toBe("docker");
     expect(afterOther.item.mark).toBeUndefined();
   }
-});
+}
 
 test("HST-7: host access uses a stored host", async () => {
   const fixture = await openFixture();
