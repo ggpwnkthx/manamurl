@@ -1,5 +1,5 @@
 import { workspaceLabels } from "../data-model/object-labels";
-import { workspaceNames } from "../data-model/object-names";
+import { repositoryVolumeName, workspaceNames } from "../data-model/object-names";
 import type { ContainerSpec, ResourceLimits } from "./container-spec";
 
 export type MainContainerInput = {
@@ -26,6 +26,8 @@ export function mainContainerSpec(input: MainContainerInput): ContainerSpec {
     volumes: [
       { name: names.codeVolume, at: "/workspace", readOnly: false },
       { name: names.homeVolume, at: "/home/agent", readOnly: false },
+      { name: repositoryVolumeName(input.projectId), at: "/manamurl/repo", readOnly: true },
+      { name: names.ownerVolume, at: "/manamurl/owner", readOnly: true },
     ],
     tmpfs: [{ at: "/tmp" }, { at: "/var/tmp" }, { at: "/run", sizeMiB: RUN_SIZE_MIB }],
     limits: input.limits,

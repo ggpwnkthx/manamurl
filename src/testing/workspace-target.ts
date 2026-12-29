@@ -9,8 +9,12 @@ import {
 import { mainContainerSpec } from "../controller/containers/main-container";
 import { profileFor } from "../controller/containers/seccomp-profile";
 import { ensureVolume } from "../controller/containers/volumes";
-import { configLabel, workspaceLabels } from "../controller/data-model/object-labels";
-import { workspaceNames } from "../controller/data-model/object-names";
+import {
+  configLabel,
+  repositoryLabels,
+  workspaceLabels,
+} from "../controller/data-model/object-labels";
+import { repositoryVolumeName, workspaceNames } from "../controller/data-model/object-names";
 import { readEngineFacts } from "../controller/hosts/engine-facts";
 import { readSystemFacts } from "../controller/hosts/system-facts";
 import { createImageBuilder } from "../controller/images/image-builder";
@@ -146,13 +150,17 @@ async function removeContainer(engine: HostEngine, name: string): Promise<void> 
   }
 }
 
-async function removeVolume(engine: HostEngine, name: string): Promise<void> {
+async function removeVolume(
+  engine: HostEngine,
+  name: string,
+  ignored: readonly string[] = [],
+): Promise<void> {
   const result = await engine.change(["volume", "rm", name]);
   switch (result.kind) {
     case "success":
       return;
     case "failure":
-      if (result.reason === "absent") {
+      if (result.reason === "absent" || ignored.includes(result.reason)) {
         return;
       }
       throw new Error(result.message);
@@ -176,9 +184,17 @@ export async function makeTestWorkspace(
   const names = workspaceNames(id);
   const name = names.main;
   const volumes = { code: names.codeVolume, home: names.homeVolume };
+  const ownerVolume = names.ownerVolume;
+  const repositoryVolume = repositoryVolumeName(projectId);
   const volumeLabels = workspaceLabels({ workspaceId: id, projectId });
-  for (const volumeName of [volumes.code, volumes.home]) {
-    const ensured = await ensureVolume(engine, volumeName, volumeLabels);
+  const volumeRequests = [
+    { name: volumes.code, labels: volumeLabels },
+    { name: volumes.home, labels: volumeLabels },
+    { name: ownerVolume, labels: volumeLabels },
+    { name: repositoryVolume, labels: repositoryLabels(projectId) },
+  ];
+  for (const request of volumeRequests) {
+    const ensured = await ensureVolume(engine, request.name, request.labels);
     switch (ensured.kind) {
       case "success":
         break;
@@ -265,6 +281,8 @@ export async function makeTestWorkspace(
       await removeContainer(engine, name);
       await removeVolume(engine, volumes.code);
       await removeVolume(engine, volumes.home);
+      await removeVolume(engine, ownerVolume);
+      await removeVolume(engine, repositoryVolume, ["object_in_use"]);
     },
   };
 }

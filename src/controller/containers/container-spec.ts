@@ -22,6 +22,7 @@ export type ContainerSpec = {
   tmpfs: TmpfsMount[];
   limits: ResourceLimits;
   labels: Record<string, string>;
+  interactive?: true;
 };
 
 export type SpecReason =
@@ -99,6 +100,7 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
     "seccomp=/dev/stdin",
     "--network",
     "none",
+    ...(spec.interactive === true ? ["--interactive"] : []),
     ...spec.volumes.flatMap((volume) => [
       "--volume",
       `${volume.name}:${volume.at}${volume.readOnly ? ":ro" : ""}`,
