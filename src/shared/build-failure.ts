@@ -95,7 +95,7 @@ function findMarkedCause(output: string): BuildCause | undefined {
     if (!line.startsWith(prefix)) {
       continue;
     }
-    const word = line.slice(prefix.length).trim();
+    const word = line.slice(prefix.length).trim().split(/\s+/)[0] ?? "";
     if (isBuildCause(word)) {
       return word;
     }
@@ -166,6 +166,19 @@ export function findBuildCause(output: string, unknownCause: UnknownCause | unde
   return "not_known";
 }
 
+function markedPrograms(lines: readonly string[]): string | undefined {
+  const marker = "manamurl-cause: programs_absent ";
+  for (const line of lines) {
+    const index = line.indexOf(marker);
+    if (index === -1) {
+      continue;
+    }
+    const programs = line.slice(index + marker.length).trim();
+    return programs === "" ? undefined : programs;
+  }
+  return undefined;
+}
+
 export function buildFailureText(report: BuildReport): {
   what: string;
   cause: string;
@@ -173,9 +186,10 @@ export function buildFailureText(report: BuildReport): {
   output: string[];
 } {
   const text = CAUSE_TEXT[report.cause];
+  const programs = report.cause === "programs_absent" ? markedPrograms(report.lines) : undefined;
   return {
     what: `The build of the ${report.type} image did not succeed.`,
-    cause: text.cause,
+    cause: programs === undefined ? text.cause : `${text.cause}: ${programs}`,
     nextStep: text.nextStep,
     output: report.lines
       .slice(-LAST_OUTPUT_LINES)
