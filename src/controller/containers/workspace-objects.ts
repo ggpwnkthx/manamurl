@@ -1,0 +1,195 @@
+import { assertNever } from "../../shared/bug";
+import { failure, type Outcome, success, unknown } from "../../shared/outcome";
+import {
+  configLabel,
+  type DiscoveryData,
+  repositoryLabels,
+  workspaceLabels,
+} from "../data-model/object-labels";
+import { repositoryVolumeName, workspaceNames } from "../data-model/object-names";
+import type { ResourceLimits } from "./container-spec";
+import { type CreateReason, createContainer, startContainer } from "./create-container";
+import type { HostEngine } from "./host-engine";
+import { mainContainerSpec } from "./main-container";
+import { ensureVolume, type VolumeReason } from "./volumes";
+
+export type ObjectReason = CreateReason | VolumeReason;
+
+export type WorkspaceObjectsInput = {
+  workspaceId: string;
+  projectId: string;
+  images: { workspace: string; helper: string };
+  discovery: DiscoveryData;
+  limits: ResourceLimits;
+};
+
+type ContainerDetails = {
+  running: boolean;
+  image: string;
+  workspace: string | undefined;
+};
+
+function readContainerReport(name: string, item: unknown): Outcome<ContainerDetails, never> {
+  if (typeof item !== "object" || item === null || Array.isArray(item)) {
+    return unknownBadReport(name, "object");
+  }
+  const report = item as Record<string, unknown>;
+  const state = report.State;
+  if (typeof state !== "object" || state === null || Array.isArray(state)) {
+    return unknownBadReport(name, "State.Running");
+  }
+  const running = (state as Record<string, unknown>).Running;
+  if (typeof running !== "boolean") {
+    return unknownBadReport(name, "State.Running");
+  }
+  const config = report.Config;
+  if (typeof config !== "object" || config === null || Array.isArray(config)) {
+    return unknownBadReport(name, "Config");
+  }
+  const configRecord = config as Record<string, unknown>;
+  const image = configRecord.Image;
+  if (typeof image !== "string") {
+    return unknownBadReport(name, "Config.Image");
+  }
+  let workspace: string | undefined;
+  const labels = configRecord.Labels;
+  if (typeof labels === "object" && labels !== null && !Array.isArray(labels)) {
+    const value = (labels as Record<string, unknown>)["manamurl.workspace"];
+    if (typeof value === "string") {
+      workspace = value;
+    }
+  }
+  return success({ running, image, workspace });
+}
+
+function unknownBadReport(name: string, field: string): Outcome<never, never> {
+  return unknown("bad_answer", `the inspect report of container ${name} has no ${field}`);
+}
+
+function nameInUse(name: string): Outcome<never, "name_in_use"> {
+  return failure(
+    "name_in_use",
+    `${name}: a container with this name belongs to a different workspace`,
+  );
+}
+
+export async function createWorkspaceObjects(
+  engine: HostEngine,
+  input: WorkspaceObjectsInput,
+): Promise<Outcome<{ main: string }, ObjectReason>> {
+  const names = workspaceNames(input.workspaceId);
+  const labels = workspaceLabels({
+    workspaceId: input.workspaceId,
+    projectId: input.projectId,
+  });
+  for (const volumeName of [names.codeVolume, names.homeVolume, names.ownerVolume]) {
+    const ensured = await ensureVolume(engine, volumeName, labels);
+    switch (ensured.kind) {
+      case "success":
+        break;
+      case "failure":
+      case "unknown":
+        return ensured;
+      default:
+        return assertNever(ensured);
+    }
+  }
+  const repository = await ensureVolume(
+    engine,
+    repositoryVolumeName(input.projectId),
+    repositoryLabels(input.projectId),
+  );
+  switch (repository.kind) {
+    case "success":
+      break;
+    case "failure":
+    case "unknown":
+      return repository;
+    default:
+      return assertNever(repository);
+  }
+
+  const makeMain = async (): Promise<Outcome<{ main: string }, ObjectReason>> => {
+    const config = configLabel(input.discovery);
+    switch (config.kind) {
+      case "failure":
+      case "unknown":
+        return config;
+      case "success": {
+        const spec = mainContainerSpec({
+          workspaceId: input.workspaceId,
+          projectId: input.projectId,
+          image: input.images.workspace,
+          limits: input.limits,
+          configLabel: config.value,
+        });
+        const created = await createContainer(engine, spec);
+        switch (created.kind) {
+          case "failure":
+          case "unknown":
+            return created;
+          case "success":
+            break;
+          default:
+            return assertNever(created);
+        }
+        const started = await startContainer(engine, names.main);
+        switch (started.kind) {
+          case "failure":
+          case "unknown":
+            return started;
+          case "success":
+            return success({ main: names.main });
+          default:
+            return assertNever(started);
+        }
+      }
+      default:
+        return assertNever(config);
+    }
+  };
+
+  const inspected = await engine.inspect("container", names.main);
+  switch (inspected.kind) {
+    case "failure":
+    case "unknown":
+      return inspected;
+    case "success": {
+      if (!inspected.value.found) {
+        return await makeMain();
+      }
+      const details = readContainerReport(names.main, inspected.value.item);
+      switch (details.kind) {
+        case "failure":
+        case "unknown":
+          return details;
+        case "success": {
+          const sameWorkspace = details.value.workspace === input.workspaceId;
+          if (details.value.running) {
+            if (sameWorkspace && details.value.image === input.images.workspace) {
+              return success({ main: names.main });
+            }
+            return nameInUse(names.main);
+          }
+          if (!sameWorkspace) {
+            return nameInUse(names.main);
+          }
+          const removed = await engine.change(["rm", names.main]);
+          switch (removed.kind) {
+            case "failure":
+            case "unknown":
+              return removed;
+            case "success":
+              return await makeMain();
+            default:
+              return assertNever(removed);
+          }
+        }
+        default:
+          return assertNever(details);
+      }
+    }
+    default:
+      return assertNever(inspected);
+  }
+}
