@@ -28,6 +28,7 @@ for program in "$bin/node" "$bin/tini" "$bin/docker" "$libexec/docker-compose" "
     exit 1
   fi
   printf '%s\n' "$libraries" | while IFS= read -r line; do
+    line=${line#"${line%%[![:space:]]*}"}
     case "$line" in
       *"=>"*)
         path=${line#*=> }
@@ -50,6 +51,10 @@ for program in "$bin/node" "$bin/tini" "$bin/docker" "$libexec/docker-compose" "
     esac
   done
 done
+
+if [ ! -e "$lib/$loader" ] || [ ! -e "$lib/libc.so.6" ]; then
+  exit 1
+fi
 
 patchelf --set-rpath "$lib" "$bin/node"
 patchelf --set-interpreter "$lib/$loader" "$bin/node"
