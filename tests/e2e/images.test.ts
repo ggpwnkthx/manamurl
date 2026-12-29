@@ -3,6 +3,7 @@ import { removeObject } from "../../src/controller/engine-results/end-object";
 import { inspectObject } from "../../src/controller/engine-results/objects";
 import { buildImage, type ImageDefinition } from "../../src/controller/images/build";
 import { HELPER_CONTAINERFILE } from "../../src/controller/images/image-files";
+import { DEFAULT_OS_IMAGE } from "../../src/controller/images/pins";
 import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
 
 const encoder = new TextEncoder();
@@ -30,7 +31,7 @@ forEachTarget("images", (target) => {
         contents: encoder.encode(HELPER_CONTAINERFILE),
       },
     ],
-    args: { FROM_IMAGE: "docker.io/library/ubuntu:26.04" },
+    args: { FROM_IMAGE: DEFAULT_OS_IMAGE },
     labels: {},
   };
 
