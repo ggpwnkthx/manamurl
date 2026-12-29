@@ -158,6 +158,16 @@ export const logEvents = {
     };
   },
 
+  settingsNotCorrect(cause: string): LogInput {
+    return {
+      level: "warn",
+      event: "settings.not_correct",
+      message: "The global settings file is not correct.",
+      code: "settings-not-valid",
+      cause,
+    };
+  },
+
   badRecord(kind: string, id: string, cause: string): LogInput {
     return {
       level: "error",

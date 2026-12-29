@@ -23,6 +23,8 @@ import {
   resolveDirectories,
 } from "../installation/directories";
 import { examineEngines, firstStartText } from "../installation/machine-programs";
+import { openSettingsFile, type SettingsFile, type SettingsState } from "../settings/settings-file";
+import { tellSettings } from "../settings/settings-problems";
 import { type OpenRefusal, openStore, type Store } from "../store/store";
 import { tellLastEnd } from "./fatal";
 
@@ -35,6 +37,7 @@ export type Controller = {
   registry: SecretRegistry;
   problems: Problems;
   hosts: HostService;
+  settings: SettingsFile;
   stop(): Promise<void>;
 };
 
@@ -122,6 +125,7 @@ export async function startController(options: {
     },
   });
   let openStoreForCleanup: Store | undefined;
+  let openSettingsForCleanup: SettingsFile | undefined;
   try {
     const openedStore = await openStore({
       stateDirectory: directories.state,
@@ -168,6 +172,24 @@ export async function startController(options: {
       default:
         return assertNever(ensuredLocalHost);
     }
+    const settingsPath = controllerFiles(directories).globalSettings;
+    const reportSettings = (state: SettingsState): void => {
+      tellSettings(problems, state, settingsPath, options.ids);
+      if (state.errors.length === 0 && state.unknownNames.length === 0) {
+        return;
+      }
+      const problem = problems.present().find((entry) => entry.key === "global-settings");
+      if (problem !== undefined) {
+        logger.log(logEvents.settingsNotCorrect(problem.error.cause));
+      }
+    };
+    const settings = openSettingsFile({
+      path: settingsPath,
+      clock: options.clock,
+      onChange: reportSettings,
+    });
+    openSettingsForCleanup = settings;
+    reportSettings(settings.state());
     const engineProgramsForLocal =
       options.programs ?? enginePrograms({ kind: "local" }, options.clock);
     const hosts = createHostService({
@@ -216,7 +238,9 @@ export async function startController(options: {
       registry,
       problems,
       hosts,
+      settings,
       async stop(): Promise<void> {
+        settings.close();
         hosts.stopChecks();
         logger.log(logEvents.controllerEnd(PRODUCT_VERSION));
         removeWriteFailureListener();
@@ -244,6 +268,9 @@ export async function startController(options: {
     return success(controller);
   } catch (error) {
     logger.log(logEvents.controllerFatal(describeError(error)));
+    if (openSettingsForCleanup !== undefined) {
+      openSettingsForCleanup.close();
+    }
     if (openStoreForCleanup !== undefined) {
       await openStoreForCleanup.close();
     }
