@@ -12,7 +12,12 @@ import type { Store } from "../store/store";
 import { openStore } from "../store/store";
 import type { HostAccess } from "./examination";
 import { ensureLocalHost, type HostRecords, openHostRecords } from "./host-records";
-import { createHostService, type HostServiceDeps, localAccess } from "./host-service";
+import {
+  createHostService,
+  type HostService,
+  type HostServiceDeps,
+  localAccess,
+} from "./host-service";
 import type { EnginePrograms } from "./select-engine";
 
 const MARK = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -445,4 +450,106 @@ test("HST-7: host access uses a stored host", async () => {
     expect(absent.reason).toBe("not_found");
   }
   expect(calls).toHaveLength(1);
+});
+
+type LogoutCase = {
+  rootless: boolean | undefined;
+  ends: string;
+  expectWarning: boolean;
+};
+
+function logoutPodmanInfo(rootless: boolean | undefined): string {
+  return JSON.stringify({
+    version: { Version: "5.4.0" },
+    host: {
+      security: {
+        ...(rootless === undefined ? {} : { rootless }),
+        seccompEnabled: true,
+        apparmorEnabled: false,
+        selinuxEnabled: false,
+      },
+      serviceIsRemote: false,
+    },
+    store: { volumePath: "/var/lib/containers/storage/volumes" },
+  });
+}
+
+async function serviceWithLogoutFacts(
+  one: LogoutCase,
+): Promise<{ service: HostService; hostId: string }> {
+  const fixture = await openFixture();
+  const podman = await makeFakeEngine("podman");
+  const docker = await makeFakeEngine("docker");
+  cleanup.push(() => {
+    podman.remove();
+    docker.remove();
+  });
+  podman.setRules([
+    { match: ["info"], answer: { stdout: logoutPodmanInfo(one.rootless) } },
+    { match: ["volume", "inspect"], answer: { stdout: MARK_VOLUME } },
+  ]);
+  const localRoute = { kind: "local" as const };
+  const programs: EnginePrograms = {
+    podman: {
+      kind: "podman",
+      program: podman.program,
+      route: localRoute,
+      clock: fixture.clock,
+    },
+    docker: {
+      kind: "docker",
+      program: docker.program,
+      route: localRoute,
+      clock: fixture.clock,
+    },
+  };
+  const systemRoute = {
+    kind: "shell" as const,
+    prefix: ["sh", "-c", `printf 'ends_processes_at_logout=${one.ends}\\n'`, "sh"],
+  };
+  const service = createHostService({
+    records: fixture.records,
+    clock: fixture.clock,
+    ids: fixture.ids,
+    accessOf: () =>
+      success({ route: systemRoute, programs, clock: fixture.clock, ids: fixture.ids }),
+    countWorkspaces: () => 0,
+    canRead: () => true,
+  });
+  const added = await service.add({
+    target: "a@build.example",
+    name: "build",
+    engine: "podman",
+  });
+  expect(added.kind).toBe("success");
+  if (added.kind !== "success") {
+    throw new Error("host was not added");
+  }
+  return { service, hostId: added.value.host.id };
+}
+
+test("HST-22: a host that ends processes at logout has a warning with the repair", async () => {
+  const cases: LogoutCase[] = [
+    { rootless: true, ends: "yes", expectWarning: true },
+    { rootless: true, ends: "no", expectWarning: false },
+    { rootless: true, ends: "", expectWarning: false },
+    { rootless: false, ends: "yes", expectWarning: false },
+  ];
+  for (const one of cases) {
+    const { service, hostId } = await serviceWithLogoutFacts(one);
+    const view = service.view(hostId);
+    expect(view.kind).toBe("success");
+    if (view.kind !== "success") {
+      return;
+    }
+    const hasRepair = view.value.warnings.some((warning) =>
+      warning.includes("loginctl enable-linger"),
+    );
+    expect(hasRepair).toBe(one.expectWarning);
+    if (one.expectWarning) {
+      expect(view.value.warnings).toContain(
+        "Containers on build stop at logout. Run loginctl enable-linger a.",
+      );
+    }
+  }
 });

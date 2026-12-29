@@ -7,3 +7,10 @@ export function known<T>(value: T, at: number): Known<T> {
 export function notKnown(cause: string): Known<never> {
   return { known: false, cause };
 }
+
+export function showKnown<T>(value: Known<T>, format: (value: T) => string): string {
+  if (value.known) {
+    return format(value.value);
+  }
+  return `not known: ${value.cause}`;
+}
