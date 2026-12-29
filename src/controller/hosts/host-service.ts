@@ -1,6 +1,7 @@
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import type { IdSource } from "../../shared/id-source";
+import { type Known, notKnown } from "../../shared/known";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import type { HostRecord } from "../../shared/records/hosts";
 import { examineHost, type HostAccess } from "./examination";
@@ -64,6 +65,10 @@ export function localAccess(
   };
 }
 
+function startingContainers(): Known<never> {
+  return notKnown("no host check since the start");
+}
+
 function offlineStatus(
   host: HostRecord,
   cause: string,
@@ -74,9 +79,9 @@ function offlineStatus(
       ? sshHint(host.ssh.target, externalText)
       : undefined;
   if (hint === undefined) {
-    return { state: "offline", cause };
+    return { state: "offline", cause, containers: startingContainers() };
   }
-  return { state: "offline", cause, hint };
+  return { state: "offline", cause, hint, containers: startingContainers() };
 }
 
 function firstHostName(
@@ -140,13 +145,17 @@ export function createHostService(deps: HostServiceDeps): HostService {
           return assertNever(addedResult);
       }
       const added = addedResult.value;
-      statuses.set(added.id, { state: "connecting" });
+      statuses.set(added.id, { state: "connecting", containers: startingContainers() });
 
       const accessResult = deps.accessOf(added);
       switch (accessResult.kind) {
         case "failure":
         case "unknown": {
-          const status: HostStatus = { state: "offline", cause: accessResult.message };
+          const status: HostStatus = {
+            state: "offline",
+            cause: accessResult.message,
+            containers: startingContainers(),
+          };
           statuses.set(added.id, status);
           return success({ host: presentHost(added), status });
         }
@@ -159,7 +168,11 @@ export function createHostService(deps: HostServiceDeps): HostService {
       const examined = await examineHost(accessResult.value, deps.records, added.id);
       switch (examined.kind) {
         case "success": {
-          const status: HostStatus = { state: "online", facts: examined.value };
+          const status: HostStatus = {
+            state: "online",
+            facts: examined.value,
+            containers: startingContainers(),
+          };
           statuses.set(added.id, status);
           return success({ host: presentHost(added), status });
         }
@@ -257,7 +270,7 @@ export function createHostService(deps: HostServiceDeps): HostService {
     },
 
     status(hostId) {
-      return statuses.get(hostId) ?? { state: "connecting" };
+      return statuses.get(hostId) ?? { state: "connecting", containers: startingContainers() };
     },
 
     access(hostId) {
