@@ -60,7 +60,7 @@ patchelf --set-interpreter "$lib/$loader" "$bin/docker"
 
 for name in docker-compose podman; do
   printf '#!/bin/sh\nexec %s/%s --library-path %s %s/%s "$@"\n' \
-    "$lib" "$loader" "$libexec" "$name" > "$bin/$name"
+    "$lib" "$loader" "$lib" "$libexec" "$name" > "$bin/$name"
   chmod 755 "$bin/$name"
 done
 
