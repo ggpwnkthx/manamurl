@@ -1,0 +1,207 @@
+import { expect, test } from "bun:test";
+import { mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { Bug } from "../../shared/bug";
+import { makeGitRepository } from "../../testing/git-repository";
+import { type GitServer, startGitServer } from "../../testing/git-server";
+import { testProjectDeps } from "../../testing/project-deps";
+import { runProgram } from "../../testing/run-program";
+import { controllerFiles } from "../data-model/controller-files";
+import { listBranches } from "../git-flow/mirror";
+import type { ProjectServiceDeps } from "./project-service";
+import { createProjectService } from "./project-service";
+
+type Bench = {
+  readonly deps: ProjectServiceDeps;
+  readonly server: GitServer;
+  readonly root: string;
+  readonly home: string;
+};
+
+async function withBench(run: (bench: Bench) => Promise<void>): Promise<void> {
+  const home = await mkdtemp(join(tmpdir(), "manamurl-project-service-home-"));
+  const root = await mkdtemp(join(tmpdir(), "manamurl-project-service-root-"));
+  const deps = await testProjectDeps(home);
+  const server = await startGitServer(root);
+  try {
+    await run({ deps, server, root, home });
+  } finally {
+    await server.stop();
+    await rm(home, { recursive: true, force: true });
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+async function runGitAt(cwd: string, args: string[]): Promise<void> {
+  const result = await runProgram(["git", "-C", cwd, ...args]);
+  if (result.kind !== "success") {
+    throw new Bug(`git helper failed: ${result.message}`);
+  }
+  if (result.value.exitCode !== 0) {
+    throw new Bug(`git ${args.join(" ")} failed: ${result.value.stderr}`);
+  }
+}
+
+async function placeRepository(
+  root: string,
+  name: string,
+  files: Record<string, string> = { "README.md": "shop\n" },
+): Promise<string> {
+  const made = await makeGitRepository(files);
+  if (made.kind !== "success") {
+    throw new Bug(`repository was not made: ${made.message}`);
+  }
+  const path = join(root, name);
+  await mkdir(dirname(path), { recursive: true });
+  await rename(made.value.path, path);
+  return path;
+}
+
+async function waitForHang(server: GitServer): Promise<void> {
+  let turns = 0;
+  while (server.hanging() !== 1) {
+    turns += 1;
+    if (turns > 100000) {
+      throw new Bug("the git server did not hang");
+    }
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+}
+
+function mirrorParentOf(deps: ProjectServiceDeps): string {
+  return dirname(controllerFiles(deps.directories).mirror("placeholder"));
+}
+
+test("PRJ-4: the record comes after the mirror", async () => {
+  await withBench(async ({ deps, server, root }) => {
+    const path = await placeRepository(root, "a/shop");
+    await runGitAt(path, ["branch", "dev"]);
+    const service = createProjectService(deps);
+
+    server.setMode("hang");
+    const abort = new AbortController();
+    const pending = service.add({ kind: "person" }, { source: server.url("a/shop") }, abort.signal);
+    await waitForHang(server);
+    expect(deps.records.list()).toEqual([]);
+    abort.abort();
+    const aborted = await pending;
+    expect(aborted.kind).toBe("unknown");
+    if (aborted.kind === "unknown") {
+      expect(aborted.cause).toBe("interrupted");
+    }
+    expect(await readdir(mirrorParentOf(deps))).toEqual([]);
+
+    server.setMode("normal");
+    const added = await service.add({ kind: "person" }, { source: server.url("a/shop") });
+    expect(added.kind).toBe("success");
+    if (added.kind !== "success") {
+      return;
+    }
+    const mirror = controllerFiles(deps.directories).mirror(added.value.id);
+    const branches = await listBranches(deps.clock, mirror);
+    expect(branches.kind).toBe("success");
+    if (branches.kind === "success") {
+      expect(branches.value.map((branch) => branch.name).sort()).toEqual(["dev", "main"]);
+    }
+    expect(added.value.refreshedAt).toBe(deps.clock.now());
+  });
+});
+
+test("PRJ-5: a failed first copy leaves nothing", async () => {
+  await withBench(async ({ deps, server, root }) => {
+    await placeRepository(root, "a/shop");
+    const service = createProjectService(deps);
+
+    server.setMode("cut");
+    const result = await service.add({ kind: "person" }, { source: server.url("a/shop") });
+    expect(result.kind).toBe("unknown");
+    if (result.kind === "unknown") {
+      expect(result.externalText ?? "").toContain("RPC failed");
+    }
+    expect(deps.records.list()).toEqual([]);
+    expect(await readdir(mirrorParentOf(deps))).toEqual([]);
+  });
+});
+
+test("PRJ-6: an absent default branch gives a question", async () => {
+  await withBench(async ({ deps, server, root }) => {
+    const path = await placeRepository(root, "a/detached");
+    await runGitAt(path, ["branch", "dev"]);
+    await runGitAt(path, ["checkout", "--detach", "HEAD"]);
+    const service = createProjectService(deps);
+
+    const asked = await service.add({ kind: "person" }, { source: server.url("a/detached") });
+    expect(asked.kind).toBe("failure");
+    if (asked.kind === "failure") {
+      expect(asked.reason).toBe("main_branch_needed");
+      expect(asked.message).toContain("dev, main");
+    }
+    expect(deps.records.list()).toEqual([]);
+
+    const added = await service.add(
+      { kind: "person" },
+      { source: server.url("a/detached"), mainBranch: "dev" },
+    );
+    expect(added.kind).toBe("success");
+    if (added.kind === "success") {
+      expect(added.value.settings.mainBranch).toBe("dev");
+    }
+  });
+});
+
+test("PRJ-56: an origin without a commit is refused", async () => {
+  await withBench(async ({ deps, server, root }) => {
+    const path = join(root, "a/empty");
+    await mkdir(path, { recursive: true });
+    await runGitAt(path, ["init", "-b", "main"]);
+    const service = createProjectService(deps);
+
+    const result = await service.add({ kind: "person" }, { source: server.url("a/empty") });
+    expect(result.kind).toBe("failure");
+    if (result.kind === "failure") {
+      expect(result.reason).toBe("no_commit");
+      expect(result.message).toContain("Make the first commit");
+    }
+    expect(deps.records.list()).toEqual([]);
+  });
+});
+
+test("PRJ-7 PRJ-8: two additions at the same time get two names", async () => {
+  await withBench(async ({ deps, root }) => {
+    const first = await placeRepository(root, "a/shop");
+    const second = await placeRepository(root, "b/shop");
+    const service = createProjectService(deps);
+
+    const results = await Promise.all([
+      service.add({ kind: "person" }, { source: first }),
+      service.add({ kind: "person" }, { source: second }),
+    ]);
+    const names: string[] = [];
+    for (const result of results) {
+      expect(result.kind).toBe("success");
+      if (result.kind === "success") {
+        names.push(result.value.name);
+      }
+    }
+    expect(names.sort()).toEqual(["shop", "shop-2"]);
+    expect((await readdir(mirrorParentOf(deps))).length).toBe(2);
+
+    const named = await Promise.all([
+      service.add({ kind: "person" }, { source: first, name: "x" }),
+      service.add({ kind: "person" }, { source: second, name: "x" }),
+    ]);
+    let successes = 0;
+    let inUse = 0;
+    for (const result of named) {
+      if (result.kind === "success") {
+        successes += 1;
+      } else if (result.kind === "failure" && result.reason === "name_in_use") {
+        inUse += 1;
+      }
+    }
+    expect(successes).toBe(1);
+    expect(inUse).toBe(1);
+    expect((await readdir(mirrorParentOf(deps))).length).toBe(3);
+  });
+});

@@ -1,0 +1,178 @@
+import { chmod, mkdir, readdir, rm } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { assertNever } from "../../shared/bug";
+import type { Clock } from "../../shared/clock";
+import type { IdSource } from "../../shared/id-source";
+import { failure, type Outcome, success, unknown } from "../../shared/outcome";
+import { newShortId } from "../../shared/records/identifiers";
+import { type ActionCaller, onlyPerson } from "../caller";
+import { controllerFiles } from "../data-model/controller-files";
+import { makeMirror, readOrigin } from "../git-flow/mirror";
+import type { GitRefusal } from "../git-flow/run-git";
+import type { ManamurlDirectories } from "../installation/directories";
+import { chooseName } from "./project-name";
+import type { ProjectInput, ProjectRecords, StoredProject } from "./project-records";
+import { checkDirectory, parseSource } from "./source-address";
+
+export type AddRefusal =
+  | GitRefusal
+  | "person_only"
+  | "source_not_valid"
+  | "source_has_login"
+  | "no_directory"
+  | "no_repository"
+  | "name_in_use"
+  | "name_not_valid"
+  | "no_commit"
+  | "main_branch_needed"
+  | "main_branch_absent"
+  | "not_saved";
+
+export type ProjectServiceDeps = {
+  records: ProjectRecords;
+  directories: ManamurlDirectories;
+  clock: Clock;
+  ids: IdSource;
+};
+
+export interface ProjectService {
+  add(
+    caller: ActionCaller,
+    input: { source: string; name?: string; mainBranch?: string },
+    signal?: AbortSignal,
+  ): Promise<Outcome<StoredProject, AddRefusal>>;
+}
+
+export function createProjectService(deps: ProjectServiceDeps): ProjectService {
+  async function add(
+    caller: ActionCaller,
+    input: { source: string; name?: string; mainBranch?: string },
+    signal?: AbortSignal,
+  ): Promise<Outcome<StoredProject, AddRefusal>> {
+    const person = onlyPerson(caller, "add a project");
+    if (person.kind !== "success") {
+      return person;
+    }
+
+    const parsed = parseSource(input.source);
+    if (parsed.kind !== "success") {
+      return parsed;
+    }
+    const source = parsed.value;
+
+    if (source.kind === "directory") {
+      const checked = await checkDirectory(deps.clock, source.path);
+      if (checked.kind !== "success") {
+        return checked;
+      }
+    }
+
+    const nameInput = {
+      source,
+      ...(input.name === undefined ? {} : { fromPerson: input.name }),
+    };
+    const chosen = chooseName(
+      nameInput,
+      deps.records.list().map((project) => project.name),
+    );
+    if (chosen.kind !== "success") {
+      return chosen;
+    }
+
+    const address = source.kind === "directory" ? source.path : source.address;
+    const originResult = await readOrigin(deps.clock, address, signal);
+    if (originResult.kind !== "success") {
+      return originResult;
+    }
+    const origin = originResult.value;
+
+    if (origin.branches.length === 0) {
+      return failure(
+        "no_commit",
+        "The repository has no commit. Make the first commit, then add the project again.",
+      );
+    }
+
+    const branchList = origin.branches.join(", ");
+    let mainBranch: string;
+    if (input.mainBranch !== undefined) {
+      if (!origin.branches.includes(input.mainBranch)) {
+        return failure(
+          "main_branch_absent",
+          `The origin has no branch ${input.mainBranch}. Its branches: ${branchList}.`,
+        );
+      }
+      mainBranch = input.mainBranch;
+    } else if (!origin.defaultBranch.found) {
+      return failure(
+        "main_branch_needed",
+        `The origin has no default branch. Select the main branch: ${branchList}.`,
+      );
+    } else {
+      mainBranch = origin.defaultBranch.item;
+    }
+
+    const id = newShortId(deps.ids);
+    const mirror = controllerFiles(deps.directories).mirror(id);
+    const mirrorParent = dirname(mirror);
+    await mkdir(mirrorParent, { recursive: true, mode: 0o700 });
+    await chmod(mirrorParent, 0o700);
+    const refreshedAt = deps.clock.now();
+
+    const mirrored = await makeMirror(deps.clock, mirror, address, signal);
+    if (mirrored.kind !== "success") {
+      return mirrored;
+    }
+
+    const saved = await deps.records.add(id, (names) => {
+      const named = chooseName(nameInput, names);
+      if (named.kind !== "success") {
+        return named;
+      }
+      const record: ProjectInput = {
+        name: named.value,
+        source: input.source,
+        settings: { mainBranch },
+        approvedAddresses: [],
+        refreshedAt,
+      };
+      return success(record);
+    });
+
+    switch (saved.kind) {
+      case "success":
+        return success(saved.value);
+      case "failure":
+        await rm(mirror, { recursive: true, force: true });
+        if (saved.reason === "name_in_use") {
+          return failure("name_in_use", saved.message, saved.externalText);
+        }
+        return failure("not_saved", saved.message);
+      case "unknown":
+        await rm(mirror, { recursive: true, force: true });
+        return unknown(saved.cause, saved.message, saved.externalText);
+      default:
+        return assertNever(saved);
+    }
+  }
+
+  return { add };
+}
+
+export async function removeUnfinishedMirrors(directories: ManamurlDirectories): Promise<void> {
+  const parent = dirname(controllerFiles(directories).mirror("placeholder"));
+  let entries: string[];
+  try {
+    entries = await readdir(parent);
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT") {
+      return;
+    }
+    throw error;
+  }
+  for (const entry of entries) {
+    if (entry.endsWith(".new") || entry.endsWith(".check")) {
+      await rm(join(parent, entry), { recursive: true, force: true });
+    }
+  }
+}
