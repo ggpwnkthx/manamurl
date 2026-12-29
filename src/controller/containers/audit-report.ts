@@ -31,6 +31,11 @@ const engineReportSchema = z.object({
     SecurityOpt: z.unknown().optional(),
     ReadonlyRootfs: z.unknown().optional(),
     Devices: z.unknown().optional(),
+    PidMode: z.unknown().optional(),
+    IpcMode: z.unknown().optional(),
+    UsernsMode: z.unknown().optional(),
+    UTSMode: z.unknown().optional(),
+    NetworkMode: z.unknown().optional(),
   }),
 });
 
@@ -129,6 +134,33 @@ function noNewPrivilegesCheck(report: EngineReport): AuditCheck {
     requirement: "ISO-29",
     state: ok ? "ok" : "fail",
     found: textOf(securityOpt),
+  };
+}
+
+const NAMESPACE_CHECKS = [
+  { field: "PidMode", id: "namespace-pid" },
+  { field: "IpcMode", id: "namespace-ipc" },
+  { field: "UsernsMode", id: "namespace-user" },
+  { field: "UTSMode", id: "namespace-uts" },
+  { field: "NetworkMode", id: "namespace-network" },
+] as const; // ISO-32
+
+function namespaceCheck(
+  hostConfig: EngineReport["HostConfig"],
+  field: (typeof NAMESPACE_CHECKS)[number]["field"],
+  id: string,
+): AuditCheck {
+  const value = hostConfig[field];
+  let ok = false;
+  if (typeof value === "string") {
+    const lower = value.toLowerCase();
+    ok = lower !== "host" && !lower.startsWith("host:");
+  }
+  return {
+    id,
+    requirement: "ISO-32",
+    state: ok ? "ok" : "fail",
+    found: textOf(value),
   };
 }
 
@@ -234,6 +266,9 @@ export function auditReport(role: ContainerRole, report: EngineReport): AuditChe
     },
     capabilityCheck(role, report),
   ];
+  checks.push(
+    ...NAMESPACE_CHECKS.map(({ field, id }) => namespaceCheck(report.HostConfig, field, id)),
+  );
   if (role !== "engine") {
     checks.push(noNewPrivilegesCheck(report));
   }

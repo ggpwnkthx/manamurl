@@ -11,6 +11,11 @@ export function goodReport(
     SecurityOpt:
       role === "engine" ? ["seccomp=/dev/stdin"] : ["no-new-privileges", "seccomp=/dev/stdin"],
     Devices: role === "engine" ? [{ PathOnHost: "/dev/net/tun" }, { PathOnHost: "/dev/fuse" }] : [],
+    PidMode: "",
+    IpcMode: "shareable",
+    UsernsMode: "",
+    UTSMode: "",
+    NetworkMode: "",
   };
   if (engine === "docker") {
     hostConfig.CapDrop = ["ALL"];
