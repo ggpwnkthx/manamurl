@@ -47,3 +47,15 @@
 - Options: (a) use `failure("audit_failed", "the list of containers has no main container")` for an empty list or no workspace target and `failure("audit_failed", "<container>: no checks")` for a container without a check (b) use another exact sentence
 - Proposal: a, because that sentence already decides the same case in `checkpoint` of `startup-sequence.ts`.
 - Evidence: source `src/controller/containers/startup-sequence.ts` line 21; the card test requires an empty list to give `audit_failed`
+
+## M2-S2-T08: auditRecorder on a closed store cannot give a result without a change of store.ts
+
+- Task: M2-S2-T08
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T08 line Files and test ISO-36
+- Quote: "On a closed store, `auditRecorder` does not give `success`."
+- Problem: `Store.transact` with a write after `store.close()` never answers, because `store.ts` keeps no closed mark and sends the write to the terminated worker; the line Files does not permit changing `src/controller/store/store.ts`.
+- Options: (a) permit the card to change `src/controller/store/store.ts` so that `transact` gives `failure("not_writable", ...)` after `close()` (b) remove this assertion from the test
+- Proposal: a, because a closed store should refuse a write and other callers get the same protection.
+- Evidence: a probe calling `openStore`, `close()`, then `transact` with one `put` on the same store did not answer after 1000 ms; `transactInternal` and `runTransact` have no closed check

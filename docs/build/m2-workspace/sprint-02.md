@@ -423,16 +423,18 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Steps**
 
 1. In `audit-record.ts`, export `auditRecorder`. In one `transact` it deletes each record of `auditResultKind` with this `workspaceId`, and puts one record with `workspaceId`, `at` (the `time` of the result) and `checks`, a list with `{ name: "<container>/<check>", result: <state> }` for each check. Leave `cause` out: no `found` text goes into the store.
-2. Export `readLastAudit`. Of the records in `store.list(auditResultKind)` with this `workspaceId`, take the one with the highest `at`. `time` is this `at`, and `checks` gives the `result` below each `name`. `passed` is `true` if each check is `ok` and there is at least one.
-3. In `workspace-target.ts`, export `startTestWorkspace`. It calls `runStartup`. The stage `create` calls `makeTestWorkspace(target, change)` and then `afterCreate`, and gives one target with the role `workspace`. `checkout` and `startAgent` only add `checkout` and `agent` to `stages`.
-4. The audit of `startTestWorkspace` is `createAudit` with `execKernelReport`, `systemClock` and a `record` that adds the result to `audits`. The caller calls `workspace.cleanup()`.
-5. In the end-to-end test, `afterCreate` runs `pause <name>` with `engine.change`, so that no program answers in the container. Run `unpause <name>` before the cleanup. Give this one test a limit of 60 seconds.
+2. Return `success(true)` when `transact` gives `success`; when it gives `failure`, return `failure` with its reason and message.
+3. Export `readLastAudit`. Of the records in `store.list(auditResultKind)` with this `workspaceId`, take the one with the highest `at`; give `ABSENT` when none matches. `time` is this `at`, and `checks` gives the `result` below each `name`. `passed` is `true` if each check is `ok` and there is at least one.
+4. In `workspace-target.ts`, export `startTestWorkspace`. It calls `runStartup`. The stage `create` calls `makeTestWorkspace(target, change)` and then `afterCreate`, and gives one target with the role `workspace`. `checkout` and `startAgent` only add `checkout` and `agent` to `stages`.
+5. The audit of `startTestWorkspace` is `createAudit` with `execKernelReport`, `systemClock` and a `record` that adds the result to `audits` and returns `success(true)`. The caller calls `workspace.cleanup()`.
+6. In the end-to-end test, `afterCreate` runs `pause <name>` with `engine.change`, so that no program answers in the container. Run `unpause <name>` before the cleanup. Give this one test a limit of 60 seconds.
+7. In the same end-to-end test, pass every workspace to the existing `afterEach` cleanup list. A `failure` or `unknown` result of `pause` or `unpause` throws an `Error` with its `message`.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `ISO-36: the result with each check is in the store` | `src/controller/containers/audit-record.test.ts` | With `openStore({ stateDirectory, kinds: ALL_RECORD_KINDS, clock: systemClock })` in a temporary directory: after one audit result with 3 checks, a new open and `readLastAudit` give the 3 states. A second result replaces it, and the store has 1 record of the kind. On a closed store, `auditRecorder` does not give `success`. |
+| `ISO-36: the result with each check is in the store` | `src/controller/containers/audit-record.test.ts` | With `openStore({ stateDirectory, kinds: ALL_RECORD_KINDS, clock: systemClock })` in a temporary directory: after one audit result with 3 checks, a new open and `readLastAudit` give `checks` with each of the 3 check results equal to its recorded value (`ok`, `fail` or `not_known`). A second result replaces it, and `store.list(auditResultKind)` has 1 record. On a closed store, `auditRecorder` does not give `success`. |
 | `ISO-42: a container that does not answer starts no agent` | `tests/e2e/startup-sequence.test.ts` | With the paused main container: `result` is `failure` `audit_failed`, its message contains `kernel-report`, and `stages` is empty. The time from the start of the audit to the result is at most 15 seconds. |
 | `ISO-36: a correct workspace starts through the audit` | same | `startTestWorkspace(target)` gives `success`, `stages` is `["checkout", "agent"]`, and `audits` has one result with `passed: true`. |
 
