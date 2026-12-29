@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { Bug } from "../../shared/bug";
 import { type BuildSettings, baseImageDefinition } from "./base-image";
 import { imageName } from "./image-name";
 import { DEFAULT_OS_IMAGE, PINS } from "./pins";
+import { helperImageDefinition, workspaceImageDefinition } from "./workspace-image";
 
 function filesBelow(directory: string): string[] {
   const files: string[] = [];
@@ -123,4 +125,16 @@ test("IMG-4: a definition exists for each processor type", () => {
   expect(intel.args.NODE_NAME).not.toBe(arm.args.NODE_NAME);
   expect(intel.args.BUN_NAME).not.toBe(arm.args.BUN_NAME);
   expect(imageName(intel)).not.toBe(imageName(arm));
+});
+
+test("IMG-2: a program outside the directory is refused", () => {
+  const settings: BuildSettings = {
+    osImage: DEFAULT_OS_IMAGE,
+    registry: "https://registry.npmjs.org",
+    certificates: [],
+    processor: "x86_64",
+  };
+  const programs = [{ path: "/usr/bin/x", mode: 0o755, contents: new Uint8Array() }];
+  expect(() => workspaceImageDefinition(DEFAULT_OS_IMAGE, programs, settings)).toThrow(Bug);
+  expect(() => helperImageDefinition(DEFAULT_OS_IMAGE, programs, settings)).toThrow(Bug);
 });

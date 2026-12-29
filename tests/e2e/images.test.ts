@@ -1,12 +1,14 @@
 import { afterAll, expect, test } from "bun:test";
 import { removeObject } from "../../src/controller/engine-results/end-object";
 import { inspectObject } from "../../src/controller/engine-results/objects";
-import { buildImage, type ImageDefinition } from "../../src/controller/images/build";
-import { HELPER_CONTAINERFILE } from "../../src/controller/images/image-files";
+import { buildImage } from "../../src/controller/images/build";
 import { DEFAULT_OS_IMAGE } from "../../src/controller/images/pins";
+import {
+  helperImageDefinition,
+  productPrograms,
+} from "../../src/controller/images/workspace-image";
 import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
-
-const encoder = new TextEncoder();
+import { targetBuildSettings } from "../../src/testing/target-images";
 
 function configUser(raw: unknown): unknown {
   if (typeof raw !== "object" || raw === null || !("Config" in raw)) {
@@ -22,18 +24,6 @@ function configUser(raw: unknown): unknown {
 forEachTarget("images", (target) => {
   let name: string | undefined;
   let engine: E2eTarget["engine"] | undefined;
-  const definition: ImageDefinition = {
-    type: "helper",
-    files: [
-      {
-        path: "Dockerfile",
-        mode: 0o644,
-        contents: encoder.encode(HELPER_CONTAINERFILE),
-      },
-    ],
-    args: { FROM_IMAGE: DEFAULT_OS_IMAGE },
-    labels: {},
-  };
 
   afterAll(async () => {
     if (name !== undefined && engine !== undefined) {
@@ -45,6 +35,11 @@ forEachTarget("images", (target) => {
   test("IMG-22: the image is on the host with its labels", async () => {
     engine = target.engine;
     name = `localhost/manamurl-test-${target.runId}:helper`;
+    const definition = helperImageDefinition(
+      DEFAULT_OS_IMAGE,
+      productPrograms(),
+      targetBuildSettings(target),
+    );
     const built = await buildImage(engine, name, definition, {});
     expect(built.kind).toBe("success");
 

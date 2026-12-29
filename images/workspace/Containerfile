@@ -1,0 +1,9 @@
+ARG FROM_IMAGE
+FROM ${FROM_IMAGE}
+USER 0:0
+COPY programs/ /
+COPY scripts/ /opt/manamurl-build/
+RUN sh /opt/manamurl-build/add-agent-user.sh && rm -r /opt/manamurl-build
+ENV PATH=/home/agent/.local/bin:/opt/manamurl/bin:${PATH}
+WORKDIR /workspace
+USER 59000:59000

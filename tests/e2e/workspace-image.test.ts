@@ -1,10 +1,18 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { removeObject } from "../../src/controller/engine-results/end-object";
 import { changeEngine, readEngine } from "../../src/controller/engine-results/engine";
+import { buildImage } from "../../src/controller/images/build";
+import { imageName } from "../../src/controller/images/image-name";
+import {
+  helperImageDefinition,
+  productPrograms,
+  workspaceImageDefinition,
+} from "../../src/controller/images/workspace-image";
 import { makeTar } from "../../src/shared/tar";
+import { PRODUCT_VERSION } from "../../src/shared/version";
 import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
 import { OLD_OS_IMAGE } from "../../src/testing/old-system";
-import { targetBaseImage } from "../../src/testing/target-images";
+import { targetBaseImage, targetBuildSettings } from "../../src/testing/target-images";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -53,12 +61,29 @@ async function runIn(
 
 forEachTarget("workspace image", (target) => {
   let baseImage: string;
+  let workspaceImage: string;
+  let helperImage: string;
   let oldImage: string | undefined;
   let engine: E2eTarget["engine"] | undefined;
 
   beforeAll(async () => {
     engine = target.engine;
     baseImage = await targetBaseImage(target);
+    const settings = targetBuildSettings(target);
+    const workspaceDefinition = workspaceImageDefinition(baseImage, productPrograms(), settings);
+    workspaceImage = imageName(workspaceDefinition);
+    const builtWorkspace = await buildImage(engine, workspaceImage, workspaceDefinition, {});
+    expect(builtWorkspace.kind).toBe("success");
+    if (builtWorkspace.kind !== "success") {
+      throw new Error(builtWorkspace.message);
+    }
+    const helperDefinition = helperImageDefinition(baseImage, productPrograms(), settings);
+    helperImage = imageName(helperDefinition);
+    const builtHelper = await buildImage(engine, helperImage, helperDefinition, {});
+    expect(builtHelper.kind).toBe("success");
+    if (builtHelper.kind !== "success") {
+      throw new Error(builtHelper.message);
+    }
   }, 2700000);
 
   afterAll(async () => {
@@ -152,5 +177,26 @@ forEachTarget("workspace image", (target) => {
     for (const command of commands) {
       expect(codes.get(command)).toBe(0);
     }
+  });
+
+  test("IMG-3: the image has the user of the agent", async () => {
+    const identity = await runIn(target.engine, workspaceImage, "id");
+    expect(identity.exitCode).toBe(0);
+    expect(identity.stdout.trim()).toBe("uid=59000(agent) gid=59000(agent) groups=59000(agent)");
+    const account = await runIn(target.engine, workspaceImage, "getent passwd agent");
+    expect(account.exitCode).toBe(0);
+    expect(account.stdout.trim().endsWith(":/home/agent:/bin/bash")).toBe(true);
+    const owner = await runIn(target.engine, workspaceImage, "stat -c %u /workspace");
+    expect(owner.exitCode).toBe(0);
+    expect(owner.stdout.trim()).toBe("59000");
+  });
+
+  test("IMG-2: the two images have the files of Manamurl", async () => {
+    const workspace = await runIn(target.engine, workspaceImage, "cat /opt/manamurl/version");
+    expect(workspace.exitCode).toBe(0);
+    expect(workspace.stdout.trim()).toBe(PRODUCT_VERSION);
+    const helper = await runIn(target.engine, helperImage, "cat /opt/manamurl/version");
+    expect(helper.exitCode).toBe(0);
+    expect(helper.stdout.trim()).toBe(PRODUCT_VERSION);
   });
 });
