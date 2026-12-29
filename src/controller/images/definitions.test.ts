@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 
 function filesBelow(directory: string): string[] {
   const files: string[] = [];
@@ -27,5 +27,83 @@ test("TST-30: a definition has no version that can change", () => {
         expect(line).not.toContain("=");
       }
     }
+  }
+});
+
+function joinedLines(text: string): string[] {
+  const lines: string[] = [];
+  let pending = "";
+  for (const raw of text.split("\n")) {
+    const line = pending === "" ? raw : `${pending} ${raw.trimStart()}`;
+    const trimmedEnd = line.trimEnd();
+    if (trimmedEnd.endsWith("\\")) {
+      pending = trimmedEnd.slice(0, -1).trimEnd();
+    } else {
+      lines.push(line);
+      pending = "";
+    }
+  }
+  if (pending !== "") {
+    lines.push(pending);
+  }
+  return lines;
+}
+
+function stageNames(text: string): string[] {
+  const names: string[] = [];
+  for (const line of joinedLines(text)) {
+    const trimmed = line.trimStart();
+    if (!trimmed.startsWith("FROM ")) {
+      continue;
+    }
+    const match = /\sAS\s+(\S+)/i.exec(trimmed);
+    if (match?.[1] !== undefined) {
+      names.push(match[1]);
+    }
+  }
+  return names;
+}
+
+test("TST-51: each download of a definition has an integrity check", () => {
+  const images = resolve(import.meta.dir, "../../../images");
+  const files = filesBelow(images);
+  const entries: { file: string; line: string }[] = [];
+  for (const file of files) {
+    const text = readFileSync(file, "utf8");
+    for (const line of joinedLines(text)) {
+      const trimmed = line.trimStart();
+      if (trimmed.startsWith("#") || line.includes("install-packages.sh")) {
+        continue;
+      }
+      if (
+        line.includes("curl ") ||
+        line.includes("wget") ||
+        line.includes("apt-get") ||
+        line.includes("npm install") ||
+        line.includes("ADD ") ||
+        trimmed.startsWith("FROM ")
+      ) {
+        entries.push({ file, line });
+      }
+    }
+  }
+  for (const entry of entries) {
+    const name = basename(entry.file);
+    const trimmed = entry.line.trimStart();
+    if (entry.line.includes("curl ")) {
+      expect(name).toBe("fetch-package.sh");
+    }
+    if (entry.line.includes("apt-get")) {
+      expect(["install-packages.sh", "fetch-clients.sh"]).toContain(name);
+    }
+    if (trimmed.startsWith("FROM ")) {
+      const source = trimmed.split(/\s+/)[1] ?? "";
+      const stages = stageNames(readFileSync(entry.file, "utf8"));
+      const isParameter = /^\$\{(OS_IMAGE|FROM_IMAGE)\}$/.test(source);
+      expect(isParameter || stages.includes(source)).toBe(true);
+    }
+    expect(entry.line).not.toContain("wget");
+    expect(entry.line).not.toContain("npm install");
+    expect(entry.line).not.toContain("ADD ");
   }
 });
