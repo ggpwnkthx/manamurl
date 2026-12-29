@@ -18,7 +18,11 @@ test("ENG-28: the containers of an online host can be not known", () => {
   const view = baseView({ containerCount: notKnown("Time limit"), warnings: [] });
   const lines = hostLines(view, 13000);
   expect(lines).toContain("containers: not known: Time limit");
-  expect(view.warnings).toEqual(["The containers on build are not known: Time limit."]);
+  expect(
+    lines.filter((line) => line === "The containers on build are not known: Time limit."),
+  ).toHaveLength(1);
+  expect(view.warnings).toEqual([]);
+  expect(hostLines(view, 13000)).toEqual(lines);
 });
 
 test("ENG-30: a load that is not known shows no zero and no empty text", () => {
@@ -53,4 +57,8 @@ test("HST-42: each load value has the time of its read", () => {
   const lines = hostLines(view, 13000);
   const aged = lines.filter((line) => line.includes("(read 12 s ago)"));
   expect(aged).toHaveLength(3);
+
+  const offline = baseView({ state: "offline", lastGoodCheck: 1767225600000 });
+  expect(hostLines(offline, 13000)).toContain("last good check: 2026-01-01T00:00:00.000Z");
+  expect(hostLines(baseView({ state: "offline" }), 13000)).toContain("no good check yet");
 });

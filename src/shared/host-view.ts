@@ -48,18 +48,18 @@ export function hostLines(view: HostView, now: number): string[] {
         : `last good check: ${new Date(view.lastGoodCheck).toISOString()}`,
     );
   }
-  if (view.state === "online" && !view.containerCount.known) {
-    const warning = containerWarning(view);
-    if (!view.warnings.includes(warning)) {
-      view.warnings.push(warning);
-    }
-  }
   if (view.load !== undefined) {
     lines.push(loadLine("processor load", view.load.processorLoad, now));
     lines.push(loadLine("free memory", view.load.freeMemoryBytes, now));
     lines.push(loadLine("free space for volumes", view.load.freeVolumeBytes, now));
     lines.push(`starts in progress: ${view.load.startsInProgress}`);
     lines.push(`failed starts: ${view.load.failedStarts}`);
+  }
+  if (view.state === "online" && !view.containerCount.known) {
+    const warning = containerWarning(view);
+    if (!view.warnings.includes(warning)) {
+      lines.push(warning);
+    }
   }
   return lines;
 }
