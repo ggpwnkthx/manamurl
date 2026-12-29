@@ -358,10 +358,11 @@ Expected: `2 pass`, `0 fail`; `5 pass`, `0 fail` on the target `podman@local`; e
 
 1. In `container-spec.ts`, add the field `volumes`. Render each entry as `--volume <name>:<at>`, or `--volume <name>:<at>:ro` with `readOnly`.
 2. In `renderCreateArgs`, a volume name that does not match `^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$` gives `failure("bad_volume", "<name> is not a volume name")` (ISO-10: no slash). A path that does not match `^/[A-Za-z0-9_./-]+$` (ISO-11: no colon) or has a part `..` gives `failure("bad_path", "<path> is not a mount path")`.
-3. In `volumes.ts`, export `ensureVolume`. It checks the name with the same expression, then reads the volume with `inspect`. For an absent volume it sends `volume create --label <k>=<v> ... <name>`. For a volume that is there, each label of the argument must have the same value in `Labels`, else `failure("labels_differ", ...)`.
+3. In `volumes.ts`, export `ensureVolume`. It checks the name with the same expression and `bad_volume` message as step 2, then reads the volume with `inspect`. For an absent volume it sends `volume create --label <k>=<v> ... <name>`. For a volume that is there, each label of the argument must have the same value in `Labels`, else `failure("labels_differ", ...)`.
 4. After an `unknown` of the first read, `ensureVolume` gives `unknown` and sends no `create`. After an `unknown` of the `create`, read one time: a volume that is there is a `success`, an absent one gives `failure("refused", ...)`.
 5. Let `mainContainerSpec` mount `codeVolume` at `/workspace` and `homeVolume` at `/home/agent`, with `readOnly: false`.
 6. Let `makeTestWorkspace` make the volumes `<name>-code` and `<name>-home` with `ensureVolume` and no labels, and remove them in `cleanup`. `replace()` removes the container and makes it again with the same volumes.
+7. In `tests/e2e/volumes.test.ts`, use `forEachTarget("volumes", ...)` and call `cleanup` in `afterEach` for each workspace that the test makes.
 
 **Tests**
 
