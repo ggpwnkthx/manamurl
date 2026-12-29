@@ -80,4 +80,50 @@ describe("host-command", () => {
       expect(earlyClose.value.stderr).toBe("err\n");
     }
   });
+
+  test("TRN-7: the shell route sends one quoted line", async () => {
+    const words = ["", "two words", "it's", "$(id)", "a;b", "*", "\\", "line\nbreak"];
+    const result = await runHostCommand(
+      { kind: "shell", prefix: ["sh", "-c"] },
+      { argv: ["printf", "%s\\0", ...words], timeLimitMs: null },
+      systemClock,
+    );
+
+    expect(result.kind).toBe("success");
+    if (result.kind === "success") {
+      expect(decoder.decode(result.value.stdout).split("\0").slice(0, -1)).toEqual(words);
+    }
+  });
+
+  test("ENG-4 ENG-33: exit code 255 of the route is no connection to the host", async () => {
+    const result = await runHostCommand(
+      {
+        kind: "shell",
+        prefix: ["sh", "-c", "printf part; echo broken >&2; exit 255", "x"],
+      },
+      { argv: ["true"], timeLimitMs: null },
+      systemClock,
+    );
+
+    expect(result.kind).toBe("unknown");
+    if (result.kind === "unknown") {
+      expect(result.cause).toBe("connection_lost");
+      expect(result.message).toBe("No connection to the host");
+      expect(result.externalText).toBe("broken\n");
+    }
+  });
+
+  test("ENG-34: exit code 127 of the route is no engine program", async () => {
+    const result = await runHostCommand(
+      { kind: "shell", prefix: ["sh", "-c"] },
+      { argv: ["absent-program-x"], timeLimitMs: null },
+      systemClock,
+    );
+
+    expect(result.kind).toBe("unknown");
+    if (result.kind === "unknown") {
+      expect(result.cause).toBe("no_engine_program");
+      expect(result.message).toBe("No engine program");
+    }
+  });
 });
