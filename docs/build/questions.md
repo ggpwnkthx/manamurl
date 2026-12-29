@@ -710,3 +710,18 @@ Answer: Option a. A card of M2-S1 that adds or changes a necessary field of `Con
 - Status: answered
 
 Answer: Option a. In the second workspace (the same volume without `:ro`), `touch /manamurl/repo/b` runs as user `59000:59000` and must end with 0. The first workspace keeps its two assertions: user 59000 and user 0 get `Read-only file system`. The same holds for a control of this kind in a later test of the sprint: the user of a control is the owner of the directory, because user 0 has no capability.
+
+## Q-46 Podman reports the state `stopped` for a short time after the attached start ended
+
+- Task: M2-S1-T09
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T09 steps 4 and 5
+- Quote: "If `State.Status` is `exited`, take `State.ExitCode`"
+- Problem: On Podman the read that follows `start --attach` can show `State.Status` `stopped`: the process ended and has its exit code, but the engine did not yet clean the container up. `runHelper` then gives `unknown("interrupted", ...)` for a helper that ended, and leaves the container. The end-to-end test fails in about one run of three.
+- Options: (a) `stopped` and `exited` are the two states of an ended container; each one gives `State.ExitCode` (b) read again until the state is `exited`
+- Proposal: a, because the exit code is already correct in the state `stopped` and no wait is necessary.
+- Evidence: podman 6.2.1 rootless, 24 times `podman create ... sh -c "cat > /tmp/a; exit 7"`, `podman start --attach --interactive`, `podman inspect`: 16 times `exited/7`, 8 times `stopped/7`; `podman rm` without a force option removes the container in the two states
+- Status: answered
+
+Answer: Option a. `runHelper` takes `State.ExitCode` if `State.Status` is `exited` or `stopped`. Each other state, and an exit code that is not an integer, give `unknown("interrupted", "it is not known if the helper container ended")` as before. Docker has only `exited`. A later card that reads the end of a container on Podman uses the same rule.
