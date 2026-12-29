@@ -292,17 +292,27 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `chooseName` in `src/controller/projects/project-name.ts`: `chooseName(input: { fromPerson?: string; source: SourceAddress }, used: readonly string[]): Outcome<string, "name_in_use" | "name_not_valid">` (M1-S5-T03)
   - `readOrigin` in `src/controller/git-flow/mirror.ts`: `readOrigin(clock: Clock, source: string, signal?: AbortSignal): Promise<Outcome<Origin, GitRefusal>>` (M1-S5-T02)
   - `makeMirror` in `src/controller/git-flow/mirror.ts`: `makeMirror(clock: Clock, mirror: string, source: string, signal?: AbortSignal): Promise<Outcome<true, GitRefusal>>` (M1-S5-T02)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
+  - `GitServer` in `src/testing/git-server.ts`: `type GitServer = { url(name: string): string; requests(): string[]; hanging(): number; setMode(mode: "normal" | "cut" | "hang" | "refuse"): void; stop(): Promise<void> }` (M1-S5-T02, source)
+  - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02, source)
+  - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02, source)
 
 **Goal.** A project gets its record only after its mirror is complete, and each failure tells the cause and leaves nothing.
 
 **Steps**
-1. In `project-service.ts`, export `ProjectService` and `createProjectService`. `add` does these steps in sequence: `onlyPerson` with the action `add a project`; `parseSource`; `checkDirectory` for a directory; `chooseName` with the present names; `readOrigin`; the checks of step 2 and step 3; `makeMirror`; `records.add` with a second `chooseName`.
+1. In `project-service.ts`, export `ProjectService` and `createProjectService`. `add` does these steps in sequence: `onlyPerson` with the action `add a project`; `parseSource`; `checkDirectory` for a directory; `chooseName` with the present names; `readOrigin`; the checks of step 2 and step 3; `makeMirror`; `records.add` with a second `chooseName`. A result that is not `success` goes back unchanged.
 2. The texts of the steps 2 and 3 are an addition to the specification. An origin without a branch gives `failure("no_commit", "The repository has no commit. Make the first commit, then add the project again.")`.
 3. Without a default branch and without `mainBranch`, give `failure("main_branch_needed", "The origin has no default branch. Select the main branch: <the branch names with a comma and a space between them>.")`. A `mainBranch` that the origin does not have gives `failure("main_branch_absent", "The origin has no branch <name>. Its branches: <the same list>.")`.
-4. The identifier is `newShortId(ids)`, and the mirror is at `controllerFiles(directories).mirror(id)`. Make its parent directory with the mode 0700. The record has the name, `source` (the text of the person), `settings: { mainBranch }`, `approvedAddresses: []` and `refreshedAt` with the time before the copy.
-5. If `records.add` fails, delete the mirror. Give its reason and message if the reason is `name_in_use`, else `failure("not_saved", <its message>)`.
-6. Export `removeUnfinishedMirrors`. It deletes each entry of the parent directory of the mirrors that ends with `.new` or `.check`: a copy did not end. An absent directory is not an error.
-7. In `project-deps.ts`, export `testProjectDeps` for the tests: all directories are below `home`, which it makes if it is absent, the records are in a store there, the clock is a `TestClock`, and the fields of `change` replace the others. A later card that adds a field to `ProjectServiceDeps` adds its value here.
+4. The main branch is `mainBranch` if given, else the default branch of the origin (table 1).
+5. The identifier is `newShortId(ids)`, and the mirror is at `controllerFiles(directories).mirror(id)`. Make its parent directory with the mode 0700. The record has the name, `source` (the text of the person), `settings: { mainBranch }`, `approvedAddresses: []` and `refreshedAt` with the time before the copy.
+6. If `records.add` does not give `success`, delete the mirror. Give the result of `records.add` unchanged for `name_in_use` and for an `unknown`; for another `failure`, give `failure("not_saved", <its message>)`.
+7. Export `removeUnfinishedMirrors`. It deletes each entry of the parent directory of the mirrors that ends with `.new` or `.check`: a copy did not end. An absent directory is not an error.
+8. In `project-deps.ts`, export `testProjectDeps` for the tests: all directories are below `home`, which it makes if it is absent, the records are in a store there opened with `openStore` and `ALL_RECORD_KINDS`, the clock is a `TestClock`, the ids are a `SequenceIdSource`, and the fields of `change` replace the others. A later card that adds a field to `ProjectServiceDeps` adds its value here.
 
 **Tests**
 
