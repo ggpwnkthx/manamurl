@@ -47,9 +47,9 @@ Answer: <a person writes here, then sets Status to answered>
 - Options: (a) list the exact key for each fact and the cause name in step 2 and step 6 (b) state that keys are the SystemFacts field names and correct the test key max_user_namespaces to match
 - Proposal: a, because the script keys are a contract with the test fixture and the cause is shown to a person.
 - Evidence: none
-- Status: open
+- Status: answered
 
-Answer:
+Answer: Use snake_case field names for system script keys and missing-value causes, including max_user_namespaces.
 
 ## Q-2 The message text of failure("mark_not_valid", ...) in readOrMakeHostMark is not given
 
@@ -62,9 +62,9 @@ Answer:
 - Options: (a) give the exact message for mark_not_valid and say whether the not_ours message is replaced (b) reuse the message of not_ours from ensureObject while changing the reason
 - Proposal: a, because the ensureObject message says the object belongs to a different program, which does not describe an invalid host mark label.
 - Evidence: none
-- Status: open
+- Status: answered
 
-Answer:
+Answer: Replace the generic ownership message with "The host mark is not valid."
 
 ## Q-3 The exact failure message texts for the HostRefusal reasons are not given (only a content rule and one example)
 
@@ -77,9 +77,9 @@ Answer:
 - Options: (a) give the exact sentence for each of the eight HostRefusal reasons (b) give a template per setting and rule that all refusal messages follow
 - Proposal: a, because each refusal message is user-visible and the Done when row requires its content.
 - Evidence: none
-- Status: open
+- Status: answered
 
-Answer:
+Answer: Use short refusal messages naming the setting, rule and conflicting host where applicable.
 
 ## Q-4 The line names printed by the load script and used in notKnown("the host did not give <name>") are not given
 
@@ -92,9 +92,9 @@ Answer:
 - Options: (a) name the three script keys and the three cause names explicitly (b) state that the keys and cause names are processorLoad, freeMemoryBytes and freeVolumeBytes
 - Proposal: a, because the script keys and notKnown causes are a contract between the script, the parser and the tests.
 - Evidence: none
-- Status: open
+- Status: answered
 
-Answer:
+Answer: Use processor_load, free_memory_bytes and free_volume_bytes for script keys and missing-value causes.
 
 ## Q-5 The hostLines labels for state, engine, load values, starts and failed starts, and the format of <time in UTC>, are not given
 
@@ -107,9 +107,9 @@ Answer:
 - Options: (a) give the exact line label or template for each of these lines and a UTC time format example (b) state that labels use the HostView field names and that the time is `new Date(time).toISOString()`
 - Proposal: a, because these lines are shared by the command line and the window and must have one exact form.
 - Evidence: none
-- Status: open
+- Status: answered
 
-Answer:
+Answer: Use lowercase plain-English field labels and ISO 8601 UTC timestamps.
 
 ## Q-6 The sentence of the warning when an online host containers are not known is not given
 
@@ -122,9 +122,9 @@ Answer:
 - Options: (a) give the exact warning sentence with the host name or cause placeholder (b) keep the requirement for one sentence and let the implementation choose its words
 - Proposal: a, because ENG-28 requires each client to show the same words and the warning has no deciding text in the specification.
 - Evidence: none
-- Status: open
+- Status: answered
 
-Answer:
+Answer: The containers on <host> are not known: <cause>.
 
 ## Q-7 The sentence of the HST-22 warning for an ending process at logout is not given
 
@@ -137,6 +137,6 @@ Answer:
 - Options: (a) give the exact warning sentence and how <account> is inserted (b) keep the semantic requirement and let the implementation choose the wording
 - Proposal: a, because the warning is user-visible text shown by each client and must be the same everywhere.
 - Evidence: none
-- Status: open
+- Status: answered
 
-Answer:
+Answer: Containers on <host> stop at logout. Run loginctl enable-linger <account>.
