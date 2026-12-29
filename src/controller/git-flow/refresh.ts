@@ -56,6 +56,9 @@ export function createRefresher(deps: RefresherDeps): Refresher {
   let cancelTick: (() => void) | undefined;
   const states = new Map<string, MirrorState>();
   const activeBatches = new Set<Promise<FetchResult>>();
+  const runningRefreshes = new Set<
+    Promise<Outcome<true, GitRefusal | "not_found" | "not_saved">>
+  >();
 
   function interrupted(startedAt: number): FetchResult {
     return {
@@ -121,7 +124,7 @@ export function createRefresher(deps: RefresherDeps): Refresher {
     return state.pending.promise;
   }
 
-  async function refresh(
+  async function runRefresh(
     projectId: string,
   ): Promise<Outcome<true, GitRefusal | "not_found" | "not_saved">> {
     const existing = deps.records.get(projectId);
@@ -168,6 +171,21 @@ export function createRefresher(deps: RefresherDeps): Refresher {
       default:
         return assertNever(updated);
     }
+  }
+
+  function refresh(
+    projectId: string,
+  ): Promise<Outcome<true, GitRefusal | "not_found" | "not_saved">> {
+    if (stopped) {
+      return Promise.resolve(unknown("interrupted", CAUSE_TEXT.interrupted));
+    }
+    const running = runRefresh(projectId);
+    runningRefreshes.add(running);
+    const remove = () => {
+      runningRefreshes.delete(running);
+    };
+    void running.then(remove, remove);
+    return running;
   }
 
   async function baseForStart(
@@ -249,7 +267,7 @@ export function createRefresher(deps: RefresherDeps): Refresher {
         waiting.resolve(interrupted(clock.now()));
       }
     }
-    await Promise.all([...activeBatches]);
+    await Promise.allSettled([...activeBatches, ...runningRefreshes]);
   }
 
   return { refresh, baseForStart, start, stop };

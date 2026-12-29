@@ -185,6 +185,64 @@ test("GIT-2: a project with a running workspace is refreshed every 2 minutes", a
   });
 });
 
+test("GIT-2: stop waits for the write of a running refresh", async () => {
+  await withBench(async (bench) => {
+    let notifyStarted = () => {};
+    const updateStarted = new Promise<void>((resolve) => {
+      notifyStarted = resolve;
+    });
+    let releaseUpdate = () => {};
+    const updateGate = new Promise<"released">((resolve) => {
+      releaseUpdate = () => resolve("released");
+    });
+    let updateCalls = 0;
+    const baseRecords = bench.deps.records;
+    const records: RefresherDeps["records"] = {
+      list: () => baseRecords.list(),
+      get: (id) => baseRecords.get(id),
+      add: (id, make) => baseRecords.add(id, make),
+      update: async (id, change) => {
+        updateCalls += 1;
+        notifyStarted();
+        await updateGate;
+        return baseRecords.update(id, change);
+      },
+    };
+    const refresher = createRefresher({
+      clock: bench.clock,
+      records,
+      directories: bench.deps.directories,
+      countRunning: () => 0,
+    });
+    try {
+      const refreshing = refresher.refresh(bench.projectId);
+      await updateStarted;
+      let stopResolved = false;
+      const stopping = refresher.stop().then(() => {
+        stopResolved = true;
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(stopResolved).toBe(false);
+      releaseUpdate();
+      await stopping;
+      expect(stopResolved).toBe(true);
+      const refreshed = await refreshing;
+      expect(refreshed.kind).toBe("success");
+
+      const callsAfterStop = updateCalls;
+      const afterStop = await refresher.refresh(bench.projectId);
+      expect(afterStop.kind).toBe("unknown");
+      if (afterStop.kind === "unknown") {
+        expect(afterStop.cause).toBe("interrupted");
+      }
+      expect(updateCalls).toBe(callsAfterStop);
+    } finally {
+      releaseUpdate();
+      await refresher.stop();
+    }
+  });
+});
+
 test("GIT-3: a start continues with the mirror", async () => {
   await withBench(async (bench) => {
     const refresher = makeRefresher(bench, () => 0);
