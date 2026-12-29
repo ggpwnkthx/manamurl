@@ -67,6 +67,7 @@ test("CMP-1: the records of host, project and workspace stay after a restart", a
 
     expect(controller.store.list(hostKind).map((record) => record.value.id)).toEqual([
       "aaaaaaaaaa",
+      "local",
     ]);
     expect(controller.store.list(projectKind).map((record) => record.value.id)).toEqual([
       "bbbbbbbbbb",
