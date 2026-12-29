@@ -830,3 +830,18 @@ Answer: Option a. M2-S2-T08 can change `src/controller/store/store.ts`: after `c
 - Status: answered
 
 Answer: Option a. A test that removes an option with a value gives the pair in one text, for example `remove: ["--user 59000:59000"]`. This holds for each card of M2-S2 (for example `--pids-limit 512`, `--memory 1024m`, `--cpus 1.5`, `--network none`). The words `--cap-drop` and `--security-opt` alone keep their special handling.
+
+## Q-54 A container without --user has the user 59000:59000 of the image
+
+- Task: M2-S2-T01
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T01 table Tests, `ISO-25 ISO-26: the audit sees a weaker container on the engine`
+- Quote: "With `remove: [\"--user\"]`, `user` is `fail`."
+- Problem: The workspace image has `USER 59000:59000`. A container that is made without `--user` has `Config.User` `59000:59000` in the report of the engine, so the check `user` is `ok` and the control of the test fails. The container is not weaker.
+- Options: (a) the control gives a different user: `remove: ["--user 59000:59000"]` and `add: ["--user", "0:0"]`; then `user` is `fail` (b) the audit compares with the user of the option and not with the report
+- Proposal: a, because the audit must judge what the engine reports, and user 0 is the weaker container that ISO-26 is about.
+- Evidence: `podman image inspect <workspace image> --format '{{.Config.User}}'` prints `59000:59000`; `bun test tests/e2e/audit.test.ts` on podman 6.2.1: `Expected: "fail" Received: "ok"` at the last assertion
+- Status: answered
+
+Answer: Option a. The control workspace has `remove: ["--user 59000:59000"]` and `add: ["--user", "0:0"]`, and its check `user` must be `fail`. A later card that needs a workspace with a different user does it in the same way.
