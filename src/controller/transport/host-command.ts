@@ -70,8 +70,20 @@ export async function runHostCommand(
   const stderrReader = process_.stderr.getReader();
   const stderrChunks: Uint8Array[] = [];
   let streamReadError: unknown;
+  let stdoutResult: Uint8Array = new Uint8Array(0);
+  let stopCause: "timeout" | "interrupted" | undefined;
+  let timeLimitTimerCancel: (() => void) | undefined;
+  let killTimerCancel: (() => void) | undefined;
+  let parentExited = false;
+  let exitCode = 0;
+  let streamsFinished = false;
+  let resolved = false;
+  let resolveOutcome!: (outcome: Outcome<CommandOutput, never>) => void;
+  const outcomePromise = new Promise<Outcome<CommandOutput, never>>((resolve) => {
+    resolveOutcome = resolve;
+  });
 
-  const readStdout = (async (): Promise<Uint8Array[]> => {
+  const readStdout = (async (): Promise<void> => {
     const chunks: Uint8Array[] = [];
     try {
       for (;;) {
@@ -86,7 +98,7 @@ export async function runHostCommand(
     } catch (error) {
       streamReadError = error;
     }
-    return chunks;
+    stdoutResult = joinChunks(chunks);
   })();
 
   const readStderr = (async (): Promise<void> => {
@@ -105,10 +117,6 @@ export async function runHostCommand(
     }
   })();
 
-  let stopCause: "timeout" | "interrupted" | undefined;
-  let timeLimitTimerCancel: (() => void) | undefined;
-  let killTimerCancel: (() => void) | undefined;
-
   const stderrSoFar = (): string => new TextDecoder().decode(joinChunks(stderrChunks));
 
   const cleanup = (): void => {
@@ -119,22 +127,67 @@ export async function runHostCommand(
     command.signal?.removeEventListener("abort", onAbort);
   };
 
+  const parentHasExited = (): boolean =>
+    parentExited || process_.exitCode !== null || process_.signalCode !== null;
+
+  const cancelReaders = (): void => {
+    void Promise.allSettled([stdoutReader.cancel(), stderrReader.cancel()]);
+  };
+
+  const finish = (outcome: Outcome<CommandOutput, never>): void => {
+    if (resolved) {
+      return;
+    }
+    resolved = true;
+    cleanup();
+    resolveOutcome(outcome);
+  };
+
+  const finishStopped = (): void => {
+    if (stopCause === undefined) {
+      return;
+    }
+    finish(unknown(stopCause, CAUSE_TEXT[stopCause], stderrSoFar()));
+  };
+
   const stop = (cause: "timeout" | "interrupted"): void => {
-    if (stopCause !== undefined) {
+    if (stopCause !== undefined || resolved) {
       return;
     }
     stopCause = cause;
+    if (parentHasExited()) {
+      const text = stderrSoFar();
+      cancelReaders();
+      finish(unknown(cause, CAUSE_TEXT[cause], text));
+      return;
+    }
     process_.kill("SIGTERM");
     killTimerCancel = clock.after(command.killDelayMs ?? KILL_DELAY_MS, () => {
       killTimerCancel = undefined;
-      process_.kill("SIGKILL");
-      void Promise.allSettled([stdoutReader.cancel(), stderrReader.cancel()]);
+      if (resolved) {
+        return;
+      }
+      if (!parentHasExited()) {
+        process_.kill("SIGKILL");
+      }
+      cancelReaders();
     });
   };
 
   function onAbort(): void {
     stop("interrupted");
   }
+
+  const maybeFinishSuccess = (): void => {
+    if (resolved || stopCause !== undefined || !parentExited || !streamsFinished) {
+      return;
+    }
+    if (streamReadError !== undefined) {
+      finish(unknown("no_answer", CAUSE_TEXT.no_answer, errorText(streamReadError)));
+      return;
+    }
+    finish(success({ exitCode, stdout: stdoutResult, stderr: stderrSoFar() }));
+  };
 
   if (command.timeLimitMs !== null) {
     timeLimitTimerCancel = clock.after(command.timeLimitMs, () => {
@@ -144,23 +197,21 @@ export async function runHostCommand(
   }
   command.signal?.addEventListener("abort", onAbort, { once: true });
 
-  const exitCode = await process_.exited;
-  if (stopCause !== undefined) {
-    cleanup();
-    void Promise.allSettled([stdoutReader.cancel(), stderrReader.cancel()]);
-    return unknown(stopCause, CAUSE_TEXT[stopCause], stderrSoFar());
-  }
-
-  cleanup();
-  const stdoutChunks = await readStdout;
-  await readStderr;
-  if (streamReadError !== undefined) {
-    return unknown("no_answer", CAUSE_TEXT.no_answer, errorText(streamReadError));
-  }
-
-  return success({
-    exitCode,
-    stdout: joinChunks(stdoutChunks),
-    stderr: stderrSoFar(),
+  void Promise.all([readStdout, readStderr]).then(() => {
+    streamsFinished = true;
+    maybeFinishSuccess();
   });
+
+  void process_.exited.then((code) => {
+    parentExited = true;
+    exitCode = code;
+    if (stopCause !== undefined) {
+      cancelReaders();
+      finishStopped();
+      return;
+    }
+    maybeFinishSuccess();
+  });
+
+  return await outcomePromise;
 }

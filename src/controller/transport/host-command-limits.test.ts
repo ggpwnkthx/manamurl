@@ -118,6 +118,48 @@ test("ENG-3 TRN-50: a command that reaches its time limit is stopped", async () 
     expect(result.cause).toBe("timeout");
   }
   expect(isProcessAlive(pid)).toBe(false);
+
+  const inheritedPidFile = join(directory, "inherited-parent-pid");
+  const childPidFile = join(directory, "inherited-child-pid");
+  const inheritedClock = new TestClock(0);
+  let inheritedSettled = false;
+  const inheritedPromise = runHostCommand(
+    { kind: "local" },
+    {
+      argv: [
+        "sh",
+        "-c",
+        'echo $$ > "$1"; sleep 5 & echo $! > "$2"; echo inherited-error >&2; exit 0',
+        "sh",
+        inheritedPidFile,
+        childPidFile,
+      ],
+      timeLimitMs: 60000,
+    },
+    inheritedClock,
+  ).then((result) => {
+    inheritedSettled = true;
+    return result;
+  });
+
+  const parentPid = trackProcess(Number(await waitForLine(inheritedPidFile)));
+  const childPid = trackProcess(Number(await waitForLine(childPidFile)));
+  await waitForProcessEnd(parentPid);
+  await flushEvents();
+  expect(inheritedSettled).toBe(false);
+
+  inheritedClock.advance(59999);
+  await flushEvents();
+  expect(inheritedSettled).toBe(false);
+
+  inheritedClock.advance(1);
+  const inheritedResult = await inheritedPromise;
+  expect(inheritedResult.kind).toBe("unknown");
+  if (inheritedResult.kind === "unknown") {
+    expect(inheritedResult.cause).toBe("timeout");
+    expect(inheritedResult.externalText).toContain("inherited-error");
+  }
+  expect(isProcessAlive(childPid)).toBe(true);
 });
 
 test("ENG-32 TRN-23: a cancelled command is stopped", async () => {
@@ -147,6 +189,40 @@ test("ENG-32 TRN-23: a cancelled command is stopped", async () => {
     expect(result.cause).toBe("interrupted");
   }
   expect(isProcessAlive(pid)).toBe(false);
+
+  const inheritedPidFile = join(directory, "abort-parent-pid");
+  const childPidFile = join(directory, "abort-child-pid");
+  const inheritedController = new AbortController();
+  const inheritedPromise = runHostCommand(
+    { kind: "local" },
+    {
+      argv: [
+        "sh",
+        "-c",
+        'echo $$ > "$1"; sleep 5 & echo $! > "$2"; echo cancel-error >&2; exit 0',
+        "sh",
+        inheritedPidFile,
+        childPidFile,
+      ],
+      timeLimitMs: null,
+      signal: inheritedController.signal,
+    },
+    new TestClock(0),
+  );
+
+  const inheritedParentPid = trackProcess(Number(await waitForLine(inheritedPidFile)));
+  const inheritedChildPid = trackProcess(Number(await waitForLine(childPidFile)));
+  await waitForProcessEnd(inheritedParentPid);
+  await flushEvents();
+
+  inheritedController.abort();
+  const inheritedResult = await inheritedPromise;
+  expect(inheritedResult.kind).toBe("unknown");
+  if (inheritedResult.kind === "unknown") {
+    expect(inheritedResult.cause).toBe("interrupted");
+    expect(inheritedResult.externalText).toContain("cancel-error");
+  }
+  expect(isProcessAlive(inheritedChildPid)).toBe(true);
 
   const touchedFile = join(directory, "touched");
   const alreadyAborted = new AbortController();
