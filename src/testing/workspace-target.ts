@@ -10,6 +10,10 @@ import { mainContainerSpec } from "../controller/containers/main-container";
 import { profileFor } from "../controller/containers/seccomp-profile";
 import { ensureVolume } from "../controller/containers/volumes";
 import {
+  createWorkspaceObjects,
+  removeWorkspaceContainers,
+} from "../controller/containers/workspace-objects";
+import {
   configLabel,
   repositoryLabels,
   workspaceLabels,
@@ -187,25 +191,7 @@ export async function makeTestWorkspace(
   const ownerVolume = names.ownerVolume;
   const repositoryVolume = repositoryVolumeName(projectId);
   const volumeLabels = workspaceLabels({ workspaceId: id, projectId });
-  const volumeRequests = [
-    { name: volumes.code, labels: volumeLabels },
-    { name: volumes.home, labels: volumeLabels },
-    { name: ownerVolume, labels: volumeLabels },
-    { name: repositoryVolume, labels: repositoryLabels(projectId) },
-  ];
-  for (const request of volumeRequests) {
-    const ensured = await ensureVolume(engine, request.name, request.labels);
-    switch (ensured.kind) {
-      case "success":
-        break;
-      case "failure":
-      case "unknown":
-        throw new Error(ensured.message);
-      default:
-        return assertNever(ensured);
-    }
-  }
-  const config = configLabel({
+  const discovery = {
     workspaceId: id,
     workspaceName: displayName,
     branch: "main",
@@ -214,19 +200,54 @@ export async function makeTestWorkspace(
     projectId,
     projectName: "test-project",
     source: "https://example.invalid/repo",
-  });
-  if (config.kind !== "success") {
-    throw new Error(config.message);
-  }
-  const spec = mainContainerSpec({
-    workspaceId: id,
-    projectId,
-    image: images.workspace,
-    limits: { processes: 512, memoryMiB: 1024, processors: 1.5 },
-    configLabel: config.value,
-  });
+  };
+  const limits = { processes: 512, memoryMiB: 1024, processors: 1.5 };
+  const useObjects =
+    change?.remove === undefined && change?.add === undefined && change?.profile === undefined;
 
-  const createMain = async (): Promise<void> => {
+  const create = async (): Promise<void> => {
+    if (useObjects) {
+      const created = await createWorkspaceObjects(engine, {
+        workspaceId: id,
+        projectId,
+        images,
+        discovery,
+        limits,
+      });
+      if (created.kind !== "success") {
+        throw new Error(created.message);
+      }
+      return;
+    }
+    const volumeRequests = [
+      { name: volumes.code, labels: volumeLabels },
+      { name: volumes.home, labels: volumeLabels },
+      { name: ownerVolume, labels: volumeLabels },
+      { name: repositoryVolume, labels: repositoryLabels(projectId) },
+    ];
+    for (const request of volumeRequests) {
+      const ensured = await ensureVolume(engine, request.name, request.labels);
+      switch (ensured.kind) {
+        case "success":
+          break;
+        case "failure":
+        case "unknown":
+          throw new Error(ensured.message);
+        default:
+          return assertNever(ensured);
+      }
+    }
+    const config = configLabel(discovery);
+    if (config.kind !== "success") {
+      throw new Error(config.message);
+    }
+    const spec = mainContainerSpec({
+      workspaceId: id,
+      projectId,
+      image: images.workspace,
+      limits,
+      configLabel: config.value,
+    });
     if (change === undefined) {
       const created = await createContainer(engine, spec);
       if (created.kind !== "success") {
@@ -254,7 +275,7 @@ export async function makeTestWorkspace(
     }
   };
 
-  await createMain();
+  await create();
   return {
     engine,
     id,
@@ -274,8 +295,11 @@ export async function makeTestWorkspace(
       }
     },
     async replace(): Promise<void> {
-      await removeContainer(engine, name);
-      await createMain();
+      const removed = await removeWorkspaceContainers(engine, id);
+      if (removed.kind !== "success") {
+        throw new Error(removed.message);
+      }
+      await create();
     },
     async cleanup(): Promise<void> {
       await removeContainer(engine, name);

@@ -100,6 +100,7 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
     "seccomp=/dev/stdin",
     "--network",
     "none",
+    ...(spec.role === "workspace" ? ["--restart=unless-stopped"] : []),
     ...(spec.interactive === true ? ["--interactive"] : []),
     ...spec.volumes.flatMap((volume) => [
       "--volume",

@@ -3,7 +3,11 @@ import { failure, unknown } from "../../shared/outcome";
 import { type ModelObject, makeObjectModel } from "../../testing/object-model";
 import { makeRecordingEngine } from "../../testing/recording-engine";
 import { workspaceNames } from "../data-model/object-names";
-import { createWorkspaceObjects, type WorkspaceObjectsInput } from "./workspace-objects";
+import {
+  createWorkspaceObjects,
+  removeWorkspaceContainers,
+  type WorkspaceObjectsInput,
+} from "./workspace-objects";
 
 const INPUT: WorkspaceObjectsInput = {
   workspaceId: "aaaaaa",
@@ -107,4 +111,41 @@ test("DAT-26: a container of a different workspace keeps its place", async () =>
     }
     expect(engine.calls.some((call) => isRmCall(call))).toBe(false);
   }
+});
+
+test("DAT-27: a removal of the containers keeps the volumes", async () => {
+  const model = makeObjectModel();
+  const engine = makeRecordingEngine(model.answer);
+  const created = await createWorkspaceObjects(engine, INPUT);
+  expect(created.kind).toBe("success");
+  const removalEngine = makeRecordingEngine(model.answer);
+  const removed = await removeWorkspaceContainers(removalEngine, INPUT.workspaceId);
+  expect(removed.kind).toBe("success");
+  expect(model.objects.filter((object) => object.kind === "container")).toHaveLength(0);
+  expect(model.objects.filter((object) => object.kind === "volume")).toHaveLength(4);
+  const firstStop = removalEngine.calls.find(
+    (call) => call.method === "change" && call.args[0] === "stop",
+  );
+  expect(firstStop?.args).toEqual([
+    "stop",
+    "--time",
+    "10",
+    workspaceNames(INPUT.workspaceId).engine,
+  ]);
+  const secondEngine = makeRecordingEngine(model.answer);
+  const second = await removeWorkspaceContainers(secondEngine, INPUT.workspaceId);
+  expect(second.kind).toBe("success");
+});
+
+test("DAT-27: an end that is not known stops the removal", async () => {
+  const model = makeObjectModel();
+  const createdEngine = makeRecordingEngine(model.answer);
+  const created = await createWorkspaceObjects(createdEngine, INPUT);
+  expect(created.kind).toBe("success");
+  model.fault("rm manamurl-", unknown("timeout", "x"));
+  const engine = makeRecordingEngine(model.answer);
+  const result = await removeWorkspaceContainers(engine, INPUT.workspaceId);
+  expect(result.kind).toBe("unknown");
+  const gateName = workspaceNames(INPUT.workspaceId).gate;
+  expect(engine.calls.some((call) => call.args.includes(gateName))).toBe(false);
 });
