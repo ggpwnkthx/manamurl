@@ -5,6 +5,7 @@ import { openProjectRecords } from "../controller/projects/project-records";
 import type { ProjectServiceDeps } from "../controller/projects/project-service";
 import { openStore } from "../controller/store/store";
 import { assertNever, Bug } from "../shared/bug";
+import { failure } from "../shared/outcome";
 import { ALL_RECORD_KINDS } from "../shared/records/all-kinds";
 import { SequenceIdSource, TestClock } from "./test-clock";
 
@@ -69,5 +70,12 @@ export async function testProjectDeps(
     }
   }
 
-  return { records, directories, clock, ids, hostIds: change?.hostIds ?? (() => ["local"]) };
+  return {
+    records,
+    directories,
+    clock,
+    ids,
+    hostIds: change?.hostIds ?? (() => ["local"]),
+    engineOf: change?.engineOf ?? (() => failure("host_not_online", "The host is not online.")),
+  };
 }
