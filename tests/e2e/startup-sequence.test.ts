@@ -1,10 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import {
-  basicAudit,
-  runStartup,
-  type StartupStages,
-} from "../../src/controller/containers/startup-sequence";
+import { createAudit } from "../../src/controller/containers/audit";
+import { execKernelReport } from "../../src/controller/containers/kernel-report";
+import { runStartup, type StartupStages } from "../../src/controller/containers/startup-sequence";
 import { removeWorkspaceContainers } from "../../src/controller/containers/workspace-objects";
+import { systemClock } from "../../src/shared/clock";
 import { success } from "../../src/shared/outcome";
 import { forEachTarget } from "../../src/testing/e2e-target";
 import { makeTestWorkspace, type TestWorkspace } from "../../src/testing/workspace-target";
@@ -12,7 +11,12 @@ import { makeTestWorkspace, type TestWorkspace } from "../../src/testing/workspa
 function startupStages(workspace: TestWorkspace, onAgent: () => void): StartupStages {
   return {
     create: async () => success([{ name: workspace.name, role: "workspace" as const }]),
-    audit: basicAudit(workspace.engine),
+    audit: createAudit({
+      engine: workspace.engine,
+      kernelReport: execKernelReport(workspace.engine),
+      clock: systemClock,
+      record: async () => success(true),
+    }),
     checkout: async () => success(true),
     startAgent: async () => {
       onAgent();

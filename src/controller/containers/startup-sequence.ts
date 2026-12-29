@@ -1,8 +1,6 @@
 import { assertNever } from "../../shared/bug";
-import { failure, type Outcome, success } from "../../shared/outcome";
+import { failure, type Outcome } from "../../shared/outcome";
 import type { ContainerRole } from "./container-spec";
-import type { HostEngine } from "./host-engine";
-import { checkProfileIdentity } from "./profile-identity";
 
 export type AuditTarget = { name: string; role: ContainerRole };
 
@@ -84,38 +82,4 @@ export async function runStartup(stages: StartupStages): Promise<Outcome<true, s
   }
 
   return await stages.startAgent();
-}
-
-export function basicAudit(engine: HostEngine): Audit {
-  return async (targets) => {
-    for (const target of targets) {
-      const inspected = await engine.inspect("container", target.name);
-      switch (inspected.kind) {
-        case "failure":
-          return failure("audit_failed", `${target.name}: ${inspected.message}`);
-        case "unknown":
-          return inspected;
-        case "success": {
-          if (!inspected.value.found) {
-            return failure("audit_failed", `${target.name}: the engine has no such container`);
-          }
-          const identity = await checkProfileIdentity(engine, target.role, inspected.value.item);
-          switch (identity.kind) {
-            case "failure":
-              return failure("audit_failed", `${target.name}: ${identity.message}`);
-            case "unknown":
-              return identity;
-            case "success":
-              break;
-            default:
-              return assertNever(identity);
-          }
-          break;
-        }
-        default:
-          return assertNever(inspected);
-      }
-    }
-    return success(true);
-  };
 }
