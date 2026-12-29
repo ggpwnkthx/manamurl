@@ -417,7 +417,7 @@ Expected: `5 pass`, `0 fail`; `2 pass`, `0 fail` on the target `podman@local`; e
 3. `renderCreateArgs` gives `failure("bad_limit", "<field> is not a permitted limit")` for a value that is negative or not finite, and for `processes` that is not an integer of 1 or more.
 4. In `main-container.ts`, set `/tmp` and `/var/tmp` without a size, and `/run` with `RUN_SIZE_MIB = 64 // ISO-15`. Take `limits` from the input.
 5. Let `makeTestWorkspace` use the limits `{ processes: 512, memoryMiB: 1024, processors: 1.5 }`. Let its `change.remove` also remove the pair `--tmpfs` and its next word when the text is `--tmpfs <value>`, as the test removes the `/run` mount.
-6. In `tests/e2e/limits.test.ts`, use `forEachTarget("limits", ...)` and call `cleanup` in `afterEach` for each workspace the test makes. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (see `tests/e2e/images.test.ts`).
+6. In `tests/e2e/limits.test.ts`, use `forEachTarget("limits", ...)` and call `cleanup` in `afterEach` for each workspace the test makes. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (the images test shows this variable pattern).
 
 **Tests**
 
@@ -480,7 +480,7 @@ Expected: `7 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; e
 5. In `container-spec.ts`, add `labels` and render `--label <k>=<v>`. A key that does not start with `manamurl.` gives `failure("bad_label", ...)`.
 6. Let `mainContainerSpec` take the name and the volume names from `workspaceNames`, and the labels from `workspaceLabels` with the role `workspace` and from `configLabel` of the input.
 7. Let `makeTestWorkspace` use `workspaceNames` and `workspaceLabels` for each object. The defaults are a new `id` of `<runId><4 digits>`, `projectId` `<runId>aaaa` and `displayName` `test-workspace`, which is `workspaceName` of the discovery data.
-8. In `tests/e2e/labels.test.ts`, use `forEachTarget("labels", ...)` and call `cleanup` in `afterEach` for each workspace the test makes. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (see `tests/e2e/images.test.ts`).
+8. In `tests/e2e/labels.test.ts`, use `forEachTarget("labels", ...)` and call `cleanup` in `afterEach` for each workspace the test makes. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (the images test shows this variable pattern).
 
 **Tests**
 
@@ -532,6 +532,7 @@ Expected: `3 pass`, `0 fail`; `2 pass`, `0 fail` on the target `podman@local`; e
   - `repositoryLabels` in `src/controller/data-model/object-labels.ts`: `repositoryLabels(projectId: string): Record<string, string>` (M2-S1-T08)
   - `makeTestWorkspace` in `src/testing/workspace-target.ts`: `makeTestWorkspace(target: E2eTarget, change?: TestChange): Promise<TestWorkspace>` (M2-S1-T02)
   - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** A workspace reads the repository volume and the ownership record, and only a short helper container writes them.
 
@@ -542,10 +543,9 @@ Expected: `3 pass`, `0 fail`; `2 pass`, `0 fail` on the target `podman@local`; e
 3. It calls `createContainer`, which uses the standard input for the profile. Then it calls `engine.run(["start", "--attach", "--interactive", name], job.stdin ?? "")`: the job gets its own standard input.
 4. Then read the container with `inspect`. If `State.Status` is `exited`, take `State.ExitCode`, remove the container with `engine.change(["rm", name])` and give `success` with this exit code and the outputs of `run`. An exit code that is not 0 is also a `success`: the caller decides.
 5. If `run` gives `unknown`, or the read shows no ended container, give `unknown("interrupted", "it is not known if the helper container ended")` and leave the container. The caller reads the volume before it repeats the job.
-6. In `mainContainerSpec`, mount the volume `repositoryVolumeName(projectId)` at `/manamurl/repo`, and the volume `ownerVolume` of `workspaceNames` at `/manamurl/owner` (addition to the specification), each with `readOnly: true`.
-7. Let `makeTestWorkspace` make the two volumes with `ensureVolume`: the repository volume with `repositoryLabels`, and the owner volume with `workspaceLabels` without a role (as M2-S1-T10 step 1 also sets it). `cleanup` removes the code, home and owner volumes and the repository volume; it ignores the refusal `object_in_use` for the repository volume.
-8. Let `change.remove` also remove the pair `--volume` and its next word when the text is `--volume <value>`, as the test removes `:ro` from the repository mount.
-9. In `tests/e2e/helper.test.ts`, use `forEachTarget("helper", ...)` and call `cleanup` in `afterEach` for each workspace the test makes. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (see `tests/e2e/images.test.ts`).
+6. In `mainContainerSpec`, mount the volume `repositoryVolumeName(projectId)` at `/manamurl/repo`, and the volume `ownerVolume` of `workspaceNames` at `/manamurl/owner` (addition to the specification), each with `readOnly: true`. Let `change.remove` also remove the pair `--volume` and its next word when the text is `--volume <value>`.
+7. Let `makeTestWorkspace` make the two volumes with `ensureVolume`: the repository volume with `repositoryLabels`, and the owner volume with the same project and workspace labels as the code volume, without a role (as M2-S1-T10 step 1 also sets it). `cleanup` removes the code, home and owner volumes and the repository volume; it ignores the refusal `object_in_use` for the repository volume.
+8. In `tests/e2e/helper.test.ts`, use `forEachTarget("helper", ...)` and call `cleanup` in `afterEach` for each workspace. If the file uses an `afterAll`, keep `target.engine` in a variable set in `beforeAll` or a test and use it in `afterAll`, because `forEachTarget` closes the target before that `afterAll` runs.
 
 **Tests**
 
@@ -609,11 +609,12 @@ Expected: `2 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; e
 **Steps**
 
 1. In `workspace-objects.ts`, export `createWorkspaceObjects`. First it calls `ensureVolume` for the code, home and owner volume of `workspaceNames` with `workspaceLabels` without a role, and for the repository volume `repositoryVolumeName(projectId)` with `repositoryLabels`.
-2. Then it reads the main container. A read that gives `failure` or `unknown` stops the creation and goes back unchanged. If it is absent, call `configLabel(input.discovery)`; a `bad_label` failure goes back unchanged. Otherwise call `createContainer` with `mainContainerSpec` (with the config label record of `configLabel`) and then `startContainer`. Stop at the first result that is not `success` and return it.
-3. If the main container is there and `State.Running` is `true`: with the same `Config.Image` and the label `manamurl.workspace` of this workspace, return `success` without a change. Else return `failure("name_in_use", ...)`.
-4. If the main container is there and does not run: with the label of this workspace, remove it with `rm`; a result that is not `success` goes back unchanged. Then make it again as in step 2. With a different label, return `failure("name_in_use", ...)`.
-5. In `object-model.ts`, export `makeObjectModel`: an engine without a process. `answer` handles `create`, `volume create`, `start`, `stop`, `rm`, `volume rm` and `inspect` on `objects`, with the refusals `name_in_use` and `absent`. `inspect` of a container has `Id`, `Name`, `State.Running`, `Config.Image` and `Config.Labels`; that of a volume has `Name` and `Labels`.
-6. `fault` gives `result` for the next `times` (default 1) calls whose words, joined with spaces, contain `match`. For `inspect`, the text is `inspect <kind> <name>`. The object does not change.
+2. Then it reads the main container. A read that gives `failure` or `unknown` stops the creation and goes back unchanged. If the container is there, go to step 4.
+3. If the container is absent, call `configLabel(input.discovery)`; a `bad_label` failure goes back unchanged. Otherwise call `createContainer` with `mainContainerSpec` (with the config label record of `configLabel`) and then `startContainer`. Stop at the first result that is not `success` and return it.
+4. If the main container is there and `State.Running` is `true`: with the same `Config.Image` and the label `manamurl.workspace` of this workspace, return `success` without a change. Else return `failure("name_in_use", ...)`.
+5. If it does not run: with the label of this workspace, remove it with `rm`; a result that is not `success` goes back unchanged, else make it again as in step 3. With a different label, return `failure("name_in_use", ...)`.
+6. In `object-model.ts`, export `makeObjectModel`: an engine without a process. `answer` handles `create`, `volume create`, `start`, `stop`, `rm`, `volume rm` and `inspect` on `objects`, with the refusals `name_in_use` and `absent`. `inspect` of a container has `Id`, `Name`, `State.Running`, `Config.Image` and `Config.Labels`; that of a volume has `Name` and `Labels`.
+7. `fault` gives `result` for the next `times` (default 1) calls whose words, joined with spaces, contain `match`. For `inspect`, the text is `inspect <kind> <name>`. The object does not change.
 
 **Tests**
 
@@ -667,7 +668,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 2. The refusal `absent` is a success and goes to the next name. After an `unknown`, read the container one time: an absent container is a success; each other answer ends the function with the `unknown`. A different `failure` ends the function with this `failure`.
 3. In `renderCreateArgs`, add `--restart unless-stopped` for the role `workspace`. The restart itself (CMP-27) has its test in M2-S6.
 4. Let `makeTestWorkspace` call `createWorkspaceObjects` if it has no `remove`, `add` and `profile`. `replace()` of `TestWorkspace` calls `removeWorkspaceContainers` and then the same creation.
-5. In `tests/e2e/workspace-objects.test.ts`, use `forEachTarget("workspace-objects", ...)` and call `cleanup` in `afterEach` for each workspace the test makes. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (see `tests/e2e/images.test.ts`).
+5. In `tests/e2e/workspace-objects.test.ts`, use `forEachTarget("workspace-objects", ...)` and call `cleanup` in `afterEach` for each workspace. If the file uses an `afterAll`, keep `target.engine` in a variable set in `beforeAll` or a test and use it in `afterAll`, because `forEachTarget` closes the target before that `afterAll` runs.
 
 **Tests**
 
@@ -725,10 +726,11 @@ Expected: `5 pass`, `0 fail`; `1 pass`, `0 fail` on the target `podman@local`; e
 1. In `remove-object.ts`, export `labelDifference`. It compares each key of `expected` in the sequence of its keys. The first key that is absent or different gives `found("<name>: the label <key> is <value or 'absent'> and not <expected value>. Examine the object and remove it with the engine if you do not need it.")`. No difference gives `ABSENT`.
 2. Export `removeWorkspaceVolume`. It reads the volume with `inspect`; a `failure` or `unknown` of the read goes back unchanged. Absent gives `success("absent")`. A difference to `workspaceLabels` without a role gives `failure("labels_differ", <text of labelDifference>)`. Then it sends `volume rm <name>` without a force option; `success` gives `success("removed")`.
 3. After an `unknown` of `volume rm`, read one time: absent gives `success("removed")`, all else gives the first result. The refusal `object_in_use` of the engine gives `failure("in_use", ...)`; each other `failure` goes back unchanged.
-4. Export `removeRepositoryVolume`. It checks `repositoryLabels` in the same way. Then it reads `ps --all --filter volume=<name> --format {{.Names}}`. A line in the answer gives `failure("in_use", "<name> is in use by <names with commas>")`. A read that gives `failure` or `unknown` returns `unknown` and removes nothing. Then it sends `volume rm <name>` without a force option: `success` gives `success("removed")`, and an `unknown` is handled as in step 3.
-5. In `removeWorkspaceContainers`, read each container before the `stop`, and compare the label `manamurl.workspace` with `labelDifference`. An absent container goes to the next name. A read that gives `unknown` ends the function with that `unknown`; a `failure` of the read goes back unchanged. A difference gives `failure("labels_differ", ...)` and sends no change for it.
-6. In `object-model.ts`, handle `ps --all --filter volume=<name>`: it gives the names of the containers whose `args` have a `--volume` with this name, one in each line.
-7. In `tests/e2e/remove-object.test.ts`, use `forEachTarget("remove-object", ...)` and call `cleanup` in `afterEach` for each workspace and volume the test makes, including removing a volume that the test made directly. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (see `tests/e2e/images.test.ts`).
+4. Export `removeRepositoryVolume`. It checks `repositoryLabels` in the same way. Then it reads `ps --all --filter volume=<name> --format {{.Names}}`. A line in the answer gives `failure("in_use", "<name> is in use by <names with commas>")`. A read that gives `failure` or `unknown` returns `unknown` and removes nothing.
+5. Then `removeRepositoryVolume` sends `volume rm <name>` without a force option: `success` gives `success("removed")`, and an `unknown` is handled as in step 3.
+6. In `removeWorkspaceContainers`, read each container before the `stop`, and compare the label `manamurl.workspace` with `labelDifference`. An absent container goes to the next name. A read that gives `unknown` ends the function with that `unknown`; a `failure` of the read goes back unchanged. A difference gives `failure("labels_differ", ...)` and sends no change for it.
+7. In `object-model.ts`, handle `ps --all --filter volume=<name>`: it gives the names of the containers whose `args` have a `--volume` with this name, one in each line.
+8. In `tests/e2e/remove-object.test.ts`, use `forEachTarget("remove-object", ...)` and call `cleanup` in `afterEach` for each workspace and volume, including a volume the test made directly. If the file uses an `afterAll`, keep `target.engine` in a variable set in `beforeAll` or a test and use it in `afterAll`, because `forEachTarget` closes the target before that `afterAll` runs.
 
 **Tests**
 
