@@ -1,0 +1,312 @@
+import { renderCreateArgs } from "../controller/containers/container-spec";
+import { createContainer, startContainer } from "../controller/containers/create-container";
+import {
+  type HostEngine,
+  hostEngineFacts,
+  openHostEngine,
+  type ProgramResult,
+} from "../controller/containers/host-engine";
+import { mainContainerSpec } from "../controller/containers/main-container";
+import { profileFor } from "../controller/containers/seccomp-profile";
+import { ensureVolume } from "../controller/containers/volumes";
+import {
+  createWorkspaceObjects,
+  removeWorkspaceContainers,
+} from "../controller/containers/workspace-objects";
+import {
+  configLabel,
+  repositoryLabels,
+  workspaceLabels,
+} from "../controller/data-model/object-labels";
+import { repositoryVolumeName, workspaceNames } from "../controller/data-model/object-names";
+import { readEngineFacts } from "../controller/hosts/engine-facts";
+import { readSystemFacts } from "../controller/hosts/system-facts";
+import { createImageBuilder } from "../controller/images/image-builder";
+import { ensureWorkspaceImages } from "../controller/images/image-set";
+import { productPrograms } from "../controller/images/workspace-image";
+import { assertNever } from "../shared/bug";
+import type { E2eTarget } from "./e2e-target";
+import { targetBuildSettings } from "./target-images";
+
+export type TestChange = {
+  remove?: string[];
+  add?: string[];
+  profile?: string;
+  id?: string;
+  projectId?: string;
+  displayName?: string;
+};
+
+export type TestWorkspace = {
+  engine: HostEngine;
+  id: string;
+  name: string;
+  images: { workspace: string; helper: string };
+  volumes: { code: string; home: string };
+  exec(argv: string[], user?: string): Promise<ProgramResult>;
+  replace(): Promise<void>;
+  cleanup(): Promise<void>;
+};
+
+const imageBuilder = createImageBuilder();
+const imagesByTarget = new Map<string, Promise<{ workspace: string; helper: string }>>();
+let workspaceCounter = 0;
+
+export async function testImages(
+  target: E2eTarget,
+): Promise<{ workspace: string; helper: string }> {
+  const existing = imagesByTarget.get(target.name);
+  if (existing !== undefined) {
+    return await existing;
+  }
+  const promised = (async () => {
+    const result = await ensureWorkspaceImages(imageBuilder, {
+      hostId: target.name,
+      engine: target.engine,
+      settings: targetBuildSettings(target),
+      programs: productPrograms(),
+      onProgress: () => {},
+    });
+    if (result.kind !== "success") {
+      throw new Error(result.message);
+    }
+    return { workspace: result.value.workspace, helper: result.value.helper };
+  })();
+  imagesByTarget.set(target.name, promised);
+  return await promised;
+}
+
+function applyChange(
+  createArgs: readonly string[],
+  image: string,
+  change: TestChange | undefined,
+): string[] {
+  const args = [...createArgs];
+  for (const text of change?.remove ?? []) {
+    const space = text.indexOf(" ");
+    if (space !== -1) {
+      const option = text.slice(0, space);
+      const value = text.slice(space + 1);
+      const index = args.findIndex(
+        (arg, position) => arg === option && args[position + 1] === value,
+      );
+      if (index === -1) {
+        throw new Error(`option not found: ${text}`);
+      }
+      args.splice(index, 2);
+      continue;
+    }
+    const index = args.indexOf(text);
+    if (index === -1) {
+      throw new Error(`option not found: ${text}`);
+    }
+    if (text === "--cap-drop") {
+      const next = args[index + 1];
+      if (next !== undefined && !next.startsWith("--") && next !== image) {
+        args.splice(index, 2);
+      } else {
+        args.splice(index, 1);
+      }
+    } else if (text === "--security-opt") {
+      const next = args[index + 1];
+      args.splice(index, next === undefined ? 1 : 2);
+    } else {
+      args.splice(index, 1);
+    }
+  }
+  const added = change?.add;
+  if (added !== undefined && added.length > 0) {
+    args.splice(1, 0, ...added);
+  }
+  return args;
+}
+
+async function openEngine(target: E2eTarget): Promise<HostEngine> {
+  const engineFacts = await readEngineFacts(target.engine);
+  if (engineFacts.kind !== "success") {
+    throw new Error(engineFacts.message);
+  }
+  const systemFacts = await readSystemFacts(target.engine.route, target.engine.clock);
+  if (systemFacts.kind !== "success") {
+    throw new Error(systemFacts.message);
+  }
+  const facts = hostEngineFacts(engineFacts.value, systemFacts.value);
+  if (facts.kind !== "success") {
+    throw new Error(facts.message);
+  }
+  return openHostEngine(target.engine, facts.value);
+}
+
+async function removeContainer(engine: HostEngine, name: string): Promise<void> {
+  const result = await engine.change(["rm", "--force", name]);
+  switch (result.kind) {
+    case "success":
+      return;
+    case "failure":
+      if (result.reason === "absent") {
+        return;
+      }
+      throw new Error(result.message);
+    case "unknown":
+      throw new Error(result.message);
+    default:
+      return assertNever(result);
+  }
+}
+
+async function removeVolume(
+  engine: HostEngine,
+  name: string,
+  ignored: readonly string[] = [],
+): Promise<void> {
+  const result = await engine.change(["volume", "rm", name]);
+  switch (result.kind) {
+    case "success":
+      return;
+    case "failure":
+      if (result.reason === "absent" || ignored.includes(result.reason)) {
+        return;
+      }
+      throw new Error(result.message);
+    case "unknown":
+      throw new Error(result.message);
+    default:
+      return assertNever(result);
+  }
+}
+
+export async function makeTestWorkspace(
+  target: E2eTarget,
+  change?: TestChange,
+): Promise<TestWorkspace> {
+  const engine = await openEngine(target);
+  const images = await testImages(target);
+  workspaceCounter += 1;
+  const id = change?.id ?? `${target.runId}${String(workspaceCounter).padStart(4, "0")}`;
+  const projectId = change?.projectId ?? `${target.runId}aaaa`;
+  const displayName = change?.displayName ?? "test-workspace";
+  const names = workspaceNames(id);
+  const name = names.main;
+  const volumes = { code: names.codeVolume, home: names.homeVolume };
+  const ownerVolume = names.ownerVolume;
+  const repositoryVolume = repositoryVolumeName(projectId);
+  const volumeLabels = workspaceLabels({ workspaceId: id, projectId });
+  const discovery = {
+    workspaceId: id,
+    workspaceName: displayName,
+    branch: "main",
+    baseCommit: "0000000000000000000000000000000000000000",
+    harness: "test",
+    projectId,
+    projectName: "test-project",
+    source: "https://example.invalid/repo",
+  };
+  const limits = { processes: 512, memoryMiB: 1024, processors: 1.5 };
+  const useObjects =
+    change?.remove === undefined && change?.add === undefined && change?.profile === undefined;
+
+  const create = async (): Promise<void> => {
+    if (useObjects) {
+      const created = await createWorkspaceObjects(engine, {
+        workspaceId: id,
+        projectId,
+        images,
+        discovery,
+        limits,
+      });
+      if (created.kind !== "success") {
+        throw new Error(created.message);
+      }
+      return;
+    }
+    const volumeRequests = [
+      { name: volumes.code, labels: volumeLabels },
+      { name: volumes.home, labels: volumeLabels },
+      { name: ownerVolume, labels: volumeLabels },
+      { name: repositoryVolume, labels: repositoryLabels(projectId) },
+    ];
+    for (const request of volumeRequests) {
+      const ensured = await ensureVolume(engine, request.name, request.labels);
+      switch (ensured.kind) {
+        case "success":
+          break;
+        case "failure":
+        case "unknown":
+          throw new Error(ensured.message);
+        default:
+          return assertNever(ensured);
+      }
+    }
+    const config = configLabel(discovery);
+    if (config.kind !== "success") {
+      throw new Error(config.message);
+    }
+    const spec = mainContainerSpec({
+      workspaceId: id,
+      projectId,
+      image: images.workspace,
+      limits,
+      configLabel: config.value,
+    });
+    if (change === undefined) {
+      const created = await createContainer(engine, spec);
+      if (created.kind !== "success") {
+        throw new Error(created.message);
+      }
+    } else {
+      const rendered = renderCreateArgs(spec);
+      if (rendered.kind !== "success") {
+        throw new Error(rendered.message);
+      }
+      const profile = profileFor(spec.role, engine.facts.architecture);
+      if (profile.kind !== "success") {
+        throw new Error(profile.message);
+      }
+      const createArgs = applyChange(rendered.value, images.workspace, change);
+      const stdin = change.profile ?? JSON.stringify(profile.value);
+      const created = await engine.change(createArgs, stdin);
+      if (created.kind !== "success") {
+        throw new Error(created.message);
+      }
+    }
+    const started = await startContainer(engine, name);
+    if (started.kind !== "success") {
+      throw new Error(started.message);
+    }
+  };
+
+  await create();
+  return {
+    engine,
+    id,
+    name,
+    images,
+    volumes,
+    async exec(argv: string[], user?: string): Promise<ProgramResult> {
+      const result = await engine.run(["exec", "--user", user ?? "59000:59000", name, ...argv]);
+      switch (result.kind) {
+        case "success":
+          return result.value;
+        case "failure":
+        case "unknown":
+          throw new Error(result.message);
+        default:
+          return assertNever(result);
+      }
+    },
+    async replace(): Promise<void> {
+      const removed = await removeWorkspaceContainers(engine, id);
+      if (removed.kind !== "success") {
+        throw new Error(removed.message);
+      }
+      await create();
+    },
+    async cleanup(): Promise<void> {
+      await removeContainer(engine, name);
+      await removeVolume(engine, volumes.code);
+      await removeVolume(engine, volumes.home);
+      await removeVolume(engine, ownerVolume);
+      await removeVolume(engine, repositoryVolume, ["object_in_use"]);
+    },
+  };
+}

@@ -410,3 +410,333 @@ Answer: Option a. Step 2 uses `await buildSettingsOf(...)`. The source that M1-S
 - Status: answered
 
 Answer: Option a. `hostIds` is the function `() => records.list().map((host) => host.id)`, in the type that `ProjectServiceDeps` of the source has.
+
+## Q-26 The message of profileFor for the engine role is not given
+
+- Task: M2-S1-T04
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T04 step 6
+- Quote: "The role `engine` gives `failure(\"role_not_ready\", ...)` until M2-S10."
+- Problem: The card gives no exact message for `failure("role_not_ready", ...)`, and the tests check only the reason `role_not_ready`.
+- Options: (a) same message as M2-S1-T02 `renderCreateArgs`: `the engine container comes with M2-S10` (b) another fixed message for `profileFor`
+- Proposal: a, because T02 uses this reason and message for the same role and the same milestone boundary M2-S10.
+- Evidence: `grep -n 'role_not_ready' docs/build/m2-workspace/sprint-01.md` gives the exact message in T02 and the elided one in T04; `src/controller/containers/seccomp-profile.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. `profileFor` gives `failure("role_not_ready", "the engine container comes with M2-S10")`, the same text as `renderCreateArgs` of M2-S1-T02.
+
+## Q-27 The absent message of startContainer is not given
+
+- Task: M2-S1-T05
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T05 step 4
+- Quote: "an absent one gives `failure(\"absent\", ...)`, a read that gives no answer gives `unknown`"
+- Problem: The exact message for `failure("absent", ...)` is not given, and the tests check only the reason or kind.
+- Options: (a) `<name>: the engine has no such container` (b) another fixed text
+- Proposal: a, because M2-S2-T05 `basicAudit` and M2-S2-T02 `readAuditReport` use this phrase for an absent container.
+- Evidence: `grep -rn 'the engine has no such container' docs/build/m2-workspace` shows the phrase in sprint-02, and `src/controller/containers/create-container.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. `startContainer` gives `failure("absent", "<name>: the engine has no such container")`.
+
+## Q-28 The labels_differ message of ensureVolume is not given
+
+- Task: M2-S1-T06
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T06 step 3
+- Quote: "each label of the argument must have the same value in `Labels`, else `failure(\"labels_differ\", ...)`"
+- Problem: The card gives no exact message for `failure("labels_differ", ...)`, and no test of T06 checks that message.
+- Options: (a) the text format of `labelDifference` in M2-S1-T11: `<name>: the label <key> is <value> and not <expected>. Examine the object and remove it with the engine if you do not need it.` for the first differing key (b) another fixed message
+- Proposal: a, because T11 uses the same reason `labels_differ` and this format for removal, so the two checks agree.
+- Evidence: T06 reads containers.md Files and limits and data-model table 13, which give no message; T11 step 1 gives the format; `src/controller/containers/volumes.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. The message is `<name>: the label <key> is <value> and not <expected>. Examine the object and remove it with the engine if you do not need it.` for the first key of the argument, in its sequence, whose value differs; an absent label has the value `absent`. M2-S1-T11 gives the same format.
+
+## Q-29 The refused message of ensureVolume after an unknown create is not given
+
+- Task: M2-S1-T06
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T06 step 4
+- Quote: "After an `unknown` of the `create`, read one time: a volume that is there is a `success`, an absent one gives `failure(\"refused\", ...)`."
+- Problem: The exact message for `failure("refused", ...)` is not given, and no test of T06 checks it.
+- Options: (a) `the engine did not make the volume` (b) another fixed text
+- Proposal: a, because T05 uses `the engine did not make the container` for the same sequence: an unknown create then an absent read.
+- Evidence: `grep -n 'did not make the' docs/build/m2-workspace/sprint-01.md` gives the T05 text and the elided T06 text; `src/controller/containers/volumes.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. `ensureVolume` gives `failure("refused", "the engine did not make the volume")`.
+
+## Q-30 The Files line omits create-container.test.ts, whose ContainerSpec values need the new field volumes
+
+- Task: M2-S1-T06
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T06 line Files and Gives
+- Quote: "`type ContainerSpec = { name: string; role: ContainerRole; image: string; command: string[]; network: { kind: \"none\" }; volumes: VolumeMount[] }`"
+- Problem: T05 creates `src/controller/containers/create-container.test.ts`, which builds `ContainerSpec` values for the roles `workspace` and `egress`. T06 adds the required field `volumes` to `ContainerSpec`, and the line Files of T06 does not permit changing that test file, so `bun run check` fails its type check.
+- Options: (a) permit the change of `src/controller/containers/create-container.test.ts`, only to add `volumes: []` to each `ContainerSpec` literal (b) make `volumes` optional in `ContainerSpec`
+- Proposal: a, because a required `volumes` field prevents a missing mount for ISO-12 and ISO-13, and the other caller files (`container-spec.test.ts`, `workspace-target.ts`, `main-container.ts`) are already in T06 Files.
+- Evidence: `grep -n 'ContainerSpec' docs/build/m2-workspace/sprint-01.md` shows `create-container.test.ts` in T05 tests and no `change` for it in T06 Files; `src/controller/containers/container-spec.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. M2-S1-T06 can change `src/controller/containers/create-container.test.ts`, only to add `volumes: []` to each `ContainerSpec` value. No assertion and no test name changes. `volumes` stays a necessary field.
+
+## Q-31 The bad_limit message leaves the field name open
+
+- Task: M2-S1-T07
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T07 step 3
+- Quote: "`renderCreateArgs` gives `failure(\"bad_limit\", \"<field> is not a permitted limit\")` for a value that is negative or not finite, and for `processes` that is not an integer of 1 or more."
+- Problem: The placeholder `<field>` is not given, and the tests check only the reason `bad_limit`.
+- Options: (a) the field names of `ResourceLimits`: `processes`, `memoryMiB` and `processors` (b) the engine option names `pids-limit`, `memory` and `cpus`
+- Proposal: a, because the message is for a person and the input type names the fields.
+- Evidence: `grep -n 'is not a permitted limit' docs/build/m2-workspace/sprint-01.md` shows only the placeholder; `src/controller/containers/container-spec.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. `<field>` is the name of the field of `ResourceLimits`: `processes`, `memoryMiB` or `processors`. If more than one value is bad, the message names the first in this sequence.
+
+## Q-32 The Files line omits create-container.test.ts for the new tmpfs and limits fields
+
+- Task: M2-S1-T07
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T07 line Files and Gives
+- Quote: "`type ContainerSpec = { name: string; role: ContainerRole; image: string; command: string[]; network: { kind: \"none\" }; volumes: VolumeMount[]; tmpfs: TmpfsMount[]; limits: ResourceLimits }`"
+- Problem: T05 creates `src/controller/containers/create-container.test.ts`, which builds `ContainerSpec` values for the roles `workspace` and `egress` (the same omission is recorded for T06 in `prepare-questions-a.md`). T07 adds the required fields `tmpfs` and `limits` to `ContainerSpec`, and its line Files does not permit changing that test file, so `bun run check` fails its type check.
+- Options: (a) permit the change of `src/controller/containers/create-container.test.ts`, only to add `tmpfs: []` and `limits: { processes: 1 }` to each `ContainerSpec` literal (b) make `tmpfs` and `limits` optional in `ContainerSpec`
+- Proposal: a, because a required limits field prevents a missing limit from becoming "no limit" and the other caller files are in T07 Files.
+- Evidence: `grep -n 'ContainerSpec' docs/build/m2-workspace/sprint-01.md` shows `create-container.test.ts` in T05 tests and no `change` for it in T07 Files; `src/controller/containers/container-spec.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. M2-S1-T07 can change `src/controller/containers/create-container.test.ts`, only to add `tmpfs: []` and `limits: { processes: 1 }` to each `ContainerSpec` value. No assertion and no test name changes.
+
+## Q-33 The bad_label messages are not given
+
+- Task: M2-S1-T08
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T08 steps 4 and 5
+- Quote: "A field that `DiscoveryData` does not have, and a `source` that is a URL with a user or a password, give `failure(\"bad_label\", ...)`." and "A key that does not start with `manamurl.` gives `failure(\"bad_label\", ...)`."
+- Problem: The exact failure messages are not given, and the tests check only the reason `bad_label`.
+- Options: (a) fixed messages: `<field>: unexpected field in discovery data`, `the source address has a credential`, and `<key> is not a name of a Manamurl label` (b) another fixed text for each case
+- Proposal: a, because each message names the value that a person must change.
+- Evidence: `grep -n 'bad_label' docs/build/m2-workspace/sprint-01.md` shows only the elided messages; `src/controller/data-model/object-labels.ts` and `src/controller/containers/container-spec.ts` do not exist yet.
+- Status: answered
+
+Answer: Option a. The messages are `<field>: unexpected field in discovery data`, `the source address has a credential` and `<key> is not a name of a Manamurl label`.
+
+## Q-34 The default discovery data of makeTestWorkspace is not given
+
+- Task: M2-S1-T08
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T08 step 7
+- Quote: "The defaults are a new `id` of `<runId><4 digits>`, `projectId` `<runId>aaaa` and `displayName` `test-workspace`, which is `workspaceName` of the discovery data."
+- Problem: `makeTestWorkspace` must give `branch`, `baseCommit`, `harness`, `projectName` and `source` of `DiscoveryData`, but the card gives no default values for them, and `configLabel` checks the object and the URL.
+- Options: (a) fixed test defaults: `branch` `main`, `baseCommit` 40 zeros, `harness` `test`, `projectName` `test-project`, `source` `https://example.invalid/repo` (b) other fixed values
+- Proposal: a, because the tests check only the presence of the config label and that no secret text is in it.
+- Evidence: `grep -n 'DiscoveryData' docs/build/m2-workspace/sprint-01.md` gives the fields and no defaults; `src/testing/workspace-target.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. The defaults are `branch` `main`, `baseCommit` of 40 zeros, `harness` `test`, `projectName` `test-project` and `source` `https://example.invalid/repo`. No test contacts this address.
+
+## Q-35 The Files line omits two test files that build ContainerSpec or MainContainerInput
+
+- Task: M2-S1-T08
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T08 line Files and Gives
+- Quote: "`type MainContainerInput = { workspaceId: string; projectId: string; image: string; limits: ResourceLimits; configLabel: Record<string, string> }`"
+- Problem: T07 tests in `src/controller/containers/container-spec.test.ts` call `mainContainerSpec` with the old `MainContainerInput` fields `name`, `codeVolume` and `homeVolume` and build `ContainerSpec` values. T05 tests in `src/controller/containers/create-container.test.ts` also build `ContainerSpec` values. T08 changes required fields: `ContainerSpec` gains `labels`, and `MainContainerInput` changes its whole form. T08 Files does not name either test file, so `bun run check` fails its type check.
+- Options: (a) permit changes to `src/controller/containers/container-spec.test.ts` and `src/controller/containers/create-container.test.ts`, only to update the `MainContainerInput` values and add `labels: {}` to each `ContainerSpec` literal (b) make `labels` optional in `ContainerSpec`
+- Proposal: a, because the tests must exercise the new names and labels form and the other caller files are already in T08 Files.
+- Evidence: `grep -n 'ContainerSpec\|MainContainerInput' docs/build/m2-workspace/sprint-01.md` shows the test files in T05 and T07 tests and no `change` for them in T08 Files; `src/controller/containers/container-spec.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. M2-S1-T08 can change `src/controller/containers/container-spec.test.ts` and `src/controller/containers/create-container.test.ts`, only to give `mainContainerSpec` the new `MainContainerInput` fields and to add `labels: {}` to each `ContainerSpec` value. No assertion that is not about these values and no test name changes.
+
+## Q-36 The name_in_use message is not given
+
+- Task: M2-S1-T10
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T10 steps 3 and 4
+- Quote: "Else return `failure(\"name_in_use\", ...)`."
+- Problem: The exact message for `failure(\"name_in_use\", ...)` is not given, and the tests check only the reason `name_in_use`.
+- Options: (a) `<name>: a container with this name belongs to a different workspace` (b) another fixed text
+- Proposal: a, because the message names the object and the cause for a person.
+- Evidence: `grep -n 'name_in_use' docs/build/m2-workspace/sprint-01.md` shows only the elided message in T10; `src/controller/containers/workspace-objects.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. The message is `<name>: a container with this name belongs to a different workspace`. The same text is used for a running container with a different image.
+
+## Q-37 The in_use message for a workspace volume is not given
+
+- Task: M2-S1-T11
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T11 step 3
+- Quote: "The refusal `object_in_use` of the engine gives `failure(\"in_use\", ...)`; each other `failure` goes back unchanged."
+- Problem: The exact message for `failure(\"in_use\", ...)` is not given, and the tests check only the reason `in_use`.
+- Options: (a) `<name>: the volume is in use by a container` (b) another fixed text
+- Proposal: a, because the engine refusal `object_in_use` does not give the container names and the message names the volume and the cause.
+- Evidence: `grep -n 'in_use' docs/build/m2-workspace/sprint-01.md` shows the elided message in T11 and the different repository volume message in step 4; `src/controller/containers/remove-object.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. The message is `<name>: the volume is in use by a container`.
+
+## Q-38 The unknown result of a failed ps read is not given
+
+- Task: M2-S1-T11
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T11 step 4
+- Quote: "A read that gives `failure` or `unknown` returns `unknown` and removes nothing."
+- Problem: The card does not give the cause and message of that `unknown`, especially when the read itself gives a `failure`.
+- Options: (a) an `unknown` read goes back unchanged; a `failure` read gives `unknown(\"bad_answer\", <its message>)` (b) both give `unknown(\"interrupted\", \"the containers that use the volume are not known\")`
+- Proposal: a, because a lost answer keeps its cause and a failed read cannot become a fact about who uses the volume.
+- Evidence: `grep -n 'returns `unknown` and removes nothing' docs/build/m2-workspace/sprint-01.md` shows the sentence; `src/controller/containers/remove-object.ts` does not exist yet.
+- Status: answered
+
+Answer: Option a. An `unknown` of the read goes back unchanged. A `failure` of the read gives `unknown("bad_answer", <the message of the failure>)`. In the two cases nothing is removed.
+
+## Q-39 the no_evidence messages of readAppliedProfile are not given
+
+- Task: M2-S1-T12
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T12 step 4
+- Quote: "An absent `OCIConfigPath`, an absent `linux.seccomp`, an absent entry, the text `unconfined`, a text that is not JSON, and a key that the schema does not know (for example `listenerPath`) give `failure(\"no_evidence\", <what is absent or not known>)`."
+- Problem: The card gives a placeholder for the message of each `no_evidence` case, and neither ISO-40 nor the audit section of containers.md gives the text. The tests check only the reason `no_evidence`.
+- Options: (a) one fixed message for each case: absent OCIConfigPath `the engine report has no OCIConfigPath`; absent linux.seccomp `the seccomp profile has no linux.seccomp`; absent SecurityOpt entry `the engine report has no seccomp security option`; unconfined `the seccomp profile is unconfined`; not JSON `the seccomp profile is not JSON`; unknown key `the seccomp profile has the unknown key <key>` (b) one fixed message for every case: `the container gives no evidence of its seccomp profile`
+- Proposal: a, because each message names the value that is absent or not known, as the placeholder asks.
+- Evidence: `python3 docs/build/tools/plan.py card M2-S1-T12` shows step 4; ISO-40 and section 4 of docs/specs/isolation/containers.md give no message text.
+- Status: answered
+
+Answer: Option a. The messages are: `the engine report has no OCIConfigPath`; `the seccomp profile has no linux.seccomp`; `the engine report has no seccomp security option`; `the seccomp profile is unconfined`; `the seccomp profile is not JSON`; `the seccomp profile has the unknown key <key>`.
+
+## Q-40 the result of checkProfileIdentity for the role engine is not given
+
+- Task: M2-S1-T12
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T12 step 6 and Gives `checkProfileIdentity`
+- Quote: "It reads the applied profile and compares it with `profileFor(role, engine.facts.architecture)`. A difference gives `failure(\"different_profile\", \"the container has a different seccomp profile\")`."
+- Problem: `profileFor` gives `failure(\"role_not_ready\", ...)` for the role `engine`, but the failure reasons of `checkProfileIdentity` are only `no_evidence` and `different_profile`, and step 6 gives no result for that failure. The tests do not call `checkProfileIdentity` with the role `engine`.
+- Options: (a) `failure("no_evidence", <the message of profileFor>)` (b) `failure("different_profile", "the container has a different seccomp profile")`
+- Proposal: a, because there is no expected profile to compare and the refusal stays a lack of evidence rather than a difference.
+- Evidence: M2-S1-T04 step 6 (Q-26) makes `profileFor("engine", ...)` give `failure("role_not_ready", "the engine container comes with M2-S10")`; step 6 of T12 omits it.
+- Status: answered
+
+Answer: Option a. A `failure` of `profileFor` gives `failure("no_evidence", <the message of profileFor>)`. Without an expected profile the check does not pass.
+
+## Q-41 the result of basicAudit for a failed inspect is not given
+
+- Task: M2-S1-T14
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T14 step 4
+- Quote: "For each target it calls `engine.inspect(\"container\", name)`. Absent gives `failure(\"audit_failed\", \"<name>: the engine has no such container\")`. `unknown` stays `unknown`."
+- Problem: `engine.inspect` can also give a `failure` of `EngineRefusal`, but step 4 gives no result for it, and the failure reason of `Audit` is only `audit_failed`. The tests do not call `basicAudit` with a failed inspect.
+- Options: (a) `failure("audit_failed", "<name>: <message>")`, the same form as step 5 (b) another fixed message
+- Proposal: a, because step 5 already gives this form for a failed `checkProfileIdentity` and the container name and cause stay visible.
+- Evidence: M2-S1-T01 step 5 makes `HostEngine.inspect` give `Outcome<Found<unknown>, EngineRefusal>`; T14 step 4 names only `ABSENT` and `unknown`.
+- Status: answered
+
+Answer: Option a. A `failure` of the inspect gives `failure("audit_failed", "<name>: <message>")`.
+
+## Q-42 the order of the inspect and profile checks in basicAudit is not given
+
+- Task: M2-S1-T14
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T14 steps 4 and 5
+- Quote: "For each target it calls `engine.inspect(\"container\", name)`... Then `basicAudit` calls `checkProfileIdentity`."
+- Problem: The card does not say whether it inspects one target and then checks that profile before the next target, or inspects all targets first and then checks the profiles, nor whether a result other than `success` stops the remaining checks. The tests check only the final result.
+- Options: (a) for each target in the sequence: inspect it and then call `checkProfileIdentity`, and stop at the first result other than `success` (b) inspect all targets first, then call `checkProfileIdentity` for each target, and stop at the first result other than `success`
+- Proposal: a, because a refused target must stop the audit before more engine calls are sent for other targets.
+- Evidence: T14 steps 4 and 5 give no sequence between the two calls; the test `ISO-24: an absent container fails the audit` checks only the reason.
+- Status: answered
+
+Answer: Option a. For each target in its sequence: inspect it, then call `checkProfileIdentity`. The first result that is not `success` ends the audit, and no command is sent for the targets after it.
+
+## Q-43 The ISO-5 test of T03 permits only one --security-opt pair
+
+- Task: M2-S1-T05
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T05 step 1 and line Files; src/controller/containers/container-spec.test.ts
+- Quote: "--security-opt seccomp=/dev/stdin"
+- Problem: The test `ISO-5: the main container and the gate get no-new-privileges` of M2-S1-T03 requires exactly one word `--security-opt` in the arguments. M2-S1-T05 adds a second pair, and its line Files does not permit a change of that test file.
+- Options: (a) M2-S1-T05 can change that test: it requires exactly one pair `--security-opt no-new-privileges` and permits other `--security-opt` pairs (b) render the two values after one `--security-opt`
+- Proposal: a, because the requirement ISO-5 is about `no-new-privileges` and the engine takes one value for each `--security-opt`.
+- Evidence: `bun test src/controller/containers/container-spec.test.ts` after step 1: `expect(positions).toHaveLength(1)` fails
+- Status: answered
+
+Answer: Option a. M2-S1-T05 can change the test `ISO-5: the main container and the gate get no-new-privileges` in `src/controller/containers/container-spec.test.ts`: the test requires that exactly one `--security-opt` is followed by `no-new-privileges`, for each of the three roles, and it permits other `--security-opt` pairs. The test name stays. No other test of the file changes.
+
+## Q-44 A card that changes ContainerSpec or MainContainerInput breaks test files of earlier cards that its line Files does not name
+
+- Task: M2-S1-T07
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T07 line Files (and in the same way M2-S1-T08, T09 and T10); tests/e2e/volumes.test.ts
+- Quote: "`type MainContainerInput = { name: string; image: string; codeVolume: string; homeVolume: string; limits: ResourceLimits }`"
+- Problem: `tests/e2e/volumes.test.ts` of M2-S1-T06 calls `mainContainerSpec` without the new necessary field `limits`, so the type check fails. The line Files of M2-S1-T07 does not name that file. Q-30, Q-32 and Q-35 gave the permission for single files only.
+- Options: (a) one rule for the sprint: a card of M2-S1 that adds or changes a necessary field of `ContainerSpec`, `MainContainerInput` or the input of `makeTestWorkspace` can change each test file of an earlier card that builds such a value, only to give the new fields (b) a permission for each file
+- Proposal: a, because the same fault comes again with each card that grows these types.
+- Evidence: `bun run typecheck` after M2-S1-T07: tests/e2e/volumes.test.ts: Property 'limits' is missing
+- Status: answered
+
+Answer: Option a. A card of M2-S1 that adds or changes a necessary field of `ContainerSpec`, `MainContainerInput` or the input of `makeTestWorkspace` can change each test file of an earlier card (below `src/` and `tests/e2e/`) that builds such a value, only to give the new fields with values that keep the meaning of the test. No assertion and no test name changes. The last message of the session names each such file.
+
+## Q-45 User 0 without capabilities cannot write to the repository volume also without :ro
+
+- Task: M2-S1-T09
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T09 table Tests, `DAT-26 DAT-28: the workspace reads the repository volume and cannot change it`
+- Quote: "A second workspace whose `:ro` volume the test replaces by the same volume without `:ro` permits it for user 0."
+- Problem: The helper writes the volume as user 59000, so its directory belongs to 59000:59000 with the mode 755. The main container drops all capabilities (ISO-2), so user 0 of the container cannot write there: `touch` ends with 1 and `Permission denied`. The control of the test fails on a real engine.
+- Options: (a) the control uses user 59000:59000, the owner of the directory: without `:ro` the `touch` ends with 0 (b) the control adds the capability DAC_OVERRIDE to the second workspace
+- Proposal: a, because it changes only the one thing that the test is about, the `:ro` of the mount.
+- Evidence: on podman 6.2.1 rootless: `podman run --cap-drop ALL --user 0 -v <volume>:/x <workspace image> touch /x/b` after a helper wrote the volume: `touch: cannot touch '/x/b': Permission denied`; the same with `--user 59000:59000` ends with 0
+- Status: answered
+
+Answer: Option a. In the second workspace (the same volume without `:ro`), `touch /manamurl/repo/b` runs as user `59000:59000` and must end with 0. The first workspace keeps its two assertions: user 59000 and user 0 get `Read-only file system`. The same holds for a control of this kind in a later test of the sprint: the user of a control is the owner of the directory, because user 0 has no capability.
+
+## Q-46 Podman reports the state `stopped` for a short time after the attached start ended
+
+- Task: M2-S1-T09
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T09 steps 4 and 5
+- Quote: "If `State.Status` is `exited`, take `State.ExitCode`"
+- Problem: On Podman the read that follows `start --attach` can show `State.Status` `stopped`: the process ended and has its exit code, but the engine did not yet clean the container up. `runHelper` then gives `unknown("interrupted", ...)` for a helper that ended, and leaves the container. The end-to-end test fails in about one run of three.
+- Options: (a) `stopped` and `exited` are the two states of an ended container; each one gives `State.ExitCode` (b) read again until the state is `exited`
+- Proposal: a, because the exit code is already correct in the state `stopped` and no wait is necessary.
+- Evidence: podman 6.2.1 rootless, 24 times `podman create ... sh -c "cat > /tmp/a; exit 7"`, `podman start --attach --interactive`, `podman inspect`: 16 times `exited/7`, 8 times `stopped/7`; `podman rm` without a force option removes the container in the two states
+- Status: answered
+
+Answer: Option a. `runHelper` takes `State.ExitCode` if `State.Status` is `exited` or `stopped`. Each other state, and an exit code that is not an integer, give `unknown("interrupted", "it is not known if the helper container ended")` as before. Docker has only `exited`. A later card that reads the end of a container on Podman uses the same rule.
+
+## Q-47 The read before each stop changes the first stop that a test of M2-S1-T10b expects
+
+- Task: M2-S1-T11
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T11 step 6 and line Files; src/controller/containers/workspace-objects.test.ts, test `DAT-27: a removal of the containers keeps the volumes`
+- Quote: "In `removeWorkspaceContainers`, read each container before the `stop` ... An absent container goes to the next name."
+- Problem: The test of M2-S1-T10b expects the first `stop` for `manamurl-<id>-engine`. The model has no engine container, and with step 6 an absent container gets no `stop`, so the first `stop` is for the main container. The line Files of M2-S1-T11 does not name that test file.
+- Options: (a) M2-S1-T11 can change that one expectation: the first `inspect` of the removal is for `manamurl-<id>-engine` (the sequence stays proven) and the first `stop` is for the main container (b) keep a `stop` for absent containers
+- Proposal: a, because the test is about the sequence of the removal, and the read now comes first in that sequence.
+- Evidence: none (the agent of M2-S1-T11 asked before the change)
+- Status: answered
+
+Answer: Option a. M2-S1-T11 can change the test `DAT-27: a removal of the containers keeps the volumes` in `src/controller/containers/workspace-objects.test.ts`, and only its expectation about the first `stop`: the first `inspect` call of the removal is for `manamurl-<id>-engine`, and the first `stop` is `stop --time 10 manamurl-<id>` for the main container. The test name and all other assertions stay.
