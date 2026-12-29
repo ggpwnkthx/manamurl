@@ -22,6 +22,7 @@ test("ISO-1 ISO-2 ISO-3 ISO-4 ISO-8: the arguments of a container have only the 
       volumes: [],
       tmpfs: [],
       limits: { processes: 1 },
+      labels: {},
     });
     expect(result.kind).toBe("success");
     if (result.kind !== "success") {
@@ -51,6 +52,7 @@ test("ISO-5: the main container and the gate get no-new-privileges", () => {
       volumes: [],
       tmpfs: [],
       limits: { processes: 1 },
+      labels: {},
     });
     expect(result.kind).toBe("success");
     if (result.kind !== "success") {
@@ -75,6 +77,7 @@ test("ISO-10: a volume name with a slash is refused before the engine", async ()
       volumes: [{ name, at: "/x", readOnly: false }],
       tmpfs: [],
       limits: { processes: 1 },
+      labels: {},
     });
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
@@ -101,6 +104,7 @@ test("ISO-11: a mount path with a colon is refused before the engine", () => {
       volumes: [{ name: "v", at, readOnly: false }],
       tmpfs: [],
       limits: { processes: 1 },
+      labels: {},
     });
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
@@ -145,6 +149,7 @@ function workspaceSpec(limits: ResourceLimits): ContainerSpec {
     volumes: [],
     tmpfs: [],
     limits,
+    labels: {},
   };
 }
 
@@ -170,11 +175,11 @@ function limitsWith(
 test("ISO-14 ISO-15 ISO-16 ISO-17: each tmpfs has its options", () => {
   const result = renderCreateArgs(
     mainContainerSpec({
-      name: "test-workspace",
+      workspaceId: "aaaaaa",
+      projectId: "bbbbbb",
       image: "localhost/manamurl-test:workspace",
-      codeVolume: "test-workspace-code",
-      homeVolume: "test-workspace-home",
       limits: { processes: 1 },
+      configLabel: {},
     }),
   );
   expect(result.kind).toBe("success");

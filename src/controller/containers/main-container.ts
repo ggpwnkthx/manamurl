@@ -1,11 +1,13 @@
+import { workspaceLabels } from "../data-model/object-labels";
+import { workspaceNames } from "../data-model/object-names";
 import type { ContainerSpec, ResourceLimits } from "./container-spec";
 
 export type MainContainerInput = {
-  name: string;
+  workspaceId: string;
+  projectId: string;
   image: string;
-  codeVolume: string;
-  homeVolume: string;
   limits: ResourceLimits;
+  configLabel: Record<string, string>;
 };
 
 export const RUN_SIZE_MIB = 64; // ISO-15
@@ -14,17 +16,26 @@ export const RUN_SIZE_MIB = 64; // ISO-15
 export const SUPERVISOR_COMMAND: readonly string[] = ["tini", "--", "sleep", "infinity"];
 
 export function mainContainerSpec(input: MainContainerInput): ContainerSpec {
+  const names = workspaceNames(input.workspaceId);
   return {
-    name: input.name,
+    name: names.main,
     role: "workspace",
     image: input.image,
     command: [...SUPERVISOR_COMMAND],
     network: { kind: "none" },
     volumes: [
-      { name: input.codeVolume, at: "/workspace", readOnly: false },
-      { name: input.homeVolume, at: "/home/agent", readOnly: false },
+      { name: names.codeVolume, at: "/workspace", readOnly: false },
+      { name: names.homeVolume, at: "/home/agent", readOnly: false },
     ],
     tmpfs: [{ at: "/tmp" }, { at: "/var/tmp" }, { at: "/run", sizeMiB: RUN_SIZE_MIB }],
     limits: input.limits,
+    labels: {
+      ...workspaceLabels({
+        workspaceId: input.workspaceId,
+        projectId: input.projectId,
+        role: "workspace",
+      }),
+      ...input.configLabel,
+    },
   };
 }
