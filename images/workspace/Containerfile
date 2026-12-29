@@ -1,6 +1,7 @@
 ARG FROM_IMAGE
 FROM ${FROM_IMAGE}
 USER 0:0
+# common end
 COPY programs/ /
 COPY scripts/ /opt/manamurl-build/
 RUN sh /opt/manamurl-build/add-agent-user.sh && rm -r /opt/manamurl-build

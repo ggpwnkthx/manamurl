@@ -75,6 +75,7 @@ test("TST-51: each download of a definition has an integrity check", () => {
   const entries: { file: string; line: string }[] = [];
   for (const file of files) {
     const text = readFileSync(file, "utf8");
+    expect(text).not.toContain("nogpgcheck");
     for (const line of joinedLines(text)) {
       const trimmed = line.trimStart();
       if (trimmed.startsWith("#") || line.includes("install-packages.sh")) {
@@ -99,12 +100,12 @@ test("TST-51: each download of a definition has an integrity check", () => {
       expect(name).toBe("fetch-package.sh");
     }
     if (entry.line.includes("apt-get")) {
-      expect(["install-packages.sh", "fetch-clients.sh"]).toContain(name);
+      expect(["install-packages.sh", "fetch-clients.sh", "prepare-custom.sh"]).toContain(name);
     }
     if (trimmed.startsWith("FROM ")) {
       const source = trimmed.split(/\s+/)[1] ?? "";
       const stages = stageNames(readFileSync(entry.file, "utf8"));
-      const isParameter = /^\$\{(OS_IMAGE|FROM_IMAGE)\}$/.test(source);
+      const isParameter = /^\$\{(OS_IMAGE|BASE_IMAGE|FROM_IMAGE)\}$/.test(source);
       expect(isParameter || stages.includes(source)).toBe(true);
     }
     expect(entry.line).not.toContain("wget");

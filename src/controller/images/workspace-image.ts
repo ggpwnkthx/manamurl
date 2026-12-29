@@ -1,8 +1,14 @@
 import { Bug } from "../../shared/bug";
 import { PRODUCT_VERSION } from "../../shared/version";
-import type { BuildSettings } from "./base-image";
+import { type BuildSettings, certificateFiles } from "./base-image";
 import type { ImageDefinition } from "./build";
-import { ADD_AGENT_USER_SH, HELPER_CONTAINERFILE, WORKSPACE_CONTAINERFILE } from "./image-files";
+import {
+  ADD_AGENT_USER_SH,
+  CUSTOM_CONTAINERFILE,
+  HELPER_CONTAINERFILE,
+  PREPARE_CUSTOM_SH,
+  WORKSPACE_CONTAINERFILE,
+} from "./image-files";
 
 export type ManamurlFiles = readonly {
   path: string;
@@ -63,6 +69,45 @@ export function workspaceImageDefinition(
       },
     ]),
     args: { FROM_IMAGE: from },
+    labels: {},
+    ...(settings.network === undefined ? {} : { network: settings.network }),
+  };
+}
+
+const COMMON_END_MARKER = "# common end";
+
+function customContainerfile(): string {
+  const lines = WORKSPACE_CONTAINERFILE.split("\n");
+  const markerIndex = lines.indexOf(COMMON_END_MARKER);
+  if (markerIndex === -1) {
+    throw new Bug(`the workspace Containerfile has no line ${COMMON_END_MARKER}`);
+  }
+  const commonEnd = lines.slice(markerIndex + 1).join("\n");
+  return `${CUSTOM_CONTAINERFILE}${commonEnd}`;
+}
+
+export function customWorkspaceImageDefinition(
+  from: string,
+  base: string,
+  programs: ManamurlFiles,
+  settings: BuildSettings,
+): ImageDefinition {
+  return {
+    type: "workspace",
+    files: definitionFiles(customContainerfile(), programs, [
+      {
+        path: "scripts/prepare-custom.sh",
+        mode: 0o755,
+        contents: encoder.encode(PREPARE_CUSTOM_SH),
+      },
+      {
+        path: "scripts/add-agent-user.sh",
+        mode: 0o755,
+        contents: encoder.encode(ADD_AGENT_USER_SH),
+      },
+      ...certificateFiles(settings.certificates),
+    ]),
+    args: { BASE_IMAGE: base, FROM_IMAGE: from },
     labels: {},
     ...(settings.network === undefined ? {} : { network: settings.network }),
   };
