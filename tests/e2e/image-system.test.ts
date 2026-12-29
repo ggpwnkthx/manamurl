@@ -8,7 +8,7 @@ import { buildImage, type ImageDefinition } from "../../src/controller/images/bu
 import { imageName } from "../../src/controller/images/image-name";
 import { DEFAULT_OS_IMAGE, PINS } from "../../src/controller/images/pins";
 import { type DownloadServer, startDownloadServer } from "../../src/testing/download-server";
-import { forEachTarget } from "../../src/testing/e2e-target";
+import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
 import { downloadsStage } from "../../src/testing/image-definitions";
 
 const encoder = new TextEncoder();
@@ -47,21 +47,26 @@ function filesBelow(directory: string): string[] {
 }
 
 forEachTarget("image system", (target) => {
+  let engine: E2eTarget["engine"] | undefined;
   const builtImages: string[] = [];
 
   afterAll(async () => {
+    if (engine === undefined) {
+      return;
+    }
     for (const name of builtImages) {
-      const removed = await removeObject(target.engine, { kind: "image", name });
+      const removed = await removeObject(engine, { kind: "image", name });
       expect(removed.kind).toBe("success");
     }
   });
 
   test("IMG-45: an image that is not Ubuntu stops the build", async () => {
+    engine = target.engine;
     const server = await startDownloadServer();
     try {
       const testImage = `localhost/manamurl-test-${target.runId}:debian`;
       const helper = await buildImage(
-        target.engine,
+        engine,
         testImage,
         helperDefinition(
           `FROM ${DEFAULT_OS_IMAGE}\nRUN sed -i 's/^ID=.*/ID=debian/' /etc/os-release\n`,
@@ -77,7 +82,7 @@ forEachTarget("image system", (target) => {
       const definition = downloadsStage(baseImageDefinition(settingsFor(server, testImage), PINS));
       const name = imageName(definition);
       let output = "";
-      const built = await buildImage(target.engine, name, definition, {
+      const built = await buildImage(engine, name, definition, {
         onOutput: (chunk) => {
           output += decoder.decode(chunk);
         },
@@ -91,6 +96,7 @@ forEachTarget("image system", (target) => {
   });
 
   test("TST-47: a package list without a signature stops the build", async () => {
+    engine = target.engine;
     const server = await startDownloadServer();
     try {
       const date = new Date(target.engine.clock.now()).toUTCString().replace("GMT", "UTC");
@@ -115,7 +121,7 @@ forEachTarget("image system", (target) => {
       const quoted = sourceLines.map((line) => `'${line}'`).join(" ");
       const testImage = `localhost/manamurl-test-${target.runId}:unsigned`;
       const helper = await buildImage(
-        target.engine,
+        engine,
         testImage,
         helperDefinition(
           `FROM ${DEFAULT_OS_IMAGE}\nRUN printf '%s\\n' ${quoted} > /etc/apt/sources.list.d/ubuntu.sources\n`,
@@ -131,14 +137,14 @@ forEachTarget("image system", (target) => {
       const definition = downloadsStage(baseImageDefinition(settingsFor(server, testImage), PINS));
       const name = imageName(definition);
       let output = "";
-      const built = await buildImage(target.engine, name, definition, {
+      const built = await buildImage(engine, name, definition, {
         onOutput: (chunk) => {
           output += decoder.decode(chunk);
         },
       });
       expect(built.kind).not.toBe("success");
       expect(output).toContain("is not signed");
-      const inspected = await inspectObject(target.engine, { kind: "image", name });
+      const inspected = await inspectObject(engine, { kind: "image", name });
       expect(inspected.kind).toBe("success");
       if (inspected.kind === "success") {
         expect(inspected.value.found).toBe(false);
