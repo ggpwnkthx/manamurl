@@ -6,6 +6,7 @@ import type { IdSource } from "../../shared/id-source";
 import { type Known, known, notKnown, showKnown } from "../../shared/known";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import type { HostRecord } from "../../shared/records/hosts";
+import type { Problems } from "../diagnostics/problems";
 import { startCheckLoop } from "./check-loop";
 import { examineHost, type HostAccess } from "./examination";
 import { checkHost, type ReconcileHost } from "./host-check";
@@ -18,6 +19,7 @@ import {
   type HostRefusal,
   type NewHost,
 } from "./host-values";
+import { noticeStatusChange } from "./offline-notice";
 import type { EnginePrograms } from "./select-engine";
 
 export type HostServiceDeps = {
@@ -173,15 +175,27 @@ function firstHostName(
 }
 
 export function createHostService(
+  deps: HostServiceDeps & {
+    reconcile: ReconcileHost;
+    problems: Problems;
+    countRunning: (hostId: string) => number;
+  },
+): HostService;
+export function createHostService(
   deps: HostServiceDeps & { reconcile: ReconcileHost },
 ): HostService;
 export function createHostService(deps: HostServiceDeps): HostService;
 export function createHostService(
-  deps: HostServiceDeps & { reconcile?: ReconcileHost },
+  deps: HostServiceDeps & {
+    reconcile?: ReconcileHost;
+    problems?: Problems;
+    countRunning?: (hostId: string) => number;
+  },
 ): HostService {
   const statuses = new Map<string, HostStatus>();
   const loops = new Map<string, { stop(): void }>();
   const reconcile: ReconcileHost = deps.reconcile ?? (async () => {});
+  const countRunning = deps.countRunning ?? (() => 0);
   let checksStarted = false;
 
   function presentHost(host: HostRecord): HostRecord {
@@ -192,6 +206,20 @@ export function createHostService(
   function startingStatus(host?: HostRecord): HostStatus {
     const base: HostStatus = { state: "connecting", containers: startingContainers() };
     return withLastGoodCheck(base, host?.lastGoodCheck);
+  }
+
+  function setStatus(host: HostRecord, status: HostStatus): void {
+    const before = statuses.get(host.id) ?? startingStatus(host);
+    statuses.set(host.id, status);
+    if (deps.problems !== undefined) {
+      noticeStatusChange(
+        { problems: deps.problems, ids: deps.ids },
+        host,
+        before,
+        status,
+        countRunning(host.id),
+      );
+    }
   }
 
   function stopLoop(hostId: string): void {
@@ -333,7 +361,7 @@ export function createHostService(
           stopThis();
           return;
         }
-        statuses.set(hostId, status);
+        setStatus(existing.item, status);
       },
     });
     if (stopRequested) {
@@ -376,7 +404,7 @@ export function createHostService(
           return assertNever(addedResult);
       }
       const added = addedResult.value;
-      statuses.set(added.id, startingStatus());
+      setStatus(added, startingStatus());
       const finishAdded = (status: HostStatus) => {
         if (checksStarted) {
           attachLoop(added.id);
@@ -393,7 +421,7 @@ export function createHostService(
             cause: accessResult.message,
             containers: startingContainers(),
           };
-          statuses.set(added.id, status);
+          setStatus(added, status);
           return finishAdded(status);
         }
         case "success":
@@ -410,7 +438,7 @@ export function createHostService(
             facts: examined.value,
             containers: startingContainers(),
           };
-          statuses.set(added.id, status);
+          setStatus(added, status);
           return finishAdded(status);
         }
         case "failure": {
@@ -434,12 +462,12 @@ export function createHostService(
             );
           }
           const status = offlineStatus(added, examined.message, examined.externalText);
-          statuses.set(added.id, status);
+          setStatus(added, status);
           return finishAdded(status);
         }
         case "unknown": {
           const status = offlineStatus(added, examined.message, examined.externalText);
-          statuses.set(added.id, status);
+          setStatus(added, status);
           return finishAdded(status);
         }
         default:
