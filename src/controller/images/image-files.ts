@@ -1,7 +1,11 @@
 import baseContainerfile from "../../../images/base/Containerfile" with { type: "text" };
 import helperContainerfile from "../../../images/helper/Containerfile" with { type: "text" };
+import checkSystemSh from "../../../images/scripts/check-system.sh" with { type: "text" };
 import fetchPackageSh from "../../../images/scripts/fetch-package.sh" with { type: "text" };
+import installPackagesSh from "../../../images/scripts/install-packages.sh" with { type: "text" };
 
 export const BASE_CONTAINERFILE: string = baseContainerfile;
+export const CHECK_SYSTEM_SH: string = checkSystemSh;
 export const FETCH_PACKAGE_SH: string = fetchPackageSh;
 export const HELPER_CONTAINERFILE: string = helperContainerfile;
+export const INSTALL_PACKAGES_SH: string = installPackagesSh;
