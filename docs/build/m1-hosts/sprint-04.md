@@ -65,7 +65,7 @@ Expected: exit code 0 for each command; the last line of the third one is `M1-S3
 3. Leave out each image whose label `manamurl.image` is not a value of `ImageType`, or that has a name for which `isManamurlImageName` is `false`. An image without a name stays in the list.
 4. Then read all containers, not only those of Manamurl. For Podman: `ps --all --no-trunc --format "{{.ImageID}} {{.Names}}"`, as one argument after `--format`.
 5. For Docker: `ps --all --no-trunc --quiet`, then `container inspect --format "{{.Image}} {{.Name}}"` with all identifiers, if there is one. Remove the `/` at the start of a name. Compare the identifiers of images without the start `sha256:`.
-6. A `failure` or `unknown` of one of these reads is the result of the function: `unknown` with its cause, or `unknown("error_text_not_known", <message>)` for a `failure`. An absent answer to `container inspect` is also `unknown`, with `bad_answer`.
+6. A `failure` or `unknown` of one of these reads is the result of the function: `unknown` with its cause, or `unknown("error_text_not_known", <message>)` for a `failure`. An absent answer to `container inspect` is also `unknown`, with `bad_answer`. In the end-to-end test, store `target.engine` in a variable set in `beforeAll` or a test and use it in `afterAll` (`forEachTarget` closes the target).
 
 **Tests**
 
@@ -124,6 +124,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 5. Export `pruneImages`. It calls `listManamurlImages`. A result that is not `success` goes back to the caller, and nothing is removed.
 6. Else remove each selected image with `removeObject`, one after the other, by its first name, or by its identifier without a name. Continue after a `failure` or an `unknown`: add the image to `failed` with `known: true` for a `failure` and `known: false` for an `unknown`. `cause` is `message`, then `: ` and `externalText` if there is one.
 7. In `classify.ts`, add `dependent child` and `image is in use by` to the texts that give `object_in_use`.
+8. In `tests/e2e/image-upkeep.test.ts`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the `afterAll` of the file runs.
 
 **Tests**
 
@@ -220,6 +221,11 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `workspaceImageDefinition` in `src/controller/images/workspace-image.ts`: `workspaceImageDefinition(from: string, programs: ManamurlFiles, settings: BuildSettings): ImageDefinition` (M1-S3-T12b)
   - `imageName` in `src/controller/images/image-name.ts`: `imageName(definition: ImageDefinition): string` (M1-S3-T03)
   - `startContainerRegistry` in `src/testing/container-registry.ts`: `startContainerRegistry(): Promise<ContainerRegistry>` (M1-S3-T07)
+  - `PULL_TIME_LIMIT_MS` in `src/controller/images/pull.ts`: `const PULL_TIME_LIMIT_MS: number` (M1-S3-T05, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05, source)
+  - `FakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `interface FakeEngine { readonly program: string; setRules(rules: FakeRule[]): void; calls(): { argv: string[]; stdin: string }[]; remove(): void }` (M1-S1-T05, source)
+  - `FakeRule` in `src/testing/fake-engine/fake-engine.ts`: `type FakeRule = { match: readonly string[]; times?: number; answer: FakeAnswer }` (M1-S1-T05, source)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** A custom image has one digest for all hosts, and only a request of a person changes it.
@@ -232,6 +238,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 5. Without such an entry, give `failure("no_digest", "The engine gave no digest for <name>.")`. The repository of a name is the name without its tag: a colon after the last `/` starts the tag, a colon before it belongs to a port. `at` is `clock.now()`.
 6. Export `customImageReference`: the repository of the name, then `@` and the digest. Export `getCustomImage`, which calls `pullImage` with this reference and `call`. It never uses the name with the tag.
 7. In the end-to-end test, use `startContainerRegistry` and an engine access whose `route.env` also has the variables of `engineEnvironment()`. The test compares the contents of an image by its digests in `RepoDigests`.
+8. In `tests/e2e/custom-image.test.ts`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the `afterAll` of the file runs.
 
 **Tests**
 
@@ -280,6 +287,7 @@ Expected: `4 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `DEFAULT_OS_IMAGE` in `src/controller/images/pins.ts`: `const DEFAULT_OS_IMAGE: string` (M1-S3-T02)
   - `buildImage` in `src/controller/images/build.ts`: `buildImage(engine: EngineAccess, name: string, definition: ImageDefinition, call: { signal?: AbortSignal; onOutput?: EngineCall["onOutput"] }): Promise<Outcome<MadeObject, EngineRefusal | "not_ours">>` (M1-S3-T01)
   - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
+  - `removeObject` in `src/controller/engine-results/end-object.ts`: `removeObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<true, EngineRefusal>>` (M1-S1-T11, source)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** A workspace image can come from a custom image, and the build adds `git` if the image does not have it.
@@ -288,11 +296,11 @@ Expected: `4 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 1. Create `images/scripts/prepare-custom.sh` for `/bin/sh` with `set -eu`. If none of the files `/lib64/ld-linux-x86-64.so.2`, `/lib/ld-linux-aarch64.so.1` and `/usr/lib/ld-linux-aarch64.so.1` exists, print `manamurl-cause: programs_absent glibc` and exit with 1. Use only `[`, `echo` and `exit` for this part.
 2. Next, if the directory `/opt/manamurl-build/certificates` has a `.crt` file: copy these files to `/usr/local/share/ca-certificates/` and run `update-ca-certificates` if this program exists, else to `/etc/pki/ca-trust/source/anchors/` and run `update-ca-trust` if that one exists. With neither program, print `manamurl-cause: programs_absent update-ca-certificates or update-ca-trust` and exit with 1.
 3. Next, if `command -v git` fails: with `apt-get`, run `apt-get update --error-on=any` and `apt-get install --yes --no-install-recommends git`; else with `dnf`, run `dnf install --assumeyes git`. If `git` is then still absent, print `manamurl-cause: programs_absent git, apt-get or dnf` and exit with 1.
-4. Last, run `mkdir -p /usr/libexec/docker/cli-plugins` and link `docker-compose` in it to `/opt/manamurl/bin/docker-compose` with `ln -sf`.
+4. Last, run `mkdir -p /usr/libexec/docker/cli-plugins` and link `docker-compose` in it to `/opt/manamurl/bin/docker-compose` with `ln -sf`. In `tests/e2e/custom-image-check.test.ts`, keep `target.engine` in a variable set in `beforeAll` or a test and use it in `afterAll`, because `forEachTarget` closes the target first.
 5. Create `custom.Containerfile`: `ARG BASE_IMAGE`, `ARG FROM_IMAGE`, `FROM ${BASE_IMAGE} AS manamurl`, `FROM ${FROM_IMAGE}`, `USER 0:0`, `COPY scripts/ /opt/manamurl-build/`, `COPY certificates/ /opt/manamurl-build/certificates/`, `RUN sh /opt/manamurl-build/prepare-custom.sh`, `COPY --from=manamurl /opt/manamurl /opt/manamurl`.
 6. In `images/workspace/Containerfile`, add the line `# common end` after `USER 0:0`. `image-files.ts` exports `CUSTOM_CONTAINERFILE` and `PREPARE_CUSTOM_SH`. `customWorkspaceImageDefinition` joins `CUSTOM_CONTAINERFILE` with the text of `WORKSPACE_CONTAINERFILE` after that line, so that the end exists one time.
 7. The definition has the type `workspace`, the arguments `BASE_IMAGE` (`base`) and `FROM_IMAGE` (`from`), the scripts `prepare-custom.sh` and `add-agent-user.sh`, `certificateFiles(settings.certificates)`, the programs and the network. In `definitions.test.ts`, permit `apt-get` lines in `prepare-custom.sh` and `${BASE_IMAGE}` in a `FROM` line, and refuse the text `nogpgcheck`.
-8. The test image for `dnf` comes from `DEFAULT_OS_IMAGE` with `buildImage`: delete `/usr/bin/apt-get`, and add `/usr/bin/dnf`, a script that writes its arguments to `/dnf-arguments` and makes `/usr/bin/git` with the output `git version 0`. Its `USER` is `1000`. Run a program in an image with `run --rm --entrypoint <program> <image>` through `readEngine`. Remove the test images in `afterAll`.
+8. The `dnf` test image comes from `DEFAULT_OS_IMAGE` with `buildImage`: delete `/usr/bin/apt-get`, and add `/usr/bin/dnf`, a script that writes its arguments to `/dnf-arguments` and makes `/usr/bin/git` with output `git version 0`. Its `USER` is `1000`. Run a program in an image with `run --rm --entrypoint <program> <image>` through `readEngine`. Remove test images in `afterAll` with `removeObject`.
 
 **Tests**
 
@@ -335,14 +343,22 @@ Expected: `3 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
   - `buildImage` in `src/controller/images/build.ts`: `buildImage(engine: EngineAccess, name: string, definition: ImageDefinition, call: { signal?: AbortSignal; onOutput?: EngineCall["onOutput"] }): Promise<Outcome<MadeObject, EngineRefusal | "not_ours">>` (M1-S3-T01)
   - `inspectObject` in `src/controller/engine-results/objects.ts`: `inspectObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<Found<ObjectData>, EngineRefusal>>` (M1-S1-T08)
   - `imageName` in `src/controller/images/image-name.ts`: `imageName(definition: ImageDefinition): string` (M1-S3-T03)
+  - `ImageRequest` in `src/controller/images/image-builder.ts`: `type ImageRequest = { hostId: string; engine: EngineAccess; definition: ImageDefinition; signal?: AbortSignal; onOutput?: EngineCall["onOutput"] }` (M1-S3-T04, source)
+  - `productPrograms` in `src/controller/images/workspace-image.ts`: `productPrograms(): ManamurlFiles` (M1-S3-T12b, source)
+  - `targetBaseImage` in `src/testing/target-images.ts`: `targetBaseImage(target: E2eTarget): Promise<string>` (M1-S3-T11, source)
+  - `targetBuildSettings` in `src/testing/target-images.ts`: `targetBuildSettings(target: E2eTarget): BuildSettings` (M1-S3-T11, source)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `removeObject` in `src/controller/engine-results/end-object.ts`: `removeObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<true, EngineRefusal>>` (M1-S1-T11, source)
 
 **Goal.** An image that cannot work stops the build with the names of the programs that it needs.
 
 **Steps**
 1. In `buildFailureText`, for the cause `programs_absent`: find the line of `lines` that contains `manamurl-cause: programs_absent `. If the text after it is not empty, `cause` is `A custom image that does not have the necessary programs: <that text>`. Else the text of table 3 stays.
-2. In the end-to-end test, make the test image without `apt-get` and `dnf` from `DEFAULT_OS_IMAGE` with `RUN rm /usr/bin/apt-get`.
-3. Make the test image without `glibc` with two stages: the first one, from `DEFAULT_OS_IMAGE`, runs `apt-get update` and `apt-get install --yes busybox-static`; the second one is `FROM scratch` with `COPY --from=0 /usr/bin/busybox /bin/sh`.
-4. Build `customWorkspaceImageDefinition` from each one with `createImageBuilder().ensure`, and give the field `build` of the result to `buildFailureText`. Remove the test images in `afterAll`.
+2. In `findBuildCause`, take the first word after `manamurl-cause:` as the cause, so `manamurl-cause: programs_absent glibc` gives `programs_absent`.
+3. In the end-to-end test, make the test image without `apt-get` and `dnf` from `DEFAULT_OS_IMAGE` with `RUN rm /usr/bin/apt-get`.
+4. Make the test image without `glibc` with two stages: the first one, from `DEFAULT_OS_IMAGE`, runs `apt-get update` and `apt-get install --yes busybox-static`; the second one is `FROM scratch` with `COPY --from=0 /usr/bin/busybox /bin/sh`.
+5. Build `customWorkspaceImageDefinition` from each one with `createImageBuilder().ensure`, using `targetBaseImage(target)`, `productPrograms()` and `targetBuildSettings(target)`, and give the field `build` of the result to `buildFailureText`. Remove the test images in `afterAll` with `removeObject`.
+6. In `tests/e2e/custom-image-check.test.ts`, keep `target.engine` in a variable set in `beforeAll` or a test and use it in `afterAll`, because `forEachTarget` closes the target first.
 
 **Tests**
 
@@ -389,9 +405,10 @@ Expected: `4 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
 **Goal.** The programs below `/opt/manamurl` operate in a workspace image from a custom image whose C library is older than that of the base image.
 
 **Steps**
-1. In `beforeAll`, build `customWorkspaceImageDefinition` from `OLD_OS_IMAGE` and `targetBaseImage(target)`, with a time limit of 2700000 ms. Remove this image in `afterAll` and keep `OLD_OS_IMAGE`.
-2. Run each command with `run --rm <image>` through `readEngine`: `node`, `npm`, `bun`, `tini`, `docker` and `podman`, each as `/opt/manamurl/bin/<name> --version`, and `/opt/manamurl/bin/docker compose version`.
-3. For the second Node process, run `/opt/manamurl/bin/node -e 'console.log(require("node:child_process").execFileSync(process.execPath, ["--version"], { encoding: "utf8" }))'`, because a harness starts a process in this way.
+1. In `beforeAll`, build `customWorkspaceImageDefinition` from `OLD_OS_IMAGE` and `targetBaseImage(target)`, using `productPrograms()` and `targetBuildSettings(target)`, with `buildImage` and `imageName`, with a time limit of 2700000 ms. Remove this image in `afterAll` and keep `OLD_OS_IMAGE`.
+2. In `tests/e2e/older-system.test.ts`, keep `target.engine` in a variable set in `beforeAll` or a test and use it in `afterAll`, because `forEachTarget` closes the target first.
+3. Run each command with `run --rm <image>` through `readEngine`: `node`, `npm`, `bun`, `tini`, `docker` and `podman`, each as `/opt/manamurl/bin/<name> --version`, and `/opt/manamurl/bin/docker compose version`.
+4. For the second Node process, run `/opt/manamurl/bin/node -e 'console.log(require("node:child_process").execFileSync(process.execPath, ["--version"], { encoding: "utf8" }))'`, because a harness starts a process in this way.
 
 **Tests**
 
