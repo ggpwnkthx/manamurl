@@ -9,6 +9,7 @@ import { readEngineFacts } from "../../src/controller/hosts/engine-facts";
 import { examineHost, type HostAccess } from "../../src/controller/hosts/examination";
 import { HOST_MARK_VOLUME } from "../../src/controller/hosts/host-mark";
 import { openHostRecords } from "../../src/controller/hosts/host-records";
+import { readLoad } from "../../src/controller/hosts/load";
 import { enginePrograms } from "../../src/controller/hosts/select-engine";
 import { type DeviceMode, readSystemFacts } from "../../src/controller/hosts/system-facts";
 import { openStore, type Store } from "../../src/controller/store/store";
@@ -228,6 +229,55 @@ forEachTarget("host examination", (target) => {
         await store.close();
       }
       await rm(stateDirectory, { recursive: true, force: true });
+    }
+  });
+});
+
+forEachTarget("host load", (target) => {
+  test("HST-41: the real host gives its load", async () => {
+    const factsResult = await readEngineFacts(target.engine);
+    expect(factsResult.kind).toBe("success");
+    if (factsResult.kind !== "success") {
+      throw new Error(`the engine facts were ${factsResult.kind}`);
+    }
+    const location = factsResult.value.volumeLocation;
+    expect(location.known).toBe(true);
+    if (!location.known) {
+      throw new Error("the engine did not give its volume location");
+    }
+    const load = await readLoad(target.engine.route, target.engine.clock, location, {
+      inProgress: 0,
+      failedInLastHour: 0,
+    });
+
+    expect(load.freeMemoryBytes.known).toBe(true);
+    if (load.freeMemoryBytes.known) {
+      const meminfo = readFileSync("/proc/meminfo", "utf8");
+      const match = /^MemTotal:\s+(\d+)/m.exec(meminfo);
+      expect(match).not.toBeNull();
+      if (match === null) {
+        throw new Error("MemTotal is absent from /proc/meminfo");
+      }
+      const totalBytes = Number(match[1]) * 1024;
+      expect(load.freeMemoryBytes.value).toBeGreaterThan(0);
+      expect(load.freeMemoryBytes.value).toBeLessThanOrEqual(totalBytes);
+    }
+
+    expect(load.freeVolumeBytes.known).toBe(true);
+    if (load.freeVolumeBytes.known) {
+      const output = execFileSync("df", ["-P", "-k", location.value], { encoding: "utf8" });
+      const lines = output.trim().split(/\r?\n/);
+      const line = lines[lines.length - 1];
+      if (line === undefined) {
+        throw new Error("df gave no output");
+      }
+      const fields = line.trim().split(/\s+/);
+      const availableText = fields[3];
+      if (availableText === undefined) {
+        throw new Error("df gave no available column");
+      }
+      const expectedBytes = Number(availableText) * 1024;
+      expect(Math.abs(load.freeVolumeBytes.value - expectedBytes)).toBeLessThan(1_000_000_000);
     }
   });
 });

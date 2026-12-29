@@ -7,6 +7,7 @@ import { type ContainerData, listContainers } from "../engine-results/container-
 import { type EngineAccess, parseJsonOutput, readEngine } from "../engine-results/engine";
 import type { HostRecords } from "./host-records";
 import type { HostStatus } from "./host-state";
+import { readLoad } from "./load";
 
 export type ReconcileHost = (hostId: string, containers: readonly ContainerData[]) => Promise<void>;
 
@@ -14,7 +15,10 @@ export type CheckDeps = {
   records: HostRecords;
   clock: Clock;
   reconcile: ReconcileHost;
+  starts: (hostId: string) => { inProgress: number; failedInLastHour: number };
 };
+
+type CheckDepsWithoutStarts = Omit<CheckDeps, "starts">;
 
 const VERSION_SCHEMA = z.record(z.string(), z.unknown());
 
@@ -29,6 +33,18 @@ function offlineStatus(status: HostStatus, cause: string): HostStatus {
 
 export async function checkHost(
   deps: CheckDeps,
+  hostId: string,
+  engine: EngineAccess,
+  status: HostStatus,
+): Promise<HostStatus>;
+export async function checkHost(
+  deps: CheckDepsWithoutStarts,
+  hostId: string,
+  engine: EngineAccess,
+  status: HostStatus,
+): Promise<HostStatus>;
+export async function checkHost(
+  deps: CheckDepsWithoutStarts & { starts?: CheckDeps["starts"] },
   hostId: string,
   engine: EngineAccess,
   status: HostStatus,
@@ -81,20 +97,30 @@ export async function checkHost(
   }
 
   const listResult = await listContainers(engine);
+  let withContainers: HostStatus;
   switch (listResult.kind) {
     case "success": {
       const containers = listResult.value;
-      const next: HostStatus = {
+      withContainers = {
         ...onlineStatus,
         containers: known(containers, now),
       };
       await deps.reconcile(hostId, containers);
-      return next;
+      break;
     }
     case "failure":
     case "unknown":
-      return { ...onlineStatus, containers: notKnown(listResult.message) };
+      withContainers = { ...onlineStatus, containers: notKnown(listResult.message) };
+      break;
     default:
       return assertNever(listResult);
   }
+
+  const volumeLocation =
+    status.facts === undefined
+      ? notKnown("the location of the volumes is not known")
+      : status.facts.engine.volumeLocation;
+  const starts = deps.starts ?? (() => ({ inProgress: 0, failedInLastHour: 0 }));
+  const load = await readLoad(engine.route, deps.clock, volumeLocation, starts(hostId));
+  return { ...withContainers, load };
 }

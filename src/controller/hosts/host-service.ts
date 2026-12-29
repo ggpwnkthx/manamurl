@@ -229,7 +229,12 @@ export function createHostService(
       return offlineStatus(existing.item, "the host has no engine", undefined, current);
     }
     return checkHost(
-      { records: deps.records, clock: deps.clock, reconcile },
+      {
+        records: deps.records,
+        clock: deps.clock,
+        reconcile,
+        starts: () => ({ inProgress: 0, failedInLastHour: 0 }),
+      },
       hostId,
       accessResult.value.programs[engineKind],
       current,
