@@ -1,7 +1,9 @@
+import { userInfo } from "node:os";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
+import type { HostView } from "../../shared/host-view";
 import type { IdSource } from "../../shared/id-source";
-import { type Known, notKnown } from "../../shared/known";
+import { type Known, known, notKnown, showKnown } from "../../shared/known";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import type { HostRecord } from "../../shared/records/hosts";
 import { startCheckLoop } from "./check-loop";
@@ -41,9 +43,60 @@ export interface HostService {
     change: HostChange,
   ): Promise<Outcome<HostRecord, HostRefusal | HostStoreRefusal>>;
   status(hostId: string): HostStatus;
+  view(hostId: string): Outcome<HostView, "not_found">;
   access(hostId: string): Outcome<HostAccess, "not_found" | "not_supported">;
   startChecks(): void;
   stopChecks(): void;
+}
+
+function logoutAccount(host: HostRecord): string {
+  const target = host.ssh?.target;
+  if (target !== undefined) {
+    const at = target.lastIndexOf("@");
+    if (at > 0) {
+      return target.slice(0, at);
+    }
+  }
+  return userInfo().username;
+}
+
+function viewOf(record: HostRecord, status: HostStatus): HostView {
+  const warnings: string[] = [];
+  if (status.state === "online" && !status.containers.known) {
+    warnings.push(`The containers on ${record.name} are ${showKnown(status.containers, String)}.`);
+  }
+  const facts = status.facts;
+  const rootless = facts?.engine.rootless;
+  const endsAtLogout = facts?.system.endsProcessesAtLogout;
+  if (rootless?.known && rootless.value && endsAtLogout?.known && endsAtLogout.value) {
+    warnings.push(
+      `Containers on ${record.name} stop at logout. Run loginctl enable-linger ${logoutAccount(record)}.`,
+    );
+  }
+  let engine: Known<string>;
+  if (facts === undefined) {
+    engine = notKnown(status.cause ?? "the host was not examined");
+  } else if (!facts.engine.version.known) {
+    engine = notKnown(facts.engine.version.cause);
+  } else {
+    engine = known(`${facts.engine.kind} ${facts.engine.version.value}`, facts.engine.version.at);
+  }
+  const containerCount: Known<number> = status.containers.known
+    ? known(status.containers.value.length, status.containers.at)
+    : notKnown(status.containers.cause);
+  const view: HostView = {
+    id: record.id,
+    name: record.name,
+    state: status.state,
+    ...(status.cause === undefined ? {} : { cause: status.cause }),
+    ...(status.hint === undefined ? {} : { hint: status.hint }),
+    ...(record.lastGoodCheck === undefined ? {} : { lastGoodCheck: record.lastGoodCheck }),
+    engine,
+    containerCount,
+    ...(status.load === undefined ? {} : { load: status.load }),
+    warnings,
+  };
+  return view;
 }
 
 export function sshHint(target: string, externalText: string): string | undefined {
@@ -460,6 +513,15 @@ export function createHostService(
       }
       const existing = deps.records.get(hostId);
       return startingStatus(existing.found ? existing.item : undefined);
+    },
+
+    view(hostId) {
+      const existing = deps.records.get(hostId);
+      if (!existing.found) {
+        return failure("not_found", "The host is not in the store.");
+      }
+      const current = statuses.get(hostId) ?? startingStatus(existing.item);
+      return success(viewOf(existing.item, current));
     },
 
     access(hostId) {
