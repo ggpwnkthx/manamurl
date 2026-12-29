@@ -665,3 +665,18 @@ Answer: Option a. A `failure` of the inspect gives `failure("audit_failed", "<na
 - Status: answered
 
 Answer: Option a. For each target in its sequence: inspect it, then call `checkProfileIdentity`. The first result that is not `success` ends the audit, and no command is sent for the targets after it.
+
+## Q-43 The ISO-5 test of T03 permits only one --security-opt pair
+
+- Task: M2-S1-T05
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T05 step 1 and line Files; src/controller/containers/container-spec.test.ts
+- Quote: "--security-opt seccomp=/dev/stdin"
+- Problem: The test `ISO-5: the main container and the gate get no-new-privileges` of M2-S1-T03 requires exactly one word `--security-opt` in the arguments. M2-S1-T05 adds a second pair, and its line Files does not permit a change of that test file.
+- Options: (a) M2-S1-T05 can change that test: it requires exactly one pair `--security-opt no-new-privileges` and permits other `--security-opt` pairs (b) render the two values after one `--security-opt`
+- Proposal: a, because the requirement ISO-5 is about `no-new-privileges` and the engine takes one value for each `--security-opt`.
+- Evidence: `bun test src/controller/containers/container-spec.test.ts` after step 1: `expect(positions).toHaveLength(1)` fails
+- Status: answered
+
+Answer: Option a. M2-S1-T05 can change the test `ISO-5: the main container and the gate get no-new-privileges` in `src/controller/containers/container-spec.test.ts`: the test requires that exactly one `--security-opt` is followed by `no-new-privileges`, for each of the three roles, and it permits other `--security-opt` pairs. The test name stays. No other test of the file changes.
