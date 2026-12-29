@@ -11,6 +11,7 @@ import type { ResourceLimits } from "./container-spec";
 import { type CreateReason, createContainer, startContainer } from "./create-container";
 import type { HostEngine, HostEngineRefusal } from "./host-engine";
 import { mainContainerSpec } from "./main-container";
+import { labelDifference } from "./remove-object";
 import { ensureVolume, type VolumeReason } from "./volumes";
 
 export type ObjectReason = CreateReason | VolumeReason;
@@ -71,6 +72,27 @@ function nameInUse(name: string): Outcome<never, "name_in_use"> {
     "name_in_use",
     `${name}: a container with this name belongs to a different workspace`,
   );
+}
+
+function containerLabels(item: unknown): Record<string, string> {
+  if (typeof item !== "object" || item === null || Array.isArray(item)) {
+    return {};
+  }
+  const config = (item as Record<string, unknown>).Config;
+  if (typeof config !== "object" || config === null || Array.isArray(config)) {
+    return {};
+  }
+  const labels = (config as Record<string, unknown>).Labels;
+  if (typeof labels !== "object" || labels === null || Array.isArray(labels)) {
+    return {};
+  }
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(labels as Record<string, unknown>)) {
+    if (typeof value === "string") {
+      result[key] = value;
+    }
+  }
+  return result;
 }
 
 export async function createWorkspaceObjects(
@@ -197,9 +219,29 @@ export async function createWorkspaceObjects(
 export async function removeWorkspaceContainers(
   engine: HostEngine,
   workspaceId: string,
-): Promise<Outcome<true, HostEngineRefusal>> {
+): Promise<Outcome<true, HostEngineRefusal | "labels_differ">> {
   const names = workspaceNames(workspaceId);
   for (const name of [names.engine, names.main, names.newGate, names.gate]) {
+    const inspected = await engine.inspect("container", name);
+    switch (inspected.kind) {
+      case "failure":
+      case "unknown":
+        return inspected;
+      case "success": {
+        if (!inspected.value.found) {
+          continue;
+        }
+        const difference = labelDifference(name, containerLabels(inspected.value.item), {
+          "manamurl.workspace": workspaceId,
+        });
+        if (difference.found) {
+          return failure("labels_differ", difference.item);
+        }
+        break;
+      }
+      default:
+        return assertNever(inspected);
+    }
     const stopped = await engine.change(["stop", "--time", "10", name]);
     switch (stopped.kind) {
       case "success":

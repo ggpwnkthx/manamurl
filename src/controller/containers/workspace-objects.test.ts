@@ -123,15 +123,12 @@ test("DAT-27: a removal of the containers keeps the volumes", async () => {
   expect(removed.kind).toBe("success");
   expect(model.objects.filter((object) => object.kind === "container")).toHaveLength(0);
   expect(model.objects.filter((object) => object.kind === "volume")).toHaveLength(4);
+  const firstInspect = removalEngine.calls.find((call) => call.method === "inspect");
+  expect(firstInspect?.args).toEqual(["container", workspaceNames(INPUT.workspaceId).engine]);
   const firstStop = removalEngine.calls.find(
     (call) => call.method === "change" && call.args[0] === "stop",
   );
-  expect(firstStop?.args).toEqual([
-    "stop",
-    "--time",
-    "10",
-    workspaceNames(INPUT.workspaceId).engine,
-  ]);
+  expect(firstStop?.args).toEqual(["stop", "--time", "10", workspaceNames(INPUT.workspaceId).main]);
   const secondEngine = makeRecordingEngine(model.answer);
   const second = await removeWorkspaceContainers(secondEngine, INPUT.workspaceId);
   expect(second.kind).toBe("success");
