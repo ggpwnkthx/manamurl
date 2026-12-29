@@ -105,6 +105,8 @@ async function sha256List(root: string): Promise<string[]> {
 
 async function installHook(repoPath: string, name: string, marker: string): Promise<void> {
   const path = join(repoPath, ".git", "hooks", name);
+  // A git without its template files makes no directory `hooks` at `git init`.
+  await mkdir(dirname(path), { recursive: true });
   await writeFile(path, `#!/bin/sh\ntouch '${marker}'\n`);
   await chmod(path, 0o755);
 }
