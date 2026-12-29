@@ -83,72 +83,210 @@ function makeRunId(): string {
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-const OPTIONS_WITH_VALUE = new Set([
-  "name",
-  "label",
-  "l",
-  "opt",
-  "o",
-  "driver",
-  "d",
-  "subnet",
-  "gateway",
-  "ip-range",
-  "ipam-driver",
-  "label-file",
-  "config",
-  "config-from-file",
+// Keep this list small and conservative: an unknown option ends the parse
+// instead of guessing whether its next word is a value, an image or a name.
+const CONTAINER_VALUE_OPTIONS = new Set([
+  "--user",
+  "--cap-drop",
+  "--cap-add",
+  "--network",
+  "--net",
+  "--security-opt",
+  "--tmpfs",
+  "--volume",
+  "--label",
+  "--env",
+  "--publish",
+  "--workdir",
+  "--entrypoint",
 ]);
+const CONTAINER_FLAG_OPTIONS = new Set([
+  "--rm",
+  "--read-only",
+  "--detach",
+  "--interactive",
+  "--tty",
+]);
+const SHORT_CONTAINER_FLAGS = new Set(["d", "i", "t"]);
+const SHORT_CONTAINER_VALUE_OPTIONS = new Set(["u", "v", "l", "e", "p", "w"]);
 
-function optionValue(args: readonly string[], option: string): string | undefined {
-  for (let index = 0; index < args.length; index++) {
-    const arg = args[index];
-    if (arg === undefined) {
-      continue;
-    }
-    if (arg === option) {
-      const value = args[index + 1];
-      if (value !== undefined && !value.startsWith("-")) {
-        return value;
-      }
-    } else if (arg.startsWith(`${option}=`)) {
-      const value = arg.slice(option.length + 1);
-      if (value.length > 0) {
-        return value;
-      }
-    }
-  }
-  return undefined;
-}
+const VOLUME_NETWORK_VALUE_OPTIONS = new Set([
+  "--label",
+  "-l",
+  "--opt",
+  "-o",
+  "--driver",
+  "-d",
+  "--subnet",
+  "--gateway",
+  "--ip-range",
+  "--ipam-driver",
+  "--label-file",
+  "--config",
+  "--config-from-file",
+]);
+const VOLUME_NETWORK_FLAG_OPTIONS = new Set(["--internal"]);
 
-function positionalArgument(args: readonly string[]): string | undefined {
+function containerName(args: readonly string[]): string | undefined {
+  let name: string | undefined;
   for (let index = 0; index < args.length; index++) {
     const arg = args[index];
     if (arg === undefined) {
       continue;
     }
     if (arg === "--") {
-      return args[index + 1];
+      return name;
+    }
+    if (arg === "-" || !arg.startsWith("-")) {
+      return name;
     }
     if (arg.startsWith("--")) {
-      if (arg.includes("=")) {
+      if (arg === "--name" || arg.startsWith("--name=")) {
+        if (name !== undefined) {
+          return undefined;
+        }
+        let value: string | undefined;
+        if (arg === "--name") {
+          value = args[index + 1];
+          index++;
+        } else {
+          value = arg.slice("--name=".length);
+        }
+        if (value === undefined || value === "" || value.startsWith("-")) {
+          return undefined;
+        }
+        name = value;
         continue;
       }
-      if (OPTIONS_WITH_VALUE.has(arg.slice(2))) {
-        index++;
+      const equals = arg.indexOf("=");
+      const option = equals === -1 ? arg : arg.slice(0, equals);
+      if (CONTAINER_VALUE_OPTIONS.has(option)) {
+        if (equals === -1) {
+          if (args[index + 1] === undefined) {
+            return undefined;
+          }
+          index++;
+        }
+        continue;
       }
-      continue;
-    }
-    if (arg.startsWith("-")) {
-      const short = arg.slice(1);
-      if (short.length === 1 && OPTIONS_WITH_VALUE.has(short)) {
-        index++;
+      if (equals === -1 && CONTAINER_FLAG_OPTIONS.has(option)) {
+        continue;
       }
-      continue;
+      return undefined;
     }
-    return arg;
+    const body = arg.slice(1);
+    for (let offset = 0; offset < body.length; offset++) {
+      const short = body[offset];
+      if (short === undefined) {
+        continue;
+      }
+      if (SHORT_CONTAINER_FLAGS.has(short)) {
+        continue;
+      }
+      if (SHORT_CONTAINER_VALUE_OPTIONS.has(short)) {
+        if (offset === body.length - 1) {
+          if (args[index + 1] === undefined) {
+            return undefined;
+          }
+          index++;
+        }
+        break;
+      }
+      return undefined;
+    }
   }
-  return undefined;
+  return name;
+}
+
+function volumeOrNetworkName(args: readonly string[]): string | undefined {
+  let name: string | undefined;
+  const setName = (value: string): boolean => {
+    if (value === "" || value.startsWith("-") || name !== undefined) {
+      return false;
+    }
+    name = value;
+    return true;
+  };
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index];
+    if (arg === undefined) {
+      continue;
+    }
+    if (arg === "--") {
+      if (name !== undefined) {
+        return undefined;
+      }
+      const value = args[index + 1];
+      if (
+        value === undefined ||
+        value.startsWith("-") ||
+        index + 2 !== args.length ||
+        !setName(value)
+      ) {
+        return undefined;
+      }
+      return name;
+    }
+    if (arg === "-" || !arg.startsWith("-")) {
+      if (index !== args.length - 1 || !setName(arg)) {
+        return undefined;
+      }
+      return name;
+    }
+    if (arg.startsWith("--")) {
+      if (arg === "--name" || arg.startsWith("--name=")) {
+        let value: string | undefined;
+        if (arg === "--name") {
+          value = args[index + 1];
+          index++;
+        } else {
+          value = arg.slice("--name=".length);
+        }
+        if (value === undefined || value.startsWith("-") || !setName(value)) {
+          return undefined;
+        }
+        continue;
+      }
+      const equals = arg.indexOf("=");
+      const option = equals === -1 ? arg : arg.slice(0, equals);
+      if (VOLUME_NETWORK_VALUE_OPTIONS.has(option)) {
+        if (equals === -1) {
+          if (args[index + 1] === undefined) {
+            return undefined;
+          }
+          index++;
+        }
+        continue;
+      }
+      if (equals === -1 && VOLUME_NETWORK_FLAG_OPTIONS.has(option)) {
+        continue;
+      }
+      return undefined;
+    }
+    const body = arg.slice(1);
+    let valid = false;
+    for (let offset = 0; offset < body.length; offset++) {
+      const short = body[offset];
+      if (short === undefined) {
+        continue;
+      }
+      if (short === "l" || short === "o" || short === "d") {
+        if (offset === body.length - 1) {
+          if (args[index + 1] === undefined) {
+            return undefined;
+          }
+          index++;
+        }
+        valid = true;
+        break;
+      }
+      return undefined;
+    }
+    if (!valid) {
+      return undefined;
+    }
+  }
+  return name;
 }
 
 function createdObject(args: readonly string[]): EngineObject | undefined {
@@ -158,7 +296,7 @@ function createdObject(args: readonly string[]): EngineObject | undefined {
   }
   const command = args[commandIndex];
   if (command === "create" || command === "run") {
-    const name = optionValue(args.slice(commandIndex + 1), "--name");
+    const name = containerName(args.slice(commandIndex + 1));
     if (name === undefined) {
       return undefined;
     }
@@ -166,8 +304,7 @@ function createdObject(args: readonly string[]): EngineObject | undefined {
   }
   const subcommand = args[commandIndex + 1];
   if ((command === "volume" || command === "network") && subcommand === "create") {
-    const rest = args.slice(commandIndex + 2);
-    const name = optionValue(rest, "--name") ?? positionalArgument(rest);
+    const name = volumeOrNetworkName(args.slice(commandIndex + 2));
     if (name === undefined) {
       return undefined;
     }
@@ -254,15 +391,44 @@ export async function openE2eTarget(name: string): Promise<E2eTarget> {
 
   const home = mkdtempSync(join(tmpdir(), "manamurl-e2e-"));
   let cleaned = false;
+  let cleanupFailure: Error | undefined;
   const cleanup = async (): Promise<void> => {
     if (cleaned) {
+      if (cleanupFailure !== undefined) {
+        throw cleanupFailure;
+      }
       return;
     }
     cleaned = true;
-    for (const object of objectsFromObserved(observedCommands)) {
-      await removeObject(engine, object);
+    const failures: string[] = [];
+    try {
+      for (const object of objectsFromObserved(observedCommands)) {
+        const result = await removeObject(engine, object);
+        if (result.kind === "failure") {
+          const external =
+            result.externalText === undefined || result.externalText.trim() === ""
+              ? ""
+              : `: ${result.externalText.trim()}`;
+          failures.push(
+            `could not remove ${object.kind} ${object.name}: ${result.reason} (${result.message}${external})`,
+          );
+        } else if (result.kind === "unknown") {
+          const external =
+            result.externalText === undefined || result.externalText.trim() === ""
+              ? ""
+              : `: ${result.externalText.trim()}`;
+          failures.push(
+            `could not remove ${object.kind} ${object.name}: ${result.cause} (${result.message}${external})`,
+          );
+        }
+      }
+    } finally {
+      rmSync(home, { recursive: true, force: true });
     }
-    rmSync(home, { recursive: true, force: true });
+    if (failures.length > 0) {
+      cleanupFailure = new Error(`cleanup failed: ${failures.join("; ")}`);
+      throw cleanupFailure;
+    }
   };
 
   try {
@@ -278,7 +444,14 @@ export async function openE2eTarget(name: string): Promise<E2eTarget> {
       cleanup,
     };
   } catch (error) {
-    await cleanup();
+    try {
+      await cleanup();
+    } catch (cleanupError) {
+      const original = error instanceof Error ? error.message : String(error);
+      const cleanupMessage =
+        cleanupError instanceof Error ? cleanupError.message : String(cleanupError);
+      throw new Error(`${original}; ${cleanupMessage}`);
+    }
     throw error;
   }
 }

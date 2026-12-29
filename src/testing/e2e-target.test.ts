@@ -31,6 +31,26 @@ function outputOf(result: {
   return `${result.stdout}\n${result.stderr}`;
 }
 
+async function runProbeTest(
+  engine: FakeEngine,
+  source: string,
+): Promise<Awaited<ReturnType<typeof runProgram>>> {
+  const directory = mkdtempSync(join(tmpdir(), "manamurl-e2e-probe-"));
+  const probePath = join(directory, "probe.test.ts");
+  try {
+    writeFileSync(probePath, source);
+    return await runProgram(["bun", "test", probePath], {
+      cwd: root,
+      env: {
+        PATH: `${dirname(engine.program)}:${process.env.PATH ?? ""}`,
+      },
+      timeoutMs: 30000,
+    });
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
 test("TST-10: a list of two test targets runs the tests two times", async () => {
   const parsed = parseTestTargets("podman@local,docker@local");
   expect(parsed.kind).toBe("success");
@@ -149,6 +169,156 @@ test("TST-10: a test target without an answer fails the run", async () => {
       expect(run.value.exitCode).toBe(1);
       expect(outputOf(run.value)).toContain("podman@local");
     }
+  } finally {
+    engine.remove();
+  }
+});
+
+test("cleanup removes only named containers, not application arguments", async () => {
+  const engine = await makeFakeEngine("podman");
+  try {
+    engine.setRules([
+      { match: ["version"], answer: { stdout: "podman version 5.0.0\n" } },
+      { match: ["run"], answer: {} },
+      { match: ["create"], answer: {} },
+      { match: ["rm", "named"], answer: {} },
+      { match: ["rm", "created"], answer: {} },
+    ]);
+    const e2eUrl = new URL("./e2e-target.ts", import.meta.url).href;
+    const engineUrl = new URL("../controller/engine-results/engine.ts", import.meta.url).href;
+    const run = await runProbeTest(
+      engine,
+      `import { test } from "bun:test";
+import { openE2eTarget } from ${JSON.stringify(e2eUrl)};
+import { changeEngine } from ${JSON.stringify(engineUrl)};
+test("cleanup parser", async () => {
+  const target = await openE2eTarget("podman@local");
+  const commands = [
+    ["run", "image", "tool", "--name", "unrelated"],
+    ["run", "image", "--name=unrelated"],
+    ["run", "--label", "--name", "unrelated", "image"],
+    ["run", "--unknown", "--name", "unrelated", "image"],
+    ["run", "--", "--name", "unrelated", "image"],
+    ["run", "--name", "unknown-option-target", "--unknown", "image"],
+    ["run", "--name", "named", "image", "--name", "unrelated"],
+    ["create", "--name", "created", "--user", "59000:59000", "--cap-drop", "ALL", "--read-only", "--network", "none", "image", "--name=unrelated"],
+  ];
+  try {
+    for (const args of commands) {
+      const result = await changeEngine(target.engine, { args });
+      if (result.kind !== "success") {
+        throw new Error("command failed: " + args.join(" "));
+      }
+    }
+  } finally {
+    await target.cleanup();
+  }
+});
+`,
+    );
+    expect(run.kind).toBe("success");
+    if (run.kind === "success") {
+      expect(run.value.exitCode).toBe(0);
+    } else {
+      throw new Error("probe did not run");
+    }
+    const rmCalls = engine
+      .calls()
+      .map((call) => call.argv)
+      .filter((argv) => argv[0] === "rm");
+    expect(rmCalls).toHaveLength(2);
+    expect(rmCalls).toContainEqual(["rm", "named"]);
+    expect(rmCalls).toContainEqual(["rm", "created"]);
+    for (const call of rmCalls) {
+      expect(call).not.toContain("unrelated");
+    }
+  } finally {
+    engine.remove();
+  }
+});
+
+test("cleanup tries every removal, removes home, then reports failures", async () => {
+  const engine = await makeFakeEngine("podman");
+  try {
+    engine.setRules([
+      { match: ["version"], answer: { stdout: "podman version 5.0.0\n" } },
+      { match: ["run"], answer: {} },
+      { match: ["volume", "create"], answer: {} },
+      { match: ["rm", "ok"], answer: {} },
+      {
+        match: ["volume", "rm", "stuck"],
+        answer: { exitCode: 125, stderr: "Error: volume stuck is being used\n" },
+      },
+    ]);
+    const e2eUrl = new URL("./e2e-target.ts", import.meta.url).href;
+    const engineUrl = new URL("../controller/engine-results/engine.ts", import.meta.url).href;
+    const run = await runProbeTest(
+      engine,
+      `import { test } from "bun:test";
+import { existsSync } from "node:fs";
+import { openE2eTarget } from ${JSON.stringify(e2eUrl)};
+import { changeEngine } from ${JSON.stringify(engineUrl)};
+test("cleanup failure", async () => {
+  const target = await openE2eTarget("podman@local");
+  const home = target.home;
+  const container = await changeEngine(target.engine, {
+    args: ["run", "--name", "ok", "image"],
+  });
+  if (container.kind !== "success") {
+    throw new Error("container command failed");
+  }
+  const volume = await changeEngine(target.engine, {
+    args: ["volume", "create", "--label", "manamurl.managed=1", "stuck"],
+  });
+  if (volume.kind !== "success") {
+    throw new Error("volume command failed");
+  }
+  let message = "NO_ERROR";
+  try {
+    await target.cleanup();
+  } catch (error) {
+    message = error instanceof Error ? error.message : String(error);
+  }
+  let secondMessage = "NO_ERROR";
+  try {
+    await target.cleanup();
+  } catch (error) {
+    secondMessage = error instanceof Error ? error.message : String(error);
+  }
+  process.stdout.write("CLEANUP_REPORT:" + JSON.stringify({
+    message,
+    secondMessage,
+    homeExists: existsSync(home),
+  }) + "\\n");
+});
+`,
+    );
+    expect(run.kind).toBe("success");
+    if (run.kind !== "success") {
+      throw new Error("probe did not run");
+    }
+    if (run.value.exitCode !== 0) {
+      throw new Error(outputOf(run.value));
+    }
+    const line = run.value.stdout.split("\n").find((entry) => entry.startsWith("CLEANUP_REPORT:"));
+    expect(line).toBeDefined();
+    const report = JSON.parse((line ?? "CLEANUP_REPORT:{}").slice("CLEANUP_REPORT:".length)) as {
+      message?: string;
+      secondMessage?: string;
+      homeExists?: boolean;
+    };
+    expect(report.message).toContain("cleanup failed");
+    expect(report.message).toContain("volume stuck");
+    expect(report.message).toContain("object_in_use");
+    expect(report.message).toContain("volume stuck is being used");
+    expect(report.secondMessage).toContain("cleanup failed");
+    expect(report.homeExists).toBe(false);
+    const removalCalls = engine
+      .calls()
+      .map((call) => call.argv)
+      .filter((argv) => argv.includes("rm"));
+    expect(removalCalls).toContainEqual(["rm", "ok"]);
+    expect(removalCalls).toContainEqual(["volume", "rm", "stuck"]);
   } finally {
     engine.remove();
   }
