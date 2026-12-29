@@ -9,10 +9,15 @@ export type HostCommand = {
   timeLimitMs: number | null;
   signal?: AbortSignal;
   killDelayMs?: number;
+  idleLimitMs?: number;
+  onOutput?: (chunk: Uint8Array, stream: "stdout" | "stderr") => void;
 };
 
 // TRN-24: milliseconds to wait after SIGTERM before SIGKILL.
 export const KILL_DELAY_MS = 1500;
+
+// TRN-22: maximum time without output for a git transfer.
+export const GIT_TRANSFER_IDLE_LIMIT_MS = 180000;
 
 export type CommandOutput = {
   exitCode: number;
@@ -73,6 +78,7 @@ export async function runHostCommand(
   let stdoutResult: Uint8Array = new Uint8Array(0);
   let stopCause: "timeout" | "interrupted" | undefined;
   let timeLimitTimerCancel: (() => void) | undefined;
+  let idleTimerCancel: (() => void) | undefined;
   let killTimerCancel: (() => void) | undefined;
   let parentExited = false;
   let exitCode = 0;
@@ -93,6 +99,8 @@ export async function runHostCommand(
         }
         if (value !== undefined) {
           chunks.push(value);
+          command.onOutput?.(value, "stdout");
+          resetIdleTimer();
         }
       }
     } catch (error) {
@@ -110,6 +118,8 @@ export async function runHostCommand(
         }
         if (value !== undefined) {
           stderrChunks.push(value);
+          command.onOutput?.(value, "stderr");
+          resetIdleTimer();
         }
       }
     } catch (error) {
@@ -122,6 +132,8 @@ export async function runHostCommand(
   const cleanup = (): void => {
     timeLimitTimerCancel?.();
     timeLimitTimerCancel = undefined;
+    idleTimerCancel?.();
+    idleTimerCancel = undefined;
     killTimerCancel?.();
     killTimerCancel = undefined;
     command.signal?.removeEventListener("abort", onAbort);
@@ -178,6 +190,17 @@ export async function runHostCommand(
     stop("interrupted");
   }
 
+  function resetIdleTimer(): void {
+    if (command.idleLimitMs === undefined) {
+      return;
+    }
+    idleTimerCancel?.();
+    idleTimerCancel = clock.after(command.idleLimitMs, () => {
+      idleTimerCancel = undefined;
+      stop("timeout");
+    });
+  }
+
   const maybeFinishSuccess = (): void => {
     if (resolved || stopCause !== undefined || !parentExited || !streamsFinished) {
       return;
@@ -195,6 +218,7 @@ export async function runHostCommand(
       stop("timeout");
     });
   }
+  resetIdleTimer();
   command.signal?.addEventListener("abort", onAbort, { once: true });
 
   void Promise.all([readStdout, readStderr]).then(() => {
