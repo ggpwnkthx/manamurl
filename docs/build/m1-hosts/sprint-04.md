@@ -56,6 +56,7 @@ Expected: exit code 0 for each command; the last line of the third one is `M1-S3
   - `DEFAULT_OS_IMAGE` in `src/controller/images/pins.ts`: `const DEFAULT_OS_IMAGE: string` (M1-S3-T02)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** The controller gets the complete list of the images that Manamurl made, with the containers that use them, and never an image of a different program.
 
@@ -581,7 +582,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `HST-49: a host with workspaces stays, also with an archived one` | `src/controller/hosts/host-removal.test.ts` | A real store has the workspaces `shop` and `old` (`archived: true`) of the host `aaaaaaaaaa`. The reason is `has_workspaces` with the text `The host has these workspaces: shop, old (archived).` For the host `bbbbbbbbbb` the result is `success`. |
 | `HST-50: a host that a project uses stays` | same | A project `web` with `settings.host` `aaaaaaaaaa` gives `used_by_projects` with a text that starts with `These projects use the host: web. `. |
-| `HST-49: a bad record counts as a use` | same | The test closes the store, writes the value `{}` into a workspace row with `bun:sqlite`, and opens the store again. `mayRemoveHost` for `bbbbbbbbbb` gives `has_workspaces` with the text `The host has these workspaces: <key of the row> (record not readable).` |
+| `HST-49: a bad record counts as a use` | same | The test closes the store, writes the value `{}` into the `records` row of that workspace in `store.db` with `bun:sqlite`, and opens the store again. `mayRemoveHost` for `bbbbbbbbbb` gives `has_workspaces` with the text `The host has these workspaces: `, then `JSON.stringify([id])` for the workspace identifier `id`, then ` (record not readable).` (store key format in `src/controller/store/store.ts`) |
 | `HST-1: the local host stays` | same | `mayRemoveHost("local", { workspaces: [], projects: [], badRecords: [] })` gives `local_host`. |
 
 **Acceptance**
@@ -630,8 +631,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 4. Then list the images with `listManamurlImages`. An image with an entry in `usedBy` gets `stays` with the cause `a container uses it`, and no command.
 5. Remove the other images one after the other with `removeObject`, in the sequence of `selectOldImages(images, { currentNames: new Set(), lastGood: new Map(), keptVersions: new Map() })`. `object` is the first name, or the identifier.
 6. `success` gives `removed`. A `failure` and an `unknown` give `stays`; `cause` is `message`, then `: ` and `externalText` if there is one.
-7. If a list of step 2 or step 4 is `failure` or `unknown`, continue with the other one. Add one entry with the object `repository volumes` and the kind `volume`, or `images of Manamurl` and the kind `image`, with `stays` and the cause. If one volume is not known, add it with `stays` in the same way.
-8. In the end-to-end test, make for each of two controllers one volume `manamurl-repo-<id>` with the two labels, and one `helper` image with a label `manamurl.test` of its own. A container of the second one uses its volume and its image. Call `cleanHost` with the first `<id>` and the two image names as `onlyImages`.
+7. If a list of step 2 or step 4 is `failure` or `unknown`, continue with the other one. Add one entry with the object `repository volumes` and the kind `volume`, or `images of Manamurl` and the kind `image`, with `stays` and the cause as in step 6. If one volume is not known, add it with `stays` and the cause as in step 6.
+8. In an e2e test, make for each of two controllers one volume `manamurl-repo-<id>` with two labels, and one `helper` image with a `manamurl.test` label. A container of the second one uses its volume and its image. Call `cleanHost` with the first `<id>` and the two image names as `onlyImages`. Keep `target.engine` in a variable a test sets and use it in `afterAll`; `forEachTarget` closes it first.
 
 **Tests**
 
@@ -640,7 +641,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | `HST-58: the images and the repository volumes go away` | `src/controller/hosts/host-cleanup.test.ts` | The fake engine has two repository volumes of `projectIds` and three images without a use. `calls()` has two `volume rm` and three `rmi`, and the result has five entries with `removed`. |
 | `HST-59: a volume of an unknown project stays` | same | `manamurl-repo-ffffffffff` with a project that is not in `projectIds`, and `manamurl-repo-aaaaaaaaaa` with the label `manamurl.project=bbbbbbbbbb`, are in no `volume rm`. |
 | `HST-59: an image that a container uses stays` | same | The entry of the image has `stays` and the cause `a container uses it`. `calls()` has no `rmi`, `-f` or `--force`. |
-| `HST-58: a list without an answer is told` | same | `volume ls` answers `Cannot connect to the Docker daemon` with exit code 1. The images are removed, and one entry has the object `repository volumes`, `stays`, and a cause that contains `no connection to the engine service`. |
+| `HST-58: a list without an answer is told` | same | `volume ls` answers `Cannot connect to the Docker daemon` with exit code 1. The images are removed, and one entry has the object `repository volumes`, `stays`, and a cause that contains `No connection to the engine service` (`CAUSE_TEXT.no_engine_service` in `src/shared/outcome.ts`). |
 | `HST-58 HST-59: two controllers on one engine` | `tests/e2e/host-removal.test.ts` | After `cleanHost` for the first controller, its volume and its image are absent. The volume, the container and the image of the second one, and the volume `manamurl-host` if it was there before, are there. |
 
 **Acceptance**
@@ -683,8 +684,13 @@ Expected: `4 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `HostServiceDeps` in `src/controller/hosts/host-service.ts`: `type HostServiceDeps = { records: HostRecords; clock: Clock; ids: IdSource; accessOf: (host: HostRecord) => Outcome<HostAccess, "not_supported">; countWorkspaces: (hostId: string) => number; canRead: (path: string) => boolean }` (M1-S2-T08)
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
   - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
+  - `exampleProject` in `src/testing/record-examples.ts`: `exampleProject(change?: Partial<ProjectRecord>): ProjectRecord` (M1-S4-T09, source)
+  - `exampleWorkspace` in `src/testing/record-examples.ts`: `exampleWorkspace(change?: Partial<WorkspaceRecord>): WorkspaceRecord` (M1-S4-T09, source)
   - `removeHostRecords` in `src/controller/data-model/remove-others.ts`: `removeHostRecords(store: Store, hostId: string): Promise<Outcome<Committed, StoreRefusal | "absent" | "in_use">>` (M0-S3-T09b)
   - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05, source)
 
 **Goal.** The removal of a host ends its checks and its record, and the person gets each object that stays there with the cause.
 
@@ -746,10 +752,10 @@ Expected: `11 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. The engine access is `{ kind: "podman", program: "podman", route: { kind: "local", env: registry.engineEnvironment() }, clock: systemClock }`. The settings are `DEFAULT_OS_IMAGE`, the registry `https://registry.npmjs.org`, no certificates and the processor type of this machine.
-2. Step 1 pushes an image `demo` with the tag `1` and one text file to `startContainerRegistry`, calls `requestCustomImage` and prints `customImageLine`.
-3. Step 2 makes the images of the product with `ensureWorkspaceImages`. Then it builds `customWorkspaceImageDefinition` from `DEFAULT_OS_IMAGE` and the base image, with the added label `manamurl.demo` = `1`, through `ensure` of the same builder, and prints its name.
-4. Step 3 calls `selectImage` for `other_start`, the current name `new`, the last name `old` and `present`, with `newerImages` `true` and then `false`. It prints `on: <name>` and `off: <name>`.
-5. The script prints `STEP <n> OK: <text>` after each step. At the first step that fails, it prints `STEP <n> FAILED: <cause>`, removes its objects and exits with 1.
+2. Step 1 pushes an image `demo` with the tag `1` and one text file to `startContainerRegistry`, calls `requestCustomImage` with the engine access, the name `${registry.address}/demo:1` and `systemClock`, and prints `customImageLine`.
+3. Step 2 makes the images of the product with `ensureWorkspaceImages` for host `local`, the engine access, the settings, `productPrograms()` and an `onProgress` that does nothing. Then it builds `customWorkspaceImageDefinition` from `DEFAULT_OS_IMAGE` and the base image of that result, with the added label `manamurl.demo` = `1`, through `ensure` of the same builder, and prints its name.
+4. Step 3 calls `selectImage` for the workspace `demo`, `other_start`, the current name `new`, the last name `old` and `present`, with `newerImages` `true` and then `false`. It prints `on: <name>` and `off: <name>`.
+5. The script prints `STEP <n> OK: <text>` after each step. At the first step that fails, it prints `STEP <n> FAILED: <cause>`, removes its objects and exits with 1. It stops the registry with `registry.stop()` before it exits, on success and on failure.
 
 **Tests**
 
@@ -784,14 +790,17 @@ Expected: `STEP 1 OK` to `STEP 3 OK`; exit code 0.
   - `hostRemovalLines` in `src/shared/host-removal-view.ts`: `hostRemovalLines(hostName: string, ends: readonly HostObjectEnd[]): string[]` (M1-S4-T11)
   - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
   - `removeObject` in `src/controller/engine-results/end-object.ts`: `removeObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<true, EngineRefusal>>` (M1-S1-T11)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `newShortId` in `src/shared/records/identifiers.ts`: `newShortId(ids: IdSource): string` (M0-S3-T01, source)
 
 **Goal.** The same script shows what the removal of old images and the cleanup of a host do.
 
 **Steps**
 1. Step 4 calls `pruneImages`. `currentNames` has each name of `listManamurlImages` except the custom workspace image of step 2, and the two maps are empty. It prints `pruneLines("This machine", ...)`.
-2. Step 5 creates the volume `manamurl-repo-<id>` with the labels `manamurl.managed=1` and `manamurl.project=<id>`, for a random `<id>` of 10 hexadecimal digits, and a container from the workspace image that uses this volume.
-3. It calls `cleanHost` with this `<id>` and an empty set as `onlyImages`, and prints `hostRemovalLines("demo host", ...)`. Then it removes the container and the volume with `removeObject`.
-4. The script removes the image of step 1. The last line is `M1-S4 DEMO PASSED`.
+2. Step 5 takes a random identifier `id` from `newShortId(systemIdSource)` (10 hexadecimal digits). It creates the volume `manamurl-repo-${id}` with `changeEngine` and the args `volume create --label manamurl.managed=1 --label manamurl.project=${id} manamurl-repo-${id}`.
+3. It creates the container `demo-container-${id}` from the product workspace image with `changeEngine` and the args `create --name demo-container-${id} --volume manamurl-repo-${id}:/workspace <workspace image> sleep infinity`.
+4. It calls `cleanHost` with a set that contains this `id` and an empty set as `onlyImages`, and prints `hostRemovalLines("demo host", ...)`. Then it removes the container and the volume with `removeObject`.
+5. The script removes the custom image fetched in step 1 with `removeObject`. The last line is `M1-S4 DEMO PASSED`.
 
 **Tests**
 
