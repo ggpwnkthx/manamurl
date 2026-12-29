@@ -12,9 +12,10 @@ import { type CreateReason, createContainer, startContainer } from "./create-con
 import type { HostEngine, HostEngineRefusal } from "./host-engine";
 import { mainContainerSpec } from "./main-container";
 import { labelDifference } from "./remove-object";
+import { checkSeccompSupport } from "./seccomp-support";
 import { ensureVolume, type VolumeReason } from "./volumes";
 
-export type ObjectReason = CreateReason | VolumeReason;
+export type ObjectReason = CreateReason | VolumeReason | "seccomp-absent";
 
 export type WorkspaceObjectsInput = {
   workspaceId: string;
@@ -99,6 +100,16 @@ export async function createWorkspaceObjects(
   engine: HostEngine,
   input: WorkspaceObjectsInput,
 ): Promise<Outcome<{ main: string }, ObjectReason>> {
+  const seccomp = checkSeccompSupport(engine.facts);
+  switch (seccomp.kind) {
+    case "success":
+      break;
+    case "failure":
+    case "unknown":
+      return seccomp;
+    default:
+      return assertNever(seccomp);
+  }
   const names = workspaceNames(input.workspaceId);
   const labels = workspaceLabels({
     workspaceId: input.workspaceId,
