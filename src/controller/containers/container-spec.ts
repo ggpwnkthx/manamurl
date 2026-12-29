@@ -41,6 +41,8 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
     "--read-only",
     "--security-opt",
     "no-new-privileges",
+    "--security-opt",
+    "seccomp=/dev/stdin",
     "--network",
     "none",
     spec.image,

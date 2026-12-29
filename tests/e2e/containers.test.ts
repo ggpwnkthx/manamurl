@@ -74,6 +74,21 @@ forEachTarget("containers", (target: E2eTarget) => {
     expect(capability(withoutStatus.stdout, "NoNewPrivs")).toBe("0");
   });
 
+  test("ISO-7: the agent cannot make a namespace", async () => {
+    const workspace = await makeTestWorkspace(target);
+    workspaces.push(workspace);
+    const refused = await workspace.exec(["unshare", "-U", "true"]);
+    expect(refused.exitCode).not.toBe(0);
+    expect(refused.stderr).toContain("Operation not permitted");
+
+    const without = await makeTestWorkspace(target, {
+      remove: ["--security-opt seccomp=/dev/stdin"],
+    });
+    workspaces.push(without);
+    const allowed = await without.exec(["unshare", "-U", "true"]);
+    expect(allowed.exitCode).toBe(0);
+  });
+
   test("ISO-9: tini is the parent of the supervisor", async () => {
     const workspace = await makeTestWorkspace(target);
     workspaces.push(workspace);

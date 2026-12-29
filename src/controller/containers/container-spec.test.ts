@@ -42,14 +42,9 @@ test("ISO-5: the main container and the gate get no-new-privileges", () => {
       throw new Error(result.message);
     }
     const args = result.value;
-    const positions = args
-      .map((arg, index) => (arg === "--security-opt" ? index : -1))
-      .filter((index) => index !== -1);
-    expect(positions).toHaveLength(1);
-    const position = positions[0];
-    if (position === undefined) {
-      throw new Error("missing --security-opt");
-    }
-    expect(args[position + 1]).toBe("no-new-privileges");
+    const values = args
+      .map((arg, index) => (arg === "--security-opt" ? args[index + 1] : undefined))
+      .filter((value): value is string => value !== undefined);
+    expect(values.filter((value) => value === "no-new-privileges")).toHaveLength(1);
   }
 });
