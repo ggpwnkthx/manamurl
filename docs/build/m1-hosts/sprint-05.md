@@ -885,7 +885,6 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 - Gives:
   - `SettingsFile` in `src/controller/settings/settings-file.ts`: `interface SettingsFile { state(): SettingsState; set(caller: ActionCaller, setting: string, value: unknown): Promise<Outcome<true, "person_only" | "settings_not_correct" | "not_permitted" | "not_writable">>; close(): void }`
 - Uses:
-  - `SettingsState` in `src/controller/settings/settings-file.ts`: `type SettingsState = { settings: GlobalSettings; errors: SettingError[]; unknownNames: string[]; mayMakeWorkspace: Outcome<true, "settings_not_correct"> }` (M1-S5-T12)
   - `parseGlobalSettings` in `src/shared/global-settings.ts`: `parseGlobalSettings(text: string): ParsedSettings` (M1-S5-T11)
   - `ActionCaller` in `src/controller/caller.ts`: `type ActionCaller = { kind: "person" } | { kind: "agent"; workspaceId: string }` (M1-S5-T03b)
   - `onlyPerson` in `src/controller/caller.ts`: `onlyPerson(caller: ActionCaller, action: string): Outcome<true, "person_only">` (M1-S5-T03b)
@@ -1260,26 +1259,37 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 - Files: create `scripts/dev/demo-m1-s5.ts`
 - Gives: none
 - Uses:
-  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b)
-  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
+  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b, source)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
   - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
   - `Controller.refresher` in `src/controller/components/start-controller.ts`: `refresher: Refresher` (M1-S5-T15)
   - `Controller.settings` in `src/controller/components/start-controller.ts`: `settings: SettingsFile` (M1-S5-T12c)
+  - `Controller.directories` in `src/controller/components/start-controller.ts`: `directories: ManamurlDirectories` (M1-S2-T15b, source)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M1-S2-T15b, source)
+  - `Controller.clock` in `src/controller/components/start-controller.ts`: `clock: Clock` (M1-S2-T15b, source)
   - `directoryLines` in `src/shared/project-view.ts`: `directoryLines(branches: readonly string[]): string[]` (M1-S5-T14)
   - `refreshLines` in `src/shared/refresh-view.ts`: `refreshLines(view: { refreshedAt: number; failure?: string }, now: number): string[]` (M1-S5-T09)
   - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02)
-  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02)
-  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08)
-  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `ProjectService.preview` in `src/controller/projects/project-service.ts`: `preview(source: string, signal?: AbortSignal): Promise<Outcome<ProjectPreview, AddRefusal>>` (M1-S5-T14c)
+  - `ProjectService.add` in `src/controller/projects/project-service.ts`: `add(caller: ActionCaller, input: { source: string; name?: string; mainBranch?: string; settings?: Record<string, unknown> }, signal?: AbortSignal): Promise<Outcome<StoredProject, AddRefusal | "not_permitted">>` (M1-S5-T05b)
+  - `ProjectService.set` in `src/controller/projects/project-service.ts`: `set(caller: ActionCaller, projectId: string, values: Record<string, unknown>, signal?: AbortSignal): Promise<Outcome<StoredProject, SetRefusal>>` (M1-S5-T05b)
+  - `Refresher` in `src/controller/git-flow/refresh.ts`: `interface Refresher { refresh(projectId: string): Promise<Outcome<true, GitRefusal | "not_found">>; baseForStart(projectId: string, branch: string): Promise<Outcome<StartBase, "no_base_commit" | "not_found">>; start(): void; stop(): Promise<void> }` (M1-S5-T09)
+  - `SettingsFile` in `src/controller/settings/settings-file.ts`: `interface SettingsFile { state(): SettingsState; set(caller: ActionCaller, setting: string, value: unknown): Promise<Outcome<true, "person_only" | "settings_not_correct" | "not_permitted" | "not_writable">>; close(): void }` (M1-S5-T12b)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
 
 **Goal.** One script shows the addition of a project, its settings and the refresh.
 
 **Steps**
-1. The script starts a controller with a temporary `MANAMURL_HOME`, makes a repository with the branches `dev`, `main` and `x`, and starts a git server for it. Step 1 calls `preview` with the path of the repository and prints `directoryLines`.
-2. Step 2 adds the project from the address of the git server and prints the names of `listBranches` for its mirror. Step 3 calls `set` with `{ cpus: 2, memoryMb: "4g" }` and prints the message of the refusal. It fails if `cpus` is stored.
-3. Step 4 stops the git server, calls `refresh` and prints `refreshLines` for the record in `store.list(projectKind)`. Step 5 writes `{"alow": []}` into the global settings file, waits at most 5000 ms for `unknownNames`, and prints them.
-4. The script prints `STEP <n> OK: <text>` after each step and `M1-S5 DEMO PASSED` as the last line. At the first step that fails, it prints `STEP <n> FAILED: <cause>` and exits with 1. In each case it stops the controller and the server and deletes its directories.
+1. The script starts a controller with a temporary `MANAMURL_HOME`, `systemClock` and `systemIdSource`. It makes a repository with `makeGitRepository({})`, creates `dev` and `x` with `runProgram`, and starts a git server with `startGitServer(dirname(repo.path))`. Step 1 calls `controller.projects.preview(repo.path)` and prints each line of `directoryLines` of its `branches`.
+2. Step 2 adds the project from `server.url(basename(repo.path))` as a person and prints the names of `listBranches` for `controllerFiles(controller.directories).mirror(id)`. Step 3 calls `controller.projects.set` as a person with `{ cpus: 2, memoryMb: "4g" }`, prints the message of the failure, and fails if `controller.store.get(projectKind, [id])` has `cpus` in `settings`.
+3. Step 4 stops the git server, calls `controller.refresher.refresh(id)` and prints `refreshLines` of `{ refreshedAt: record.refreshedAt ?? 0, failure: record.refreshFailure }` with `controller.clock.now()`, where `record` is in `controller.store.list(projectKind)`. The refresh failure is expected.
+4. Step 5 writes `{"alow": []}` into the global settings file at `controllerFiles(controller.directories).globalSettings`, waits at most 5000 ms for `controller.settings.state().unknownNames` to contain `alow`, and prints them.
+5. The script prints `STEP <n> OK: <text>` after each step and `M1-S5 DEMO PASSED` as the last line. At the first step that fails, it prints `STEP <n> FAILED: <cause>` and exits with 1. In each case it stops the controller and the server and deletes the temporary home and repository.
 
 **Tests**
 
