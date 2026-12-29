@@ -79,14 +79,18 @@ export async function readEngine(
   call: EngineCall,
 ): Promise<Outcome<Found<CommandOutput>, EngineRefusal>> {
   const result = await runEngine(engine, call, READ_TIME_LIMIT_MS);
-  if (result.kind === "unknown") {
-    return result;
+  switch (result.kind) {
+    case "unknown":
+      return result;
+    case "failure":
+      return result;
+    case "success": {
+      const output = result.value;
+      return resultFromAnswer(classifyAnswer(output), output);
+    }
+    default:
+      return assertNever(result);
   }
-  if (result.kind === "failure") {
-    return result;
-  }
-  const output = result.value;
-  return resultFromAnswer(classifyAnswer(output), output);
 }
 
 export async function changeEngine(
@@ -94,14 +98,18 @@ export async function changeEngine(
   call: EngineCall,
 ): Promise<Outcome<Found<CommandOutput>, EngineRefusal>> {
   const result = await runEngine(engine, call, CHANGE_TIME_LIMIT_MS);
-  if (result.kind === "unknown") {
-    return result;
+  switch (result.kind) {
+    case "unknown":
+      return result;
+    case "failure":
+      return result;
+    case "success": {
+      const output = result.value;
+      return resultFromAnswer(classifyAnswer(output), output);
+    }
+    default:
+      return assertNever(result);
   }
-  if (result.kind === "failure") {
-    return result;
-  }
-  const output = result.value;
-  return resultFromAnswer(classifyAnswer(output), output);
 }
 
 export async function readHostProgram(
@@ -111,14 +119,21 @@ export async function readHostProgram(
   timeLimitMs: number,
 ): Promise<Outcome<CommandOutput, never>> {
   const result = await runHostCommand(route, { argv, timeLimitMs }, clock);
-  if (result.kind !== "success") {
-    return result;
+  switch (result.kind) {
+    case "failure":
+      return result;
+    case "unknown":
+      return result;
+    case "success": {
+      const output = result.value;
+      if (output.exitCode !== 0) {
+        return unknown("error_text_not_known", CAUSE_TEXT.error_text_not_known, output.stderr);
+      }
+      return success(output);
+    }
+    default:
+      return assertNever(result);
   }
-  const output = result.value;
-  if (output.exitCode !== 0) {
-    return unknown("error_text_not_known", CAUSE_TEXT.error_text_not_known, output.stderr);
-  }
-  return success(output);
 }
 
 export function parseJsonOutput<T>(output: CommandOutput, schema: z.ZodType<T>): Outcome<T, never> {
