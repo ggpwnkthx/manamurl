@@ -34,7 +34,7 @@ Write what is done, what is left, and the command that fails now. The session th
 - [x] M1-S3 Image build
 - [x] M1-S4 Image upkeep and host removal
 - [x] M1-S5 Projects, settings and mirror
-- [ ] M2-S1 Workspace containers
+- [x] M2-S1 Workspace containers
 - [ ] M2-S2 Audit
 - [ ] M2-S3 Network gate
 - [ ] M2-S4 Gate HTTP rules and gate replacement
