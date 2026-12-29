@@ -297,6 +297,10 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `openHostRecords` in `src/controller/hosts/host-records.ts`: `openHostRecords(store: Store, ids: IdSource): HostRecords` (M1-S2-T01)
   - `Known` in `src/shared/known.ts`: `type Known<T> = { known: true; value: T; at: number } | { known: false; cause: string }` (M1-S2-T02)
   - `notKnown` in `src/shared/known.ts`: `notKnown(cause: string): Known<never>` (M1-S2-T02)
+  - `known` in `src/shared/known.ts`: `known<T>(value: T, at: number): Known<T>` (M1-S2-T02, source)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08, source)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
 
@@ -354,6 +358,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `examineHost` in `src/controller/hosts/examination.ts`: `examineHost(access: HostAccess, records: HostRecords, hostId: string): Promise<Outcome<HostFacts, ExaminationFailure>>` (M1-S2-T05)
   - `HostRecords` in `src/controller/hosts/host-records.ts`: `interface HostRecords { list(): HostRecord[]; get(id: string): Found<HostRecord>; add(record: Omit<HostRecord, "id">): HostResult<HostRecord>; update(id: string, change: (old: HostRecord) => HostRecord, options?: { requested: boolean }): HostResult<HostRecord>; remove(id: string): HostResult<true> }` (M1-S2-T01)
   - `openHostRecords` in `src/controller/hosts/host-records.ts`: `openHostRecords(store: Store, ids: IdSource): HostRecords` (M1-S2-T01)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
   - `known` in `src/shared/known.ts`: `known<T>(value: T, at: number): Known<T>` (M1-S2-T02)
   - `notKnown` in `src/shared/known.ts`: `notKnown(cause: string): Known<never>` (M1-S2-T02)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
@@ -369,7 +375,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 3. Make the value from `ids.randomBytes(16)` as 32 hexadecimal digits. Read the value from the label of the volume after the command, not from the value that the controller made: a second controller can be faster.
 4. A volume whose label is absent or does not match `^[0-9a-f]{32}$` gives `failure` with `mark_not_valid`: `isOurs` tests the label, and `not_ours` becomes `mark_not_valid`. Do not remove or replace it.
 5. In `examineHost`, after a good engine read, call this function with the selected engine and add `mark` to `HostFacts`. A `failure` or `unknown` gives `notKnown(<its message>)`, and the examination stays a success. `HostAccess` gets `ids`.
-6. If the record has no `mark` and the value is known, look for a different host record with the same `mark`. If there is one, give `failure("same_engine", "the host "<name>" has the same engine")` with the name of that host. Else store the mark in the record. Add `"same_engine"` to `ExaminationFailure`.
+6. If the record has no `mark` and the value is known, look for a different host record with the same `mark`. If there is one, give `failure("same_engine", "the host \"<name>\" has the same engine")` with the name of that host. Else store the mark in the record. Add `"same_engine"` to `ExaminationFailure`.
 7. If the record has a `mark` and the known value is different, keep the record, and give `notKnown("the engine has the mark of a different host")` as the fact.
 
 **Tests**
@@ -411,7 +417,7 @@ Expected: `4 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
   - `checkHostChange` in `src/controller/hosts/host-values.ts`: `checkHostChange(host: HostRecord, change: HostChange, others: readonly HostRecord[], workspaceCount: number): Outcome<HostRecord, HostRefusal>`
 - Uses:
   - `HostRecord` in `src/shared/records/hosts.ts`: `type HostRecord = { id: string; name: string; ssh?: { target: string; port?: number; identityFile?: string }; engine?: "podman" | "docker"; logins: boolean; maxWorkspaces: number; mark?: string; lastGoodCheck?: number }` (M0-S3-T02)
-  - `WorkspaceName` in `src/shared/records/identifiers.ts`: `const WorkspaceName: z.ZodType<string> // also z.ZodType<string>: TaskName, ProjectName, HostName, LibrarySkillName, PublicSkillName, HarnessId, ProviderId, BranchName` (M0-S3-T01)
+  - `HostName` in `src/shared/records/identifiers.ts`: `const HostName: z.ZodType<string>` (M0-S3-T01, source)
 
 **Goal.** The controller refuses a host with a bad value before it writes a record, and names the value.
 
@@ -472,6 +478,10 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `DEFAULT_MAX_WORKSPACES` in `src/controller/hosts/host-records.ts`: `const DEFAULT_MAX_WORKSPACES = 20` (M1-S2-T01)
   - `HostRecords` in `src/controller/hosts/host-records.ts`: `interface HostRecords { list(): HostRecord[]; get(id: string): Found<HostRecord>; add(record: Omit<HostRecord, "id">): HostResult<HostRecord>; update(id: string, change: (old: HostRecord) => HostRecord, options?: { requested: boolean }): HostResult<HostRecord>; remove(id: string): HostResult<true> }` (M1-S2-T01)
   - `openHostRecords` in `src/controller/hosts/host-records.ts`: `openHostRecords(store: Store, ids: IdSource): HostRecords` (M1-S2-T01)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
   - `HostAccess` in `src/controller/hosts/examination.ts`: `type HostAccess = { route: HostRoute; programs: EnginePrograms; clock: Clock; ids: IdSource }` (M1-S2-T06)
   - `HostFacts` in `src/controller/hosts/examination.ts`: `type HostFacts = { engine: EngineFacts; system: SystemFacts; mark: Known<string>; at: number }` (M1-S2-T06)
   - `examineHost` in `src/controller/hosts/examination.ts`: `examineHost(access: HostAccess, records: HostRecords, hostId: string): Promise<Outcome<HostFacts, ExaminationFailure>>` (M1-S2-T05)
@@ -501,7 +511,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 | `HST-7: the record is in the store before the first command` | `src/controller/hosts/host-service.test.ts` | In the first call of `observe` of the Podman program, `records.list()` already has the new host. |
 | `HST-8: a host without a connection stays with its cause` | same | The route is a shell route whose prefix exits with 255. `add` gives `success`; the host is in the list, `offline`, with the cause `No connection to the host`. |
 | `HST-9: an unknown host key gives the command that shows it` | same | The prefix writes `Host key verification failed.` and exits with 255. `hint` is `ssh a@build.example`. |
-| `HST-52: a second name for one engine leaves one host` | same | The second `add` gives `failure` with `same_engine` and the text of step 5 with the two names, and the store has only the first host. |
+| `HST-52: a second name for one engine leaves one host` | same | The second `add` gives `failure` with `same_engine` and the message `the hosts "…" and "…" have the same engine`, with the two host `name` values in the gaps, and the store has only the first host. |
 | `HST-15: a change of the engine is refused through the service` | same | With `countWorkspaces` 1, `change(id, { engine: "docker" })` gives `failure` with `host_in_use`, and the record is the same as before. |
 | `HST-7: host access uses a stored host` | `src/controller/hosts/host-service.test.ts` | With a stored host `local`, `access("local")` calls `accessOf` with that record and returns its result. `access("absent")` gives reason `not_found` with no call to `accessOf`. |
 
@@ -537,12 +547,17 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `HostFacts` in `src/controller/hosts/examination.ts`: `type HostFacts = { engine: EngineFacts; system: SystemFacts; mark: Known<string>; at: number }` (M1-S2-T06)
   - `HostRecords` in `src/controller/hosts/host-records.ts`: `interface HostRecords { list(): HostRecord[]; get(id: string): Found<HostRecord>; add(record: Omit<HostRecord, "id">): HostResult<HostRecord>; update(id: string, change: (old: HostRecord) => HostRecord, options?: { requested: boolean }): HostResult<HostRecord>; remove(id: string): HostResult<true> }` (M1-S2-T01)
   - `openHostRecords` in `src/controller/hosts/host-records.ts`: `openHostRecords(store: Store, ids: IdSource): HostRecords` (M1-S2-T01)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
   - `EngineAccess` in `src/controller/engine-results/engine.ts`: `type EngineAccess = { kind: EngineKind; program: string; route: HostRoute; clock: Clock; observe?: (argv: readonly string[], timeLimitMs: number | null) => void }` (M1-S1-T07)
   - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
   - `parseJsonOutput` in `src/controller/engine-results/engine.ts`: `parseJsonOutput<T>(output: CommandOutput, schema: z.ZodType<T>): Outcome<T, never>` (M1-S1-T07)
   - `ContainerData` in `src/controller/engine-results/container-list.ts`: `type ContainerData = ObjectData & { running: boolean; image: string; state: string; mounts: { volume?: string; target: string }[]; addresses: string[] }` (M1-S1-T09)
   - `listContainers` in `src/controller/engine-results/container-list.ts`: `listContainers(engine: EngineAccess): Promise<Outcome<ContainerData[], never>>` (M1-S1-T09)
   - `Known` in `src/shared/known.ts`: `type Known<T> = { known: true; value: T; at: number } | { known: false; cause: string }` (M1-S2-T02)
+  - `known` in `src/shared/known.ts`: `known<T>(value: T, at: number): Known<T>` (M1-S2-T02, source)
   - `notKnown` in `src/shared/known.ts`: `notKnown(cause: string): Known<never>` (M1-S2-T02)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
 
@@ -603,6 +618,9 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `checkHost` in `src/controller/hosts/host-check.ts`: `checkHost(deps: CheckDeps, hostId: string, engine: EngineAccess, status: HostStatus): Promise<HostStatus>` (M1-S2-T09)
   - `ReconcileHost` in `src/controller/hosts/host-check.ts`: `type ReconcileHost = (hostId: string, containers: readonly ContainerData[]) => Promise<void>` (M1-S2-T09)
   - `openHostRecords` in `src/controller/hosts/host-records.ts`: `openHostRecords(store: Store, ids: IdSource): HostRecords` (M1-S2-T01)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `localAccess` in `src/controller/hosts/host-service.ts`: `localAccess(programs: EnginePrograms, clock: Clock, ids: IdSource): HostServiceDeps["accessOf"]` (M1-S2-T08, source)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
@@ -662,6 +680,11 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `Known` in `src/shared/known.ts`: `type Known<T> = { known: true; value: T; at: number } | { known: false; cause: string }` (M1-S2-T02)
   - `known` in `src/shared/known.ts`: `known<T>(value: T, at: number): Known<T>` (M1-S2-T02)
   - `notKnown` in `src/shared/known.ts`: `notKnown(cause: string): Known<never>` (M1-S2-T02)
+  - `openHostRecords` in `src/controller/hosts/host-records.ts`: `openHostRecords(store: Store, ids: IdSource): HostRecords` (M1-S2-T01, source)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08, source)
+  - `localAccess` in `src/controller/hosts/host-service.ts`: `localAccess(programs: EnginePrograms, clock: Clock, ids: IdSource): HostServiceDeps["accessOf"]` (M1-S2-T08, source)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
@@ -837,6 +860,13 @@ Expected: `12 pass`, `0 fail`; exit code 0.
   - `HostStatus` in `src/controller/hosts/host-state.ts`: `type HostStatus = { state: HostState; cause?: string; hint?: string; facts?: HostFacts; containers: Known<ContainerData[]>; lastGoodCheck?: number; load?: HostLoad }` (M1-S2-T11)
   - `HostServiceDeps` in `src/controller/hosts/host-service.ts`: `type HostServiceDeps = { records: HostRecords; clock: Clock; ids: IdSource; accessOf: (host: HostRecord) => Outcome<HostAccess, "not_supported">; countWorkspaces: (hostId: string) => number; canRead: (path: string) => boolean }` (M1-S2-T08)
   - `ReconcileHost` in `src/controller/hosts/host-check.ts`: `type ReconcileHost = (hostId: string, containers: readonly ContainerData[]) => Promise<void>` (M1-S2-T09)
+  - `known` in `src/shared/known.ts`: `known<T>(value: T, at: number): Known<T>` (M1-S2-T02, source)
+  - `notKnown` in `src/shared/known.ts`: `notKnown(cause: string): Known<never>` (M1-S2-T02, source)
+  - `openHostRecords` in `src/controller/hosts/host-records.ts`: `openHostRecords(store: Store, ids: IdSource): HostRecords` (M1-S2-T01, source)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08, source)
+  - `localAccess` in `src/controller/hosts/host-service.ts`: `localAccess(programs: EnginePrograms, clock: Clock, ids: IdSource): HostServiceDeps["accessOf"]` (M1-S2-T08, source)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
 

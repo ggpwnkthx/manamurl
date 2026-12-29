@@ -2,6 +2,7 @@ import { endAfterError } from "../../src/controller/components/fatal";
 import { startController } from "../../src/controller/components/start-controller";
 import { logEvents } from "../../src/controller/diagnostics/events";
 import { newRequestId } from "../../src/controller/diagnostics/request-errors";
+import { enginePrograms } from "../../src/controller/hosts/select-engine";
 import { systemClock } from "../../src/shared/clock";
 import { systemIdSource } from "../../src/shared/id-source";
 import { success } from "../../src/shared/outcome";
@@ -21,10 +22,12 @@ function describeError(error: unknown): string {
 async function main(): Promise<void> {
   const seed = process.argv.slice(2).includes("--seed");
   const fatal = process.argv.slice(2).includes("--fatal");
+  const withHosts = process.argv.slice(2).includes("--hosts");
   const started = await startController({
     env: process.env,
     clock: systemClock,
     ids: systemIdSource,
+    ...(withHosts ? { programs: enginePrograms({ kind: "local" }, systemClock) } : {}),
   });
   if (started.kind !== "success") {
     process.stderr.write(`${started.message}\n`);

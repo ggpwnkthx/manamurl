@@ -45,6 +45,14 @@ export const logEvents = {
     };
   },
 
+  machineEngines(line: string): LogInput {
+    return {
+      level: "info",
+      event: "machine.engines",
+      message: line,
+    };
+  },
+
   linkOpen(workspace: string, reason: string): LogInput {
     return {
       level: "info",
