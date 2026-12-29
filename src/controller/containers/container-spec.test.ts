@@ -1,7 +1,13 @@
 import { expect, test } from "bun:test";
 import { ABSENT, success, unknown } from "../../shared/outcome";
 import { makeRecordingEngine } from "../../testing/recording-engine";
-import { type ContainerRole, renderCreateArgs } from "./container-spec";
+import {
+  type ContainerRole,
+  type ContainerSpec,
+  type ResourceLimits,
+  renderCreateArgs,
+} from "./container-spec";
+import { mainContainerSpec } from "./main-container";
 import { ensureVolume } from "./volumes";
 
 test("ISO-1 ISO-2 ISO-3 ISO-4 ISO-8: the arguments of a container have only the permitted settings", () => {
@@ -14,6 +20,8 @@ test("ISO-1 ISO-2 ISO-3 ISO-4 ISO-8: the arguments of a container have only the 
       command: ["tini", "--", "sleep", "infinity"],
       network: { kind: "none" },
       volumes: [],
+      tmpfs: [],
+      limits: { processes: 1 },
     });
     expect(result.kind).toBe("success");
     if (result.kind !== "success") {
@@ -41,6 +49,8 @@ test("ISO-5: the main container and the gate get no-new-privileges", () => {
       command: ["tini", "--", "sleep", "infinity"],
       network: { kind: "none" },
       volumes: [],
+      tmpfs: [],
+      limits: { processes: 1 },
     });
     expect(result.kind).toBe("success");
     if (result.kind !== "success") {
@@ -63,6 +73,8 @@ test("ISO-10: a volume name with a slash is refused before the engine", async ()
       command: ["tini", "--", "sleep", "infinity"],
       network: { kind: "none" },
       volumes: [{ name, at: "/x", readOnly: false }],
+      tmpfs: [],
+      limits: { processes: 1 },
     });
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
@@ -87,6 +99,8 @@ test("ISO-11: a mount path with a colon is refused before the engine", () => {
       command: ["tini", "--", "sleep", "infinity"],
       network: { kind: "none" },
       volumes: [{ name: "v", at, readOnly: false }],
+      tmpfs: [],
+      limits: { processes: 1 },
     });
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
@@ -119,4 +133,108 @@ test("ISO-10: a volume read without an answer makes no volume", async () => {
   expect(absentEngine.calls[0]?.method).toBe("inspect");
   expect(absentEngine.calls[1]?.method).toBe("change");
   expect(absentEngine.calls[1]?.args).toEqual(["volume", "create", "v"]);
+});
+
+function workspaceSpec(limits: ResourceLimits): ContainerSpec {
+  return {
+    name: "test-workspace",
+    role: "workspace",
+    image: "localhost/manamurl-test:workspace",
+    command: ["tini", "--", "sleep", "infinity"],
+    network: { kind: "none" },
+    volumes: [],
+    tmpfs: [],
+    limits,
+  };
+}
+
+function tmpfsValues(args: readonly string[]): string[] {
+  return args
+    .map((arg, index) => (arg === "--tmpfs" ? args[index + 1] : undefined))
+    .filter((value): value is string => value !== undefined);
+}
+
+function limitsWith(
+  field: "processes" | "memoryMiB" | "processors",
+  value: number,
+): ResourceLimits {
+  if (field === "processes") {
+    return { processes: value };
+  }
+  if (field === "memoryMiB") {
+    return { processes: 512, memoryMiB: value };
+  }
+  return { processes: 512, processors: value };
+}
+
+test("ISO-14 ISO-15 ISO-16 ISO-17: each tmpfs has its options", () => {
+  const result = renderCreateArgs(
+    mainContainerSpec({
+      name: "test-workspace",
+      image: "localhost/manamurl-test:workspace",
+      codeVolume: "test-workspace-code",
+      homeVolume: "test-workspace-home",
+      limits: { processes: 1 },
+    }),
+  );
+  expect(result.kind).toBe("success");
+  if (result.kind !== "success") {
+    throw new Error(result.message);
+  }
+  expect(tmpfsValues(result.value)).toEqual([
+    "/tmp:rw,exec,nosuid,nodev,mode=1777",
+    "/var/tmp:rw,exec,nosuid,nodev,mode=1777",
+    "/run:rw,exec,nosuid,nodev,mode=1777,size=64m",
+  ]);
+});
+
+test("ISO-18 ISO-19 ISO-20: only positive limits go to the engine", () => {
+  const full = renderCreateArgs(
+    workspaceSpec({ processes: 512, memoryMiB: 1024, processors: 1.5 }),
+  );
+  expect(full.kind).toBe("success");
+  if (full.kind !== "success") {
+    throw new Error(full.message);
+  }
+  const pids = full.value.indexOf("--pids-limit");
+  expect(full.value.slice(pids, pids + 6)).toEqual([
+    "--pids-limit",
+    "512",
+    "--memory",
+    "1024m",
+    "--cpus",
+    "1.5",
+  ]);
+
+  for (const limits of [{ processes: 512 }, { processes: 512, memoryMiB: 0, processors: 0 }]) {
+    const result = renderCreateArgs(workspaceSpec(limits));
+    expect(result.kind).toBe("success");
+    if (result.kind !== "success") {
+      throw new Error(result.message);
+    }
+    const pidsAt = result.value.findIndex(
+      (arg, index) => arg === "--pids-limit" && result.value[index + 1] === "512",
+    );
+    expect(pidsAt).not.toBe(-1);
+    expect(result.value).not.toContain("--memory");
+    expect(result.value).not.toContain("--cpus");
+  }
+
+  for (const value of [-1, Number.NaN]) {
+    for (const field of ["processes", "memoryMiB", "processors"] as const) {
+      const result = renderCreateArgs(workspaceSpec(limitsWith(field, value)));
+      expect(result.kind).toBe("failure");
+      if (result.kind === "failure") {
+        expect(result.reason).toBe("bad_limit");
+        expect(result.message).toBe(`${field} is not a permitted limit`);
+      }
+    }
+  }
+  for (const value of [0, 1.5]) {
+    const result = renderCreateArgs(workspaceSpec(limitsWith("processes", value)));
+    expect(result.kind).toBe("failure");
+    if (result.kind === "failure") {
+      expect(result.reason).toBe("bad_limit");
+    }
+  }
 });
