@@ -14,6 +14,7 @@ import type { GitRefusal } from "../git-flow/run-git";
 import type { ManamurlDirectories } from "../installation/directories";
 import { chooseName } from "./project-name";
 import type { ProjectInput, ProjectRecords, StoredProject } from "./project-records";
+import { findSettingProblems, type SettingProblem } from "./setting-problems";
 import { checkDirectory, parseSource } from "./source-address";
 
 export type AddRefusal =
@@ -68,7 +69,15 @@ export interface ProjectService {
     signal?: AbortSignal,
   ): Promise<Outcome<StoredProject, SetRefusal>>;
   knownValues(projectId: string): Promise<Outcome<KnownValues, GitRefusal | "not_found">>;
+  problems(projectId: string): Promise<Outcome<SettingProblem[], GitRefusal | "not_found">>;
 }
+
+export const CHANGING_METHODS = {
+  add: true,
+  set: true,
+  knownValues: false,
+  problems: false,
+} satisfies Record<keyof ProjectService, boolean>;
 
 export function createProjectService(deps: ProjectServiceDeps): ProjectService {
   async function knownValues(
@@ -334,7 +343,21 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     }
   }
 
-  return { add, set, knownValues };
+  async function problems(
+    projectId: string,
+  ): Promise<Outcome<SettingProblem[], GitRefusal | "not_found">> {
+    const known = await knownValues(projectId);
+    if (known.kind !== "success") {
+      return known;
+    }
+    const project = deps.records.get(projectId);
+    if (!project.found) {
+      return failure("not_found", `There is no project ${projectId}.`);
+    }
+    return success(findSettingProblems(project.item, known.value));
+  }
+
+  return { add, set, knownValues, problems };
 }
 
 export async function removeUnfinishedMirrors(directories: ManamurlDirectories): Promise<void> {

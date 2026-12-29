@@ -3,15 +3,19 @@ import { mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Bug } from "../../shared/bug";
-import { success } from "../../shared/outcome";
+import { type Outcome, success } from "../../shared/outcome";
 import { makeGitRepository } from "../../testing/git-repository";
 import { type GitServer, startGitServer } from "../../testing/git-server";
 import { testProjectDeps } from "../../testing/project-deps";
 import { runProgram } from "../../testing/run-program";
 import { controllerFiles } from "../data-model/controller-files";
 import { listBranches } from "../git-flow/mirror";
-import type { ProjectServiceDeps } from "./project-service";
-import { createProjectService } from "./project-service";
+import {
+  CHANGING_METHODS,
+  createProjectService,
+  type ProjectService,
+  type ProjectServiceDeps,
+} from "./project-service";
 
 type Bench = {
   readonly deps: ProjectServiceDeps;
@@ -387,5 +391,40 @@ test("PRJ-10: an addition with a bad setting copies nothing", async () => {
     if (added.kind === "success") {
       expect(added.value.settings.networkMode).toBe("allowlist");
     }
+  });
+});
+
+test("PRJ-19: an agent changes no setting", async () => {
+  await withBench(async ({ deps, root }) => {
+    const path = await placeRepository(root, "a/shop");
+    const service = createProjectService(deps);
+    const added = await service.add({ kind: "person" }, { source: path });
+    expect(added.kind).toBe("success");
+    if (added.kind !== "success") {
+      return;
+    }
+    const agent = { kind: "agent", workspaceId: "aaaaaaaaaa" } as const;
+    const calls: Record<keyof ProjectService, () => Promise<Outcome<unknown, string>>> = {
+      add: () => service.add(agent, { source: path }),
+      set: () => service.set(agent, added.value.id, { harness: "claude" }),
+      knownValues: () => service.knownValues(added.value.id),
+      problems: () => service.problems(added.value.id),
+    };
+    const recordsBefore = deps.records.list();
+    const mirrorsBefore = await readdir(mirrorParentOf(deps));
+
+    for (const [name, changes] of Object.entries(CHANGING_METHODS)) {
+      if (!changes) {
+        continue;
+      }
+      const result = await calls[name as keyof ProjectService]();
+      expect(result.kind).toBe("failure");
+      if (result.kind === "failure") {
+        expect(result.reason).toBe("person_only");
+      }
+    }
+
+    expect(deps.records.list()).toEqual(recordsBefore);
+    expect(await readdir(mirrorParentOf(deps))).toEqual(mirrorsBefore);
   });
 });
