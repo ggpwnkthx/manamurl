@@ -667,6 +667,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 2. The refusal `absent` is a success and goes to the next name. After an `unknown`, read the container one time: an absent container is a success; each other answer ends the function with the `unknown`. A different `failure` ends the function with this `failure`.
 3. In `renderCreateArgs`, add `--restart unless-stopped` for the role `workspace`. The restart itself (CMP-27) has its test in M2-S6.
 4. Let `makeTestWorkspace` call `createWorkspaceObjects` if it has no `remove`, `add` and `profile`. `replace()` of `TestWorkspace` calls `removeWorkspaceContainers` and then the same creation.
+5. In `tests/e2e/workspace-objects.test.ts`, use `forEachTarget("workspace-objects", ...)` and call `cleanup` in `afterEach` for each workspace the test makes. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (see `tests/e2e/images.test.ts`).
 
 **Tests**
 
