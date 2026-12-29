@@ -480,6 +480,7 @@ Expected: `7 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; e
 5. In `container-spec.ts`, add `labels` and render `--label <k>=<v>`. A key that does not start with `manamurl.` gives `failure("bad_label", ...)`.
 6. Let `mainContainerSpec` take the name and the volume names from `workspaceNames`, and the labels from `workspaceLabels` with the role `workspace` and from `configLabel` of the input.
 7. Let `makeTestWorkspace` use `workspaceNames` and `workspaceLabels` for each object. The defaults are a new `id` of `<runId><4 digits>`, `projectId` `<runId>aaaa` and `displayName` `test-workspace`, which is `workspaceName` of the discovery data.
+8. In `tests/e2e/labels.test.ts`, use `forEachTarget("labels", ...)` and call `cleanup` in `afterEach` for each workspace the test makes. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (see `tests/e2e/images.test.ts`).
 
 **Tests**
 

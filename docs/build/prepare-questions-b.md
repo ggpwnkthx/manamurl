@@ -18,3 +18,33 @@
 - Proposal: a, because a required limits field prevents a missing limit from becoming "no limit" and the other caller files are in T07 Files.
 - Evidence: `grep -n 'ContainerSpec' docs/build/m2-workspace/sprint-01.md` shows `create-container.test.ts` in T05 tests and no `change` for it in T07 Files; `src/controller/containers/container-spec.ts` does not exist yet.
 
+## M2-S1-T08: The bad_label messages are not given
+
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T08 steps 4 and 5
+- Quote: "A field that `DiscoveryData` does not have, and a `source` that is a URL with a user or a password, give `failure(\"bad_label\", ...)`." and "A key that does not start with `manamurl.` gives `failure(\"bad_label\", ...)`."
+- Problem: The exact failure messages are not given, and the tests check only the reason `bad_label`.
+- Options: (a) fixed messages: `<field>: unexpected field in discovery data`, `the source address has a credential`, and `<key> is not a name of a Manamurl label` (b) another fixed text for each case
+- Proposal: a, because each message names the value that a person must change.
+- Evidence: `grep -n 'bad_label' docs/build/m2-workspace/sprint-01.md` shows only the elided messages; `src/controller/data-model/object-labels.ts` and `src/controller/containers/container-spec.ts` do not exist yet.
+
+## M2-S1-T08: The default discovery data of makeTestWorkspace is not given
+
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T08 step 7
+- Quote: "The defaults are a new `id` of `<runId><4 digits>`, `projectId` `<runId>aaaa` and `displayName` `test-workspace`, which is `workspaceName` of the discovery data."
+- Problem: `makeTestWorkspace` must give `branch`, `baseCommit`, `harness`, `projectName` and `source` of `DiscoveryData`, but the card gives no default values for them, and `configLabel` checks the object and the URL.
+- Options: (a) fixed test defaults: `branch` `main`, `baseCommit` 40 zeros, `harness` `test`, `projectName` `test-project`, `source` `https://example.invalid/repo` (b) other fixed values
+- Proposal: a, because the tests check only the presence of the config label and that no secret text is in it.
+- Evidence: `grep -n 'DiscoveryData' docs/build/m2-workspace/sprint-01.md` gives the fields and no defaults; `src/testing/workspace-target.ts` does not exist yet.
+
+## M2-S1-T08: The Files line omits two test files that build ContainerSpec or MainContainerInput
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T08 line Files and Gives
+- Quote: "`type MainContainerInput = { workspaceId: string; projectId: string; image: string; limits: ResourceLimits; configLabel: Record<string, string> }`"
+- Problem: T07 tests in `src/controller/containers/container-spec.test.ts` call `mainContainerSpec` with the old `MainContainerInput` fields `name`, `codeVolume` and `homeVolume` and build `ContainerSpec` values. T05 tests in `src/controller/containers/create-container.test.ts` also build `ContainerSpec` values. T08 changes required fields: `ContainerSpec` gains `labels`, and `MainContainerInput` changes its whole form. T08 Files does not name either test file, so `bun run check` fails its type check.
+- Options: (a) permit changes to `src/controller/containers/container-spec.test.ts` and `src/controller/containers/create-container.test.ts`, only to update the `MainContainerInput` values and add `labels: {}` to each `ContainerSpec` literal (b) make `labels` optional in `ContainerSpec`
+- Proposal: a, because the tests must exercise the new names and labels form and the other caller files are already in T08 Files.
+- Evidence: `grep -n 'ContainerSpec\|MainContainerInput' docs/build/m2-workspace/sprint-01.md` shows the test files in T05 and T07 tests and no `change` for them in T08 Files; `src/controller/containers/container-spec.ts` does not exist yet.
+
