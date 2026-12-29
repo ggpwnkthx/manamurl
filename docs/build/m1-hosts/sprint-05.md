@@ -1156,8 +1156,8 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Add `harnessDestinations` to `ProjectServiceDeps`. M3-S6 gives the destinations of the harness. Until then it gives `[]`, also in `testProjectDeps`.
-2. Add `preview` to `ProjectService`, with `false` in `CHANGING_METHODS`. It calls `parseSource`, `checkDirectory` for a directory, `readOrigin` and `chooseName`, and writes nothing. A result that is not `success` goes back to the caller. An origin without a branch gives `no_commit` with the message of `add`.
-3. `fromDirectory` is `true` for a directory. `allowlist` has the names of `harnessDestinations()`, then those of `DEFAULT_GLOBAL_SETTINGS.allow`, each name one time.
+2. Add `preview` to `ProjectService`, with `false` in `CHANGING_METHODS`. It calls `parseSource`, `checkDirectory` for a directory, `chooseName` with the present names and `readOrigin` with `signal`, as `add` does (M1-S5-T04), and writes nothing. A result that is not `success` goes back to the caller. `name` is the result of `chooseName`, and `branches` are `origin.branches`. An origin without a branch gives `failure("no_commit", "The repository has no commit. Make the first commit, then add the project again.")` (M1-S5-T04).
+3. `fromDirectory` is `true` for a directory. `allowlist` has the names of `harnessDestinations()`, then those of `DEFAULT_GLOBAL_SETTINGS.allow`, each name one time, keeping the first occurrence.
 
 **Tests**
 
