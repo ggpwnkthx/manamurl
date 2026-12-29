@@ -35,3 +35,15 @@
 - Options: (a) use `unknown("no_answer", "the kernel status could not be read", stderr)` (b) use `unknown("no_answer", `the kernel status could not be read: ${stderr}`)`
 - Proposal: a, because the program's stderr is outside text and belongs in `externalText`.
 - Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-02.md --warnings` prints WARNING [failure-text] at M2-S2-T06 step 2
+
+## M2-S2-T07: the message of audit_failed for an empty list or a list without a workspace target is not given
+
+- Task: M2-S2-T07
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T07 step 5
+- Quote: "`passed` is `true` only if the list of targets has the role `workspace`, each container has a check, and each check is `ok`. Else give `failure(\"audit_failed\", \"<container>: <check>\")` with one `<container>: <check>` for each check that is not `ok`, joined with `, `."
+- Problem: An empty list, a list without a target of the role `workspace` or a container without a check can fail `passed` while there is no non-ok check from which the message template can be built.
+- Options: (a) use `failure("audit_failed", "the list of containers has no main container")` for an empty list or no workspace target and `failure("audit_failed", "<container>: no checks")` for a container without a check (b) use another exact sentence
+- Proposal: a, because that sentence already decides the same case in `checkpoint` of `startup-sequence.ts`.
+- Evidence: source `src/controller/containers/startup-sequence.ts` line 21; the card test requires an empty list to give `audit_failed`
