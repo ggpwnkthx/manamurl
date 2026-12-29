@@ -5,13 +5,19 @@ export function goodReport(
   engine: "podman" | "docker",
 ): Record<string, unknown> {
   const name = `manamurl-${role}-test`;
+  const hostConfig: Record<string, unknown> = {
+    Privileged: false,
+  };
+  if (engine === "podman") {
+    hostConfig.BoundingCaps = null;
+  } else {
+    hostConfig.CapDrop = ["ALL"];
+  }
   return {
     Name: engine === "docker" ? `/${name}` : name,
     Config: {
       User: "59000:59000",
     },
-    HostConfig: {
-      Privileged: false,
-    },
+    HostConfig: hostConfig,
   };
 }

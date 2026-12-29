@@ -18,6 +18,9 @@ const engineReportSchema = z.object({
   }),
   HostConfig: z.object({
     Privileged: z.unknown().optional(),
+    CapAdd: z.unknown().optional(),
+    CapDrop: z.unknown().optional(),
+    BoundingCaps: z.unknown().optional(),
   }),
 });
 
@@ -49,8 +52,56 @@ export function parseReport(raw: unknown): Outcome<EngineReport, "bad_report"> {
   return success(parsed.data);
 }
 
+function capabilityName(name: string): string {
+  const upper = name.toUpperCase();
+  return upper.startsWith("CAP_") ? upper.slice(4) : upper;
+}
+
+function isTextList(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === "string");
+}
+
+type CapabilityField = { valid: boolean; names: string[] };
+
+function capabilityField(present: boolean, value: unknown): CapabilityField {
+  if (!present || value === null) {
+    return { valid: true, names: [] };
+  }
+  if (!isTextList(value)) {
+    return { valid: false, names: [] };
+  }
+  return { valid: true, names: value.map(capabilityName) };
+}
+
+function capabilityCheck(role: ContainerRole, report: EngineReport): AuditCheck {
+  const hostConfig = report.HostConfig;
+  const hasBoundingCaps = "BoundingCaps" in hostConfig;
+  const capAdd = capabilityField("CapAdd" in hostConfig, hostConfig.CapAdd);
+  const capDrop = capabilityField("CapDrop" in hostConfig, hostConfig.CapDrop);
+  const bounding = capabilityField(hasBoundingCaps, hostConfig.BoundingCaps);
+  const permitted = role === "engine" ? new Set(["SETUID", "SETGID"]) : new Set<string>();
+
+  let ok =
+    capAdd.valid &&
+    capDrop.valid &&
+    bounding.valid &&
+    capAdd.names.every((name) => permitted.has(name)) &&
+    bounding.names.every((name) => permitted.has(name));
+  if (ok && !hasBoundingCaps && !capDrop.names.includes("ALL")) {
+    ok = false;
+  }
+
+  return {
+    id: "capabilities",
+    requirement: "ISO-27",
+    state: ok ? "ok" : "fail",
+    found: `CapAdd ${textOf(hostConfig.CapAdd)}, CapDrop ${textOf(hostConfig.CapDrop)}, BoundingCaps ${
+      hasBoundingCaps ? textOf(hostConfig.BoundingCaps) : "absent"
+    }`,
+  };
+}
+
 export function auditReport(role: ContainerRole, report: EngineReport): AuditCheck[] {
-  void role;
   const privileged = report.HostConfig.Privileged;
   const user = report.Config.User;
   return [
@@ -66,6 +117,7 @@ export function auditReport(role: ContainerRole, report: EngineReport): AuditChe
       state: user === "59000:59000" ? "ok" : "fail",
       found: textOf(user),
     },
+    capabilityCheck(role, report),
   ];
 }
 

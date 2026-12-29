@@ -53,3 +53,30 @@ forEachTarget("audit", (target) => {
     expect(stateOf(userChecks, "user")).toBe("fail");
   });
 });
+
+forEachTarget("audit-capabilities", (target) => {
+  const workspaces: TestWorkspace[] = [];
+
+  afterEach(async () => {
+    for (const workspace of workspaces.splice(0)) {
+      await workspace.cleanup();
+    }
+  });
+
+  test("ISO-27 ISO-28: the audit sees capabilities on the engine", async () => {
+    const workspace = await makeTestWorkspace(target);
+    workspaces.push(workspace);
+    const goodChecks = await auditOf(workspace);
+    expect(stateOf(goodChecks, "capabilities")).toBe("ok");
+
+    const withoutDrop = await makeTestWorkspace(target, { remove: ["--cap-drop"] });
+    workspaces.push(withoutDrop);
+    const withoutDropChecks = await auditOf(withoutDrop);
+    expect(stateOf(withoutDropChecks, "capabilities")).toBe("fail");
+
+    const added = await makeTestWorkspace(target, { add: ["--cap-add", "SYS_ADMIN"] });
+    workspaces.push(added);
+    const addedChecks = await auditOf(added);
+    expect(stateOf(addedChecks, "capabilities")).toBe("fail");
+  });
+});

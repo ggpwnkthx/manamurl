@@ -68,3 +68,85 @@ test("ISO-26: only the user 59000:59000 passes", () => {
     expect(parsed.reason).toBe("bad_report");
   }
 });
+
+test("ISO-27: an added capability is refused for each role", () => {
+  const roles: readonly ContainerRole[] = ["workspace", "egress", "engine", "helper", "room"];
+  for (const role of roles) {
+    for (const name of ["SYS_ADMIN", "CAP_SYS_ADMIN"]) {
+      const addedBase = goodReport(role, "podman");
+      const added = {
+        ...addedBase,
+        HostConfig: {
+          ...(addedBase.HostConfig as Record<string, unknown>),
+          CapAdd: [name],
+        },
+      };
+      expect(checkOf(role, added, "capabilities").state).toBe("fail");
+
+      const bounding = {
+        ...addedBase,
+        HostConfig: {
+          ...(addedBase.HostConfig as Record<string, unknown>),
+          BoundingCaps: [name],
+        },
+      };
+      expect(checkOf(role, bounding, "capabilities").state).toBe("fail");
+    }
+  }
+
+  const engineSetuid = {
+    ...goodReport("engine", "podman"),
+    HostConfig: {
+      ...(goodReport("engine", "podman").HostConfig as Record<string, unknown>),
+      CapAdd: ["CAP_SETUID"],
+    },
+  };
+  expect(checkOf("engine", engineSetuid, "capabilities").state).toBe("ok");
+
+  const workspaceSetuid = {
+    ...goodReport("workspace", "podman"),
+    HostConfig: {
+      ...(goodReport("workspace", "podman").HostConfig as Record<string, unknown>),
+      CapAdd: ["CAP_SETUID"],
+    },
+  };
+  expect(checkOf("workspace", workspaceSetuid, "capabilities").state).toBe("fail");
+});
+
+test("ISO-28: without BoundingCaps the report must have ALL in CapDrop", () => {
+  const docker = goodReport("workspace", "docker");
+  const hostConfig = docker.HostConfig as Record<string, unknown>;
+
+  expect(
+    checkOf(
+      "workspace",
+      { ...docker, HostConfig: { ...hostConfig, CapDrop: ["ALL"] } },
+      "capabilities",
+    ).state,
+  ).toBe("ok");
+
+  for (const capDrop of [["CHOWN"], null, undefined]) {
+    const nextHostConfig: Record<string, unknown> = { ...hostConfig };
+    if (capDrop === undefined) {
+      delete nextHostConfig.CapDrop;
+    } else {
+      nextHostConfig.CapDrop = capDrop;
+    }
+    expect(
+      checkOf("workspace", { ...docker, HostConfig: nextHostConfig }, "capabilities").state,
+    ).toBe("fail");
+  }
+
+  const podman = goodReport("workspace", "podman");
+  const podmanHostConfig = podman.HostConfig as Record<string, unknown>;
+  expect(
+    checkOf(
+      "workspace",
+      {
+        ...podman,
+        HostConfig: { ...podmanHostConfig, BoundingCaps: null, CapDrop: ["CAP_CHOWN"] },
+      },
+      "capabilities",
+    ).state,
+  ).toBe("ok");
+});
