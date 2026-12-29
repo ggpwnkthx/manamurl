@@ -12,9 +12,12 @@ import { controllerFiles } from "../data-model/controller-files";
 import type { EngineRefusal } from "../engine-results/classify";
 import type { EngineAccess } from "../engine-results/engine";
 import { listBranches, makeMirror, readOrigin } from "../git-flow/mirror";
+import type { Refresher } from "../git-flow/refresh";
 import type { GitRefusal } from "../git-flow/run-git";
 import { requestCustomImage } from "../images/custom-image";
 import type { ManamurlDirectories } from "../installation/directories";
+import type { Store } from "../store/store";
+import { changeSource } from "./change-source";
 import { chooseName } from "./project-name";
 import type { ProjectInput, ProjectRecords, StoredProject } from "./project-records";
 import { findSettingProblems, type SettingProblem } from "./setting-problems";
@@ -48,11 +51,13 @@ export type SetRefusal =
 
 export type ProjectServiceDeps = {
   records: ProjectRecords;
+  store: Store;
   directories: ManamurlDirectories;
   clock: Clock;
   ids: IdSource;
   hostIds: () => readonly string[];
   engineOf: (hostId: string) => Outcome<EngineAccess, "host_not_online">;
+  refresher: Refresher;
 };
 
 export interface ProjectService {
@@ -72,6 +77,14 @@ export interface ProjectService {
     values: Record<string, unknown>,
     signal?: AbortSignal,
   ): Promise<Outcome<StoredProject, SetRefusal>>;
+  setSource(
+    caller: ActionCaller,
+    projectId: string,
+    source: string,
+    signal?: AbortSignal,
+  ): Promise<
+    Outcome<StoredProject, AddRefusal | "not_found" | "record_not_readable" | "base_commit_absent">
+  >;
   updateImage(
     caller: ActionCaller,
     projectId: string,
@@ -84,6 +97,7 @@ export interface ProjectService {
 export const CHANGING_METHODS = {
   add: true,
   set: true,
+  setSource: true,
   updateImage: true,
   knownValues: false,
   problems: false,
@@ -281,6 +295,9 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     if (known.kind !== "success") {
       return known;
     }
+    if (Object.hasOwn(values, "source")) {
+      return failure("not_permitted", "Source address (--source): use setSource for this value.");
+    }
     const checked = checkSettings(values, known.value);
     if (checked.kind !== "success") {
       return checked;
@@ -389,6 +406,21 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     }
   }
 
+  async function setSource(
+    caller: ActionCaller,
+    projectId: string,
+    source: string,
+    signal?: AbortSignal,
+  ): Promise<
+    Outcome<StoredProject, AddRefusal | "not_found" | "record_not_readable" | "base_commit_absent">
+  > {
+    const person = onlyPerson(caller, "change the source address");
+    if (person.kind !== "success") {
+      return person;
+    }
+    return changeSource(deps, projectId, source, signal);
+  }
+
   async function updateImage(
     caller: ActionCaller,
     projectId: string,
@@ -452,7 +484,7 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     return success(findSettingProblems(project.item, known.value));
   }
 
-  return { add, set, updateImage, knownValues, problems };
+  return { add, set, setSource, updateImage, knownValues, problems };
 }
 
 export async function removeUnfinishedMirrors(directories: ManamurlDirectories): Promise<void> {

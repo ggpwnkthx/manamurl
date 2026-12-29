@@ -1,5 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { createRefresher } from "../controller/git-flow/refresh";
 import type { ManamurlDirectories } from "../controller/installation/directories";
 import { openProjectRecords } from "../controller/projects/project-records";
 import type { ProjectServiceDeps } from "../controller/projects/project-service";
@@ -50,8 +51,9 @@ export async function testProjectDeps(
   const clock = change?.clock ?? new TestClock(1_000_000);
   const ids = change?.ids ?? new IncrementingSequenceIdSource();
 
+  let store = change?.store;
   let records = change?.records;
-  if (records === undefined) {
+  if (store === undefined) {
     const opened = await openStore({
       stateDirectory: directories.state,
       kinds: ALL_RECORD_KINDS,
@@ -59,7 +61,7 @@ export async function testProjectDeps(
     });
     switch (opened.kind) {
       case "success":
-        records = openProjectRecords(opened.value);
+        store = opened.value;
         break;
       case "failure":
         throw new Bug(`store did not open: ${opened.reason}`);
@@ -69,13 +71,26 @@ export async function testProjectDeps(
         return assertNever(opened);
     }
   }
+  if (records === undefined) {
+    records = openProjectRecords(store);
+  }
+  const refresher =
+    change?.refresher ??
+    createRefresher({
+      clock,
+      records,
+      directories,
+      countRunning: () => 0,
+    });
 
   return {
     records,
+    store,
     directories,
     clock,
     ids,
     hostIds: change?.hostIds ?? (() => ["local"]),
     engineOf: change?.engineOf ?? (() => failure("host_not_online", "The host is not online.")),
+    refresher,
   };
 }

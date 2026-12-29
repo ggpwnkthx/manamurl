@@ -407,6 +407,7 @@ test("PRJ-19: an agent changes no setting", async () => {
     const calls: Record<keyof ProjectService, () => Promise<Outcome<unknown, string>>> = {
       add: () => service.add(agent, { source: path }),
       set: () => service.set(agent, added.value.id, { harness: "claude" }),
+      setSource: () => service.setSource(agent, added.value.id, path),
       updateImage: () => service.updateImage(agent, added.value.id),
       knownValues: () => service.knownValues(added.value.id),
       problems: () => service.problems(added.value.id),
