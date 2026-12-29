@@ -232,6 +232,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `ProjectRecord` in `src/shared/records/projects.ts`: `type ProjectRecord = { id: string; name: string; source: string; settings: Record<string, unknown>; imageDigest?: string; imageDigestAt?: number; approvedAddresses: string[]; refreshedAt?: number; refreshFailure?: string }` (M0-S3-T02b)
   - `isIdentifierUsed` in `src/controller/data-model/reserve.ts`: `isIdentifierUsed(tx: Transaction, kind: RecordKind<unknown>, id: string, kinds: readonly RecordKind<unknown>[]): boolean` (M0-S3-T03)
   - `exampleProject` in `src/testing/record-examples.ts`: `exampleProject(change?: Partial<ProjectRecord>): ProjectRecord` (M1-S4-T09)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** One file writes the project records, and two changes at the same time cannot give the same name to two projects.
 
