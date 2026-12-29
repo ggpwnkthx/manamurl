@@ -288,6 +288,7 @@ Expected: `4 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `DEFAULT_OS_IMAGE` in `src/controller/images/pins.ts`: `const DEFAULT_OS_IMAGE: string` (M1-S3-T02)
   - `buildImage` in `src/controller/images/build.ts`: `buildImage(engine: EngineAccess, name: string, definition: ImageDefinition, call: { signal?: AbortSignal; onOutput?: EngineCall["onOutput"] }): Promise<Outcome<MadeObject, EngineRefusal | "not_ours">>` (M1-S3-T01)
   - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
+  - `removeObject` in `src/controller/engine-results/end-object.ts`: `removeObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<true, EngineRefusal>>` (M1-S1-T11, source)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** A workspace image can come from a custom image, and the build adds `git` if the image does not have it.
@@ -300,7 +301,8 @@ Expected: `4 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 5. Create `custom.Containerfile`: `ARG BASE_IMAGE`, `ARG FROM_IMAGE`, `FROM ${BASE_IMAGE} AS manamurl`, `FROM ${FROM_IMAGE}`, `USER 0:0`, `COPY scripts/ /opt/manamurl-build/`, `COPY certificates/ /opt/manamurl-build/certificates/`, `RUN sh /opt/manamurl-build/prepare-custom.sh`, `COPY --from=manamurl /opt/manamurl /opt/manamurl`.
 6. In `images/workspace/Containerfile`, add the line `# common end` after `USER 0:0`. `image-files.ts` exports `CUSTOM_CONTAINERFILE` and `PREPARE_CUSTOM_SH`. `customWorkspaceImageDefinition` joins `CUSTOM_CONTAINERFILE` with the text of `WORKSPACE_CONTAINERFILE` after that line, so that the end exists one time.
 7. The definition has the type `workspace`, the arguments `BASE_IMAGE` (`base`) and `FROM_IMAGE` (`from`), the scripts `prepare-custom.sh` and `add-agent-user.sh`, `certificateFiles(settings.certificates)`, the programs and the network. In `definitions.test.ts`, permit `apt-get` lines in `prepare-custom.sh` and `${BASE_IMAGE}` in a `FROM` line, and refuse the text `nogpgcheck`.
-8. The test image for `dnf` comes from `DEFAULT_OS_IMAGE` with `buildImage`: delete `/usr/bin/apt-get`, and add `/usr/bin/dnf`, a script that writes its arguments to `/dnf-arguments` and makes `/usr/bin/git` with the output `git version 0`. Its `USER` is `1000`. Run a program in an image with `run --rm --entrypoint <program> <image>` through `readEngine`. Remove the test images in `afterAll`.
+8. The test image for `dnf` comes from `DEFAULT_OS_IMAGE` with `buildImage`: delete `/usr/bin/apt-get`, and add `/usr/bin/dnf`, a script that writes its arguments to `/dnf-arguments` and makes `/usr/bin/git` with the output `git version 0`. Its `USER` is `1000`. Run a program in an image with `run --rm --entrypoint <program> <image>` through `readEngine`. Remove the test images in `afterAll` with `removeObject`.
+9. In `tests/e2e/custom-image-check.test.ts`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the `afterAll` of the file runs (see `tests/e2e/images.test.ts`).
 
 **Tests**
 
