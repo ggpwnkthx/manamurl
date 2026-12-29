@@ -1317,27 +1317,45 @@ Expected: `STEP 1 OK` to `STEP 5 OK`, then the last line `M1-S5 DEMO PASSED`; ex
 - Files: create `scripts/demo/m1.ts`
 - Gives: none
 - Uses:
-  - `enginePrograms` in `src/controller/hosts/select-engine.ts`: `enginePrograms(route: HostRoute, clock: Clock): EnginePrograms` (M1-S2-T04)
-  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b)
-  - `Controller.hosts` in `src/controller/components/start-controller.ts`: `hosts: HostService` (M1-S2-T15b)
+  - `enginePrograms` in `src/controller/hosts/select-engine.ts`: `enginePrograms(route: HostRoute, clock: Clock): EnginePrograms` (M1-S2-T04, source)
+  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b, source)
+  - `Controller.hosts` in `src/controller/components/start-controller.ts`: `hosts: HostService` (M1-S2-T15b, source)
   - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
-  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08)
-  - `checkHost` in `src/controller/hosts/host-check.ts`: `checkHost(deps: CheckDeps, hostId: string, engine: EngineAccess, status: HostStatus): Promise<HostStatus>` (M1-S2-T09)
-  - `productPrograms` in `src/controller/images/workspace-image.ts`: `productPrograms(): ManamurlFiles` (M1-S3-T12b)
+  - `Controller.settings` in `src/controller/components/start-controller.ts`: `settings: SettingsFile` (M1-S5-T12c)
+  - `Controller.directories` in `src/controller/components/start-controller.ts`: `directories: ManamurlDirectories` (M1-S2-T15b, source)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M1-S2-T15b, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `checkHost` in `src/controller/hosts/host-check.ts`: `checkHost(deps: CheckDeps, hostId: string, engine: EngineAccess, status: HostStatus): Promise<HostStatus>` (M1-S2-T09, source)
+  - `CheckDeps` in `src/controller/hosts/host-check.ts`: `type CheckDeps = { records: HostRecords; clock: Clock; reconcile: ReconcileHost; starts: (hostId: string) => { inProgress: number; failedInLastHour: number } }` (M1-S2-T11, source)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
+  - `openHostRecords` in `src/controller/hosts/host-records.ts`: `openHostRecords(store: Store, ids: IdSource): HostRecords` (M1-S2-T01, source)
+  - `hostKind` in `src/shared/records/hosts.ts`: `const hostKind: RecordKind<HostRecord>` (M0-S3-T02, source)
+  - `HostService.status` in `src/controller/hosts/host-service.ts`: `status(hostId: string): HostStatus` (M1-S2-T08, source)
+  - `HostService.access` in `src/controller/hosts/host-service.ts`: `access(hostId: string): Outcome<HostAccess, "not_found" | "not_supported">` (M1-S2-T08, source)
+  - `HostAccess` in `src/controller/hosts/examination.ts`: `type HostAccess = { route: HostRoute; programs: EnginePrograms; clock: Clock; ids: IdSource }` (M1-S2-T06, source)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
+  - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02)
+  - `ProjectService.add` in `src/controller/projects/project-service.ts`: `add(caller: ActionCaller, input: { source: string; name?: string; mainBranch?: string; settings?: Record<string, unknown> }, signal?: AbortSignal): Promise<Outcome<StoredProject, AddRefusal | "not_permitted">>` (M1-S5-T05b)
+  - `SettingsFile` in `src/controller/settings/settings-file.ts`: `interface SettingsFile { state(): SettingsState; set(caller: ActionCaller, setting: string, value: unknown): Promise<Outcome<true, "person_only" | "settings_not_correct" | "not_permitted" | "not_writable">>; close(): void }` (M1-S5-T12b)
+  - `SettingsState` in `src/controller/settings/settings-file.ts`: `type SettingsState = { settings: GlobalSettings; errors: SettingError[]; unknownNames: string[]; mayMakeWorkspace: Outcome<true, "settings_not_correct"> }` (M1-S5-T12)
+  - `productPrograms` in `src/controller/images/workspace-image.ts`: `productPrograms(): ManamurlFiles` (M1-S3-T12b, source)
   - `buildSettingsOf` in `src/controller/images/build-settings.ts`: `buildSettingsOf(settings: GlobalSettings, processor: "x86_64" | "arm64"): Outcome<BuildSettings, "file_not_readable" | "no_certificate">` (M1-S5-T11b)
-  - `ensureWorkspaceImages` in `src/controller/images/image-set.ts`: `ensureWorkspaceImages(builder: ImageBuilder, request: ImageSetRequest): Promise<ImageResult<ImageSet>>` (M1-S3-T15)
-  - `createImageBuilder` in `src/controller/images/image-builder.ts`: `createImageBuilder(): ImageBuilder` (M1-S3-T04)
-  - `inspectObject` in `src/controller/engine-results/objects.ts`: `inspectObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<Found<ObjectData>, EngineRefusal>>` (M1-S1-T08)
-  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `ensureWorkspaceImages` in `src/controller/images/image-set.ts`: `ensureWorkspaceImages(builder: ImageBuilder, request: ImageSetRequest): Promise<ImageResult<ImageSet>>` (M1-S3-T15, source)
+  - `createImageBuilder` in `src/controller/images/image-builder.ts`: `createImageBuilder(): ImageBuilder` (M1-S3-T04, source)
+  - `inspectObject` in `src/controller/engine-results/objects.ts`: `inspectObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<Found<ObjectData>, EngineRefusal>>` (M1-S1-T08, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** One command shows the milestone with `podman` on this machine: a host, its images, a project, and a host whose engine does not answer.
 
 **Steps**
-1. The script starts a controller with a temporary `MANAMURL_HOME`, `systemClock` and `programs: enginePrograms({ kind: "local" }, systemClock)`, and waits at most 60000 ms for the state `online` of the host `local`. Step 1 prints the engine, its version, the mode (`rootless` or `root`) and the state from `facts` of `hosts.status("local")`.
-2. Step 2 calls `ensureWorkspaceImages` with `buildSettingsOf(settings.state().settings, <processor of the facts>)` and `productPrograms()`. It prints the name, the labels and the `id` of each image with `inspectObject`. Then it calls it again and prints `reused` if `built` is empty.
-3. Step 3 makes a git repository with the branches `main` and `dev`, adds it with `projects.add` as a person, and prints the branches of the mirror.
-4. Step 4 writes a shell script `podman` that runs `exec sleep 1000`. Call `checkHost` with the local host ID, an engine using this program and a test clock, and the current status. Give the check the same clock, host records, a no-op reconcile and zero start counts. Advance the clock by 60000 ms after 500 ms.
-5. Step 4 prints `containers: not known: <cause>` from `containers` of the new status, and compares the host record in the store before and after. It fails if the record changed or if the cause is not `Time limit`.
+1. The script starts a controller with a temporary `MANAMURL_HOME`, `systemClock`, `systemIdSource` and `programs: enginePrograms({ kind: "local" }, systemClock)`, waits at most 60000 ms for `state` `online` and `facts` of `hosts.status(LOCAL_HOST_ID)`, then step 1 prints the engine kind, version, mode (`rootless` or `root`) and state.
+2. Step 2 uses `processor` from `facts.system.processor` (if not known, fail with its `cause`); other failures use `message`. Gets `settings` from `buildSettingsOf(settings.state().settings, processor)`, then calls `ensureWorkspaceImages` with a builder, `hostId` `LOCAL_HOST_ID`, the `podman` program from `hosts.access(LOCAL_HOST_ID)`, `settings`, `programs: productPrograms()` and no-op progress.
+3. Step 2 prints the name, labels and `id` of each returned image with `inspectObject`, calls `ensureWorkspaceImages` again and prints `reused` if `built` is empty. Step 3 makes a git repository with branches `main` and `dev`, adds `repo.path` with `projects.add` as a person and prints `listBranches` for the mirror `controllerFiles(controller.directories).mirror(id)`.
+4. Write an executable `#!/bin/sh` script `podman` in a temp dir (`exec sleep 1000`), makes `clock = new TestClock(0)`, and calls `checkHost` with `LOCAL_HOST_ID`, engine `{ kind: "podman", program: script, route: { kind: "local" }, clock }`, `controller.hosts.status(LOCAL_HOST_ID)`, records from `openHostRecords(controller.store, systemIdSource)`, that clock, a no-op reconcile and zero start counts.
+5. Before `checkHost`, note `controller.store.get(hostKind, [LOCAL_HOST_ID])`. Advance the clock by 60000 ms after 500 ms. Step 4 prints `containers: not known: <cause>` from the new status and fails if the record changed or the cause is not `Time limit`.
 6. The script prints `STEP <n> OK: <text>` after each step and `M1 DEMO PASSED` as the last line. At the first step that fails, it prints `STEP <n> FAILED: <cause>` and exits with 1. In each case it ends its processes and deletes its directories.
 
 **Tests**
