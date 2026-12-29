@@ -114,6 +114,11 @@ test("HST-10: a selected engine is the only one that gets a command", async () =
     }
     expect(docker.calls().length).toBeGreaterThan(0);
     expect(podman.calls()).toEqual([]);
+
+    configureDockerAbsent(docker);
+    const missing = await selectEngine(programs, "docker");
+    expect(missing.selected.found).toBe(false);
+    expect(podman.calls()).toEqual([]);
   } finally {
     podman.remove();
     docker.remove();

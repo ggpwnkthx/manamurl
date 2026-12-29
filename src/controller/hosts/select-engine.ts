@@ -1,3 +1,4 @@
+import { assertNever } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import { ABSENT, type Found, found, type Outcome } from "../../shared/outcome";
 import type { EngineRefusal } from "../engine-results/classify";
@@ -33,23 +34,35 @@ async function attemptEngine(engine: EngineAccess): Promise<EngineAttempt> {
 }
 
 function selectedFromResult(result: Outcome<EngineFacts, EngineRefusal>): Found<EngineFacts> {
-  return result.kind === "success" ? found(result.value) : ABSENT;
+  switch (result.kind) {
+    case "success":
+      return found(result.value);
+    case "failure":
+    case "unknown":
+      return ABSENT;
+    default:
+      return assertNever(result);
+  }
 }
 
 function chooseSelection(
   podman: Outcome<EngineFacts, EngineRefusal>,
   docker: Outcome<EngineFacts, EngineRefusal>,
 ): Found<EngineFacts> {
-  const podmanFacts = podman.kind === "success" ? podman.value : undefined;
-  const dockerFacts = docker.kind === "success" ? docker.value : undefined;
-  if (podmanFacts?.rootless.known === true && podmanFacts.rootless.value) {
-    return found(podmanFacts);
+  const podmanSelected = selectedFromResult(podman);
+  const dockerSelected = selectedFromResult(docker);
+  if (
+    podmanSelected.found &&
+    podmanSelected.item.rootless.known &&
+    podmanSelected.item.rootless.value === true
+  ) {
+    return found(podmanSelected.item);
   }
-  if (dockerFacts !== undefined) {
-    return found(dockerFacts);
+  if (dockerSelected.found) {
+    return found(dockerSelected.item);
   }
-  if (podmanFacts !== undefined) {
-    return found(podmanFacts);
+  if (podmanSelected.found) {
+    return found(podmanSelected.item);
   }
   return ABSENT;
 }
@@ -81,17 +94,24 @@ export function engineCauses(
   const causes: { engine: "Podman" | "Docker"; cause: string }[] = [];
   for (const attempt of attempts) {
     const result = attempt.result;
-    if (result.kind === "success") {
-      continue;
+    switch (result.kind) {
+      case "success":
+        continue;
+      case "failure":
+      case "unknown": {
+        const cause =
+          result.externalText === undefined
+            ? result.message
+            : `${result.message}: ${result.externalText}`;
+        causes.push({
+          engine: attempt.kind === "podman" ? "Podman" : "Docker",
+          cause,
+        });
+        break;
+      }
+      default:
+        return assertNever(result);
     }
-    const cause =
-      result.externalText === undefined
-        ? result.message
-        : `${result.message}: ${result.externalText}`;
-    causes.push({
-      engine: attempt.kind === "podman" ? "Podman" : "Docker",
-      cause,
-    });
   }
   return causes;
 }
