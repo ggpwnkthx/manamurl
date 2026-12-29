@@ -695,3 +695,18 @@ Answer: Option a. M2-S1-T05 can change the test `ISO-5: the main container and t
 - Status: answered
 
 Answer: Option a. A card of M2-S1 that adds or changes a necessary field of `ContainerSpec`, `MainContainerInput` or the input of `makeTestWorkspace` can change each test file of an earlier card (below `src/` and `tests/e2e/`) that builds such a value, only to give the new fields with values that keep the meaning of the test. No assertion and no test name changes. The last message of the session names each such file.
+
+## Q-45 User 0 without capabilities cannot write to the repository volume also without :ro
+
+- Task: M2-S1-T09
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T09 table Tests, `DAT-26 DAT-28: the workspace reads the repository volume and cannot change it`
+- Quote: "A second workspace whose `:ro` volume the test replaces by the same volume without `:ro` permits it for user 0."
+- Problem: The helper writes the volume as user 59000, so its directory belongs to 59000:59000 with the mode 755. The main container drops all capabilities (ISO-2), so user 0 of the container cannot write there: `touch` ends with 1 and `Permission denied`. The control of the test fails on a real engine.
+- Options: (a) the control uses user 59000:59000, the owner of the directory: without `:ro` the `touch` ends with 0 (b) the control adds the capability DAC_OVERRIDE to the second workspace
+- Proposal: a, because it changes only the one thing that the test is about, the `:ro` of the mount.
+- Evidence: on podman 6.2.1 rootless: `podman run --cap-drop ALL --user 0 -v <volume>:/x <workspace image> touch /x/b` after a helper wrote the volume: `touch: cannot touch '/x/b': Permission denied`; the same with `--user 59000:59000` ends with 0
+- Status: answered
+
+Answer: Option a. In the second workspace (the same volume without `:ro`), `touch /manamurl/repo/b` runs as user `59000:59000` and must end with 0. The first workspace keeps its two assertions: user 59000 and user 0 get `Read-only file system`. The same holds for a control of this kind in a later test of the sprint: the user of a control is the owner of the directory, because user 0 has no capability.
