@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  lstatSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { systemClock } from "../../shared/clock";
@@ -115,6 +124,205 @@ test("PRJ-22: a change of the file is read without a restart", async () => {
       renameSync(temporaryPath, path);
       const second = await nextChange();
       expect(second.settings.keptTextDays).toBe(7);
+    } finally {
+      file.close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+async function readFirstLine(stream: ReadableStream<Uint8Array>): Promise<string> {
+  const reader = stream.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  while (!text.includes("\n")) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    text += decoder.decode(value, { stream: true });
+  }
+  return text.split("\n")[0] ?? "";
+}
+
+async function waitForReady(child: Bun.Subprocess<"pipe", "pipe", "pipe">): Promise<string> {
+  let cancel = () => {};
+  const timeout = new Promise<never>((_, reject) => {
+    cancel = systemClock.after(10_000, () => {
+      reject(new Error("The write-setting script did not print READY."));
+    });
+  });
+  try {
+    return await Promise.race([readFirstLine(child.stdout), timeout]);
+  } finally {
+    cancel();
+  }
+}
+
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isCompleteSettingsFile(text: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    void error;
+    return false;
+  }
+  return (
+    isJsonObject(parsed) &&
+    parsed.alow === 1 &&
+    typeof parsed.keptTextDays === "number" &&
+    Number.isInteger(parsed.keptTextDays)
+  );
+}
+
+test("PRJ-27: a write keeps all other contents", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manamurl-settings-"));
+  const path = join(directory, "settings.json");
+  try {
+    writeFileSync(path, '{"alow": [1], "keptTextDays": 5, "build": {"network": "host"}}');
+    const changes: SettingsState[] = [];
+    const file = openSettingsFile({
+      path,
+      clock: systemClock,
+      onChange(state) {
+        changes.push(state);
+      },
+    });
+    try {
+      const result = await file.set({ kind: "person" }, "keptTextDays", 9);
+      expect(result.kind).toBe("success");
+      expect(changes.length).toBeGreaterThan(0);
+      expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
+        alow: [1],
+        keptTextDays: 9,
+        build: { network: "host" },
+      });
+      expect(readdirSync(directory)).toEqual(["settings.json"]);
+    } finally {
+      file.close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("PRJ-19: an agent and a bad file change nothing", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manamurl-settings-"));
+  const path = join(directory, "settings.json");
+  try {
+    writeFileSync(path, '{"keptTextDays": 5}');
+    const file = openSettingsFile({
+      path,
+      clock: systemClock,
+      onChange() {},
+    });
+    try {
+      const beforeAgent = readFileSync(path);
+      const byAgent = await file.set(
+        { kind: "agent", workspaceId: "workspace-1" },
+        "keptTextDays",
+        9,
+      );
+      expect(byAgent.kind).toBe("failure");
+      if (byAgent.kind === "failure") {
+        expect(byAgent.reason).toBe("person_only");
+      }
+      expect(readFileSync(path).equals(beforeAgent)).toBe(true);
+
+      writeFileSync(path, '{"keptT');
+      const beforeBad = readFileSync(path);
+      const bad = await file.set({ kind: "person" }, "keptTextDays", 9);
+      expect(bad.kind).toBe("failure");
+      if (bad.kind === "failure") {
+        expect(bad.reason).toBe("settings_not_correct");
+      }
+      expect(readFileSync(path).equals(beforeBad)).toBe(true);
+    } finally {
+      file.close();
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("PRJ-28: the file is complete after each stop", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manamurl-settings-"));
+  const script = join(import.meta.dir, "../../../scripts/dev/write-setting.ts");
+  const started = systemClock.now();
+  try {
+    const rounds = 30;
+    const complete = await Promise.all(
+      Array.from({ length: rounds }, async (_, index) => {
+        const path = join(directory, `settings-${index}.json`);
+        writeFileSync(path, '{"alow": 1, "keptTextDays": 0}');
+        const waitMs = 20 + ((index * 37) % 81);
+        const child = Bun.spawn(["bun", script, path], {
+          env: { ...process.env },
+          stdin: "pipe",
+          stdout: "pipe",
+          stderr: "pipe",
+        });
+        let ended = false;
+        try {
+          const ready = await waitForReady(child);
+          if (ready !== "READY") {
+            throw new Error(`The write-setting script printed ${ready}.`);
+          }
+          // This test measures the real time of a child process: the clock of a child cannot be
+          // set (conventions section 6.2), so it waits with systemClock.
+          await new Promise<void>((resolve) => {
+            systemClock.after(waitMs, resolve);
+          });
+          child.kill("SIGKILL");
+          await child.exited;
+          ended = true;
+          const text = readFileSync(path, "utf8");
+          const isComplete = isCompleteSettingsFile(text);
+          if (!isComplete) {
+            process.stdout.write(
+              `PRJ-28 round ${index + 1}: waiting time ${waitMs} ms left ${text}\n`,
+            );
+          }
+          return isComplete;
+        } finally {
+          if (!ended) {
+            child.kill("SIGKILL");
+            await child.exited;
+          }
+        }
+      }),
+    );
+    for (const isComplete of complete) {
+      expect(isComplete).toBe(true);
+    }
+    expect(systemClock.now() - started).toBeLessThan(20_000);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test("PRJ-28: a link stays a link", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manamurl-settings-"));
+  const target = join(directory, "settings.json");
+  const link = join(directory, "link.json");
+  try {
+    writeFileSync(target, '{"keptTextDays": 5}');
+    symlinkSync(target, link);
+    const file = openSettingsFile({
+      path: link,
+      clock: systemClock,
+      onChange() {},
+    });
+    try {
+      const result = await file.set({ kind: "person" }, "keptTextDays", 8);
+      expect(result.kind).toBe("success");
+      expect(lstatSync(link).isSymbolicLink()).toBe(true);
+      expect(JSON.parse(readFileSync(target, "utf8")).keptTextDays).toBe(8);
     } finally {
       file.close();
     }
