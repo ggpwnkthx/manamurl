@@ -58,3 +58,22 @@
 - Proposal: a, because the message names the object and the cause for a person.
 - Evidence: `grep -n 'name_in_use' docs/build/m2-workspace/sprint-01.md` shows only the elided message in T10; `src/controller/containers/workspace-objects.ts` does not exist yet.
 
+## M2-S1-T11: The in_use message for a workspace volume is not given
+
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T11 step 3
+- Quote: "The refusal `object_in_use` of the engine gives `failure(\"in_use\", ...)`; each other `failure` goes back unchanged."
+- Problem: The exact message for `failure(\"in_use\", ...)` is not given, and the tests check only the reason `in_use`.
+- Options: (a) `<name>: the volume is in use by a container` (b) another fixed text
+- Proposal: a, because the engine refusal `object_in_use` does not give the container names and the message names the volume and the cause.
+- Evidence: `grep -n 'in_use' docs/build/m2-workspace/sprint-01.md` shows the elided message in T11 and the different repository volume message in step 4; `src/controller/containers/remove-object.ts` does not exist yet.
+
+## M2-S1-T11: The unknown result of a failed ps read is not given
+
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T11 step 4
+- Quote: "A read that gives `failure` or `unknown` returns `unknown` and removes nothing."
+- Problem: The card does not give the cause and message of that `unknown`, especially when the read itself gives a `failure`.
+- Options: (a) an `unknown` read goes back unchanged; a `failure` read gives `unknown(\"bad_answer\", <its message>)` (b) both give `unknown(\"interrupted\", \"the containers that use the volume are not known\")`
+- Proposal: a, because a lost answer keeps its cause and a failed read cannot become a fact about who uses the volume.
+- Evidence: `grep -n 'returns `unknown` and removes nothing' docs/build/m2-workspace/sprint-01.md` shows the sentence; `src/controller/containers/remove-object.ts` does not exist yet.
