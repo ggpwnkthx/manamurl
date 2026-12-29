@@ -1,6 +1,12 @@
 import { expect, test } from "bun:test";
 import { goodReport } from "../../testing/engine-reports";
-import { type AuditCheck, auditReport, type EngineReport, parseReport } from "./audit-report";
+import {
+  type AuditCheck,
+  auditReport,
+  type EngineReport,
+  parseReport,
+  SOCKET_NAMES,
+} from "./audit-report";
 import type { ContainerRole } from "./container-spec";
 
 const ROLES: readonly ContainerRole[] = ["workspace", "egress", "engine", "helper"];
@@ -226,4 +232,61 @@ test("ISO-28: without BoundingCaps the report must have ALL in CapDrop", () => {
       "capabilities",
     ).state,
   ).toBe("ok");
+});
+
+test("ISO-30: each mount type other than volume and tmpfs is refused", () => {
+  for (const type of ["bind", "image", "npipe", ""]) {
+    const raw = {
+      ...goodReport("workspace", "podman"),
+      Mounts: [{ Type: type, Source: "/tmp", Destination: "/host" }],
+    };
+    expect(checkOf("workspace", raw, "mount-types").state).toBe("fail");
+  }
+
+  const absentType = {
+    ...goodReport("workspace", "podman"),
+    Mounts: [{ Source: "/tmp", Destination: "/host" }],
+  };
+  expect(checkOf("workspace", absentType, "mount-types").state).toBe("fail");
+
+  const absentMounts = { ...goodReport("workspace", "podman") };
+  delete absentMounts.Mounts;
+  expect(checkOf("workspace", absentMounts, "mount-types").state).toBe("fail");
+
+  for (const type of ["volume", "tmpfs"]) {
+    const raw = {
+      ...goodReport("workspace", "podman"),
+      Mounts: [{ Type: type, Source: "/tmp", Destination: "/host" }],
+    };
+    expect(checkOf("workspace", raw, "mount-types").state).toBe("ok");
+  }
+
+  const bind = {
+    ...goodReport("workspace", "podman"),
+    Mounts: [{ Type: "bind", Source: "/tmp", Destination: "/host" }],
+  };
+  const bindCheck = checkOf("workspace", bind, "mount-types");
+  expect(bindCheck.state).toBe("fail");
+  expect(bindCheck.found).toBe("bind /tmp /host");
+});
+
+test("ISO-31: each socket name in a source or destination is refused", () => {
+  const names = ["docker", "podman", "containerd", "crio"].map((base) => `${base}.sock`);
+  expect(SOCKET_NAMES).toEqual(names);
+  for (const name of names) {
+    const path = `/run/${name}`;
+    const inSource = {
+      ...goodReport("workspace", "podman"),
+      Mounts: [{ Type: "volume", Source: path, Destination: "/data" }],
+    };
+    expect(checkOf("workspace", inSource, "sockets").state).toBe("fail");
+    expect(checkOf("workspace", inSource, "mount-types").state).toBe("ok");
+
+    const inDestination = {
+      ...goodReport("workspace", "podman"),
+      Mounts: [{ Type: "volume", Source: "/data", Destination: path }],
+    };
+    expect(checkOf("workspace", inDestination, "sockets").state).toBe("fail");
+    expect(checkOf("workspace", inDestination, "mount-types").state).toBe("ok");
+  }
 });

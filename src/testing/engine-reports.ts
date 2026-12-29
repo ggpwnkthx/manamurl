@@ -21,6 +21,13 @@ export function goodReport(
     Config: {
       User: "59000:59000",
     },
+    Mounts: [
+      { Type: "volume", Source: `manamurl-${role}-code`, Destination: "/workspace" },
+      { Type: "volume", Source: `manamurl-${role}-home`, Destination: "/home/agent" },
+      { Type: "tmpfs", Source: "tmpfs", Destination: "/tmp" },
+      { Type: "tmpfs", Source: "tmpfs", Destination: "/var/tmp" },
+      { Type: "tmpfs", Source: "tmpfs", Destination: "/run" },
+    ],
     HostConfig: hostConfig,
   };
 }

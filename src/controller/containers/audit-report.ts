@@ -11,12 +11,19 @@ export type AuditCheck = {
   found: string;
 };
 
+const mountSchema = z.object({
+  Type: z.unknown().optional(),
+  Source: z.unknown().optional(),
+  Destination: z.unknown().optional(),
+});
+
 const engineReportSchema = z.object({
   Name: z.unknown().optional(),
   Config: z.object({
     User: z.unknown().optional(),
   }),
   BoundingCaps: z.unknown().optional(),
+  Mounts: z.array(mountSchema).optional(),
   HostConfig: z.object({
     Privileged: z.unknown().optional(),
     CapAdd: z.unknown().optional(),
@@ -162,6 +169,53 @@ function devicesCheck(role: ContainerRole, report: EngineReport): AuditCheck {
   };
 }
 
+const SOCKET_SUFFIX = ".sock";
+export const SOCKET_NAMES = ["docker", "podman", "containerd", "crio"].map(
+  (name) => `${name}${SOCKET_SUFFIX}`,
+); // ISO-31
+
+const ALLOWED_MOUNT_TYPES = new Set(["volume", "tmpfs"]);
+
+type MountEntry = { Type?: unknown; Source?: unknown; Destination?: unknown };
+
+function mountFound(mount: MountEntry): string {
+  return `${textOf(mount.Type)} ${textOf(mount.Source)} ${textOf(mount.Destination)}`;
+}
+
+function mountTypesCheck(report: EngineReport): AuditCheck {
+  const mounts = report.Mounts;
+  if (mounts === undefined) {
+    return { id: "mount-types", requirement: "ISO-30", state: "fail", found: "absent" };
+  }
+  const refused = mounts.find(
+    (mount) => typeof mount.Type !== "string" || !ALLOWED_MOUNT_TYPES.has(mount.Type),
+  );
+  if (refused !== undefined) {
+    return { id: "mount-types", requirement: "ISO-30", state: "fail", found: mountFound(refused) };
+  }
+  return {
+    id: "mount-types",
+    requirement: "ISO-30",
+    state: "ok",
+    found: `${mounts.length} mounts`,
+  };
+}
+
+function containsSocketName(value: unknown): boolean {
+  return typeof value === "string" && SOCKET_NAMES.some((name) => value.includes(name));
+}
+
+function socketsCheck(report: EngineReport): AuditCheck {
+  const mounts = report.Mounts ?? [];
+  const refused = mounts.find(
+    (mount) => containsSocketName(mount.Source) || containsSocketName(mount.Destination),
+  );
+  if (refused !== undefined) {
+    return { id: "sockets", requirement: "ISO-31", state: "fail", found: mountFound(refused) };
+  }
+  return { id: "sockets", requirement: "ISO-31", state: "ok", found: `${mounts.length} mounts` };
+}
+
 export function auditReport(role: ContainerRole, report: EngineReport): AuditCheck[] {
   const privileged = report.HostConfig.Privileged;
   const user = report.Config.User;
@@ -184,6 +238,7 @@ export function auditReport(role: ContainerRole, report: EngineReport): AuditChe
     checks.push(noNewPrivilegesCheck(report));
   }
   checks.push(readOnlyRootCheck(report), devicesCheck(role, report));
+  checks.push(mountTypesCheck(report), socketsCheck(report));
   return checks;
 }
 

@@ -53,6 +53,26 @@ forEachTarget("audit", (target) => {
     expect(stateOf(userChecks, "user")).toBe("fail");
   });
 
+  test("ISO-30: the audit sees a bind mount on the engine", async () => {
+    const workspace = await makeTestWorkspace(target);
+    workspaces.push(workspace);
+    const goodChecks = await auditOf(workspace);
+    expect(stateOf(goodChecks, "mount-types")).toBe("ok");
+    expect(stateOf(goodChecks, "sockets")).toBe("ok");
+
+    const bindMount = await makeTestWorkspace(target, {
+      add: ["--volume", "/tmp:/host"],
+    });
+    workspaces.push(bindMount);
+    const bindChecks = await auditOf(bindMount);
+    expect(stateOf(bindChecks, "mount-types")).toBe("fail");
+    const mountCheck = bindChecks.find((entry) => entry.id === "mount-types");
+    if (mountCheck === undefined) {
+      throw new Error("the audit has no check mount-types");
+    }
+    expect(mountCheck.found).toBe("bind /tmp /host");
+  });
+
   test("ISO-29 ISO-33 ISO-34: the audit sees the three weaker containers on the engine", async () => {
     const workspace = await makeTestWorkspace(target);
     workspaces.push(workspace);
