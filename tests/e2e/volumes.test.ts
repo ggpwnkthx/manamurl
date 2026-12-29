@@ -79,6 +79,7 @@ forEachTarget("volumes", (target) => {
         image: workspace.images.workspace,
         codeVolume: workspace.volumes.code,
         homeVolume: workspace.volumes.home,
+        limits: { processes: 1 },
       }),
       volumes: [{ name: "/etc", at: "/x", readOnly: false }],
     };
