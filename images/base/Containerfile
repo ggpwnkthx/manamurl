@@ -1,6 +1,8 @@
 ARG OS_IMAGE
 FROM ${OS_IMAGE} AS downloads
 RUN apt-get update && apt-get install --yes --no-install-recommends ca-certificates curl openssl
+COPY certificates/ /usr/local/share/ca-certificates/
+RUN update-ca-certificates
 ARG REGISTRY
 COPY scripts/ /opt/manamurl-build/
 ARG NODE_NAME
