@@ -413,10 +413,11 @@ Expected: `5 pass`, `0 fail`; `2 pass`, `0 fail` on the target `podman@local`; e
 **Steps**
 
 1. In `container-spec.ts`, add `tmpfs`. Render `--tmpfs <at>:rw,exec,nosuid,nodev,mode=1777`, and append `,size=<n>m` if there is a size. The path has the same check as a volume path.
-2. Add `limits`. Render `--pids-limit <n>`. Render `--memory <n>m` and `--cpus <n>` only for a value above 0. The values 0 and absent render nothing.
+2. Add `limits`. Render `--pids-limit <n>`. Render `--memory <n>m` and `--cpus <n>` only for a value above 0. For `memoryMiB` and `processors`, 0 and absent render nothing; 0 for `processes` is refused by step 3.
 3. `renderCreateArgs` gives `failure("bad_limit", "<field> is not a permitted limit")` for a value that is negative or not finite, and for `processes` that is not an integer of 1 or more.
 4. In `main-container.ts`, set `/tmp` and `/var/tmp` without a size, and `/run` with `RUN_SIZE_MIB = 64 // ISO-15`. Take `limits` from the input.
-5. Let `makeTestWorkspace` use the limits `{ processes: 512, memoryMiB: 1024, processors: 1.5 }`.
+5. Let `makeTestWorkspace` use the limits `{ processes: 512, memoryMiB: 1024, processors: 1.5 }`. Let its `change.remove` also remove the pair `--tmpfs` and its next word when the text is `--tmpfs <value>`, as the test removes the `/run` mount.
+6. In `tests/e2e/limits.test.ts`, use `forEachTarget("limits", ...)` and call `cleanup` in `afterEach` for each workspace the test makes. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (see `tests/e2e/images.test.ts`).
 
 **Tests**
 
