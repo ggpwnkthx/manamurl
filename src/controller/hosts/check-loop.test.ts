@@ -162,13 +162,14 @@ test("ENG-27: a value that was not known is read again", async () => {
         return;
       }
       const hostId = added.value.id;
-      fake.setRules([
-        { match: ["version"], answer: { stdout: JSON.stringify({ Version: "5.4.0" }) } },
-        { match: ["ps"], times: 1, answer: { hang: true } },
-        { match: ["ps"], answer: { stdout: "" } },
-      ]);
+      const versionRule = {
+        match: ["version"],
+        answer: { stdout: JSON.stringify({ Version: "5.4.0" }) },
+      };
+      fake.setRules([versionRule, { match: ["ps"], answer: { hang: true } }]);
       const statuses: HostStatus[] = [];
       let latest: HostStatus = { state: "connecting", containers: notKnown("Starting") };
+      let nextRulesSet = false;
       const loop = startCheckLoop({
         clock,
         examine: async () => onlineStatus(),
@@ -182,6 +183,11 @@ test("ENG-27: a value that was not known is read again", async () => {
         onStatus: (status) => {
           latest = status;
           statuses.push(status);
+          // The loop starts the next check only after onStatus returns.
+          if (status.state === "online" && !nextRulesSet) {
+            nextRulesSet = true;
+            fake.setRules([versionRule, { match: ["ps"], answer: { stdout: "" } }]);
+          }
         },
       });
       try {
