@@ -93,6 +93,27 @@ forEachTarget("audit", (target) => {
     const writableRootChecks = await auditOf(writableRoot);
     expect(stateOf(writableRootChecks, "read-only-root")).toBe("fail");
   });
+
+  test("ISO-32: the audit sees a namespace of the host on the engine", async () => {
+    const pid = await makeTestWorkspace(target, { add: ["--pid", "host"] });
+    workspaces.push(pid);
+    expect(stateOf(await auditOf(pid), "namespace-pid")).toBe("fail");
+
+    const ipc = await makeTestWorkspace(target, { add: ["--ipc", "host"] });
+    workspaces.push(ipc);
+    expect(stateOf(await auditOf(ipc), "namespace-ipc")).toBe("fail");
+
+    const uts = await makeTestWorkspace(target, { add: ["--uts", "host"] });
+    workspaces.push(uts);
+    expect(stateOf(await auditOf(uts), "namespace-uts")).toBe("fail");
+
+    const network = await makeTestWorkspace(target, {
+      remove: ["--network none"],
+      add: ["--network", "host"],
+    });
+    workspaces.push(network);
+    expect(stateOf(await auditOf(network), "namespace-network")).toBe("fail");
+  });
 });
 
 forEachTarget("audit-capabilities", (target) => {

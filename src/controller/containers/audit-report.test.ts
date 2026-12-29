@@ -270,6 +270,48 @@ test("ISO-30: each mount type other than volume and tmpfs is refused", () => {
   expect(bindCheck.found).toBe("bind /tmp /host");
 });
 
+test("ISO-32: the mode host is refused in each namespace field", () => {
+  const fields = [
+    { field: "PidMode", id: "namespace-pid" },
+    { field: "IpcMode", id: "namespace-ipc" },
+    { field: "UsernsMode", id: "namespace-user" },
+    { field: "UTSMode", id: "namespace-uts" },
+    { field: "NetworkMode", id: "namespace-network" },
+  ] as const;
+
+  for (const { field, id } of fields) {
+    for (const value of ["host", "HOST", "host:x"]) {
+      const base = goodReport("workspace", "podman");
+      const hostConfig = { ...(base.HostConfig as Record<string, unknown>) };
+      hostConfig[field] = value;
+      const checks = auditReport("workspace", reportOf({ ...base, HostConfig: hostConfig }));
+      expect(checks.filter((check) => check.state === "fail").map((check) => check.id)).toEqual([
+        id,
+      ]);
+    }
+
+    const absentBase = goodReport("workspace", "podman");
+    const absentHostConfig = { ...(absentBase.HostConfig as Record<string, unknown>) };
+    delete absentHostConfig[field];
+    const absentChecks = auditReport(
+      "workspace",
+      reportOf({ ...absentBase, HostConfig: absentHostConfig }),
+    );
+    expect(absentChecks.filter((check) => check.state === "fail").map((check) => check.id)).toEqual(
+      [id],
+    );
+    const absentCheck = absentChecks.find((check) => check.id === id);
+    expect(absentCheck?.found).toBe("absent");
+
+    for (const value of ["private", "shareable", "bridge", ""]) {
+      const base = goodReport("workspace", "podman");
+      const hostConfig = { ...(base.HostConfig as Record<string, unknown>) };
+      hostConfig[field] = value;
+      expect(checkOf("workspace", { ...base, HostConfig: hostConfig }, id).state).toBe("ok");
+    }
+  }
+});
+
 test("ISO-31: each socket name in a source or destination is refused", () => {
   const names = ["docker", "podman", "containerd", "crio"].map((base) => `${base}.sock`);
   expect(SOCKET_NAMES).toEqual(names);
