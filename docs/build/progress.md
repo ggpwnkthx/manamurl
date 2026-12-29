@@ -29,7 +29,7 @@ Write what is done, what is left, and the command that fails now. The session th
 - [x] M0-S2 Store
 - [x] M0-S3 Data model
 - [x] M0-S4 Logs, error messages and controller start
-- [ ] M1-S1 Engine commands and results
+- [x] M1-S1 Engine commands and results
 - [ ] M1-S2 Local host
 - [ ] M1-S3 Image build
 - [ ] M1-S4 Image upkeep and host removal
