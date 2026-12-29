@@ -4,7 +4,9 @@ import type { IdSource } from "../../shared/id-source";
 import { type Known, notKnown } from "../../shared/known";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import type { HostRecord } from "../../shared/records/hosts";
+import { startCheckLoop } from "./check-loop";
 import { examineHost, type HostAccess } from "./examination";
+import { checkHost, type ReconcileHost } from "./host-check";
 import { DEFAULT_MAX_WORKSPACES, type HostRecords, type HostStoreRefusal } from "./host-records";
 import type { HostStatus } from "./host-state";
 import {
@@ -40,6 +42,8 @@ export interface HostService {
   ): Promise<Outcome<HostRecord, HostRefusal | HostStoreRefusal>>;
   status(hostId: string): HostStatus;
   access(hostId: string): Outcome<HostAccess, "not_found" | "not_supported">;
+  startChecks(): void;
+  stopChecks(): void;
 }
 
 export function sshHint(target: string, externalText: string): string | undefined {
@@ -79,9 +83,9 @@ function offlineStatus(
       ? sshHint(host.ssh.target, externalText)
       : undefined;
   if (hint === undefined) {
-    return { state: "offline", cause, containers: startingContainers() };
+    return { state: "offline", cause, containers: notKnown(cause) };
   }
-  return { state: "offline", cause, hint, containers: startingContainers() };
+  return { state: "offline", cause, hint, containers: notKnown(cause) };
 }
 
 function firstHostName(
@@ -104,12 +108,147 @@ function firstHostName(
   throw new Bug(`the examination of host ${added.id} gave same_engine with an unexpected message`);
 }
 
-export function createHostService(deps: HostServiceDeps): HostService {
+export function createHostService(
+  deps: HostServiceDeps & { reconcile: ReconcileHost },
+): HostService;
+export function createHostService(deps: HostServiceDeps): HostService;
+export function createHostService(
+  deps: HostServiceDeps & { reconcile?: ReconcileHost },
+): HostService {
   const statuses = new Map<string, HostStatus>();
+  const loops = new Map<string, { stop(): void }>();
+  const reconcile: ReconcileHost = deps.reconcile ?? (async () => {});
+  let checksStarted = false;
 
   function presentHost(host: HostRecord): HostRecord {
     const current = deps.records.get(host.id);
     return current.found ? current.item : host;
+  }
+
+  function startingStatus(): HostStatus {
+    return { state: "connecting", containers: startingContainers() };
+  }
+
+  function stopLoop(hostId: string): void {
+    const loop = loops.get(hostId);
+    if (loop !== undefined) {
+      loops.delete(hostId);
+      loop.stop();
+    }
+  }
+
+  async function examineStatus(hostId: string): Promise<HostStatus> {
+    const existing = deps.records.get(hostId);
+    if (!existing.found) {
+      stopLoop(hostId);
+      return startingStatus();
+    }
+    const accessResult = deps.accessOf(existing.item);
+    switch (accessResult.kind) {
+      case "failure":
+      case "unknown":
+        return offlineStatus(existing.item, accessResult.message, accessResult.externalText);
+      case "success":
+        break;
+      default:
+        return assertNever(accessResult);
+    }
+    const examined = await examineHost(accessResult.value, deps.records, hostId);
+    const current = deps.records.get(hostId);
+    if (!current.found) {
+      stopLoop(hostId);
+      return startingStatus();
+    }
+    switch (examined.kind) {
+      case "success":
+        return {
+          state: "online",
+          facts: examined.value,
+          containers: startingContainers(),
+        };
+      case "failure":
+      case "unknown":
+        return offlineStatus(current.item, examined.message, examined.externalText);
+      default:
+        return assertNever(examined);
+    }
+  }
+
+  async function checkStatus(hostId: string): Promise<HostStatus> {
+    const existing = deps.records.get(hostId);
+    if (!existing.found) {
+      stopLoop(hostId);
+      return startingStatus();
+    }
+    const accessResult = deps.accessOf(existing.item);
+    switch (accessResult.kind) {
+      case "failure":
+      case "unknown":
+        return offlineStatus(existing.item, accessResult.message, accessResult.externalText);
+      case "success":
+        break;
+      default:
+        return assertNever(accessResult);
+    }
+    const current = statuses.get(hostId) ?? startingStatus();
+    const engineKind = existing.item.engine ?? current.facts?.engine.kind;
+    if (engineKind === undefined) {
+      return offlineStatus(existing.item, "the host has no engine", undefined);
+    }
+    return checkHost(
+      { records: deps.records, clock: deps.clock, reconcile },
+      hostId,
+      accessResult.value.programs[engineKind],
+      current,
+    );
+  }
+
+  function attachLoop(hostId: string): void {
+    if (!checksStarted || loops.has(hostId)) {
+      return;
+    }
+    let stopRequested = false;
+    const stopThis = (): void => {
+      stopRequested = true;
+      const loop = loops.get(hostId);
+      if (loop !== undefined) {
+        loops.delete(hostId);
+        loop.stop();
+      }
+    };
+    const loop = startCheckLoop({
+      clock: deps.clock,
+      check: async () => {
+        const existing = deps.records.get(hostId);
+        if (!existing.found) {
+          stopThis();
+          return startingStatus();
+        }
+        return checkStatus(hostId);
+      },
+      examine: async () => {
+        const existing = deps.records.get(hostId);
+        if (!existing.found) {
+          stopThis();
+          return startingStatus();
+        }
+        return examineStatus(hostId);
+      },
+      onStatus: (status) => {
+        const existing = deps.records.get(hostId);
+        if (!existing.found) {
+          statuses.delete(hostId);
+          stopThis();
+          return;
+        }
+        statuses.set(hostId, status);
+      },
+    });
+    if (stopRequested) {
+      loop.stop();
+      return;
+    }
+    loops.set(hostId, loop);
   }
 
   return {
@@ -145,7 +284,13 @@ export function createHostService(deps: HostServiceDeps): HostService {
           return assertNever(addedResult);
       }
       const added = addedResult.value;
-      statuses.set(added.id, { state: "connecting", containers: startingContainers() });
+      statuses.set(added.id, startingStatus());
+      const finishAdded = (status: HostStatus) => {
+        if (checksStarted) {
+          attachLoop(added.id);
+        }
+        return success({ host: presentHost(added), status });
+      };
 
       const accessResult = deps.accessOf(added);
       switch (accessResult.kind) {
@@ -157,7 +302,7 @@ export function createHostService(deps: HostServiceDeps): HostService {
             containers: startingContainers(),
           };
           statuses.set(added.id, status);
-          return success({ host: presentHost(added), status });
+          return finishAdded(status);
         }
         case "success":
           break;
@@ -174,7 +319,7 @@ export function createHostService(deps: HostServiceDeps): HostService {
             containers: startingContainers(),
           };
           statuses.set(added.id, status);
-          return success({ host: presentHost(added), status });
+          return finishAdded(status);
         }
         case "failure": {
           if (examined.reason === "same_engine") {
@@ -198,12 +343,12 @@ export function createHostService(deps: HostServiceDeps): HostService {
           }
           const status = offlineStatus(added, examined.message, examined.externalText);
           statuses.set(added.id, status);
-          return success({ host: presentHost(added), status });
+          return finishAdded(status);
         }
         case "unknown": {
           const status = offlineStatus(added, examined.message, examined.externalText);
           statuses.set(added.id, status);
-          return success({ host: presentHost(added), status });
+          return finishAdded(status);
         }
         default:
           return assertNever(examined);
@@ -270,7 +415,7 @@ export function createHostService(deps: HostServiceDeps): HostService {
     },
 
     status(hostId) {
-      return statuses.get(hostId) ?? { state: "connecting", containers: startingContainers() };
+      return statuses.get(hostId) ?? startingStatus();
     },
 
     access(hostId) {
@@ -279,6 +424,24 @@ export function createHostService(deps: HostServiceDeps): HostService {
         return failure("not_found", "The host is not in the store.");
       }
       return deps.accessOf(existing.item);
+    },
+
+    startChecks() {
+      if (checksStarted) {
+        return;
+      }
+      checksStarted = true;
+      for (const host of deps.records.list()) {
+        attachLoop(host.id);
+      }
+    },
+
+    stopChecks() {
+      checksStarted = false;
+      for (const loop of loops.values()) {
+        loop.stop();
+      }
+      loops.clear();
     },
   };
 }
