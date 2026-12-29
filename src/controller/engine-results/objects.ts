@@ -77,14 +77,14 @@ function parseLabels(value: unknown): LabelsResult {
   if (!isRecord(value)) {
     return { ok: false };
   }
-  const labels: Record<string, string> = {};
+  const entries: [string, string][] = [];
   for (const [key, entry] of Object.entries(value)) {
     if (typeof entry !== "string") {
       return { ok: false };
     }
-    labels[key] = entry;
+    entries.push([key, entry]);
   }
-  return { ok: true, labels };
+  return { ok: true, labels: Object.fromEntries(entries) };
 }
 
 function readLabels(item: Record<string, unknown>, kind: ObjectKind): LabelsResult {

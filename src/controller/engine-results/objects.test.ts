@@ -332,4 +332,29 @@ test("ENG-9: an object that exists gives its labels", async () => {
       },
     ]);
   }
+
+  const engine = await makeFakeEngine("podman");
+  try {
+    const fixture = '[{"Name":"proto-volume","Labels":{"__proto__":"keep"}}]';
+    engine.setRules([
+      {
+        match: ["volume", "inspect", "proto-volume"],
+        answer: { stdout: fixture, exitCode: 0 },
+      },
+    ]);
+    const result = await inspectObject(accessFor(engine, "podman", new TestClock(0)), {
+      kind: "volume",
+      name: "proto-volume",
+    });
+    expect(result.kind).toBe("success");
+    if (result.kind === "success" && result.value.found) {
+      const labels = result.value.item.labels;
+      expect(Object.hasOwn(labels, "__proto__")).toBe(true);
+      expect(Object.getOwnPropertyDescriptor(labels, "__proto__")?.value).toBe("keep");
+    } else {
+      throw new Error("expected a volume with its labels");
+    }
+  } finally {
+    engine.remove();
+  }
 });
