@@ -480,7 +480,7 @@ Expected: `9 pass`, `0 fail`; exit code 0.
 2. If the request has a harness that is different from the project's harness (the stored value, else the default `claude`), and the request has no `model`, the model is `default`.
 3. The network mode is the request's value if it has one, else the project's stored value if it has one, else `public`. Thus the result is `open` only if the request has `open`, or the request has none and the project has `open` (PRJ-52). A selected value that is none of the three modes throws a `Bug`: M1-S5-T07 refuses the start before this call.
 4. Copy the selected list `allow`. The result has no connection to the request array or to the project record (PRJ-14). M2-S7 stores it with the workspace, and a restart reads it from there.
-5. In `ProjectService.set`, when building the update of step 4 of M1-S5-T05b: if the checked `set` has a `harness` that is different from the present one (the stored value or `claude`), and the checked `set` has no `model`, delete `model` from the project settings that `records.update` writes (PRJ-15). Its default is `default`.
+5. In `ProjectService.set`, when building the values that M1-S5-T05b writes with `records.update`: if the checked `set` has a `harness` that is different from the present one (the stored value or `claude`), and the checked `set` has no `model`, delete `model` from the project settings (PRJ-15). Its default is `default`.
 
 **Tests**
 
