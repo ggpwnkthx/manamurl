@@ -230,3 +230,63 @@ Answer: Option a. The agent of M1-S4-T11 may change `src/controller/hosts/check-
 - Status: answered
 
 Answer: Option a. After `stripControlCharacters`, replace each match of `/\s+/g` by one space and trim the text.
+
+## Q-14 The refusal for the keys name and mainBranch in the settings of add is not given
+
+- Task: M1-S5-T05b
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T05b step 6
+- Quote: "`name` and `mainBranch` are not permitted there."
+- Problem: The card gives no reason and no message for the settings of `add` that have the key `name` or `mainBranch`. `checkSettings` accepts the two keys.
+- Options: (a) `failure("not_permitted", ...)` with one line `<key>: there is no such setting.` for each of the two keys, with the other lines of `checkSettings` (b) a different fixed message
+- Proposal: a, because `checkSettings` has this line for a key that is not permitted.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. Before `checkSettings`, take the keys `name` and `mainBranch` out of the settings of `add`. Each one that was there gives the line `<key>: there is no such setting.`. The result is `failure("not_permitted", <these lines, then the lines of checkSettings, joined with a line feed>)`, and the copy does not start.
+
+## Q-15 The result of refresh is not given for a records.update that is not success
+
+- Task: M1-S5-T09
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T09 step 1, signature of Refresher.refresh
+- Quote: "other writes `message` to `refreshFailure`, keeping `refreshedAt`."
+- Problem: `refresh` has the reasons of `GitRefusal` and `not_found`. `records.update` can give a `failure` or an `unknown`, and the card does not say what `refresh` gives then.
+- Options: (a) add the reason `not_saved`: `not_found` and an `unknown` go back, each other `failure` gives `failure("not_saved", <its message>)` (b) give `unknown`
+- Proposal: a, because `add` and `set` do the same (M1-S5-T04, M1-S5-T05b).
+- Evidence: none
+- Status: answered
+
+Answer: Option a. The agent of M1-S5-T09 adds `"not_saved"` to the reasons of `Refresher.refresh`. A `not_found` and an `unknown` of `records.update` go back; each other `failure` gives `failure("not_saved", <its message>)`. This holds after a fetch with `success` and after one without.
+
+## Q-16 The result of baseForStart is not given for a listBranches that is not success
+
+- Task: M1-S5-T09
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T09 steps 3 to 5, signature of Refresher.baseForStart
+- Quote: "Then it reads the branch commits with `listBranches(deps.clock, controllerFiles(deps.directories).mirror(projectId))`."
+- Problem: `listBranches` can give a `failure` of `GitRefusal` or an `unknown`. `baseForStart` has only the reasons `no_base_commit` and `not_found`.
+- Options: (a) add `GitRefusal` to the reasons of `baseForStart`, and the result of `listBranches` goes back unchanged (b) give `no_base_commit` for each of them
+- Proposal: a, because the cause of the failure stays, and an `unknown` is not made a `failure` (conventions section 5).
+- Evidence: none
+- Status: answered
+
+Answer: Option a. The agent of M1-S5-T09 adds `GitRefusal` to the reasons of `Refresher.baseForStart`. A result of `listBranches` that is not `success` goes back unchanged.
+
+## Q-17 The message of the unknown result for an absent head reference is not given
+
+- Task: M1-S5-T10
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T10 step 7
+- Quote: "An absent reference after a `success` is `unknown` with `bad_answer`."
+- Problem: The card does not give the message of this result.
+- Options: (a) `CAUSE_TEXT.bad_answer` of `src/shared/outcome.ts` (b) a sentence of its own
+- Proposal: a, because the other `bad_answer` results of the controller use it.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. The result is `unknown("bad_answer", CAUSE_TEXT.bad_answer)`. The agent may import `CAUSE_TEXT` from `src/shared/outcome.ts`.
