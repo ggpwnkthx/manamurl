@@ -1000,6 +1000,11 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `onlyPerson` in `src/controller/caller.ts`: `onlyPerson(caller: ActionCaller, action: string): Outcome<true, "person_only">` (M1-S5-T03b)
   - `checkSettings` in `src/shared/project-settings.ts`: `checkSettings(values: Record<string, unknown>, known: KnownValues): Outcome<CheckedSettings, "not_permitted">` (M1-S5-T05)
   - `testProjectDeps` in `src/testing/project-deps.ts`: `testProjectDeps(home: string, change?: Partial<ProjectServiceDeps>): Promise<ProjectServiceDeps>` (M1-S5-T04)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
+  - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02, source)
+  - `GitServer` in `src/testing/git-server.ts`: `type GitServer = { url(name: string): string; requests(): string[]; hanging(): number; setMode(mode: "normal" | "cut" | "hang" | "refuse"): void; stop(): Promise<void> }` (M1-S5-T02, source)
 
 **Goal.** A project can move to a new address only if the repository there is the same one, and it keeps all that the controller has.
 
@@ -1009,7 +1014,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 3. Read the base commits: `baseCommit` of each record of `store.list(workspaceKind)` with this `projectId`, also the archived ones. If `store.badRecords()` has a record of the kind `workspace`, give `failure("record_not_readable", "The record of the workspace <key> is not readable.")`: its base commit is not known.
 4. Copy the new address to `<mirror>.check` with `makeMirror`. This repository shares no objects with the mirror, because the check would then find each old commit. A result that is not `success` goes back to the caller, and the old source address stays.
 5. Run `cat-file -e <commit>^{commit}` in `<mirror>.check` for each base commit. If some are absent, give `failure("base_commit_absent", "The new repository does not have the base commit of: <name> (<commit>), ...")`.
-6. Else write the new `source` with `records.update`, then call `refresher.refresh`. Its result does not change the answer: a failure is in `refreshFailure` of the record. Delete `<mirror>.check` in all cases, in a `finally`.
+6. Else write the new `source` with `records.update`, then call `refresher.refresh`. Its result does not change the answer: a failure is in `refreshFailure` of the record. Put steps 4 to 6 in a `try` whose `finally` deletes `<mirror>.check`, so a check that is not `success` also leaves no `.check` directory.
 7. In `set`, refuse the key `source` with `failure("not_permitted", "Source address (--source): use setSource for this value.")` before `checkSettings`. The mirror stays at its path, and nothing changes the names below `refs/manamurl/`.
 
 **Tests**
