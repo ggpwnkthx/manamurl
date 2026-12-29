@@ -414,18 +414,19 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `ProjectServiceDeps` in `src/controller/projects/project-service.ts`: `type ProjectServiceDeps = { records: ProjectRecords; directories: ManamurlDirectories; clock: Clock; ids: IdSource }` (M1-S5-T04)
   - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02)
   - `readOrigin` in `src/controller/git-flow/mirror.ts`: `readOrigin(clock: Clock, source: string, signal?: AbortSignal): Promise<Outcome<Origin, GitRefusal>>` (M1-S5-T02)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
   - `GitRefusal` in `src/controller/git-flow/run-git.ts`: `type GitRefusal = "git_refused" | "git_absent"` (M1-S5-T01)
   - `EngineRefusal` in `src/controller/engine-results/classify.ts`: `type EngineRefusal = "name_in_use" | "object_in_use" | "refused"` (M1-S1-T06)
 
 **Goal.** A command with project settings writes all its values or nothing.
 
 **Steps**
-1. Add `hostIds` to `ProjectServiceDeps`, with `["local"]` in `testProjectDeps`. Add `knownValues` to `ProjectService`: the stored harness or `claude`, the hosts of `hostIds()`, the branches of the mirror from `listBranches`, the one harness `claude`, and a `modelPermitted` that is always `true`. M3-S3 and M5-S7 replace the last two.
-2. Add `set`. It calls `onlyPerson` with the action `change project settings` first, then finds the project (`not_found`), then calls `checkSettings` with the known values. A result that is not `success` goes back to the caller.
-3. If `useDefault` has `mainBranch`, call `readOrigin` and take its default branch. Without one, give `main_branch_needed` with the message of `add`.
-4. Write all values in one call of `records.update`. `name` goes into the field `name`; a name of a different project gives `failure("name_in_use", "A different project has the name <name>.")`. Each other value goes into `settings` below its key.
-5. For each key of `useDefault` except `mainBranch`, delete the key from `settings`. A stored project thus has only the values that a person selected, and the main branch.
-6. Add `settings` to the input of `add`, for example the host and the network mode that the person selects. After `readOrigin`, check it with `checkSettings` and the branches of the origin. A refusal goes back before the copy starts. Else the values go into `settings` of the new record. The keys `name` and `mainBranch` are not permitted there.
+1. Add `hostIds` to `ProjectServiceDeps`, with `["local"]` in `testProjectDeps`. Add `knownValues`: it finds the project, else `failure("not_found", "There is no project <projectId>.")` (M1-S5-T03b). `listBranches(deps.clock, controllerFiles(deps.directories).mirror(projectId))` that is not `success` goes back.
+2. Known values: stored harness or `claude`, hosts of `hostIds()`, branches of `listBranches`, harnesses `{ "claude" }`, and `modelPermitted` always `true`. M3-S3 and M5-S7 replace the last two.
+3. Add `set`: call `onlyPerson` with action `change project settings`; a result that is not `success` goes back. Find the project; absent gives the `not_found` message of step 1. Call `knownValues(projectId)` and `checkSettings(values, known)`; not `success` goes back.
+4. If `useDefault` has `mainBranch`, call `readOrigin`; not `success` goes back. No default branch gives `failure("main_branch_needed", "The origin has no default branch. Select the main branch: <the branch names with a comma and a space between them>.")` (M1-S5-T04); else use it as `mainBranch`.
+5. Write all values in one `records.update`: `name` sets field `name`; a name of a different project gives `failure("name_in_use", "A different project has the name <name>.")`. Other values set `settings[key]`; delete keys in `useDefault` except `mainBranch`. If not `success`: `name_in_use`, `not_found`, `unknown` go back; other `failure` gives `failure("not_saved", <its message>)` (M1-S5-T04).
+6. Add `settings` to input of `add`. After `readOrigin`, call `checkSettings` with harness `claude`, hosts `hostIds()`, origin branches, harnesses `{ "claude" }` and `modelPermitted` always `true`. A refusal goes back before the copy. Else values go to new record `settings`. `name` and `mainBranch` are not permitted there.
 
 **Tests**
 
@@ -470,10 +471,10 @@ Expected: `9 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Export `WorkspaceValues` and the pure function `valuesForWorkspace`. For each field, take the value of the request, else that of `project.settings` with the same key, else `defaultValue` of `PROJECT_SETTINGS`. `memoryMb` and `cpus` without a value are `ABSENT`.
-2. If the request has a harness that is different from that of the project, and no model, the model is `default`.
-3. The network mode is `open` only if the request or the project has exactly the value `open`. A stored value that is none of the three modes throws a `Bug`: M1-S5-T07 refuses the start before this call.
-4. Copy the list `allow`. The result has no connection to the project record. M2-S7 stores it with the workspace, and a restart reads it from there.
-5. In `ProjectService.set`: if the values have a harness that is different from the present one (the stored value or the default) and no model, delete `model` from `settings`. Its default is `default`.
+2. If the request has a harness that is different from the project's harness (the stored value, else the default `claude`), and the request has no `model`, the model is `default`.
+3. The network mode is the request's value if it has one, else the project's stored value if it has one, else `public`. Thus the result is `open` only if the request has `open`, or the request has none and the project has `open` (PRJ-52). A selected value that is none of the three modes throws a `Bug`: M1-S5-T07 refuses the start before this call.
+4. Copy the selected list `allow`. The result has no connection to the request array or to the project record (PRJ-14). M2-S7 stores it with the workspace, and a restart reads it from there.
+5. In `ProjectService.set`, when building the values that M1-S5-T05b writes with `records.update`: if the checked `set` has a `harness` that is different from the present one (the stored value or `claude`), and the checked `set` has no `model`, delete `model` from the project settings (PRJ-15). Its default is `default`.
 
 **Tests**
 
@@ -523,10 +524,10 @@ Expected: `13 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `setting-problems.ts`, export `findSettingProblems`. For each entry of `PROJECT_SETTINGS` with a stored value in `project.settings`, call `check`. A refusal gives a problem with the label, the option, the JSON text of the value and the cause `Permitted: <permitted>.`. It changes no record.
-2. Export `mayStartProject`. A problem counts if a start needs its setting: `mainBranch`, `host`, `harness`, `model`, `nested`, `networkMode`, `allow`, `memoryMb`, `cpus`, `pids`, `image` and `newerImages`. One whose key is also in `request` does not count.
+2. Export `mayStartProject`. A problem counts if a start needs its setting: `mainBranch`, `host`, `harness`, `model`, `nested`, `networkMode`, `allow`, `memoryMb`, `cpus`, `pids`, `image` and `newerImages`. One whose key is present in `request` with a value that is not `undefined` does not count.
 3. If a problem counts, give `failure("setting_not_correct", ...)`. `message` has one line for each one: `<label>: <value> is not correct. <cause> Run "manamurl project set <project name> <option> <value>".`, with the word `<value>` at the end as it is.
 4. In `project-service.ts`, export the constant `CHANGING_METHODS` with `satisfies Record<keyof ProjectService, boolean>`. It is `true` for each method that changes data. A new method of the service without an entry thus fails the type check.
-5. Add `problems` to `ProjectService`. It calls `findSettingProblems` with `knownValues(projectId)`.
+5. Add `problems` to `ProjectService`. It calls `knownValues(projectId)`; a result that is not `success` goes back to the caller. It then finds the project record; an absent project gives `failure("not_found", "There is no project <projectId>.")` (M1-S5-T03b). Otherwise it gives `success(findSettingProblems(record, known))`.
 
 **Tests**
 
@@ -578,10 +579,11 @@ Expected: `13 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Add `engineOf` to `ProjectServiceDeps`. In `testProjectDeps`, it gives `failure("host_not_online", "The host is not online.")`.
-2. In `set`, if the checked values have an `image`, call `requestCustomImage` with the engine of the default host of the project: the host of the same command, else `settings.host`, else `local`. A result that is not `success` goes back to the caller, and no value of the command is stored.
-3. Its `success` writes `settings.image`, `imageDigest` and `imageDigestAt` (`at` of the result) in the same call of `records.update` as the other values. An empty value for `image` deletes the three.
-4. Add `updateImage` and set it to `true` in `CHANGING_METHODS`. It calls `onlyPerson` with the action `update the custom image`, then `requestCustomImage` with the stored name, and writes the new `imageDigest` and `imageDigestAt`. A project without a custom image gives `failure("no_custom_image", "The project has no custom image.")`.
-5. Add the method to the table of the test for PRJ-19 in `project-service.test.ts`.
+2. In `set`, if `checked.set` has an `image`, compute the default host after this command: `checked.set.host` if present, else `local` if `host` is in `checked.useDefault`, else stored `settings.host`, else `local`. Call `engineOf` for it; not `success` goes back.
+3. Then call `requestCustomImage(engine, checked.set.image, deps.clock, signal)` with the text in `checked.set.image`; not `success` goes back and no value is stored. Its `success` writes `settings.image`, `imageDigest` and `imageDigestAt` in the same `records.update`; if `useDefault` has `image`, delete the three (PRJ-16).
+4. Add `updateImage`, `true` in `CHANGING_METHODS`: call `onlyPerson` with action `update the custom image`; not `success` goes back. Find the project; absent gives the `not_found` message of M1-S5-T03b. If `project.settings.image` is not a text, give `failure("no_custom_image", "The project has no custom image.")`.
+5. Call `engineOf` for `project.settings.host` else `local`; not `success` goes back. Call `requestCustomImage(engine, project.settings.image, deps.clock, signal)`; not `success` goes back.
+6. Its `success` writes `digest` and `at` as `imageDigest` and `imageDigestAt` in one `records.update`. If not `success`: `not_found` and `unknown` go back; other `failure` gives `failure("not_saved", <its message>)` (M1-S5-T04). Add the method to the PRJ-19 table in `project-service.test.ts`.
 
 **Tests**
 
@@ -627,19 +629,21 @@ Expected: `14 pass`, `0 fail`; exit code 0.
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02)
   - `GitServer` in `src/testing/git-server.ts`: `type GitServer = { url(name: string): string; requests(): string[]; hanging(): number; setMode(mode: "normal" | "cut" | "hang" | "refuse"): void; stop(): Promise<void> }` (M1-S5-T02)
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
   - `makeMirror` in `src/controller/git-flow/mirror.ts`: `makeMirror(clock: Clock, mirror: string, source: string, signal?: AbortSignal): Promise<Outcome<true, GitRefusal>>` (M1-S5-T02)
 
 **Goal.** The mirror gets the commits of the origin before a start and every 2 minutes, and an origin that does not answer does not stop the work.
 
 **Steps**
-1. In `refresh.ts`, export `REFRESH_INTERVAL_MS = 120000 // GIT-2` and `createRefresher`. `refresh` calls `fetchOrigin` with the mirror and the `source` of the project. A `success` writes `refreshedAt` (the time before the fetch) and deletes `refreshFailure`. Each other result writes its `message` into `refreshFailure` and keeps `refreshedAt`.
+1. In `refresh.ts`, export `REFRESH_INTERVAL_MS = 120000 // GIT-2` and `createRefresher`. `refresh` finds the project; absent gives `not_found` as in M1-S5-T03b. `fetchOrigin` gets mirror `controllerFiles(deps.directories).mirror(projectId)` and source. `success` writes `refreshedAt` (time before fetch), deletes `refreshFailure`; other writes `message` to `refreshFailure`, keeping `refreshedAt`.
 2. For one mirror, only one fetch runs at a time. A request during a fetch waits for its end and then starts a new one, because the running one can have read the origin before the new commit. All requests that wait share the new one.
-3. `baseForStart` calls `refresh`, then reads the commit of the branch with `listBranches`. M2-S7 calls it before it makes an object.
-4. If the refresh was a `success`, give the commit. If it was not and the branch is there, give `success` with `stale`: the cause and `refreshedAt` of the record. If the branch is absent, give `failure("no_base_commit", "The mirror has no branch <branch>.")`, and after a failed refresh also ` Last refresh: <cause>.` at its end.
-5. `start` begins one loop. Each project of `records.list()` with `countRunning` above 0 gets a `refresh` at each interval, measured from the start of the one before. If a refresh takes longer than the interval, the next one starts after its end. A slow origin of one project does not delay a different project.
-6. `stop` ends all timers, aborts the fetches with an `AbortController`, and waits for their end. After it, no fetch starts.
-7. In `refresh-view.ts`, export `refreshLines`. The first line is `commits of the origin: read <n> s ago`, with `min` from 60 seconds and `h` from 60 minutes, rounded down. With a `failure`, add `last refresh failed: <failure>` and `last successful refresh: <refreshedAt as an ISO text in UTC>`.
+3. `baseForStart` calls `refresh`; `failure("not_found", "There is no project <projectId>.")` goes back. Then it reads the branch commits with `listBranches(deps.clock, controllerFiles(deps.directories).mirror(projectId))`. M2-S7 calls it before it makes an object.
+4. If refresh was `success`, give the branch commit. If not and the branch exists, give `success` with `stale`: `cause` is the `refreshFailure` after refresh (message of its result), `at` is its `refreshedAt`.
+5. If the branch is absent, give `failure("no_base_commit", "The mirror has no branch <branch>.")`, and after failed refresh also ` Last refresh: <cause>.` at its end.
+6. `start` begins one loop. At each interval it reads `records.list()`. Each project with `countRunning(projectId)` above 0 gets a `refresh`; with 0 none. The next interval is from the start of its previous refresh. If a refresh takes longer, next starts after its end. A slow origin does not delay another project.
+7. `stop` ends all timers, aborts the fetches with an `AbortController`, and waits for their end. After it, no fetch starts.
+8. In `refresh-view.ts`, export `refreshLines`. First line `commits of the origin: read <n> s ago`, with `min` from 60 s and `h` from 60 min, rounded down. With `failure`, add `last refresh failed: <failure>` and `last successful refresh: <refreshedAt as ISO text in UTC>`.
 
 **Tests**
 
@@ -692,11 +696,12 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Export `workspaceRef`. It gives `refs/manamurl/<workspace identifier>/<name>`. An identifier that does not match `^[a-z0-9]{6,32}$` throws a `Bug`.
-2. Export `readRef`. It runs `for-each-ref --format=%(objectname) <ref>` in the mirror. No output is `ABSENT`.
-3. Export `keepBase`. It first calls `readRef`. The same commit gives `success(true)`. A different one gives `failure("base_is_different", "The workspace has a different base commit in the mirror.")`.
-4. If the reference is absent, `keepBase` runs `update-ref <ref> <commit> <40 zeros>`: git then refuses to replace a reference that came in the meantime. A result that is not `success` goes back to the caller.
+2. Export `readRef`. It runs `for-each-ref --format=%(objectname) <ref>` in the mirror. A result that is not `success` goes back to the caller. Empty output (after trimming whitespace) is `success` with `found: false`; otherwise it gives `found(<the commit text>)`.
+3. Export `keepBase`. It first calls `readRef`; a result that is not `success` goes back to the caller. If the reference is absent, continue with step 4. The same commit gives `success(true)`. A different one gives `failure("base_is_different", "The workspace has a different base commit in the mirror.")`.
+4. If the reference is absent, `keepBase` runs `update-ref <ref> <commit> <40 zeros>`: git then refuses to replace a reference that came in the meantime. A result that is not `success` goes back to the caller; otherwise it gives `success(true)`.
 5. Export `CommitSource` and `takeCommits`. In this sprint, a directory is the stand-in for the repository of a workspace. M3-S9 adds the way through `<engine> exec -i`.
-6. `takeCommits` runs `fetch --no-tags --no-write-fetch-head --no-recurse-submodules -- <path> +refs/heads/<branch>:<head reference>` in the mirror, as a call with `transfer`. Then it gives the commit that `readRef` reads from the mirror. An absent reference after a `success` is `unknown` with `bad_answer`.
+6. `takeCommits` runs `fetch --no-tags --no-write-fetch-head --no-recurse-submodules -- <path> +refs/heads/<branch>:<head reference>` in the mirror, as a call with `transfer`, where `<head reference>` is `workspaceRef(workspaceId, "head")`. A result of the fetch that is not `success` goes back to the caller.
+7. Then it calls `readRef(clock, mirror, <head reference>)`; a result that is not `success` goes back to the caller. If the reference is found, it gives `success` with `commit` equal to the commit text of `readRef`. An absent reference after a `success` is `unknown` with `bad_answer`.
 7. Do not add a remote to the mirror. Do not read a settings file, an attributes file or a hook of the source.
 
 **Tests**
