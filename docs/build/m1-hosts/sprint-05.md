@@ -524,10 +524,10 @@ Expected: `13 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `setting-problems.ts`, export `findSettingProblems`. For each entry of `PROJECT_SETTINGS` with a stored value in `project.settings`, call `check`. A refusal gives a problem with the label, the option, the JSON text of the value and the cause `Permitted: <permitted>.`. It changes no record.
-2. Export `mayStartProject`. A problem counts if a start needs its setting: `mainBranch`, `host`, `harness`, `model`, `nested`, `networkMode`, `allow`, `memoryMb`, `cpus`, `pids`, `image` and `newerImages`. One whose key is also in `request` does not count.
+2. Export `mayStartProject`. A problem counts if a start needs its setting: `mainBranch`, `host`, `harness`, `model`, `nested`, `networkMode`, `allow`, `memoryMb`, `cpus`, `pids`, `image` and `newerImages`. One whose key is present in `request` with a value that is not `undefined` does not count.
 3. If a problem counts, give `failure("setting_not_correct", ...)`. `message` has one line for each one: `<label>: <value> is not correct. <cause> Run "manamurl project set <project name> <option> <value>".`, with the word `<value>` at the end as it is.
 4. In `project-service.ts`, export the constant `CHANGING_METHODS` with `satisfies Record<keyof ProjectService, boolean>`. It is `true` for each method that changes data. A new method of the service without an entry thus fails the type check.
-5. Add `problems` to `ProjectService`. It calls `findSettingProblems` with `knownValues(projectId)`.
+5. Add `problems` to `ProjectService`. It calls `knownValues(projectId)`; a result that is not `success` goes back to the caller. It then finds the project record; an absent project gives `failure("not_found", "There is no project <projectId>.")` (M1-S5-T03b). Otherwise it gives `success(findSettingProblems(record, known))`.
 
 **Tests**
 
