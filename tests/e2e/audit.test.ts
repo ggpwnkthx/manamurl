@@ -1,0 +1,55 @@
+import { afterEach, expect, test } from "bun:test";
+import {
+  type AuditCheck,
+  auditReport,
+  readAuditReport,
+} from "../../src/controller/containers/audit-report";
+import { forEachTarget } from "../../src/testing/e2e-target";
+import { makeTestWorkspace, type TestWorkspace } from "../../src/testing/workspace-target";
+
+function stateOf(checks: AuditCheck[], id: string): string {
+  const check = checks.find((entry) => entry.id === id);
+  if (check === undefined) {
+    throw new Error(`the audit has no check ${id}`);
+  }
+  return check.state;
+}
+
+async function auditOf(workspace: TestWorkspace): Promise<AuditCheck[]> {
+  const read = await readAuditReport(workspace.engine, workspace.name);
+  if (read.kind !== "success") {
+    throw new Error(read.message);
+  }
+  return auditReport("workspace", read.value.report);
+}
+
+forEachTarget("audit", (target) => {
+  const workspaces: TestWorkspace[] = [];
+
+  afterEach(async () => {
+    for (const workspace of workspaces.splice(0)) {
+      await workspace.cleanup();
+    }
+  });
+
+  test("ISO-25 ISO-26: the audit sees a weaker container on the engine", async () => {
+    const workspace = await makeTestWorkspace(target);
+    workspaces.push(workspace);
+    const goodChecks = await auditOf(workspace);
+    expect(stateOf(goodChecks, "privileged")).toBe("ok");
+    expect(stateOf(goodChecks, "user")).toBe("ok");
+
+    const privileged = await makeTestWorkspace(target, { add: ["--privileged"] });
+    workspaces.push(privileged);
+    const privilegedChecks = await auditOf(privileged);
+    expect(stateOf(privilegedChecks, "privileged")).toBe("fail");
+
+    const withoutUser = await makeTestWorkspace(target, {
+      remove: ["--user 59000:59000"],
+      add: ["--user", "0:0"],
+    });
+    workspaces.push(withoutUser);
+    const userChecks = await auditOf(withoutUser);
+    expect(stateOf(userChecks, "user")).toBe("fail");
+  });
+});
