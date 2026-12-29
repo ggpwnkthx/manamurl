@@ -152,10 +152,11 @@ async function step4(
   const directories = firstController.directories;
   let recordsOk = false;
   try {
-    const hosts = firstController.store.list(hostKind);
-    const projects = firstController.store.list(projectKind);
-    const workspaces = firstController.store.list(workspaceKind);
-    recordsOk = hosts.length === 1 && projects.length === 1 && workspaces.length === 1;
+    // The store also has the local host (HST-1), so the check names the seed records.
+    const host = firstController.store.get(hostKind, ["aaaaaaaaaa"]);
+    const project = firstController.store.get(projectKind, ["bbbbbbbbbb"]);
+    const workspace = firstController.store.get(workspaceKind, ["cccccccccc"]);
+    recordsOk = host.found && project.found && workspace.found;
   } finally {
     await firstController.stop();
   }
