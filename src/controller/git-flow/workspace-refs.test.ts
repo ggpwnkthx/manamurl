@@ -83,8 +83,10 @@ async function writeObject(repository: string, type: string, content: string): P
 
 test("GIT-5: a base commit stays after the branch was replaced", async () => {
   const base = await mkdtemp(join(tmpdir(), "manamurl-workspace-refs-test-"));
+  let originPath: string | undefined;
   try {
     const origin = await makeOrigin({ "a.txt": "a\n" });
+    originPath = origin.path;
     const mirror = join(base, "mirror");
     expect(await makeMirror(systemClock, mirror, origin.path)).toEqual({
       kind: "success",
@@ -112,14 +114,19 @@ test("GIT-5: a base commit stays after the branch was replaced", async () => {
     const type = await git(mirror, ["cat-file", "-t", oldCommit]);
     expect(type.stdout.trim()).toBe("commit");
   } finally {
+    if (originPath !== undefined) {
+      await rm(originPath, { recursive: true, force: true });
+    }
     await rm(base, { recursive: true, force: true });
   }
 });
 
 test("GIT-5: a base commit is not replaced", async () => {
   const base = await mkdtemp(join(tmpdir(), "manamurl-workspace-refs-test-"));
+  let originPath: string | undefined;
   try {
     const origin = await makeOrigin({ "a.txt": "a\n" });
+    originPath = origin.path;
     const mirror = join(base, "mirror");
     expect(await makeMirror(systemClock, mirror, origin.path)).toEqual({
       kind: "success",
@@ -151,14 +158,19 @@ test("GIT-5: a base commit is not replaced", async () => {
       value: true,
     });
   } finally {
+    if (originPath !== undefined) {
+      await rm(originPath, { recursive: true, force: true });
+    }
     await rm(base, { recursive: true, force: true });
   }
 });
 
 test("GIT-9: only objects and references come from a workspace", async () => {
   const base = await mkdtemp(join(tmpdir(), "manamurl-workspace-refs-test-"));
+  let originPath: string | undefined;
   try {
     const origin = await makeOrigin({ "a.txt": "a\n" });
+    originPath = origin.path;
     const mirror = join(base, "mirror");
     expect(await makeMirror(systemClock, mirror, origin.path)).toEqual({
       kind: "success",
@@ -202,14 +214,19 @@ test("GIT-9: only objects and references come from a workspace", async () => {
     const newRefs = refsAfter.filter((ref) => !refsBefore.includes(ref));
     expect(newRefs).toEqual([workspaceRef(workspaceId, "head")]);
   } finally {
+    if (originPath !== undefined) {
+      await rm(originPath, { recursive: true, force: true });
+    }
     await rm(base, { recursive: true, force: true });
   }
 });
 
 test("GIT-6: an incorrect object does not come from a workspace", async () => {
   const base = await mkdtemp(join(tmpdir(), "manamurl-workspace-refs-test-"));
+  let originPath: string | undefined;
   try {
     const origin = await makeOrigin({ "a.txt": "a\n" });
+    originPath = origin.path;
     const mirror = join(base, "mirror");
     expect(await makeMirror(systemClock, mirror, origin.path)).toEqual({
       kind: "success",
@@ -252,14 +269,19 @@ test("GIT-6: an incorrect object does not come from a workspace", async () => {
       expect([1, 128]).toContain(cat.value.exitCode);
     }
   } finally {
+    if (originPath !== undefined) {
+      await rm(originPath, { recursive: true, force: true });
+    }
     await rm(base, { recursive: true, force: true });
   }
 });
 
 test("GIT-9: a source that ends leaves the old reference", async () => {
   const base = await mkdtemp(join(tmpdir(), "manamurl-workspace-refs-test-"));
+  let originPath: string | undefined;
   try {
     const origin = await makeOrigin({ "a.txt": "a\n" });
+    originPath = origin.path;
     const mirror = join(base, "mirror");
     expect(await makeMirror(systemClock, mirror, origin.path)).toEqual({
       kind: "success",
@@ -290,6 +312,9 @@ test("GIT-9: a source that ends leaves the old reference", async () => {
       value: { found: true, item: origin.head },
     });
   } finally {
+    if (originPath !== undefined) {
+      await rm(originPath, { recursive: true, force: true });
+    }
     await rm(base, { recursive: true, force: true });
   }
 });
