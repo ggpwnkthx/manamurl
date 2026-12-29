@@ -115,6 +115,8 @@ async function step4(engine: EngineAccess): Promise<void> {
 
 async function step5(engine: EngineAccess): Promise<void> {
   const volume: EngineObject = { kind: "volume", name: "manamurl-demo-m1-s1" };
+  const hasDemoLabels = (labels: Readonly<Record<string, string>>): boolean =>
+    labels["manamurl.managed"] === "1" && labels["manamurl.demo"] === "m1-s1";
   const made = await ensureObject(engine, {
     object: volume,
     args: [
@@ -126,10 +128,13 @@ async function step5(engine: EngineAccess): Promise<void> {
       "manamurl.demo=m1-s1",
       volume.name,
     ],
-    isOurs: (data) => data.labels["manamurl.managed"] === "1",
+    isOurs: (data) => hasDemoLabels(data.labels),
   });
   switch (made.kind) {
     case "success":
+      if (!made.value.made) {
+        fail(5, `the volume ${volume.name} already exists and was not made by this demo`);
+      }
       break;
     case "failure":
       fail(5, made.message);
@@ -146,6 +151,9 @@ async function step5(engine: EngineAccess): Promise<void> {
     case "success":
       if (!read.value.found) {
         fail(5, `the volume ${volume.name} is absent after it was made`);
+      }
+      if (!hasDemoLabels(read.value.item.labels)) {
+        fail(5, `the volume ${volume.name} does not have the labels of this demo`);
       }
       break;
     case "failure":
