@@ -246,6 +246,7 @@ test("HST-21: a host that comes back is examined first", async () => {
       const hostId = added.value.id;
       const engine = engineAccess(fake, clock);
       const serviceDeps = {
+        store,
         records,
         clock,
         ids,
