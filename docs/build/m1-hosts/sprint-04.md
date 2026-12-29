@@ -753,10 +753,10 @@ Expected: `11 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. The engine access is `{ kind: "podman", program: "podman", route: { kind: "local", env: registry.engineEnvironment() }, clock: systemClock }`. The settings are `DEFAULT_OS_IMAGE`, the registry `https://registry.npmjs.org`, no certificates and the processor type of this machine.
-2. Step 1 pushes an image `demo` with the tag `1` and one text file to `startContainerRegistry`, calls `requestCustomImage` and prints `customImageLine`.
-3. Step 2 makes the images of the product with `ensureWorkspaceImages`. Then it builds `customWorkspaceImageDefinition` from `DEFAULT_OS_IMAGE` and the base image, with the added label `manamurl.demo` = `1`, through `ensure` of the same builder, and prints its name.
-4. Step 3 calls `selectImage` for `other_start`, the current name `new`, the last name `old` and `present`, with `newerImages` `true` and then `false`. It prints `on: <name>` and `off: <name>`.
-5. The script prints `STEP <n> OK: <text>` after each step. At the first step that fails, it prints `STEP <n> FAILED: <cause>`, removes its objects and exits with 1.
+2. Step 1 pushes an image `demo` with the tag `1` and one text file to `startContainerRegistry`, calls `requestCustomImage` with the engine access, the name `${registry.address}/demo:1` and `systemClock`, and prints `customImageLine`.
+3. Step 2 makes the images of the product with `ensureWorkspaceImages` for host `local`, the engine access, the settings, `productPrograms()` and an `onProgress` that does nothing. Then it builds `customWorkspaceImageDefinition` from `DEFAULT_OS_IMAGE` and the base image of that result, with the added label `manamurl.demo` = `1`, through `ensure` of the same builder, and prints its name.
+4. Step 3 calls `selectImage` for the workspace `demo`, `other_start`, the current name `new`, the last name `old` and `present`, with `newerImages` `true` and then `false`. It prints `on: <name>` and `off: <name>`.
+5. The script prints `STEP <n> OK: <text>` after each step. At the first step that fails, it prints `STEP <n> FAILED: <cause>`, removes its objects and exits with 1. It stops the registry with `registry.stop()` before it exits, on success and on failure.
 
 **Tests**
 
