@@ -171,7 +171,10 @@ function extractContainer(
   expectedId: string,
   excerpt: string,
 ): Outcome<ContainerData, never> {
-  const id = readRecordId(item) ?? expectedId;
+  const id = readRecordId(item);
+  if (id === undefined || id !== expectedId) {
+    return unknown("bad_answer", CAUSE_TEXT.bad_answer, `no data for ${expectedId}`);
+  }
   const name = readName(item);
   if (name === undefined) {
     return unknown("bad_answer", CAUSE_TEXT.bad_answer, excerpt);
@@ -254,11 +257,7 @@ function readEachObject(
           if (!isRecord(item)) {
             return unknown("bad_answer", CAUSE_TEXT.bad_answer, `no data for ${id}`);
           }
-          const extracted = extractContainer(
-            item,
-            result.value.item.id,
-            JSON.stringify(item).slice(0, 200),
-          );
+          const extracted = extractContainer(item, id, JSON.stringify(item).slice(0, 200));
           switch (extracted.kind) {
             case "failure":
               return unknown(
@@ -368,9 +367,16 @@ export async function listContainers(
                   return unknown(parsed.cause, parsed.message, parsed.externalText);
                 case "success": {
                   const excerpt = decodeExcerpt(inspectOutput);
+                  const itemsById = new Map<string, Record<string, unknown>>();
+                  for (const record of parsed.value) {
+                    const recordId = readRecordId(record);
+                    if (recordId !== undefined) {
+                      itemsById.set(recordId, record);
+                    }
+                  }
                   const containers: ContainerData[] = [];
                   for (const id of ids) {
-                    const item = parsed.value.find((record) => readRecordId(record) === id);
+                    const item = itemsById.get(id);
                     if (item === undefined) {
                       return unknown("bad_answer", CAUSE_TEXT.bad_answer, `no data for ${id}`);
                     }

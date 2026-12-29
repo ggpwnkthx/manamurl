@@ -182,6 +182,26 @@ describe("container list", () => {
     } finally {
       fake.remove();
     }
+
+    const mismatchFake = await makeFakeEngine("podman");
+    try {
+      const itemB = inspectItem(ID_B);
+      mismatchFake.setRules([
+        psRule([ID_A, ID_B]),
+        absentRule("podman", ["container", "inspect"], 1),
+        inspectOneRule(ID_A, itemB),
+        inspectOneRule(ID_B, itemB),
+      ]);
+      const engine = makeEngine(mismatchFake, "podman", new TestClock(0));
+      const result = await listContainers(engine);
+      expect(result).toMatchObject({
+        kind: "unknown",
+        cause: "bad_answer",
+        externalText: `no data for ${ID_A}`,
+      });
+    } finally {
+      mismatchFake.remove();
+    }
   });
 
   test("ENG-14: an unknown answer in the second round is not a shorter list", async () => {
