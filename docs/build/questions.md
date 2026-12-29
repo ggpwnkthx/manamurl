@@ -155,3 +155,48 @@ Answer: Containers on <host> stop at logout. Run loginctl enable-linger <account
 - Status: answered
 
 Answer: Option a. The agent of M1-S2-T15b may change only the host expectation of the CMP-1 test in `scripts/dev/controller.test.ts`, with `toEqual` on exactly the two identifiers.
+
+## Q-9 The results of readImageDigest for a request that fails are not given
+
+- Task: M1-S3-T02
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-03.md M1-S3-T02 step 5
+- Quote: "The digest is the header `docker-content-digest`."
+- Problem: The step gives no result for a token request or a HEAD request that fails, for a status that is not 200, or for an absent header. The type has only the reason `no_digest`.
+- Options: (a) each of these cases gives `failure("no_digest", ...)` with one fixed message (b) use `unknown` for a request without an answer
+- Proposal: a, because the tool has one caller, which only prints the message and exits.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. A request that throws, a status that is not 200, an answer without a token and an absent header `docker-content-digest` each give `failure("no_digest", "The registry gave no digest for <repository>:<tag>.")`. The main part writes this message to standard error and exits with 1, and writes no file.
+
+## Q-10 The text that findBuildCause gets from the kept lines and externalText is not given
+
+- Task: M1-S3-T14
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-03.md M1-S3-T14 step 7
+- Quote: "the cause of `findBuildCause(<kept lines and externalText>, <cause of an unknown result>)`"
+- Problem: The step does not give how the kept lines and `externalText` become one text, nor the second argument for a result that is a `failure`.
+- Options: (a) the kept lines joined with a line feed, then a line feed and `externalText` if the result has one that is not empty; the second argument is the `cause` of an `unknown` result and `undefined` for a `failure` (b) only `externalText`
+- Proposal: a, because the line `manamurl-cause:` can be in each of the two.
+- Evidence: none
+- Status: answered
+
+Answer: Option a.
+
+## Q-11 The line Uses has no fake engine, and step 4 does not give all fields of the request
+
+- Task: M1-S3-T15
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-03.md M1-S3-T15 line Uses, step 4, test IMG-15
+- Quote: "It calls `ensureWorkspaceImages` with the builder of the module, `productPrograms()` and `hostId` `target.name`."
+- Problem: The test IMG-15 needs the fake engine, but `makeFakeEngine` and `FakeEngine` are not in Uses, which has its 12 entries. Step 4 gives no `engine`, `settings` and `onProgress` for the request.
+- Options: (a) permit the two names of `src/testing/fake-engine/fake-engine.ts` and `createImageBuilder` as if they were in Uses, and give the fields (b) divide the card
+- Proposal: a, because the card is small enough and the names exist in the source.
+- Evidence: `plan.py verify M1-S3`: makeFakeEngine and FakeEngine are FOUND in src/testing/fake-engine/fake-engine.ts
+- Status: answered
+
+Answer: Option a. The card may read and use `makeFakeEngine` and `FakeEngine` of `src/testing/fake-engine/fake-engine.ts` and `createImageBuilder` of `src/controller/images/image-builder.ts` as if they were in Uses. The builder of the module is the one that M1-S3-T11 made in `src/testing/target-images.ts`. In step 4 the request has `engine: target.engine`, `settings: targetBuildSettings(target)`, `onProgress` that does nothing, and no `pins` and no `signal`.

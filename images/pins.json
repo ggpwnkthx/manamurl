@@ -1,0 +1,35 @@
+{
+  "osImage": {
+    "name": "docker.io/library/ubuntu",
+    "digest": "sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd"
+  },
+  "packages": {
+    "node": {
+      "version": "26.15.1",
+      "x86_64": {
+        "name": "node-linux-x64",
+        "integrity": "sha512-82fwYN3CqtVzekJVN9X42nvUc15qwR7kfgT0+njmxH/edUbwyqicOE+8pZ0CMxFqb1lZRi6kUjpoN7JQ5fkmLQ=="
+      },
+      "arm64": {
+        "name": "node-linux-arm64",
+        "integrity": "sha512-NK7EaNKQmgpHGI3bk48eZsXdgLUlg5Bj3kFw0xZqdDcNnZqlIZzcmUeR9NmMTIanFSIpVzrcTi9zOzfdFoyxFQ=="
+      }
+    },
+    "bun": {
+      "version": "1.5.0",
+      "x86_64": {
+        "name": "@oven/bun-linux-x64",
+        "integrity": "sha512-D42dKQKqEJGGJ7ECSHkF8BV2M/nTP6ZJPr1p1ph3LHo79R4WPicLRDewd9O7yLRnExExNmr033YebWE8INHAPg=="
+      },
+      "arm64": {
+        "name": "@oven/bun-linux-aarch64",
+        "integrity": "sha512-2wuCl4uzDRyEcce91YcO/znzgCJPHNQ4tWp8tA24hreFW0jVlOwochNZ4ikPQ7rLFuh13ZpnWj766m3JcrVYhQ=="
+      }
+    },
+    "npm": {
+      "version": "12.2.3",
+      "name": "npm",
+      "integrity": "sha512-ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q=="
+    }
+  }
+}
