@@ -1,3 +1,4 @@
+import { Bug } from "../../shared/bug";
 import type { ImageType } from "../../shared/image-type";
 import type { Outcome } from "../../shared/outcome";
 import { makeTar } from "../../shared/tar";
@@ -21,6 +22,17 @@ export async function buildImage(
   definition: ImageDefinition,
   call: { signal?: AbortSignal; onOutput?: EngineCall["onOutput"] },
 ): Promise<Outcome<MadeObject, EngineRefusal | "not_ours">> {
+  const secretName = /(token|secret|password|key)/i;
+  for (const argumentName of Object.keys(definition.args)) {
+    if (secretName.test(argumentName)) {
+      throw new Bug(`the image argument name ${argumentName} looks like a secret`);
+    }
+  }
+  for (const labelName of Object.keys(definition.labels)) {
+    if (secretName.test(labelName)) {
+      throw new Bug(`the image label name ${labelName} looks like a secret`);
+    }
+  }
   const args: string[] = ["build"];
   if (engine.kind === "docker") {
     args.push("--progress=plain");
