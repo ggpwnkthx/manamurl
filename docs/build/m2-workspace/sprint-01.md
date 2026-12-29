@@ -299,9 +299,9 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Steps**
 
 1. In `renderCreateArgs`, add `--security-opt seccomp=/dev/stdin` for each role.
-2. In `create-container.ts`, export `createContainer`. It renders the arguments, takes `profileFor(spec.role, engine.facts.architecture)` and calls `engine.change(args, JSON.stringify(profile))`. A `failure` of one of the three goes back unchanged.
-3. If `change` gives `unknown`, call `engine.inspect("container", spec.name)` one time (ENG-19). A container that is there gives `success`. An absent one gives `failure("refused", "the engine did not make the container")`. A read that gives no answer returns `unknown`. Do not send a second `create`.
-4. Export `startContainer`. It calls `engine.change(["start", name])`. After `unknown`, read the container: `State.Running` `true` gives `success`, `false` gives `failure("refused", "the container does not run")`, an absent one gives `failure("absent", ...)`, no answer gives `unknown`.
+2. In `create-container.ts`, export `createContainer`. It renders the arguments, takes `profileFor(spec.role, engine.facts.architecture)` and calls `engine.change(args, JSON.stringify(profile))`. A `failure` of one of the three goes back unchanged; on `success` it gives `success({ name: spec.name })`.
+3. If `change` gives `unknown`, call `engine.inspect("container", spec.name)` one time (ENG-19). A container that is there gives `success({ name: spec.name })`. An absent one gives `failure("refused", "the engine did not make the container")`. A read that gives no answer returns `unknown`; a `failure` of the read goes back unchanged. Do not send a second `create`.
+4. Export `startContainer`. It calls `engine.change(["start", name])`. After `unknown`, read the container: `State.Running` `true` gives `success(true)`, `false` gives `failure("refused", "the container does not run")`, an absent one gives `failure("absent", ...)`, a read that gives no answer gives `unknown`; a `failure` of the read goes back unchanged.
 5. Let `makeTestWorkspace` use the two functions if it has no `change`. With `change`, it calls `engine.change` itself with the changed arguments and the same standard input. `change.profile` replaces that standard input.
 
 **Tests**
