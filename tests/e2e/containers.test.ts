@@ -57,4 +57,32 @@ forEachTarget("containers", (target: E2eTarget) => {
     const allowed = await without.exec(["touch", "/usr/x"], "0");
     expect(allowed.exitCode).toBe(0);
   });
+
+  test("ISO-5: the kernel refuses new privileges in the main container", async () => {
+    const workspace = await makeTestWorkspace(target);
+    workspaces.push(workspace);
+    const status = await workspace.exec(["cat", "/proc/1/status"]);
+    expect(status.exitCode).toBe(0);
+    expect(capability(status.stdout, "NoNewPrivs")).toBe("1");
+
+    const without = await makeTestWorkspace(target, {
+      remove: ["--security-opt no-new-privileges"],
+    });
+    workspaces.push(without);
+    const withoutStatus = await without.exec(["cat", "/proc/1/status"]);
+    expect(withoutStatus.exitCode).toBe(0);
+    expect(capability(withoutStatus.stdout, "NoNewPrivs")).toBe("0");
+  });
+
+  test("ISO-9: tini is the parent of the supervisor", async () => {
+    const workspace = await makeTestWorkspace(target);
+    workspaces.push(workspace);
+    const comm = await workspace.exec(["cat", "/proc/1/comm"]);
+    expect(comm.exitCode).toBe(0);
+    expect(comm.stdout.trim()).toBe("tini");
+
+    const ppid = await workspace.exec(["ps", "-o", "ppid=", "-C", "sleep"]);
+    expect(ppid.exitCode).toBe(0);
+    expect(ppid.stdout.trim()).toBe("1");
+  });
 });

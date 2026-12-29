@@ -39,6 +39,8 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
     "--cap-drop",
     "ALL",
     "--read-only",
+    "--security-opt",
+    "no-new-privileges",
     "--network",
     "none",
     spec.image,
