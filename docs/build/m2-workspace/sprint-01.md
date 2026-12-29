@@ -942,19 +942,24 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail` on the target `podman@local`; e
   - `removeWorkspaceVolume` in `src/controller/containers/remove-object.ts`: `removeWorkspaceVolume(engine: HostEngine, name: string, expected: { workspaceId: string; projectId: string }): Promise<Outcome<"removed" | "absent", RemovalReason>>` (M2-S1-T11)
   - `ensureVolume` in `src/controller/containers/volumes.ts`: `ensureVolume(engine: HostEngine, name: string, labels: Record<string, string>): Promise<Outcome<true, VolumeReason>>` (M2-S1-T06)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
+  - `repositoryVolumeName` in `src/controller/data-model/object-names.ts`: `repositoryVolumeName(projectId: string): string` (M2-S1-T08)
+  - `workspaceLabels` in `src/controller/data-model/object-labels.ts`: `workspaceLabels(input: { workspaceId: string; projectId: string; role?: "workspace" | "engine" | "egress" | "helper" }): Record<string, string>` (M2-S1-T08)
+  - `profileFor` in `src/controller/containers/seccomp-profile.ts`: `profileFor(role: ContainerRole, architecture: "x86_64" | "arm64"): Outcome<FlatProfile, "role_not_ready">` (M2-S1-T04)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08)
   - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
 
 **Goal.** One script shows a workspace container and its limits on the real engine.
 
 **Steps**
 
-1. Create the script. It makes an `E2eTarget` value itself: the name `podman@local`, the program `podman`, the local route, a new directory below `os.tmpdir()` as `home`, the settings `{}`, 10 random hexadecimal digits as `runId`. All steps use `makeTestWorkspace`. Remove all objects in a `finally` part.
-2. Step 1: call `makeTestWorkspace`, which calls `createWorkspaceObjects`. Print the name and the labels of the main container and the four volumes.
-3. Step 2: print the outputs of `id`, `touch /usr/x` and `unshare -U true` in the main container. They must contain `uid=59000`, `Read-only file system` or `Permission denied`, and `Operation not permitted`.
-4. Step 3: print `Mounts`, `PidsLimit`, `Memory` and `NanoCpus` of the engine report. There must be 4 volume mounts and the limits 512, 1073741824 and 1500000000.
-5. Step 4: print the result of `checkProfileIdentity`: `success`. Then print it for a second workspace whose `profile` also permits `unshare`: `different_profile`.
-6. Step 5: make the volume `manamurl-<id>-code` of an identifier without a workspace with a different project label by `ensureVolume`. Call `removeWorkspaceVolume` and print its message. The reason must be `labels_differ`. Remove the volume with the engine.
-7. Print `STEP <n> OK: <text>` after each step and `M2-S1 DEMO PASSED` as the last line. Exit with 1 at the first step that does not give the expected result.
+1. Create the script. It makes an `E2eTarget` value itself: the name `podman@local`, the engine `{ kind: "podman", program: "podman", route: { kind: "local" }, clock: systemClock }`, a new directory below `os.tmpdir()` as `home`, the settings `{}`, a `cleanup` that does nothing, and 10 random hexadecimal digits as `runId`. All steps use `makeTestWorkspace`.
+2. Demo `STEP 1`: call `makeTestWorkspace`, which calls `createWorkspaceObjects`. Print the name and the labels of the main container and the four volumes: `codeVolume`, `homeVolume` and `ownerVolume` of `workspaceNames(workspace.id)`, and `repositoryVolumeName` of the default project identifier `<runId>aaaa`.
+3. Demo `STEP 2`: print the outputs of `workspace.exec(["id"])`, `workspace.exec(["touch", "/usr/x"])` and `workspace.exec(["unshare", "-U", "true"])`. They must contain `uid=59000`, `Read-only file system` or `Permission denied`, and `Operation not permitted`.
+4. Demo `STEP 3`: inspect the main container with `workspace.engine.inspect("container", workspace.name)` and print `Mounts` of its report and `PidsLimit`, `Memory` and `NanoCpus` of its `HostConfig`. `Mounts` must have 4 volume mounts and the limits must be 512, 1073741824 and 1500000000.
+5. Demo `STEP 4`: pass the report of that inspect to `checkProfileIdentity(workspace.engine, "workspace", report)`, print its result and require `success`.
+6. Then make a second workspace whose `profile` is the JSON text of `profileFor("workspace", workspace.engine.facts.architecture)` with the rule `{ names: ["unshare"], action: "SCMP_ACT_ALLOW" }` added to its `syscalls`. Inspect its main container, call `checkProfileIdentity`, print the result and require `different_profile`.
+7. Demo `STEP 5`: make volume `workspaceNames("dddddd").codeVolume` with `workspaceLabels({ workspaceId: "dddddd", projectId: "ffffff" })` by `ensureVolume`. Call `removeWorkspaceVolume(workspace.engine, name, { workspaceId: "dddddd", projectId: "eeeeee" })`, print its message and require `labels_differ`. Then remove it with `workspace.engine.change(["volume", "rm", name])`.
+8. Print `STEP <n> OK: <text>` after each step and `M2-S1 DEMO PASSED` as the last line. Exit with 1 at the first step that does not give the expected result. In a `finally` part, call `cleanup` for each workspace, remove the volume of demo `STEP 5` with the engine if it remains, and remove the `home` directory.
 
 **Tests**
 
