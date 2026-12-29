@@ -1,7 +1,9 @@
 import { expect, test } from "bun:test";
+import { systemClock } from "../../shared/clock";
 import { ABSENT, failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { makeRecordingEngine } from "../../testing/recording-engine";
-import { type AuditTarget, basicAudit, runStartup, type StartupStages } from "./startup-sequence";
+import { createAudit } from "./audit";
+import { type AuditTarget, runStartup, type StartupStages } from "./startup-sequence";
 
 const m: AuditTarget = { name: "m", role: "workspace" };
 const g: AuditTarget = { name: "g", role: "egress" };
@@ -111,7 +113,19 @@ test("ISO-24: an absent container fails the audit", async () => {
       }
       return failure("unexpected", "unexpected engine call");
     });
-    const result = await basicAudit(engine)([target]);
+    const audit = createAudit({
+      engine,
+      kernelReport: async () =>
+        success({
+          capEff: "0000000000000000",
+          capBnd: "0000000000000000",
+          noNewPrivs: "1",
+          seccomp: "2",
+        }),
+      clock: systemClock,
+      record: async () => success(true),
+    });
+    const result = await audit([target]);
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
       expect(result.reason).toBe("audit_failed");
