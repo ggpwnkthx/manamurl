@@ -794,14 +794,14 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `DEFAULT_GLOBAL_SETTINGS` in `src/shared/global-settings.ts`: `const DEFAULT_GLOBAL_SETTINGS: GlobalSettings` (M1-S5-T11)
   - `BuildSettings` in `src/controller/images/base-image.ts`: `type BuildSettings = { osImage: string; network?: string; registry: string; certificates: readonly string[]; processor: "x86_64" | "arm64" }` (M1-S3-T08)
   - `DEFAULT_OS_IMAGE` in `src/controller/images/pins.ts`: `const DEFAULT_OS_IMAGE: string` (M1-S3-T02)
-  - `readCertificateFile` in `src/controller/images/certificates.ts`: `readCertificateFile(path: string): Outcome<string[], "file_not_readable" | "no_certificate">` (M1-S3-T09)
+  - `readCertificateFile` in `src/controller/images/certificates.ts`: `readCertificateFile(path: string): Promise<Outcome<string[], "file_not_readable" | "no_certificate">>` (M1-S3-T09)
   - `makeTestAuthority` in `src/testing/certificates.ts`: `makeTestAuthority(): Promise<TestAuthority>` (M1-S3-T06)
 
 **Goal.** The global settings of the person go into each image build, and a bad certificate file stops the build before its start.
 
 **Steps**
 1. Export `buildSettingsOf`. `osImage` is `settings.baseImage`, else `DEFAULT_OS_IMAGE`. `registry` is `settings.build.registry`. `network` is there only if `settings.build.network` has a value. `processor` is the parameter: the caller takes it from the facts of the host.
-2. With `settings.build.caFile`, `certificates` has the texts of `readCertificateFile`. A `failure` of it goes back to the caller. Without `caFile`, `certificates` is `[]`.
+2. With `settings.build.caFile`, `certificates` has the texts of `await readCertificateFile(settings.build.caFile)`. A `failure` of it goes back to the caller. Without `caFile`, `certificates` is `[]`.
 3. Read the certificate file at each call. Keep nothing between two calls, so that a corrected file has an effect at the next start.
 
 **Tests**
