@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { removeObject } from "../../src/controller/engine-results/end-object";
 import { changeEngine, type EngineAccess } from "../../src/controller/engine-results/engine";
+import { DEFAULT_OS_IMAGE } from "../../src/controller/images/pins";
 import { makeTar } from "../../src/shared/tar";
 import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
 
@@ -60,7 +61,7 @@ async function buildImage(target: E2eTarget, image: string): Promise<void> {
     {
       path: "Dockerfile",
       mode: 0o644,
-      contents: encoder.encode("FROM docker.io/library/ubuntu:26.04\nCOPY a.txt /a.txt\n"),
+      contents: encoder.encode(`FROM ${DEFAULT_OS_IMAGE}\nCOPY a.txt /a.txt\n`),
     },
     { path: "a.txt", mode: 0o644, contents: encoder.encode("manamurl\n") },
   ]);
