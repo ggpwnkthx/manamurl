@@ -24,3 +24,22 @@ test("TST-46: the check has the type check, the unit suite and the product build
   expect(check).toContain("test");
   expect(check).toContain("build");
 });
+
+function readE2eWorkflow(): string {
+  return readFileSync(new URL("../.github/workflows/e2e.yml", import.meta.url), "utf8");
+}
+
+test("TST-52: the end-to-end workflow starts for each change to the main branch", () => {
+  const e2e = readE2eWorkflow();
+  expect(e2e).toMatch(/^on:\s*$/m);
+  expect(e2e).toMatch(/^ {2}push:\s*$/m);
+  const branches = e2e.match(/^ {4}branches:\s*(.+?)\s*$/m);
+  expect(branches?.[1]).toBe("[main]");
+  expect(e2e).toMatch(/run:\s*bun run test:e2e\s*$/m);
+});
+
+test("TST-58: the end-to-end workflow does not permit an absent browser", () => {
+  const e2e = readE2eWorkflow();
+  const value = e2e.match(/MANAMURL_E2E_REQUIRE_BROWSER:\s*["']?([^"'\s]+)["']?/);
+  expect(value?.[1]).toBe("1");
+});
