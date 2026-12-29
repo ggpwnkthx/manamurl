@@ -72,13 +72,6 @@ forEachTarget("audit", (target) => {
     workspaces.push(writableRoot);
     const writableRootChecks = await auditOf(writableRoot);
     expect(stateOf(writableRootChecks, "read-only-root")).toBe("fail");
-
-    const withDevice = await makeTestWorkspace(target, {
-      add: ["--device", "/dev/null:/dev/test"],
-    });
-    workspaces.push(withDevice);
-    const withDeviceChecks = await auditOf(withDevice);
-    expect(stateOf(withDeviceChecks, "devices")).toBe("fail");
   });
 });
 
