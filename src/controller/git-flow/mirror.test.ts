@@ -114,8 +114,10 @@ async function stopServer(server: GitServer | undefined): Promise<void> {
 
 test("GIT-7: a mirror has no working tree", async () => {
   const base = await mkdtemp(join(tmpdir(), "manamurl-mirror-test-"));
+  let originPath: string | undefined;
   try {
     const origin = await makeOrigin({ "a.txt": "a\n" });
+    originPath = origin.path;
     await git(origin.path, ["branch", "dev"]);
     await git(origin.path, ["tag", "v1"]);
     const originInfo = await readOrigin(systemClock, origin.path);
@@ -140,14 +142,19 @@ test("GIT-7: a mirror has no working tree", async () => {
     expect(bare.stdout.trim()).toBe("true");
     expect(await listAllNames(mirror)).not.toContain("a.txt");
   } finally {
+    if (originPath !== undefined) {
+      await rm(originPath, { recursive: true, force: true });
+    }
     await rm(base, { recursive: true, force: true });
   }
 });
 
 test("GIT-6: an incorrect object stops the copy", async () => {
   const base = await mkdtemp(join(tmpdir(), "manamurl-mirror-test-"));
+  let originPath: string | undefined;
   try {
     const origin = await makeOrigin({ "a.txt": "a\n" });
+    originPath = origin.path;
     const blob = await writeObject(origin.path, "blob", "target\n");
     const targetTree = await writeValidTree(origin.path, blob);
     const tree = await writeObject(
@@ -171,14 +178,19 @@ test("GIT-6: an incorrect object stops the copy", async () => {
     expect(await exists(mirror)).toBe(false);
     expect(await exists(`${mirror}.new`)).toBe(false);
   } finally {
+    if (originPath !== undefined) {
+      await rm(originPath, { recursive: true, force: true });
+    }
     await rm(base, { recursive: true, force: true });
   }
 });
 
 test("GIT-6: a repository with the three permitted errors is usable", async () => {
   const base = await mkdtemp(join(tmpdir(), "manamurl-mirror-test-"));
+  let originPath: string | undefined;
   try {
     const origin = await makeOrigin({ "a.txt": "a\n" });
+    originPath = origin.path;
     const baseTree = (await git(origin.path, ["rev-parse", "HEAD^{tree}"])).stdout.trim();
 
     const timeZoneCommit = await writeObject(
@@ -224,6 +236,9 @@ test("GIT-6: a repository with the three permitted errors is usable", async () =
       expect(type.stdout.trim()).toBe("commit");
     }
   } finally {
+    if (originPath !== undefined) {
+      await rm(originPath, { recursive: true, force: true });
+    }
     await rm(base, { recursive: true, force: true });
   }
 });
