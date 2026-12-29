@@ -56,6 +56,7 @@ Expected: exit code 0 for each command; the last line of the third one is `M1-S3
   - `DEFAULT_OS_IMAGE` in `src/controller/images/pins.ts`: `const DEFAULT_OS_IMAGE: string` (M1-S3-T02)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** The controller gets the complete list of the images that Manamurl made, with the containers that use them, and never an image of a different program.
 
@@ -630,8 +631,9 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 4. Then list the images with `listManamurlImages`. An image with an entry in `usedBy` gets `stays` with the cause `a container uses it`, and no command.
 5. Remove the other images one after the other with `removeObject`, in the sequence of `selectOldImages(images, { currentNames: new Set(), lastGood: new Map(), keptVersions: new Map() })`. `object` is the first name, or the identifier.
 6. `success` gives `removed`. A `failure` and an `unknown` give `stays`; `cause` is `message`, then `: ` and `externalText` if there is one.
-7. If a list of step 2 or step 4 is `failure` or `unknown`, continue with the other one. Add one entry with the object `repository volumes` and the kind `volume`, or `images of Manamurl` and the kind `image`, with `stays` and the cause. If one volume is not known, add it with `stays` in the same way.
+7. If a list of step 2 or step 4 is `failure` or `unknown`, continue with the other one. Add one entry with the object `repository volumes` and the kind `volume`, or `images of Manamurl` and the kind `image`, with `stays` and the cause as in step 6. If one volume is not known, add it with `stays` and the cause as in step 6.
 8. In the end-to-end test, make for each of two controllers one volume `manamurl-repo-<id>` with the two labels, and one `helper` image with a label `manamurl.test` of its own. A container of the second one uses its volume and its image. Call `cleanHost` with the first `<id>` and the two image names as `onlyImages`.
+9. In the end-to-end test, keep `target.engine` in a variable that `beforeAll` or a test sets, and use that variable in `afterAll`, because `forEachTarget` closes the target before the `afterAll` of the file runs (see `tests/e2e/images.test.ts`).
 
 **Tests**
 
@@ -640,7 +642,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | `HST-58: the images and the repository volumes go away` | `src/controller/hosts/host-cleanup.test.ts` | The fake engine has two repository volumes of `projectIds` and three images without a use. `calls()` has two `volume rm` and three `rmi`, and the result has five entries with `removed`. |
 | `HST-59: a volume of an unknown project stays` | same | `manamurl-repo-ffffffffff` with a project that is not in `projectIds`, and `manamurl-repo-aaaaaaaaaa` with the label `manamurl.project=bbbbbbbbbb`, are in no `volume rm`. |
 | `HST-59: an image that a container uses stays` | same | The entry of the image has `stays` and the cause `a container uses it`. `calls()` has no `rmi`, `-f` or `--force`. |
-| `HST-58: a list without an answer is told` | same | `volume ls` answers `Cannot connect to the Docker daemon` with exit code 1. The images are removed, and one entry has the object `repository volumes`, `stays`, and a cause that contains `no connection to the engine service`. |
+| `HST-58: a list without an answer is told` | same | `volume ls` answers `Cannot connect to the Docker daemon` with exit code 1. The images are removed, and one entry has the object `repository volumes`, `stays`, and a cause that contains `No connection to the engine service` (`CAUSE_TEXT.no_engine_service` in `src/shared/outcome.ts`). |
 | `HST-58 HST-59: two controllers on one engine` | `tests/e2e/host-removal.test.ts` | After `cleanHost` for the first controller, its volume and its image are absent. The volume, the container and the image of the second one, and the volume `manamurl-host` if it was there before, are there. |
 
 **Acceptance**
