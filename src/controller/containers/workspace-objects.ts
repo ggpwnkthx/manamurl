@@ -9,7 +9,7 @@ import {
 import { repositoryVolumeName, workspaceNames } from "../data-model/object-names";
 import type { ResourceLimits } from "./container-spec";
 import { type CreateReason, createContainer, startContainer } from "./create-container";
-import type { HostEngine } from "./host-engine";
+import type { HostEngine, HostEngineRefusal } from "./host-engine";
 import { mainContainerSpec } from "./main-container";
 import { ensureVolume, type VolumeReason } from "./volumes";
 
@@ -192,4 +192,52 @@ export async function createWorkspaceObjects(
     default:
       return assertNever(inspected);
   }
+}
+
+export async function removeWorkspaceContainers(
+  engine: HostEngine,
+  workspaceId: string,
+): Promise<Outcome<true, HostEngineRefusal>> {
+  const names = workspaceNames(workspaceId);
+  for (const name of [names.engine, names.main, names.newGate, names.gate]) {
+    const stopped = await engine.change(["stop", "--time", "10", name]);
+    switch (stopped.kind) {
+      case "success":
+        break;
+      case "failure":
+        if (stopped.reason === "absent") {
+          continue;
+        }
+        return stopped;
+      case "unknown": {
+        const inspected = await engine.inspect("container", name);
+        if (inspected.kind === "success" && !inspected.value.found) {
+          continue;
+        }
+        return stopped;
+      }
+      default:
+        return assertNever(stopped);
+    }
+    const removed = await engine.change(["rm", name]);
+    switch (removed.kind) {
+      case "success":
+        break;
+      case "failure":
+        if (removed.reason === "absent") {
+          continue;
+        }
+        return removed;
+      case "unknown": {
+        const inspected = await engine.inspect("container", name);
+        if (inspected.kind === "success" && !inspected.value.found) {
+          continue;
+        }
+        return removed;
+      }
+      default:
+        return assertNever(removed);
+    }
+  }
+  return success(true);
 }
