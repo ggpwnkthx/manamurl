@@ -543,7 +543,9 @@ Expected: `3 pass`, `0 fail`; `2 pass`, `0 fail` on the target `podman@local`; e
 4. Then read the container with `inspect`. If `State.Status` is `exited`, take `State.ExitCode`, remove the container with `engine.change(["rm", name])` and give `success` with this exit code and the outputs of `run`. An exit code that is not 0 is also a `success`: the caller decides.
 5. If `run` gives `unknown`, or the read shows no ended container, give `unknown("interrupted", "it is not known if the helper container ended")` and leave the container. The caller reads the volume before it repeats the job.
 6. In `mainContainerSpec`, mount the volume `repositoryVolumeName(projectId)` at `/manamurl/repo`, and the volume `ownerVolume` of `workspaceNames` at `/manamurl/owner` (addition to the specification), each with `readOnly: true`.
-7. Let `makeTestWorkspace` make the two volumes with `ensureVolume`: the repository volume with `repositoryLabels`. `cleanup` ignores the refusal `object_in_use` for the repository volume.
+7. Let `makeTestWorkspace` make the two volumes with `ensureVolume`: the repository volume with `repositoryLabels`, and the owner volume with `workspaceLabels` without a role (as M2-S1-T10 step 1 also sets it). `cleanup` removes the code, home and owner volumes and the repository volume; it ignores the refusal `object_in_use` for the repository volume.
+8. Let `change.remove` also remove the pair `--volume` and its next word when the text is `--volume <value>`, as the test removes `:ro` from the repository mount.
+9. In `tests/e2e/helper.test.ts`, use `forEachTarget("helper", ...)` and call `cleanup` in `afterEach` for each workspace the test makes. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (see `tests/e2e/images.test.ts`).
 
 **Tests**
 
