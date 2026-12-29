@@ -76,7 +76,7 @@ forEachTarget("helper", (target) => {
       add: ["--volume", `${repo}:/manamurl/repo`],
     });
     workspaces.push(writable);
-    const allowed = await writable.exec(["touch", "/manamurl/repo/b"], "0");
+    const allowed = await writable.exec(["touch", "/manamurl/repo/b"], "59000:59000");
     expect(allowed.exitCode).toBe(0);
   });
 
