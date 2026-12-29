@@ -359,9 +359,7 @@
       "action": "SCMP_ACT_ALLOW"
     },
     {
-      "names": [
-        "personality"
-      ],
+      "names": ["personality"],
       "action": "SCMP_ACT_ALLOW",
       "args": [
         {
@@ -373,9 +371,7 @@
       ]
     },
     {
-      "names": [
-        "personality"
-      ],
+      "names": ["personality"],
       "action": "SCMP_ACT_ALLOW",
       "args": [
         {
@@ -387,9 +383,7 @@
       ]
     },
     {
-      "names": [
-        "personality"
-      ],
+      "names": ["personality"],
       "action": "SCMP_ACT_ALLOW",
       "args": [
         {
@@ -401,9 +395,7 @@
       ]
     },
     {
-      "names": [
-        "personality"
-      ],
+      "names": ["personality"],
       "action": "SCMP_ACT_ALLOW",
       "args": [
         {
@@ -415,9 +407,7 @@
       ]
     },
     {
-      "names": [
-        "personality"
-      ],
+      "names": ["personality"],
       "action": "SCMP_ACT_ALLOW",
       "args": [
         {
@@ -429,9 +419,7 @@
       ]
     },
     {
-      "names": [
-        "clone"
-      ],
+      "names": ["clone"],
       "action": "SCMP_ACT_ALLOW",
       "args": [
         {
@@ -443,16 +431,12 @@
       ]
     },
     {
-      "names": [
-        "clone3"
-      ],
+      "names": ["clone3"],
       "action": "SCMP_ACT_ERRNO",
       "errnoRet": 38
     },
     {
-      "names": [
-        "socket"
-      ],
+      "names": ["socket"],
       "action": "SCMP_ACT_ALLOW",
       "args": [
         {
@@ -463,9 +447,7 @@
       ]
     },
     {
-      "names": [
-        "socket"
-      ],
+      "names": ["socket"],
       "action": "SCMP_ACT_ALLOW",
       "args": [
         {
@@ -476,9 +458,7 @@
       ]
     },
     {
-      "names": [
-        "socket"
-      ],
+      "names": ["socket"],
       "action": "SCMP_ACT_ALLOW",
       "args": [
         {
@@ -489,9 +469,7 @@
       ]
     },
     {
-      "names": [
-        "socket"
-      ],
+      "names": ["socket"],
       "action": "SCMP_ACT_ALLOW",
       "args": [
         {
@@ -502,14 +480,9 @@
       ]
     },
     {
-      "names": [
-        "arch_prctl",
-        "modify_ldt"
-      ],
+      "names": ["arch_prctl", "modify_ldt"],
       "action": "SCMP_ACT_ALLOW",
-      "processors": [
-        "x86_64"
-      ]
+      "processors": ["x86_64"]
     },
     {
       "names": [
@@ -521,9 +494,7 @@
         "arm_sync_file_range"
       ],
       "action": "SCMP_ACT_ALLOW",
-      "processors": [
-        "arm64"
-      ]
+      "processors": ["arm64"]
     }
   ]
 }
