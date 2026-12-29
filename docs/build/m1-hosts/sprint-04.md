@@ -791,14 +791,16 @@ Expected: `STEP 1 OK` to `STEP 3 OK`; exit code 0.
   - `hostRemovalLines` in `src/shared/host-removal-view.ts`: `hostRemovalLines(hostName: string, ends: readonly HostObjectEnd[]): string[]` (M1-S4-T11)
   - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
   - `removeObject` in `src/controller/engine-results/end-object.ts`: `removeObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<true, EngineRefusal>>` (M1-S1-T11)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `newShortId` in `src/shared/records/identifiers.ts`: `newShortId(ids: IdSource): string` (M0-S3-T01, source)
 
 **Goal.** The same script shows what the removal of old images and the cleanup of a host do.
 
 **Steps**
 1. Step 4 calls `pruneImages`. `currentNames` has each name of `listManamurlImages` except the custom workspace image of step 2, and the two maps are empty. It prints `pruneLines("This machine", ...)`.
-2. Step 5 creates the volume `manamurl-repo-<id>` with the labels `manamurl.managed=1` and `manamurl.project=<id>`, for a random `<id>` of 10 hexadecimal digits, and a container from the workspace image that uses this volume.
-3. It calls `cleanHost` with this `<id>` and an empty set as `onlyImages`, and prints `hostRemovalLines("demo host", ...)`. Then it removes the container and the volume with `removeObject`.
-4. The script removes the image of step 1. The last line is `M1-S4 DEMO PASSED`.
+2. Step 5 takes a random identifier `id` from `newShortId(systemIdSource)` (10 hexadecimal digits). It creates the volume `manamurl-repo-${id}` with `changeEngine` and the args `volume create --label manamurl.managed=1 --label manamurl.project=${id} manamurl-repo-${id}`, then a container `demo-container-${id}` from the product workspace image with the args `create --name demo-container-${id} --volume manamurl-repo-${id}:/workspace <workspace image> sleep infinity`.
+3. It calls `cleanHost` with a set that contains this `id` and an empty set as `onlyImages`, and prints `hostRemovalLines("demo host", ...)`. Then it removes the container and the volume with `removeObject`.
+4. The script removes the custom image fetched in step 1 with `removeObject`. The last line is `M1-S4 DEMO PASSED`.
 
 **Tests**
 
