@@ -324,14 +324,23 @@ Use flat panels, thin dividers and quiet application controls around the project
 
 | Role | Dark | Light |
 | --- | --- | --- |
-| Canvas | `#15171A` | `#F5F7F6` |
-| Panel | `#202327` | `#FFFFFF` |
-| Text | `#F3F5F6` | `#18211E` |
-| Quiet text | `#B2BDC4` | `#495952` |
-| Primary action and focus | `#76F2C2` | `#00684D` |
-| Text on primary | `#10251D` | `#FFFFFF` |
+| Canvas | `#13101C` | `#F7F6FB` |
+| Panel | `#1D1829` | `#FFFFFF` |
+| Text | `#F4F2FA` | `#160934` |
+| Quiet text | `#B8B0C9` | `#574F6B` |
+| Primary action and focus | `#B9A3FF` | `#501DE5` |
+| Text on primary | `#160934` | `#FFFFFF` |
+| Attention | `#FFBF00` | `#8A5A00` |
 
-Use mint for primary actions and the selected mode. Give selection a pressed state and a visible shape. Keep status words and symbols distinct from selection. Respect the window's dark, light and system setting and forced colors. Accessibility contrast and sizing rules take precedence.
+The colors come from the Manamurl logo. Use violet for primary actions, focus and the selected mode. Attention is the amber of the signs in Client state. Use it only for a condition that has an amber sign, never for an action or a selection. Keep violet distinct from the blue of work in progress. Give selection a pressed state and a visible shape. Keep status words and symbols distinct from selection. Respect the window's dark, light and system setting and forced colors. Accessibility contrast and sizing rules take precedence.
+
+The logo has a wordmark, a wall of bricks and a sprite with a spark. Its own colors, the spark included, are artwork and not a status.
+
+- Show the full logo on the sign-in screen. Use the sprite alone for small sizes, such as the browser tab icon and the navigation without text.
+- The sprite can appear in a quiet state, for example an empty Inbox, a stopped workspace or a project without a running preview. The words and the next step stay the primary content. Never show it with a failure or a confirmation of a removal.
+- Keep the bricks out of the work area and the conversation. Keep the rounded letters in the logo only.
+- On the dark canvas use a light wordmark, and give the sprite an outline or a light background. The dark ink of the logo is not visible there.
+- The spark can move one time when a new entry needs the person. It does not move if the system asks for reduced motion.
 
 ## 5. Requirements
 
@@ -442,7 +451,7 @@ Use a test server that sends a known state and refuses or delays requests when t
 
 | Requirement | Procedure |
 | --- | --- |
-| NAV-62 | Compare the computed panel, action and text colors with section 4.14 in both themes. Check the mode indicator without color. |
+| NAV-62 | Compare the computed canvas, panel, action, text and attention colors with section 4.14 in both themes. Check the mode indicator without color. |
 | NAV-63 | Open an agent, select Split, open a file, select Code and go Back. Check the same file in Split. Follow a direct Changes link. |
 | NAV-64 | At 320, 760, 761, 1099 and 1100 pixels reach all three modes and Chat by keyboard. Check the initial pane sizes and focus after collapse. |
 | NAV-65 | Type in a preview form, a chat draft and a file. Switch modes, resize and return. Check the values, selected file, scroll and port. A second agent must see none of them. |
