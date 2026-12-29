@@ -797,9 +797,10 @@ Expected: `STEP 1 OK` to `STEP 3 OK`; exit code 0.
 
 **Steps**
 1. Step 4 calls `pruneImages`. `currentNames` has each name of `listManamurlImages` except the custom workspace image of step 2, and the two maps are empty. It prints `pruneLines("This machine", ...)`.
-2. Step 5 takes a random identifier `id` from `newShortId(systemIdSource)` (10 hexadecimal digits). It creates the volume `manamurl-repo-${id}` with `changeEngine` and the args `volume create --label manamurl.managed=1 --label manamurl.project=${id} manamurl-repo-${id}`, then a container `demo-container-${id}` from the product workspace image with the args `create --name demo-container-${id} --volume manamurl-repo-${id}:/workspace <workspace image> sleep infinity`.
-3. It calls `cleanHost` with a set that contains this `id` and an empty set as `onlyImages`, and prints `hostRemovalLines("demo host", ...)`. Then it removes the container and the volume with `removeObject`.
-4. The script removes the custom image fetched in step 1 with `removeObject`. The last line is `M1-S4 DEMO PASSED`.
+2. Step 5 takes a random identifier `id` from `newShortId(systemIdSource)` (10 hexadecimal digits). It creates the volume `manamurl-repo-${id}` with `changeEngine` and the args `volume create --label manamurl.managed=1 --label manamurl.project=${id} manamurl-repo-${id}`.
+3. It creates the container `demo-container-${id}` from the product workspace image with `changeEngine` and the args `create --name demo-container-${id} --volume manamurl-repo-${id}:/workspace <workspace image> sleep infinity`.
+4. It calls `cleanHost` with a set that contains this `id` and an empty set as `onlyImages`, and prints `hostRemovalLines("demo host", ...)`. Then it removes the container and the volume with `removeObject`.
+5. The script removes the custom image fetched in step 1 with `removeObject`. The last line is `M1-S4 DEMO PASSED`.
 
 **Tests**
 
