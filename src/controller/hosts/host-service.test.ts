@@ -307,6 +307,97 @@ test("HST-15: a change of the engine is refused through the service", async () =
   expect(fixture.records.get(added.value.id)).toEqual(before);
 });
 
+test("HST-15: a rename queued behind an examination keeps the saved engine and mark", async () => {
+  const fixture = await openFixture();
+  const added = await fixture.records.add({
+    name: "build",
+    ssh: { target: "a@build.example" },
+    logins: false,
+    maxWorkspaces: 20,
+  });
+  expect(added.kind).toBe("success");
+  if (added.kind !== "success") {
+    return;
+  }
+  const id = added.value.id;
+  let interposed = false;
+  const records: HostRecords = {
+    list: () => fixture.records.list(),
+    get: (hostId) => fixture.records.get(hostId),
+    add: (record) => fixture.records.add(record),
+    remove: (hostId) => fixture.records.remove(hostId),
+    update: async (hostId, apply, options) => {
+      if (!interposed) {
+        interposed = true;
+        const examination = await fixture.records.update(hostId, (old) => ({
+          ...old,
+          engine: "podman",
+          mark: MARK,
+        }));
+        expect(examination.kind).toBe("success");
+      }
+      return fixture.records.update(hostId, apply, options);
+    },
+  };
+  const service = createHostService({
+    records,
+    clock: fixture.clock,
+    ids: fixture.ids,
+    accessOf: localAccess(
+      {
+        podman: {
+          kind: "podman",
+          program: "podman",
+          route: { kind: "local" },
+          clock: fixture.clock,
+        },
+        docker: {
+          kind: "docker",
+          program: "docker",
+          route: { kind: "local" },
+          clock: fixture.clock,
+        },
+      },
+      fixture.clock,
+      fixture.ids,
+    ),
+    countWorkspaces: () => 0,
+    canRead: () => true,
+  });
+
+  const renamed = await service.change(id, { name: "renamed" });
+  expect(renamed.kind).toBe("success");
+  if (renamed.kind === "success") {
+    expect(renamed.value.name).toBe("renamed");
+  }
+  const stored = fixture.records.get(id);
+  expect(stored.found).toBe(true);
+  if (!stored.found) {
+    return;
+  }
+  expect(stored.item.name).toBe("renamed");
+  expect(stored.item.engine).toBe("podman");
+  expect(stored.item.mark).toBe(MARK);
+
+  const sameEngine = await service.change(id, { engine: "podman" });
+  expect(sameEngine.kind).toBe("success");
+  const afterSame = fixture.records.get(id);
+  expect(afterSame.found).toBe(true);
+  if (afterSame.found) {
+    expect(afterSame.item.engine).toBe("podman");
+    expect(afterSame.item.mark).toBe(MARK);
+  }
+
+  const otherEngine = await service.change(id, { engine: "docker" });
+  expect(otherEngine.kind).toBe("success");
+  const afterOther = fixture.records.get(id);
+  expect(afterOther.found).toBe(true);
+  if (afterOther.found) {
+    expect(afterOther.item.engine).toBe("docker");
+    expect(afterOther.item.mark).toBeUndefined();
+  }
+});
+
 test("HST-7: host access uses a stored host", async () => {
   const fixture = await openFixture();
   const local = await ensureLocalHost(fixture.store);

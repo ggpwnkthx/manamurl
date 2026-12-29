@@ -220,7 +220,30 @@ export function createHostService(deps: HostServiceDeps): HostService {
         default:
           return assertNever(checked);
       }
-      const updated = await deps.records.update(hostId, () => next);
+      const targetEngine =
+        change.engine !== undefined && change.engine !== existing.item.engine
+          ? change.engine
+          : undefined;
+      const updated = await deps.records.update(hostId, (current) => {
+        let applied: HostRecord = { ...current };
+        if (change.name !== undefined) {
+          applied = { ...applied, name: next.name };
+        }
+        if (change.logins !== undefined) {
+          applied = { ...applied, logins: next.logins };
+        }
+        if (change.maxWorkspaces !== undefined) {
+          applied = { ...applied, maxWorkspaces: next.maxWorkspaces };
+        }
+        if (targetEngine !== undefined && current.engine !== targetEngine) {
+          const { mark, ...withoutMark } = applied;
+          applied =
+            mark === undefined
+              ? { ...applied, engine: targetEngine }
+              : { ...withoutMark, engine: targetEngine };
+        }
+        return applied;
+      });
       switch (updated.kind) {
         case "success":
           return success(updated.value);
