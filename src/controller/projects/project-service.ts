@@ -285,6 +285,8 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
 
     const saved = await deps.records.update(projectId, (old, otherNames) => {
       const nextSettings: Record<string, unknown> = { ...old.settings };
+      const presentHarness =
+        typeof old.settings.harness === "string" ? old.settings.harness : "claude";
       let nextName = old.name;
       for (const [key, value] of Object.entries(checked.value.set)) {
         if (key === "name") {
@@ -303,6 +305,13 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
         if (key !== "mainBranch") {
           delete nextSettings[key];
         }
+      }
+      if (
+        typeof checked.value.set.harness === "string" &&
+        checked.value.set.harness !== presentHarness &&
+        !Object.hasOwn(checked.value.set, "model")
+      ) {
+        delete nextSettings.model;
       }
       if (defaultMainBranch !== undefined) {
         nextSettings.mainBranch = defaultMainBranch;

@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, readdir, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Bug } from "../../shared/bug";
+import { success } from "../../shared/outcome";
 import { makeGitRepository } from "../../testing/git-repository";
 import { type GitServer, startGitServer } from "../../testing/git-server";
 import { testProjectDeps } from "../../testing/project-deps";
@@ -322,6 +323,43 @@ test("PRJ-9: an absent host and an absent branch are refused", async () => {
 
     const local = await service.set({ kind: "person" }, added.value.id, { host: "local" });
     expect(local.kind).toBe("success");
+  });
+});
+
+test("PRJ-15: a new harness sets the model to its default", async () => {
+  await withBench(async ({ deps, root }) => {
+    const path = await placeRepository(root, "a/shop");
+    const service = createProjectService(deps);
+    const added = await service.add({ kind: "person" }, { source: path });
+    expect(added.kind).toBe("success");
+    if (added.kind !== "success") {
+      return;
+    }
+
+    const seeded = await deps.records.update(added.value.id, (old) =>
+      success({
+        ...old,
+        settings: { ...old.settings, harness: "scripted", model: "m1" },
+      }),
+    );
+    expect(seeded.kind).toBe("success");
+
+    const changedHarness = await service.set({ kind: "person" }, added.value.id, {
+      harness: "claude",
+    });
+    expect(changedHarness.kind).toBe("success");
+    if (changedHarness.kind === "success") {
+      expect("model" in changedHarness.value.settings).toBe(false);
+    }
+
+    const withModel = await service.set({ kind: "person" }, added.value.id, {
+      harness: "claude",
+      model: "m2",
+    });
+    expect(withModel.kind).toBe("success");
+    if (withModel.kind === "success") {
+      expect(withModel.value.settings.model).toBe("m2");
+    }
   });
 });
 
