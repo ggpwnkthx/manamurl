@@ -5,6 +5,7 @@ import {
   openHostEngine,
   type ProgramResult,
 } from "../controller/containers/host-engine";
+import { mainContainerSpec } from "../controller/containers/main-container";
 import { readEngineFacts } from "../controller/hosts/engine-facts";
 import { readSystemFacts } from "../controller/hosts/system-facts";
 import { createImageBuilder } from "../controller/images/image-builder";
@@ -60,6 +61,16 @@ function applyChange(
 ): string[] {
   const args = [...createArgs];
   for (const text of change?.remove ?? []) {
+    if (text === "--security-opt no-new-privileges") {
+      const index = args.findIndex(
+        (arg, position) => arg === "--security-opt" && args[position + 1] === "no-new-privileges",
+      );
+      if (index === -1) {
+        throw new Error(`option not found: ${text}`);
+      }
+      args.splice(index, 2);
+      continue;
+    }
     const index = args.indexOf(text);
     if (index === -1) {
       throw new Error(`option not found: ${text}`);
@@ -110,13 +121,7 @@ export async function makeTestWorkspace(
   workspaceCounter += 1;
   const id = `${target.runId}${String(workspaceCounter).padStart(4, "0")}`;
   const name = `manamurl-${id}`;
-  const rendered = renderCreateArgs({
-    name,
-    role: "workspace",
-    image: images.workspace,
-    command: ["tini", "--", "sleep", "infinity"],
-    network: { kind: "none" },
-  });
+  const rendered = renderCreateArgs(mainContainerSpec({ name, image: images.workspace }));
   if (rendered.kind !== "success") {
     throw new Error(rendered.message);
   }
