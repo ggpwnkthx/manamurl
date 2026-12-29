@@ -2,11 +2,14 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { systemClock } from "../../shared/clock";
 import type { IdSource } from "../../shared/id-source";
-import { success } from "../../shared/outcome";
+import { failure, success } from "../../shared/outcome";
 import { ALL_RECORD_KINDS } from "../../shared/records/all-kinds";
 import type { HostRecord } from "../../shared/records/hosts";
+import { projectKind, workspaceKind } from "../../shared/records/projects";
 import { makeFakeEngine } from "../../testing/fake-engine/fake-engine";
+import { exampleProject, exampleWorkspace } from "../../testing/record-examples";
 import { SequenceIdSource, TestClock } from "../../testing/test-clock";
 import type { Store } from "../store/store";
 import { openStore } from "../store/store";
@@ -51,6 +54,16 @@ afterEach(async () => {
     }
   }
 });
+
+async function waitFor(condition: () => boolean): Promise<void> {
+  const deadline = systemClock.now() + 10000;
+  while (!condition()) {
+    if (systemClock.now() > deadline) {
+      throw new Error("Timed out waiting for condition");
+    }
+    await new Promise<void>((resolve) => systemClock.after(1, resolve));
+  }
+}
 
 function uniqueIds(): IdSource {
   const sequence = new SequenceIdSource();
@@ -141,6 +154,7 @@ test("HST-7: the record is in the store before the first command", async () => {
     ids: fixture.ids,
   };
   const service = createHostService({
+    store: fixture.store,
     records: fixture.records,
     clock: fixture.clock,
     ids: fixture.ids,
@@ -171,6 +185,7 @@ test("HST-8: a host without a connection stays with its cause", async () => {
     docker: { kind: "docker", program: "docker", route, clock: fixture.clock },
   };
   const service = createHostService({
+    store: fixture.store,
     records: fixture.records,
     clock: fixture.clock,
     ids: fixture.ids,
@@ -204,6 +219,7 @@ test("HST-9: an unknown host key gives the command that shows it", async () => {
     docker: { kind: "docker", program: "docker", route, clock: fixture.clock },
   };
   const service = createHostService({
+    store: fixture.store,
     records: fixture.records,
     clock: fixture.clock,
     ids: fixture.ids,
@@ -233,6 +249,7 @@ test("HST-52: a second name for one engine leaves one host", async () => {
     ids: fixture.ids,
   };
   const service = createHostService({
+    store: fixture.store,
     records: fixture.records,
     clock: fixture.clock,
     ids: fixture.ids,
@@ -277,6 +294,7 @@ test("HST-15: a change of the engine is refused through the service", async () =
   }
   const before = fixture.records.get(added.value.id);
   const service = createHostService({
+    store: fixture.store,
     records: fixture.records,
     clock: fixture.clock,
     ids: fixture.ids,
@@ -346,6 +364,7 @@ async function renameQueuedBehindExaminationKeepsSavedEngineAndMark(): Promise<v
     },
   };
   const service = createHostService({
+    store: fixture.store,
     records,
     clock: fixture.clock,
     ids: fixture.ids,
@@ -427,6 +446,7 @@ test("HST-7: host access uses a stored host", async () => {
     return success(access);
   };
   const service = createHostService({
+    store: fixture.store,
     records: fixture.records,
     clock: fixture.clock,
     ids: fixture.ids,
@@ -508,6 +528,7 @@ async function serviceWithLogoutFacts(
     prefix: ["sh", "-c", `printf 'ends_processes_at_logout=${one.ends}\\n'`, "sh"],
   };
   const service = createHostService({
+    store: fixture.store,
     records: fixture.records,
     clock: fixture.clock,
     ids: fixture.ids,
@@ -552,4 +573,211 @@ test("HST-22: a host that ends processes at logout has a warning with the repair
       );
     }
   }
+});
+
+test("HST-60: a volume that the engine does not remove is shown", async () => {
+  const fixture = await openFixture();
+  const podman = await makeFakeEngine("podman");
+  const docker = await makeFakeEngine("docker");
+  cleanup.push(() => {
+    podman.remove();
+    docker.remove();
+  });
+  podman.setRules([
+    { match: ["info"], answer: { stdout: PODMAN_INFO } },
+    { match: ["volume", "inspect", "manamurl-host"], answer: { stdout: MARK_VOLUME } },
+    { match: ["volume", "ls"], answer: { stdout: "manamurl-repo-project1\n" } },
+    {
+      match: ["volume", "inspect", "manamurl-repo-project1"],
+      answer: {
+        stdout: JSON.stringify([
+          {
+            Name: "manamurl-repo-project1",
+            Labels: { "manamurl.managed": "1", "manamurl.project": "project1" },
+          },
+        ]),
+      },
+    },
+    {
+      match: ["volume", "rm"],
+      answer: { stderr: "volume is being used", exitCode: 125 },
+    },
+    { match: [], answer: { stdout: "", stderr: "unexpected", exitCode: 125 } },
+  ]);
+  const route = { kind: "local" as const };
+  const programs: EnginePrograms = {
+    podman: { kind: "podman", program: podman.program, route, clock: fixture.clock },
+    docker: { kind: "docker", program: docker.program, route, clock: fixture.clock },
+  };
+  const access: HostAccess = {
+    route,
+    programs,
+    clock: fixture.clock,
+    ids: fixture.ids,
+  };
+  const service = createHostService({
+    store: fixture.store,
+    records: fixture.records,
+    clock: fixture.clock,
+    ids: fixture.ids,
+    accessOf: () => success(access),
+    countWorkspaces: () => 0,
+    canRead: () => true,
+  });
+  const project = await fixture.store.put(
+    projectKind,
+    exampleProject({ id: "project1", name: "project one" }),
+  );
+  expect(project.kind).toBe("success");
+  const added = await service.add({
+    target: "a@build.example",
+    name: "build",
+    engine: "podman",
+  });
+  expect(added.kind).toBe("success");
+  if (added.kind !== "success") {
+    return;
+  }
+
+  const removed = await service.remove(added.value.host.id);
+
+  expect(removed.kind).toBe("success");
+  if (removed.kind !== "success") {
+    return;
+  }
+  expect(fixture.records.get(added.value.host.id).found).toBe(false);
+  const staying = removed.value.stays.find((entry) => entry.object === "manamurl-repo-project1");
+  expect(staying).toBeDefined();
+  expect(staying?.result).toBe("stays");
+  expect(staying?.cause).toContain("volume is being used");
+});
+
+test("HST-60: an offline host shows each object that the controller knows", async () => {
+  const fixture = await openFixture();
+  const podman = await makeFakeEngine("podman");
+  const docker = await makeFakeEngine("docker");
+  cleanup.push(() => {
+    podman.remove();
+    docker.remove();
+  });
+  const service = createHostService({
+    store: fixture.store,
+    records: fixture.records,
+    clock: fixture.clock,
+    ids: fixture.ids,
+    accessOf: () => failure("not_supported", "No connection to the host"),
+    countWorkspaces: () => 0,
+    canRead: () => true,
+  });
+  const first = await fixture.store.put(
+    projectKind,
+    exampleProject({ id: "project1", name: "project one" }),
+  );
+  expect(first.kind).toBe("success");
+  const second = await fixture.store.put(
+    projectKind,
+    exampleProject({ id: "project2", name: "project two" }),
+  );
+  expect(second.kind).toBe("success");
+  const added = await service.add({
+    target: "a@build.example",
+    name: "build",
+    engine: "podman",
+  });
+  expect(added.kind).toBe("success");
+  if (added.kind !== "success") {
+    return;
+  }
+  expect(added.value.status.state).toBe("offline");
+  const before = podman.calls();
+
+  const removed = await service.remove(added.value.host.id);
+
+  expect(removed.kind).toBe("success");
+  if (removed.kind !== "success") {
+    return;
+  }
+  expect(removed.value.stays).toHaveLength(3);
+  expect(removed.value.stays.map((entry) => entry.object).sort()).toEqual([
+    "images of Manamurl",
+    "manamurl-repo-project1",
+    "manamurl-repo-project2",
+  ]);
+  for (const entry of removed.value.stays) {
+    expect(entry.cause).toBe("the host is offline");
+  }
+  expect(podman.calls()).toEqual(before);
+});
+
+test("HST-49: a refused removal changes nothing", async () => {
+  const fixture = await openFixture();
+  const podman = await makeFakeEngine("podman");
+  const docker = await makeFakeEngine("docker");
+  cleanup.push(() => {
+    podman.remove();
+    docker.remove();
+  });
+  podman.setRules([
+    { match: ["info"], answer: { stdout: PODMAN_INFO } },
+    { match: ["volume", "inspect", "manamurl-host"], answer: { stdout: MARK_VOLUME } },
+    { match: ["version"], answer: { stdout: JSON.stringify({ Version: "5.2.0" }) } },
+    { match: ["ps"], answer: { stdout: "" } },
+    { match: [], answer: { stdout: "", stderr: "unexpected", exitCode: 125 } },
+  ]);
+  const route = { kind: "local" as const };
+  const programs: EnginePrograms = {
+    podman: { kind: "podman", program: podman.program, route, clock: fixture.clock },
+    docker: { kind: "docker", program: docker.program, route, clock: fixture.clock },
+  };
+  const access: HostAccess = {
+    route,
+    programs,
+    clock: fixture.clock,
+    ids: fixture.ids,
+  };
+  const service = createHostService({
+    store: fixture.store,
+    records: fixture.records,
+    clock: fixture.clock,
+    ids: fixture.ids,
+    accessOf: () => success(access),
+    countWorkspaces: () => 0,
+    canRead: () => true,
+  });
+  cleanup.push(() => {
+    service.stopChecks();
+  });
+  const added = await service.add({
+    target: "a@build.example",
+    name: "build",
+    engine: "podman",
+  });
+  expect(added.kind).toBe("success");
+  if (added.kind !== "success") {
+    return;
+  }
+  const workspace = await fixture.store.put(
+    workspaceKind,
+    exampleWorkspace({ id: "workspace1", name: "work", hostId: added.value.host.id }),
+  );
+  expect(workspace.kind).toBe("success");
+  service.startChecks();
+  await waitFor(() => podman.calls().some((call) => call.argv[0] === "version"));
+
+  const removed = await service.remove(added.value.host.id);
+
+  expect(removed.kind).toBe("failure");
+  if (removed.kind !== "failure") {
+    return;
+  }
+  expect(removed.reason).toBe("has_workspaces");
+  expect(fixture.records.get(added.value.host.id).found).toBe(true);
+  const callsAfterRefusal = podman.calls();
+  expect(callsAfterRefusal.some((call) => call.argv.includes("rm"))).toBe(false);
+  expect(callsAfterRefusal.some((call) => call.argv.includes("rmi"))).toBe(false);
+  const versionsBefore = callsAfterRefusal.filter((call) => call.argv[0] === "version").length;
+  fixture.clock.advance(45000);
+  await waitFor(
+    () => podman.calls().filter((call) => call.argv[0] === "version").length === versionsBefore + 1,
+  );
 });

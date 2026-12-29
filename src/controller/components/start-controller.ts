@@ -171,6 +171,7 @@ export async function startController(options: {
     const engineProgramsForLocal =
       options.programs ?? enginePrograms({ kind: "local" }, options.clock);
     const hosts = createHostService({
+      store,
       records,
       clock: options.clock,
       ids: options.ids,
