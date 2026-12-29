@@ -12,6 +12,7 @@ import type { Pins } from "./pins";
 export type BuildSettings = {
   osImage: string;
   network?: string;
+  // comes from parseRegistryAddress only (IMG-7)
   registry: string;
   certificates: readonly string[];
   processor: "x86_64" | "arm64";

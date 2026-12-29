@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Bug } from "../../shared/bug";
 import { type FakeEngine, makeFakeEngine } from "../../testing/fake-engine/fake-engine";
 import { TestClock } from "../../testing/test-clock";
 import type { EngineAccess } from "../engine-results/engine";
@@ -103,6 +104,50 @@ test("IMG-22: no command gets or sends a Manamurl image", async () => {
       expect(call.argv).not.toContain("pull");
       expect(call.argv).not.toContain("push");
     }
+  } finally {
+    engine.remove();
+  }
+});
+
+test("IMG-6: a definition with the name of a secret is refused", async () => {
+  const engine = await makeFakeEngine("podman");
+  try {
+    const definition: ImageDefinition = {
+      type: "helper",
+      files: [{ path: "Dockerfile", mode: 0o644, contents: encoder.encode("FROM scratch\n") }],
+      args: {},
+      labels: {},
+    };
+    const withSecretArg: ImageDefinition = {
+      ...definition,
+      args: { NPM_TOKEN: "not-a-real-value" },
+    };
+    const argError = await buildImage(
+      accessFor(engine),
+      "localhost/manamurl/helper:test",
+      withSecretArg,
+      {},
+    ).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(argError).toBeInstanceOf(Bug);
+
+    const withSecretLabel: ImageDefinition = {
+      ...definition,
+      labels: { "my.password": "not-a-real-value" },
+    };
+    const labelError = await buildImage(
+      accessFor(engine),
+      "localhost/manamurl/helper:test",
+      withSecretLabel,
+      {},
+    ).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(labelError).toBeInstanceOf(Bug);
+    expect(engine.calls()).toEqual([]);
   } finally {
     engine.remove();
   }
