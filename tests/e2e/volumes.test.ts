@@ -81,6 +81,7 @@ forEachTarget("volumes", (target) => {
         limits: { processes: 1 },
         configLabel: {},
       }),
+      name: `${workspace.name}-bad`,
       volumes: [{ name: "/etc", at: "/x", readOnly: false }],
     };
     const created = await createContainer(workspace.engine, badSpec);
