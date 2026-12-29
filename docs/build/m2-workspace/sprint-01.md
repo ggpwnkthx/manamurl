@@ -197,8 +197,8 @@ Expected: `1 pass`, `0 fail`; `2 pass`, `0 fail` on the target `podman@local`; e
 
 1. In `renderCreateArgs`, add `--security-opt no-new-privileges` for each role except `engine`.
 2. Create `main-container.ts` with `SUPERVISOR_COMMAND` = `["tini", "--", "sleep", "infinity"]` and the comment `// ISO-9. M2-S5 replaces "sleep infinity" by the supervisor program.` `sleep infinity` is the stand-in for the supervisor.
-3. Export `mainContainerSpec`: the role `workspace`, the network `none` and the command `SUPERVISOR_COMMAND`.
-4. In `makeTestWorkspace`, take the container from `mainContainerSpec` and remove the command that is written there.
+3. Export `mainContainerSpec`: the name and image of the input, the role `workspace`, the network `none` and the command `SUPERVISOR_COMMAND`.
+4. In `makeTestWorkspace`, build the container with `mainContainerSpec` and remove from `workspace-target.ts` the command text that T02 wrote there.
 
 **Tests**
 
