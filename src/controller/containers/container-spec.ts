@@ -21,6 +21,7 @@ export type ContainerSpec = {
   volumes: VolumeMount[];
   tmpfs: TmpfsMount[];
   limits: ResourceLimits;
+  labels: Record<string, string>;
 };
 
 export type SpecReason =
@@ -43,6 +44,11 @@ const MOUNT_PATH = /^\/[A-Za-z0-9_./-]+$/;
 export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecReason> {
   if (!CONTAINER_NAME.test(spec.name)) {
     return failure("bad_name", `${spec.name} is not a container name`);
+  }
+  for (const key of Object.keys(spec.labels)) {
+    if (!key.startsWith("manamurl.")) {
+      return failure("bad_label", `${key} is not a name of a Manamurl label`);
+    }
   }
   if (spec.role === "engine") {
     return failure("role_not_ready", "the engine container comes with M2-S10");
@@ -81,6 +87,7 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
     "create",
     "--name",
     spec.name,
+    ...Object.entries(spec.labels).flatMap(([key, value]) => ["--label", `${key}=${value}`]),
     "--user",
     CONTAINER_USER,
     "--cap-drop",

@@ -75,11 +75,11 @@ forEachTarget("volumes", (target) => {
 
     const badSpec: ContainerSpec = {
       ...mainContainerSpec({
-        name: `${workspace.name}-bad`,
+        workspaceId: workspace.id,
+        projectId: `${target.runId}aaaa`,
         image: workspace.images.workspace,
-        codeVolume: workspace.volumes.code,
-        homeVolume: workspace.volumes.home,
         limits: { processes: 1 },
+        configLabel: {},
       }),
       volumes: [{ name: "/etc", at: "/x", readOnly: false }],
     };

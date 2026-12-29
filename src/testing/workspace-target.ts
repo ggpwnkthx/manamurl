@@ -9,6 +9,8 @@ import {
 import { mainContainerSpec } from "../controller/containers/main-container";
 import { profileFor } from "../controller/containers/seccomp-profile";
 import { ensureVolume } from "../controller/containers/volumes";
+import { configLabel, workspaceLabels } from "../controller/data-model/object-labels";
+import { workspaceNames } from "../controller/data-model/object-names";
 import { readEngineFacts } from "../controller/hosts/engine-facts";
 import { readSystemFacts } from "../controller/hosts/system-facts";
 import { createImageBuilder } from "../controller/images/image-builder";
@@ -18,7 +20,14 @@ import { assertNever } from "../shared/bug";
 import type { E2eTarget } from "./e2e-target";
 import { targetBuildSettings } from "./target-images";
 
-export type TestChange = { remove?: string[]; add?: string[]; profile?: string };
+export type TestChange = {
+  remove?: string[];
+  add?: string[];
+  profile?: string;
+  id?: string;
+  projectId?: string;
+  displayName?: string;
+};
 
 export type TestWorkspace = {
   engine: HostEngine;
@@ -161,11 +170,15 @@ export async function makeTestWorkspace(
   const engine = await openEngine(target);
   const images = await testImages(target);
   workspaceCounter += 1;
-  const id = `${target.runId}${String(workspaceCounter).padStart(4, "0")}`;
-  const name = `manamurl-${id}`;
-  const volumes = { code: `${name}-code`, home: `${name}-home` };
+  const id = change?.id ?? `${target.runId}${String(workspaceCounter).padStart(4, "0")}`;
+  const projectId = change?.projectId ?? `${target.runId}aaaa`;
+  const displayName = change?.displayName ?? "test-workspace";
+  const names = workspaceNames(id);
+  const name = names.main;
+  const volumes = { code: names.codeVolume, home: names.homeVolume };
+  const volumeLabels = workspaceLabels({ workspaceId: id, projectId });
   for (const volumeName of [volumes.code, volumes.home]) {
-    const ensured = await ensureVolume(engine, volumeName, {});
+    const ensured = await ensureVolume(engine, volumeName, volumeLabels);
     switch (ensured.kind) {
       case "success":
         break;
@@ -176,12 +189,25 @@ export async function makeTestWorkspace(
         return assertNever(ensured);
     }
   }
+  const config = configLabel({
+    workspaceId: id,
+    workspaceName: displayName,
+    branch: "main",
+    baseCommit: "0000000000000000000000000000000000000000",
+    harness: "test",
+    projectId,
+    projectName: "test-project",
+    source: "https://example.invalid/repo",
+  });
+  if (config.kind !== "success") {
+    throw new Error(config.message);
+  }
   const spec = mainContainerSpec({
-    name,
+    workspaceId: id,
+    projectId,
     image: images.workspace,
-    codeVolume: volumes.code,
-    homeVolume: volumes.home,
     limits: { processes: 512, memoryMiB: 1024, processors: 1.5 },
+    configLabel: config.value,
   });
 
   const createMain = async (): Promise<void> => {
