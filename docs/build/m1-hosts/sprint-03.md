@@ -184,7 +184,7 @@ Expected: `4 pass`, `0 fail`; the lines `{` and `  "osImage": {`; `1 pass`, `0 f
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `IMG-20: each build input changes the name` | `src/controller/images/image-name.test.ts` | Start from one definition with one file, the arguments `OS_IMAGE`, `NODE_VERSION`, `REGISTRY` and `FROM_IMAGE`, one certificate file and a network. Change one at a time: a byte of the file, its mode, its path, each of the four arguments, a byte of the certificate, the network, a label and the type. All 12 names, with the first one, are different. |
+| `IMG-20: each build input changes the name` | `src/controller/images/image-name.test.ts` | Start from one definition with one file, the arguments `OS_IMAGE`, `NODE_VERSION`, `REGISTRY` and `FROM_IMAGE`, one certificate file and a network. Change one at a time: a byte of the file, its mode, its path, each of the four arguments, a byte of the certificate, the network, a label and the type. All 12 hash values, including the first, are different. |
 | `IMG-20: the sequence of the inputs has no effect` | same | The same files, arguments and labels in the opposite sequence give the same name. |
 | `IMG-20: the name has its form` | same | `isManamurlImageName(imageName(definition))` is `true`. It is `false` for `docker.io/manamurl/base:` and 32 digits, and for `localhost/manamurl/base:latest`. |
 
@@ -410,7 +410,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `TST-60: the registry gives the same manifest by tag and by digest` | `src/testing/container-registry.test.ts` | The bodies of the two manifest paths are equal, and `sha256:` with their SHA-256 is `digest`. The two blob paths that the manifest names give status 200. |
+| `TST-60: the registry gives the same manifest by tag and by digest` | `src/testing/container-registry.test.ts` | The bodies of the two manifest paths are equal, and `sha256:` with their SHA-256 is `digest`. The two blob paths of the manifest give status 200. |
 | `TST-60: a moved tag keeps the old digest` | same | After two pushes with the tag `1` and different files, the header `Docker-Content-Digest` of the tag is the second digest, and the path of the first digest gives 200. |
 | `TST-60: an image that does not match its digest is refused` | `tests/e2e/image-digest.test.ts` | With one changed byte in the layer, and then in the manifest, the `kind` of the result of `pullImage` is not `success`, and `inspectObject` gives `found: false` for the reference. |
 | `TST-60: a build from a damaged operating system image makes no image` | same | With the changed layer, the result of `buildImage` is not `success`, and `inspectObject` gives `found: false` for `imageName(definition)`. |
@@ -639,7 +639,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 4. Add the last stage `FROM tools AS base`. Copy `/opt/manamurl` from the stage `downloads`. Make links in `/usr/local/bin`: `node` to `/opt/manamurl/node/bin/node`, `bun` to `/opt/manamurl/bun/bin/bun`, `npm` to `/opt/manamurl/npm/bin/npm-cli.js` and `npx` to `/opt/manamurl/npm/bin/npx-cli.js`.
 5. In `target-images.ts`, export `targetBuildSettings`: `DEFAULT_OS_IMAGE`, the registry `https://registry.npmjs.org`, no certificates, no network, and the processor type of `process.arch` (`x64` is `x86_64`).
 6. Export `targetBaseImage`. It calls `ensure` of one `ImageBuilder` of the module with `baseImageDefinition(targetBuildSettings(target), PINS)` and gives the name. A result that is not `success` throws an error with its message. It does not remove the image: its content name lets the next run use it.
-7. In `base-image.test.ts`, call `targetBaseImage` in `beforeAll` with a time limit of 2700000 ms. Run the commands in one container with `run --rm <image> bash -c '<script>'` through `readEngine` and a `timeLimitMs` of 120000. The script prints `<command> <exit code>` for each command.
+7. In `tests/e2e/base-image.test.ts`, call `targetBaseImage` in `beforeAll` with a time limit of 2700000 ms. Run the commands in one container with `run --rm <image> bash -c '<script>'` through `readEngine` and a `timeLimitMs` of 120000. The script prints `<command> <exit code>` for each command.
 
 **Tests**
 
@@ -686,7 +686,7 @@ Expected: `1 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 1. Create `images/scripts/fetch-clients.sh` with `set -eu`. In a new directory it runs `apt-get update --error-on=any` and `apt-get download docker.io docker-compose-v2`, then `dpkg-deb --extract <file> /opt/manamurl-clients` for each file. `apt-get download` compares each hash with the signed package list.
 2. Run this script at the end of the stage `downloads`, before the line `# end of stage downloads`. `baseImageDefinition` adds it below `scripts/`.
 3. In the stage `base`, copy only `/opt/manamurl-clients/usr/bin/docker` to `/usr/local/bin/docker`, and `/opt/manamurl-clients/usr/libexec/docker/cli-plugins/docker-compose` to `/usr/libexec/docker/cli-plugins/docker-compose`. The full package `docker.io` contains an engine that a workspace must not have.
-4. Add `podman-remote` to the list of `install-packages.sh` in the stage `tools`, and make the link `/usr/local/bin/podman` to `/usr/bin/podman-remote`.
+4. Add `podman-remote` to the package list passed to `install-packages.sh` in the stage `tools`, and make the link `/usr/local/bin/podman` to `/usr/bin/podman-remote`.
 5. In `definitions.test.ts`, read each file below `images/` and make a list of the lines that contain `curl `, `wget`, `apt-get`, `npm install`, `ADD ` or start with `FROM`, each with its file. First join each line that ends with `\` with the next one. Leave out the lines that start with `#` or call `install-packages.sh`.
 
 **Tests**
@@ -730,6 +730,7 @@ Expected: `2 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
   - `imageName` in `src/controller/images/image-name.ts`: `imageName(definition: ImageDefinition): string` (M1-S3-T03)
   - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
   - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
+  - `makeTar` in `src/shared/tar.ts`: `makeTar(files: readonly { path: string; mode: number; contents: Uint8Array }[]): Uint8Array` (M1-S1-T13)
   - `removeObject` in `src/controller/engine-results/end-object.ts`: `removeObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<true, EngineRefusal>>` (M1-S1-T11)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
@@ -743,7 +744,7 @@ Expected: `2 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
 5. For `docker-compose` and `podman`, write a script of the same name in `/opt/manamurl/bin/` with `#!/bin/sh` and `exec /opt/manamurl/lib/<loader> --library-path /opt/manamurl/lib /opt/manamurl/libexec/<name> "$@"`. A change with `patchelf` breaks these two programs.
 6. The stage `base` copies `/opt/manamurl` from `bundle`, and nothing more from `downloads`. In `/usr/local/bin`, the links `node`, `npm`, `npx`, `bun`, `docker` and `podman` lead to the same names in `/opt/manamurl/bin/`. `/usr/libexec/docker/cli-plugins/docker-compose` leads to `/opt/manamurl/bin/docker-compose`.
 7. Do not change `bun`: a program that Bun makes keeps data after its own end, and it needs only an old `glibc`. Make links in `/opt/manamurl/bin/`: `bun` to `../bun/bin/bun`, `npm` to `../npm/bin/npm-cli.js` and `npx` to `../npm/bin/npx-cli.js`. Delete `/opt/manamurl/node/bin/node`.
-8. In the test, copy `/opt/manamurl` into an older system: build an image with `FROM <base image> AS programs`, `FROM <OLD_OS_IMAGE>` and `COPY --from=programs /opt/manamurl /opt/manamurl`. `OLD_OS_IMAGE` in `old-system.ts` is `docker.io/library/ubuntu@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214`. Remove the built image in `afterAll`.
+8. In the test, copy `/opt/manamurl` into an older system: build with `changeEngine` and `makeTar` an image whose `Dockerfile` has `FROM <base image> AS programs`, `FROM <OLD_OS_IMAGE>` and `COPY --from=programs /opt/manamurl /opt/manamurl`. `OLD_OS_IMAGE` in `old-system.ts` is `docker.io/library/ubuntu@sha256:8feb4d8ca5354def3d8fce243717141ce31e2c428701f6682bd2fafe15388214`. Remove it in `afterAll`.
 
 **Tests**
 
@@ -850,7 +851,7 @@ Expected: `4 pass`, `0 fail`; `5 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 
 - Gives:
   - `parseRegistryAddress` in `src/shared/registry-address.ts`: `parseRegistryAddress(text: string): Outcome<string, "address_not_valid" | "address_has_login">`
 - Uses:
-  - `ImageDefinition` in `src/controller/images/build.ts`: `type ImageDefinition = { type: ImageType; files: readonly { path: string; mode: number; contents: Uint8Array }[]; args: Readonly<Record<string, string>>; labels: Readonly<Record<string, string>>; network?: string }` (M1-S3-T01)
+  - `PINS` in `src/controller/images/pins.ts`: `const PINS: Pins` (M1-S3-T02)
   - `buildImage` in `src/controller/images/build.ts`: `buildImage(engine: EngineAccess, name: string, definition: ImageDefinition, call: { signal?: AbortSignal; onOutput?: EngineCall["onOutput"] }): Promise<Outcome<MadeObject, EngineRefusal | "not_ours">>` (M1-S3-T01)
   - `imageName` in `src/controller/images/image-name.ts`: `imageName(definition: ImageDefinition): string` (M1-S3-T03)
   - `BuildSettings` in `src/controller/images/base-image.ts`: `type BuildSettings = { osImage: string; network?: string; registry: string; certificates: readonly string[]; processor: "x86_64" | "arm64" }` (M1-S3-T08)
@@ -870,7 +871,7 @@ Expected: `4 pass`, `0 fail`; `5 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 
 2. In `buildImage`, throw a `Bug` before the first command if the name of an argument or of a label matches `/(token|secret|password|key)/i`.
 3. In `base-image.ts`, write above the field `registry` of `BuildSettings`: `// comes from parseRegistryAddress only (IMG-7)`.
 4. In the end-to-end test, make four random texts of 32 hexadecimal digits. Set two as `process.env.MANAMURL_TEST_TOKEN` and `process.env.NPM_TOKEN`. Write one into `<target.home>/config/keys.json`, and one into a file of a repository from `makeGitRepository`.
-5. Build the base, the helper and the workspace image, each definition with the added label `manamurl.test` = `<target.runId>`, so that the engine makes them new.
+5. Build the base image from `baseImageDefinition(targetBuildSettings(target), PINS)`, then the helper and the workspace image from the name that `imageName` gives for the base image, each definition with the added label `manamurl.test` = `<target.runId>`, so that the engine makes them new.
 6. For each image, run `image inspect <name>`, `history --no-trunc --format json <name>` and `save --output <file> <name>` with `runProgram`, the program `target.engine.program` and the environment `target.engine.route.env`. Give `save` a time limit of 280000 ms.
 7. Unpack the archive with `tar -xf` into a temporary directory. Read each file of it as a stream, through `gunzip` if it starts with the bytes 1f 8b, and search for the four texts. Keep the last 31 bytes of a piece for the search in the next one.
 8. In `afterAll`, delete the directory and remove the three images, first the two that come from the base image.
@@ -987,7 +988,7 @@ Expected: `9 pass`, `0 fail`; exit code 0.
 **Goal.** One call makes the images of a workspace in their sequence, reports each line of progress, and uses the network of the settings.
 
 **Steps**
-1. In `image-set.ts`, export `ensureWorkspaceImages`. It makes the base image with `baseImageDefinition(settings, pins ?? PINS)`, then the helper image and then the workspace image from its name, one after the other, with `builder.ensure`.
+1. In `image-set.ts`, export `ensureWorkspaceImages`. It makes the base image with `baseImageDefinition(settings, pins ?? PINS)`, then the helper image and then the workspace image from the base image name, one after the other, with `builder.ensure`.
 2. Stop at the first result that is not `success` and give it back with its field `build`. `built` has the type of each image whose `built` was `true`.
 3. Change each piece of output into text with one `TextDecoder` for each stream and `{ stream: true }`. Keep an incomplete line until its end comes. For each piece that has a full line, call `onProgress` with the last full line that is not empty, through `stripControlCharacters(outsideText(line, "service"))`, and the type of the image.
 4. In `target-images.ts`, export `targetImages`. It calls `ensureWorkspaceImages` with the builder of the module, `productPrograms()` and `hostId` `target.name`. A result that is not `success` throws an error with its message. It removes no image.
@@ -1038,7 +1039,7 @@ Expected: `2 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
 **Goal.** One script shows the image build with `podman` on this machine.
 
 **Steps**
-1. Step 1 makes the images with `ensureWorkspaceImages` for the engine access `{ kind: "podman", program: "podman", route: { kind: "local" }, clock: systemClock }`, with `DEFAULT_OS_IMAGE`, the registry `https://registry.npmjs.org` and no certificates. It prints each `<type>: <line>` whose type is new or whose line starts with `STEP`.
+1. Step 1 makes the images with `ensureWorkspaceImages` for the engine access `{ kind: "podman", program: "podman", route: { kind: "local" }, clock: systemClock }`, with `DEFAULT_OS_IMAGE`, the registry `https://registry.npmjs.org`, no certificates and the processor type of `process.arch` (`x64` is `x86_64`). It prints each `<type>: <line>` whose type is new or whose line starts with `STEP`.
 2. Step 2 prints the name, the labels and the `id` of the three images with `inspectObject`. Step 3 makes them again and prints `reused` if `built` is empty.
 3. Step 4 calls `ensureWorkspaceImages` with `pins` equal to `PINS` with the last letter of the integrity value of `npm` before `==` changed (`A`, or `Q` if it is `A`). It prints `cause` and `nextStep` of `buildFailureText`. The step fails if the result is `success`.
 4. Step 5 runs `run --rm <workspace image> id` with `readEngine` and prints the output.
