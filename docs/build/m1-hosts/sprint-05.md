@@ -713,7 +713,9 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 3. Export `keepBase`. It first calls `readRef`; a result that is not `success` goes back to the caller. If the reference is absent, continue with step 4. The same commit gives `success(true)`. A different one gives `failure("base_is_different", "The workspace has a different base commit in the mirror.")`.
 4. If the reference is absent, `keepBase` runs `update-ref <ref> <commit> <40 zeros>`: git then refuses to replace a reference that came in the meantime. A result that is not `success` goes back to the caller; otherwise it gives `success(true)`.
 5. Export `CommitSource` and `takeCommits`. In this sprint, a directory is the stand-in for the repository of a workspace. M3-S9 adds the way through `<engine> exec -i`.
-6. `takeCommits` runs `fetch --no-tags --no-write-fetch-head --no-recurse-submodules -- <path> +refs/heads/<branch>:<head reference>` in the mirror, as a call with `transfer`, where `<head reference>` is `workspaceRef(workspaceId, "head")`. A result of the fetch that is not `success` goes back to the caller. Then it calls `readRef(clock, mirror, <head reference>)`; a result that is not `success` goes back to the caller. If the reference is found, it gives `success` with `commit` equal to the commit text of `readRef`. An absent reference after a `success` is `unknown` with `bad_answer`.
+6. `takeCommits` runs `fetch --no-tags --no-write-fetch-head --no-recurse-submodules -- <path> +refs/heads/<branch>:<head reference>` in the mirror, as a call with `transfer`, where `<head reference>` is `workspaceRef(workspaceId, "head")`. A result of the fetch that is not `success` goes back to the caller.
+7. Then it calls `readRef(clock, mirror, <head reference>)`; a result that is not `success` goes back to the caller. If the reference is found, it gives `success` with `commit` equal to the commit text of `readRef`.
+8. An absent reference after a `success` is `unknown` with `bad_answer`.
 7. Do not add a remote to the mirror. Do not read a settings file, an attributes file or a hook of the source.
 
 **Tests**
