@@ -85,10 +85,7 @@ test("ISO-27: an added capability is refused for each role", () => {
 
       const bounding = {
         ...addedBase,
-        HostConfig: {
-          ...(addedBase.HostConfig as Record<string, unknown>),
-          BoundingCaps: [name],
-        },
+        BoundingCaps: [name],
       };
       expect(checkOf(role, bounding, "capabilities").state).toBe("fail");
     }
@@ -144,7 +141,8 @@ test("ISO-28: without BoundingCaps the report must have ALL in CapDrop", () => {
       "workspace",
       {
         ...podman,
-        HostConfig: { ...podmanHostConfig, BoundingCaps: null, CapDrop: ["CAP_CHOWN"] },
+        BoundingCaps: null,
+        HostConfig: { ...podmanHostConfig, CapDrop: ["CAP_CHOWN"] },
       },
       "capabilities",
     ).state,

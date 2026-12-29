@@ -16,11 +16,11 @@ const engineReportSchema = z.object({
   Config: z.object({
     User: z.unknown().optional(),
   }),
+  BoundingCaps: z.unknown().optional(),
   HostConfig: z.object({
     Privileged: z.unknown().optional(),
     CapAdd: z.unknown().optional(),
     CapDrop: z.unknown().optional(),
-    BoundingCaps: z.unknown().optional(),
   }),
 });
 
@@ -75,10 +75,10 @@ function capabilityField(present: boolean, value: unknown): CapabilityField {
 
 function capabilityCheck(role: ContainerRole, report: EngineReport): AuditCheck {
   const hostConfig = report.HostConfig;
-  const hasBoundingCaps = "BoundingCaps" in hostConfig;
+  const hasBoundingCaps = "BoundingCaps" in report;
   const capAdd = capabilityField("CapAdd" in hostConfig, hostConfig.CapAdd);
   const capDrop = capabilityField("CapDrop" in hostConfig, hostConfig.CapDrop);
-  const bounding = capabilityField(hasBoundingCaps, hostConfig.BoundingCaps);
+  const bounding = capabilityField(hasBoundingCaps, report.BoundingCaps);
   const permitted = role === "engine" ? new Set(["SETUID", "SETGID"]) : new Set<string>();
 
   let ok =
@@ -96,7 +96,7 @@ function capabilityCheck(role: ContainerRole, report: EngineReport): AuditCheck 
     requirement: "ISO-27",
     state: ok ? "ok" : "fail",
     found: `CapAdd ${textOf(hostConfig.CapAdd)}, CapDrop ${textOf(hostConfig.CapDrop)}, BoundingCaps ${
-      hasBoundingCaps ? textOf(hostConfig.BoundingCaps) : "absent"
+      hasBoundingCaps ? textOf(report.BoundingCaps) : "absent"
     }`,
   };
 }

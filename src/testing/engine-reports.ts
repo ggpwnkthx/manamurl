@@ -8,13 +8,12 @@ export function goodReport(
   const hostConfig: Record<string, unknown> = {
     Privileged: false,
   };
-  if (engine === "podman") {
-    hostConfig.BoundingCaps = null;
-  } else {
+  if (engine === "docker") {
     hostConfig.CapDrop = ["ALL"];
   }
   return {
     Name: engine === "docker" ? `/${name}` : name,
+    ...(engine === "podman" ? { BoundingCaps: null } : {}),
     Config: {
       User: "59000:59000",
     },
