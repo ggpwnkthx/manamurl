@@ -232,6 +232,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `ProjectRecord` in `src/shared/records/projects.ts`: `type ProjectRecord = { id: string; name: string; source: string; settings: Record<string, unknown>; imageDigest?: string; imageDigestAt?: number; approvedAddresses: string[]; refreshedAt?: number; refreshFailure?: string }` (M0-S3-T02b)
   - `isIdentifierUsed` in `src/controller/data-model/reserve.ts`: `isIdentifierUsed(tx: Transaction, kind: RecordKind<unknown>, id: string, kinds: readonly RecordKind<unknown>[]): boolean` (M0-S3-T03)
   - `exampleProject` in `src/testing/record-examples.ts`: `exampleProject(change?: Partial<ProjectRecord>): ProjectRecord` (M1-S4-T09)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** One file writes the project records, and two changes at the same time cannot give the same name to two projects.
 
@@ -291,17 +292,27 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `chooseName` in `src/controller/projects/project-name.ts`: `chooseName(input: { fromPerson?: string; source: SourceAddress }, used: readonly string[]): Outcome<string, "name_in_use" | "name_not_valid">` (M1-S5-T03)
   - `readOrigin` in `src/controller/git-flow/mirror.ts`: `readOrigin(clock: Clock, source: string, signal?: AbortSignal): Promise<Outcome<Origin, GitRefusal>>` (M1-S5-T02)
   - `makeMirror` in `src/controller/git-flow/mirror.ts`: `makeMirror(clock: Clock, mirror: string, source: string, signal?: AbortSignal): Promise<Outcome<true, GitRefusal>>` (M1-S5-T02)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
+  - `GitServer` in `src/testing/git-server.ts`: `type GitServer = { url(name: string): string; requests(): string[]; hanging(): number; setMode(mode: "normal" | "cut" | "hang" | "refuse"): void; stop(): Promise<void> }` (M1-S5-T02, source)
+  - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02, source)
+  - `listBranches` in `src/controller/git-flow/mirror.ts`: `listBranches(clock: Clock, mirror: string): Promise<Outcome<{ name: string; commit: string }[], GitRefusal>>` (M1-S5-T02, source)
 
 **Goal.** A project gets its record only after its mirror is complete, and each failure tells the cause and leaves nothing.
 
 **Steps**
-1. In `project-service.ts`, export `ProjectService` and `createProjectService`. `add` does these steps in sequence: `onlyPerson` with the action `add a project`; `parseSource`; `checkDirectory` for a directory; `chooseName` with the present names; `readOrigin`; the checks of step 2 and step 3; `makeMirror`; `records.add` with a second `chooseName`.
+1. In `project-service.ts`, export `ProjectService` and `createProjectService`. `add` does these steps in sequence: `onlyPerson` with the action `add a project`; `parseSource`; `checkDirectory` for a directory; `chooseName` with the present names; `readOrigin`; the checks of step 2 and step 3; `makeMirror`; `records.add` with a second `chooseName`. A result that is not `success` goes back unchanged.
 2. The texts of the steps 2 and 3 are an addition to the specification. An origin without a branch gives `failure("no_commit", "The repository has no commit. Make the first commit, then add the project again.")`.
 3. Without a default branch and without `mainBranch`, give `failure("main_branch_needed", "The origin has no default branch. Select the main branch: <the branch names with a comma and a space between them>.")`. A `mainBranch` that the origin does not have gives `failure("main_branch_absent", "The origin has no branch <name>. Its branches: <the same list>.")`.
-4. The identifier is `newShortId(ids)`, and the mirror is at `controllerFiles(directories).mirror(id)`. Make its parent directory with the mode 0700. The record has the name, `source` (the text of the person), `settings: { mainBranch }`, `approvedAddresses: []` and `refreshedAt` with the time before the copy.
-5. If `records.add` fails, delete the mirror. Give its reason and message if the reason is `name_in_use`, else `failure("not_saved", <its message>)`.
-6. Export `removeUnfinishedMirrors`. It deletes each entry of the parent directory of the mirrors that ends with `.new` or `.check`: a copy did not end. An absent directory is not an error.
-7. In `project-deps.ts`, export `testProjectDeps` for the tests: all directories are below `home`, which it makes if it is absent, the records are in a store there, the clock is a `TestClock`, and the fields of `change` replace the others. A later card that adds a field to `ProjectServiceDeps` adds its value here.
+4. The main branch is `mainBranch` if given, else the default branch of the origin (table 1).
+5. The identifier is `newShortId(ids)`, and the mirror is at `controllerFiles(directories).mirror(id)`. Make its parent directory with the mode 0700. The record has the name, `source` (the text of the person), `settings: { mainBranch }`, `approvedAddresses: []` and `refreshedAt` with the time before the copy.
+6. If `records.add` does not give `success`, delete the mirror. Give the result of `records.add` unchanged for `name_in_use` and for an `unknown`; for another `failure`, give `failure("not_saved", <its message>)`.
+7. Export `removeUnfinishedMirrors`. It deletes each entry of the parent directory of the mirrors that ends with `.new` or `.check`: a copy did not end. An absent directory is not an error.
+8. In `project-deps.ts`, export `testProjectDeps` for the tests: all directories are below `home`, which it makes if it is absent, the records are in a store there opened with `openStore` and `ALL_RECORD_KINDS`, the clock is a `TestClock`, the ids are a `SequenceIdSource`, and the fields of `change` replace the others. A later card that adds a field to `ProjectServiceDeps` adds its value here.
 
 **Tests**
 
@@ -348,10 +359,11 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 1. Export the types of `Gives` and `PROJECT_SETTINGS` with one entry for each row of table 1 in its sequence, without the row "Source address" (M1-S5-T13 changes it). `label` is the text of the column "Setting", `option` that of the second column, and `permitted` that of "Permitted values", without a period at its end. Write no backticks into these texts.
 2. `defaultValue`: `name`, `mainBranch`, `memoryMb`, `cpus`, `image`, `setup` and `testCommand` have `undefined`; `host` `local`; `harness` `claude`; `model` `default`; `nested` `false`; `networkMode` `public`; `allow` and `ports` `[]`; `pids` 4096; `newerImages` `true`; `testMinutes` 10; `publish` and `publicSkills` `ask`.
 3. `name` has 1 to 100 characters without control characters. `host`, `mainBranch` and `harness` must be in the sets of `KnownValues`. `model` must be `default` or a text of 1 to 200 characters (addition to the specification) for which `modelPermitted` is `true`. `harness` of `KnownValues` is the present harness of the project. `nested` and `newerImages` are Boolean values.
-4. `memoryMb` is an integer from 1024, `pids` one from 256, `testMinutes` one from 1 to 60, and `cpus` a finite number above 0. A text such as `4g` is refused. `setup` and `testCommand` have a maximum of 4096 characters. `image` matches the pattern of PRJ-12.
-5. `allow` and `ports` are lists without double entries. Export `isAllowlistName`: an optional `*.`, a server name of letters, digits, `-` and `.` that starts and ends with a letter or a digit, and an optional `:` with a port from 1 to 65535.
-6. Export `checkSettings`. The values `""`, `null` and `[]` put the key into `useDefault`, except for `name`, which has no default and is refused. All other values go through `check`. If the command has a harness, `check` of `model` gets it as `known.harness`.
-7. If one value is refused, give `failure("not_permitted", ...)`. `message` has one line for each bad value: `<label> (<option>): <value> is not permitted. Permitted: <permitted>.`. `<value>` is the JSON text of the value, not longer than 100 characters. An unknown key gives the line `<key>: there is no such setting.`.
+4. `networkMode` is `open`, `public` or `allowlist`; `publish` is `ask`, `allow` or `deny`; `publicSkills` is `off` or `ask` (table 1). `setup` and `testCommand` are text of a maximum of 4096 characters.
+5. `memoryMb` is an integer from 1024, `pids` one from 256, `testMinutes` one from 1 to 60, and `cpus` a finite number above 0. A text such as `4g` is refused. `image` is text matching `^[a-z0-9][A-Za-z0-9._:/@-]{0,250}$` (PRJ-12).
+6. `allow` and `ports` are lists without double entries. Each entry of `allow` is a string for which `isAllowlistName` is `true`, and each entry of `ports` is an integer from 1 to 65535 (table 1). Export `isAllowlistName`: an optional `*.`, a server name of letters, digits, `-` and `.` that starts and ends with a letter or a digit, and an optional `:` with a port from 1 to 65535.
+7. Export `checkSettings`. An unknown key is refused whatever its value (step 8). For a known key, the values `""`, `null` and `[]` put the key into `useDefault`, except for `name`, which has no default and is refused. All other values go through `check`. If the command has a harness, `check` of `model` gets it as `known.harness`.
+8. If one value is refused, give `failure("not_permitted", ...)`. `message` has one line for each bad value: `<label> (<option>): <value> is not permitted. Permitted: <permitted>.`. `<value>` is the JSON text of the value, not longer than 100 characters. An unknown key gives the line `<key>: there is no such setting.`.
 
 **Tests**
 
