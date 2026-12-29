@@ -406,7 +406,7 @@ Expected: `4 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
 **Goal.** The programs below `/opt/manamurl` operate in a workspace image from a custom image whose C library is older than that of the base image.
 
 **Steps**
-1. In `beforeAll`, build `customWorkspaceImageDefinition` from `OLD_OS_IMAGE` and `targetBaseImage(target)`, with a time limit of 2700000 ms. Remove this image in `afterAll` and keep `OLD_OS_IMAGE`.
+1. In `beforeAll`, build `customWorkspaceImageDefinition` from `OLD_OS_IMAGE` and `targetBaseImage(target)`, using `productPrograms()` and `targetBuildSettings(target)`, with `buildImage` and `imageName`, with a time limit of 2700000 ms. Keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the `afterAll` of the file runs (see `tests/e2e/images.test.ts`). Remove this image in `afterAll` and keep `OLD_OS_IMAGE`.
 2. Run each command with `run --rm <image>` through `readEngine`: `node`, `npm`, `bun`, `tini`, `docker` and `podman`, each as `/opt/manamurl/bin/<name> --version`, and `/opt/manamurl/bin/docker compose version`.
 3. For the second Node process, run `/opt/manamurl/bin/node -e 'console.log(require("node:child_process").execFileSync(process.execPath, ["--version"], { encoding: "utf8" }))'`, because a harness starts a process in this way.
 
