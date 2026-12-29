@@ -83,9 +83,23 @@ function configureFailure(engine: FakeEngine, stderr: string): void {
   engine.setRules([{ match: ["info"], answer: { stderr, exitCode: 1 } }]);
 }
 
+function interposingRecords(records: HostRecords, beforeUpdate: () => Promise<void>): HostRecords {
+  return {
+    list: () => records.list(),
+    get: (id) => records.get(id),
+    add: (record) => records.add(record),
+    update: async (id, change, options) => {
+      await beforeUpdate();
+      return await records.update(id, change, options);
+    },
+    remove: (id) => records.remove(id),
+  };
+}
+
 test("HST-12: the first good examination stores the engine", async () => {
   const directory = await makeDirectory();
   const failedDirectory = await makeDirectory();
+  const raceDirectory = await makeDirectory();
   const podman = await makeFakeEngine("podman");
   const docker = await makeFakeEngine("docker");
   try {
@@ -135,11 +149,45 @@ test("HST-12: the first good examination stores the engine", async () => {
     } finally {
       await failedStore.close();
     }
+
+    const raceStore = await openTestStore(raceDirectory);
+    try {
+      const records = openHostRecords(raceStore, new SequenceIdSource());
+      const hostId = await addHost(records, "race");
+      const clock = new TestClock(100);
+      configurePodman(podman, true);
+      configureDocker(docker);
+      const access: HostAccess = {
+        route: { kind: "local" },
+        programs: programsFor(podman, docker, clock),
+        clock,
+      };
+      const dockerCallsBefore = docker.calls().length;
+      const interposed = interposingRecords(records, async () => {
+        const stored = await records.update(hostId, (old) => ({ ...old, engine: "docker" }));
+        expect(stored.kind).toBe("success");
+      });
+
+      const result = await examineHost(access, interposed, hostId);
+      expect(result.kind).toBe("success");
+      if (result.kind === "success") {
+        expect(result.value.engine.kind).toBe("docker");
+      }
+      const race = records.get(hostId);
+      expect(race.found).toBe(true);
+      if (race.found) {
+        expect(race.item.engine).toBe("docker");
+      }
+      expect(docker.calls().length).toBeGreaterThan(dockerCallsBefore);
+    } finally {
+      await raceStore.close();
+    }
   } finally {
     podman.remove();
     docker.remove();
     await rm(directory, { recursive: true, force: true });
     await rm(failedDirectory, { recursive: true, force: true });
+    await rm(raceDirectory, { recursive: true, force: true });
   }
 });
 

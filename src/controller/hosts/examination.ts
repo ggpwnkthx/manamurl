@@ -32,6 +32,39 @@ function systemUnknown(cause: string): SystemFacts {
   };
 }
 
+function notSelected(
+  selection: Awaited<ReturnType<typeof selectEngine>>,
+  wanted: "podman" | "docker",
+): Outcome<never, ExaminationFailure> {
+  const allNoEngineProgram =
+    selection.attempts.length > 0 &&
+    selection.attempts.every(
+      (attempt) =>
+        attempt.result.kind === "unknown" && attempt.result.cause === "no_engine_program",
+    );
+  if (allNoEngineProgram) {
+    const lines = engineCauses(selection.attempts)
+      .map((entry) => `${entry.engine}: ${entry.cause}`)
+      .join("\n");
+    return failure("no_engine_answers", "no engine program answers on this host", lines);
+  }
+  const attempt = selection.attempts.find((entry) => entry.kind === wanted);
+  if (attempt === undefined) {
+    throw new Bug(`the ${wanted} engine attempt is missing`);
+  }
+  const result = attempt.result;
+  switch (result.kind) {
+    case "failure":
+      return unknown("error_text_not_known", result.message, result.externalText);
+    case "unknown":
+      return unknown(result.cause, result.message, result.externalText);
+    case "success":
+      throw new Bug(`the ${wanted} engine answered but was not selected`);
+    default:
+      return assertNever(result);
+  }
+}
+
 export async function examineHost(
   access: HostAccess,
   records: HostRecords,
@@ -47,36 +80,12 @@ export async function examineHost(
     selectEngine(access.programs, record.engine),
   ]);
 
+  let engine: EngineFacts;
   const selected = selection.selected;
-  if (!selected.found) {
-    const allNoEngineProgram =
-      selection.attempts.length > 0 &&
-      selection.attempts.every(
-        (attempt) =>
-          attempt.result.kind === "unknown" && attempt.result.cause === "no_engine_program",
-      );
-    if (allNoEngineProgram) {
-      const lines = engineCauses(selection.attempts)
-        .map((entry) => `${entry.engine}: ${entry.cause}`)
-        .join("\n");
-      return failure("no_engine_answers", "no engine program answers on this host", lines);
-    }
-    const wanted = record.engine ?? "podman";
-    const attempt = selection.attempts.find((entry) => entry.kind === wanted);
-    if (attempt === undefined) {
-      throw new Bug(`the ${wanted} engine attempt is missing`);
-    }
-    const result = attempt.result;
-    switch (result.kind) {
-      case "failure":
-        return unknown("error_text_not_known", result.message, result.externalText);
-      case "unknown":
-        return unknown(result.cause, result.message, result.externalText);
-      case "success":
-        throw new Bug(`the ${wanted} engine answered but was not selected`);
-      default:
-        return assertNever(result);
-    }
+  if (selected.found) {
+    engine = selected.item;
+  } else {
+    return notSelected(selection, record.engine ?? "podman");
   }
 
   let system: SystemFacts;
@@ -93,12 +102,29 @@ export async function examineHost(
       return assertNever(systemResult);
   }
 
-  const engine = selected.item;
   if (record.engine === undefined) {
-    const updated = await records.update(hostId, (old) => ({ ...old, engine: engine.kind }));
+    const updated = await records.update(hostId, (old) => {
+      if (old.engine !== undefined) {
+        return old;
+      }
+      return { ...old, engine: engine.kind };
+    });
     switch (updated.kind) {
-      case "success":
+      case "success": {
+        const storedEngine = updated.value.engine;
+        if (storedEngine === undefined) {
+          throw new Bug("the host record has no engine after the update");
+        }
+        if (storedEngine !== engine.kind) {
+          const fresh = await selectEngine(access.programs, storedEngine);
+          if (fresh.selected.found) {
+            engine = fresh.selected.item;
+          } else {
+            return notSelected(fresh, storedEngine);
+          }
+        }
         break;
+      }
       case "failure":
         if (updated.reason === "absent") {
           return failure("absent", `There is no host ${hostId}.`);
