@@ -2,6 +2,7 @@ import type { ImageDefinition } from "./build";
 import {
   BASE_CONTAINERFILE,
   CHECK_SYSTEM_SH,
+  FETCH_CLIENTS_SH,
   FETCH_PACKAGE_SH,
   INSTALL_PACKAGES_SH,
 } from "./image-files";
@@ -44,6 +45,11 @@ export function baseImageDefinition(settings: BuildSettings, pins: Pins): ImageD
         path: "scripts/check-system.sh",
         mode: 0o755,
         contents: encoder.encode(CHECK_SYSTEM_SH),
+      },
+      {
+        path: "scripts/fetch-clients.sh",
+        mode: 0o755,
+        contents: encoder.encode(FETCH_CLIENTS_SH),
       },
       {
         path: "scripts/fetch-package.sh",

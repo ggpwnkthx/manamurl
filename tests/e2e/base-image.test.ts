@@ -93,6 +93,23 @@ forEachTarget("base image", (target) => {
     }
   });
 
+  test("IMG-1: the three container clients start in the base image", async () => {
+    const commands = ["docker --version", "docker compose version", "podman --version"];
+    const output = await runScript(target.engine, checkScript(commands));
+    const codes = exitCodes(output);
+    for (const command of commands) {
+      expect(codes.get(command)).toBe(0);
+    }
+  });
+
+  test("IMG-1: the image contains no engine", async () => {
+    const script = ["command -v dockerd", "command -v containerd", "command -v runc", "true"].join(
+      "\n",
+    );
+    const output = await runScript(target.engine, script);
+    expect(output.trim()).toBe("");
+  });
+
   test("TST-30: the image has the pinned versions of Node, Bun and npm", async () => {
     const script = [
       "node --version",

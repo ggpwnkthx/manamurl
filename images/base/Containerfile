@@ -18,17 +18,22 @@ ARG NPM_INTEGRITY
 RUN sh /opt/manamurl-build/fetch-package.sh "$NODE_NAME" "$NODE_VERSION" "$NODE_INTEGRITY" /opt/manamurl/node
 RUN sh /opt/manamurl-build/fetch-package.sh "$BUN_NAME" "$BUN_VERSION" "$BUN_INTEGRITY" /opt/manamurl/bun
 RUN sh /opt/manamurl-build/fetch-package.sh "$NPM_NAME" "$NPM_VERSION" "$NPM_INTEGRITY" /opt/manamurl/npm
+RUN sh /opt/manamurl-build/fetch-clients.sh
 # end of stage downloads
 FROM ${OS_IMAGE} AS tools
 COPY scripts/ /opt/manamurl-build/
 RUN sh /opt/manamurl-build/check-system.sh
-RUN sh /opt/manamurl-build/install-packages.sh git git-lfs gh patch diffutils ripgrep fd-find jq less file curl openssl openssh-client zip unzip xz-utils zstd bzip2 python3 python3-pip python3-venv gcc g++ make pkg-config procps lsof tini ca-certificates libatomic1 libstdc++6
+RUN sh /opt/manamurl-build/install-packages.sh git git-lfs gh patch diffutils ripgrep fd-find jq less file curl openssl openssh-client zip unzip xz-utils zstd bzip2 python3 python3-pip python3-venv gcc g++ make pkg-config procps lsof tini ca-certificates libatomic1 libstdc++6 podman-remote
 COPY certificates/ /usr/local/share/ca-certificates/
 RUN update-ca-certificates
-RUN ln -s /usr/bin/fdfind /usr/local/bin/fd
+RUN ln -s /usr/bin/fdfind /usr/local/bin/fd && \
+    ln -s /usr/bin/podman-remote /usr/local/bin/podman
 ENV NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
 FROM tools AS base
 COPY --from=downloads /opt/manamurl /opt/manamurl
+RUN mkdir -p /usr/libexec/docker/cli-plugins
+COPY --from=downloads /opt/manamurl-clients/usr/bin/docker /usr/local/bin/docker
+COPY --from=downloads /opt/manamurl-clients/usr/libexec/docker/cli-plugins/docker-compose /usr/libexec/docker/cli-plugins/docker-compose
 RUN ln -s /opt/manamurl/node/bin/node /usr/local/bin/node && \
     ln -s /opt/manamurl/bun/bin/bun /usr/local/bin/bun && \
     ln -s /opt/manamurl/npm/bin/npm-cli.js /usr/local/bin/npm && \
