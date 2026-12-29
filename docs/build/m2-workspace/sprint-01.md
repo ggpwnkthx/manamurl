@@ -782,12 +782,14 @@ Expected: `3 pass`, `0 fail`; `2 pass`, `0 fail` on the target `podman@local`; e
 
 **Steps**
 
-1. In `profile-identity.ts`, export `readAppliedProfile(engine: HostEngine, report: unknown): Promise<Outcome<FlatProfile, "no_evidence">>`. `report` is the value of `engine.inspect("container", name)`. Select the engine by `engine.facts.engine`.
+1. In `profile-identity.ts`, export `readAppliedProfile(engine: HostEngine, report: unknown): Promise<Outcome<FlatProfile, "no_evidence">>`. `report` is the raw container report object, the `item` of the `Found` value that a successful `engine.inspect("container", name)` gives; `basicAudit` in M2-S1-T14 passes this item. Select the engine by `engine.facts.engine`.
 2. For `podman`: take `OCIConfigPath` of the report, read the file with `engine.readHostFile`, and parse `linux.seccomp` with a strict `zod` schema. `SecurityOpt` of Podman has only the path `/dev/stdin` and is no evidence. A read of the file without an answer stays `unknown`.
 3. For `docker`: take the entry of `HostConfig.SecurityOpt` that starts with `seccomp=` and parse the JSON text after it with the same schema.
 4. An absent `OCIConfigPath`, an absent `linux.seccomp`, an absent entry, the text `unconfined`, a text that is not JSON, and a key that the schema does not know (for example `listenerPath`) give `failure("no_evidence", <what is absent or not known>)`.
 5. Export `sameProfile(applied: FlatProfile, expected: FlatProfile): boolean`. Make one entry for each name and rule: name, action, `errnoRet` (default 1 for `SCMP_ACT_ERRNO`) and `args` with `valueTwo` default 0. Compare the two sets, `defaultAction`, `defaultErrnoRet` (default 1) and the set of `architectures`. The sequence does not count.
 6. Export `checkProfileIdentity`. It reads the applied profile and compares it with `profileFor(role, engine.facts.architecture)`. A difference gives `failure("different_profile", "the container has a different seccomp profile")`.
+7. In `tests/e2e/profile-identity.test.ts`, use `forEachTarget("profile-identity", ...)`. Call `cleanup` in `afterEach` for each workspace the test makes, and remove the container of the role `egress` that the test makes with `engine.change(["rm", "--force", name])` in a `finally` part.
+8. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (the images test shows this variable pattern).
 
 **Tests**
 
