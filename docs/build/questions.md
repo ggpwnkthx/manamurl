@@ -290,3 +290,93 @@ Answer: Option a. The agent of M1-S5-T09 adds `GitRefusal` to the reasons of `Re
 - Status: answered
 
 Answer: Option a. The result is `unknown("bad_answer", CAUSE_TEXT.bad_answer)`. The agent may import `CAUSE_TEXT` from `src/shared/outcome.ts`.
+
+## Q-18 The cause text of a bad value is given only for allow
+
+- Task: M1-S5-T11
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T11 step 5
+- Quote: "A bad value gives an error with the name (`build.registry` for a value in `build`) and the cause `The value must be <what the rule permits>.`, for `allow` `a list of names`."
+- Problem: The text for `<what the rule permits>` is given only for `allow`. The person reads these causes, and M1-S5-T12 and M1-S5-T12c show them.
+- Options: (a) one fixed text for each rule (b) the agent selects the texts
+- Proposal: a, because the person reads the texts.
+- Evidence: `grep -rn "The value must be" src tests scripts` finds nothing
+- Status: answered
+
+Answer: Option a. The texts after `The value must be ` are: `baseImage`: `an image name`. `build.network`: `a network name without white space that does not start with -`. `build.caFile`: `an absolute path`. `allow`: `a list of names`. `modelCatalog`: `an http or https address, or off`. `automaticMoves`, `releaseCheck` and `defaultSkillRepos`: `true or false`. `keptTextDays`: `an integer from 0 to 3650`. `usageBias` and `build`: `an object`. Each cause ends with a period. `build.registry` has the message of `parseRegistryAddress`, as the card says.
+
+## Q-19 The sequence of unknownNames is not given
+
+- Task: M1-S5-T11
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T11 step 6 and the test `PRJ-26: an unknown name is told`
+- Quote: "An unknown name, also `build.<name>`, is not an error: it is in `unknownNames`, and the other values apply."
+- Problem: The test compares `unknownNames` with a list in a sequence, and the card does not give the sequence.
+- Options: (a) the sequence of the names in the JSON text, with the names of `build` at the position of `build` (b) the sequence of the alphabet
+- Proposal: a, because the person finds the names in the file in this sequence.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. The names are in the sequence of the keys of the parsed object; the unknown names of `build`, as `build.<name>`, are at the position of the key `build`, in the sequence of its keys.
+
+## Q-20 buildSettingsOf cannot have the signature of Gives, because readCertificateFile gives a Promise
+
+- Task: M1-S5-T11b
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T11b line Gives and step 2
+- Quote: "`buildSettingsOf(settings: GlobalSettings, processor: "x86_64" | "arm64"): Outcome<BuildSettings, "file_not_readable" | "no_certificate">`"
+- Problem: `readCertificateFile` in `src/controller/images/certificates.ts` is `async`. A function that calls it cannot give an `Outcome` without a `Promise`.
+- Options: (a) `buildSettingsOf` gives `Promise<Outcome<BuildSettings, "file_not_readable" | "no_certificate">>`, and its callers and tests use `await` (b) read the file in a second way without a `Promise`
+- Proposal: a, because the source is the reference and one way to read a certificate file is sufficient.
+- Evidence: `src/controller/images/certificates.ts` line 6: `export async function readCertificateFile(path: string): Promise<Outcome<string[], "file_not_readable" | "no_certificate">>`
+- Status: answered
+
+Answer: Option a. The agent of M1-S5-T11b makes `buildSettingsOf` an `async` function that gives `Promise<Outcome<BuildSettings, "file_not_readable" | "no_certificate">>`. Its tests and each later card that calls it use `await`; for a later card the source is the reference.
+
+## Q-21 The message for a new unknown name and for more than one entry is not given
+
+- Task: M1-S5-T12b
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T12b step 2
+- Quote: "An error or a new unknown name gives `failure("not_permitted", <setting>: <cause>)`."
+- Problem: `parseGlobalSettings` gives an unknown name without a cause. The card does not say which text it gets, and how two entries are joined.
+- Options: (a) `<name>: unknown name` for each new unknown name, after the entries of the errors, with one space between two entries (b) a different text
+- Proposal: a, because M1-S5-T12c step 3 has the same form.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. The message has `<setting>: <cause>` for each error, then `<name>: unknown name` for each unknown name that the file did not have before the change, with one space between two entries.
+
+## Q-22 The function, the message and the code of the event settings.not_correct are not given
+
+- Task: M1-S5-T12c
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T12c step 5
+- Quote: "In `events.ts`, add the event `settings.not_correct` with the level `warn` and the text of `cause`, in the form of the other functions of this file."
+- Problem: The name of the function, its message and its `code` are not given. The other functions for `warn` in the file have a fixed message and a code.
+- Options: (a) `settingsNotCorrect(cause: string): LogInput` with `{ level: "warn", event: "settings.not_correct", message: "The global settings file is not correct.", code: "settings-not-valid", cause }` (b) a different message or code
+- Proposal: a, because the `ErrorBody` of step 2 has the same code and the same sentence.
+- Evidence: `storeWriteFailed` in `src/controller/diagnostics/events.ts`
+- Status: answered
+
+Answer: Option a, with the fields in the form that `storeWriteFailed` in `src/controller/diagnostics/events.ts` has: where that function and this answer differ in the name or the type of a field, the function of the file is the reference.
+
+## Q-23 The result of setSource is not given for a records.update that is not success
+
+- Task: M1-S5-T13
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T13 step 6
+- Quote: "Else write the new `source` with `records.update`, then call `refresher.refresh`."
+- Problem: The card does not say what `setSource` gives if `records.update` is not `success`.
+- Options: (a) `not_found` and an `unknown` go back; each other `failure` gives `failure("not_saved", <its message>)` (b) a different mapping
+- Proposal: a, because `add`, `set` and `refresh` do the same (M1-S5-T04, M1-S5-T05b, Q-15).
+- Evidence: none
+- Status: answered
+
+Answer: Option a. `refresher.refresh` is not called then, and the `finally` deletes `<mirror>.check`.
