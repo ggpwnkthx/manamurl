@@ -4,6 +4,8 @@ import {
   auditReport,
   readAuditReport,
 } from "../../src/controller/containers/audit-report";
+import { auditKernel, execKernelReport } from "../../src/controller/containers/kernel-report";
+import { parseKernelStatus } from "../../src/shared/kernel-status";
 import { forEachTarget } from "../../src/testing/e2e-target";
 import { makeTestWorkspace, type TestWorkspace } from "../../src/testing/workspace-target";
 
@@ -92,6 +94,48 @@ forEachTarget("audit", (target) => {
     workspaces.push(writableRoot);
     const writableRootChecks = await auditOf(writableRoot);
     expect(stateOf(writableRootChecks, "read-only-root")).toBe("fail");
+  });
+
+  test("ISO-35 ISO-37 ISO-38: the kernel shows a weaker container", async () => {
+    const workspace = await makeTestWorkspace(target);
+    workspaces.push(workspace);
+    const readStatus = execKernelReport(workspace.engine);
+    const status = await readStatus(workspace.name);
+    if (status.kind !== "success") {
+      throw new Error(status.message);
+    }
+    const goodChecks = auditKernel(status.value);
+    expect(stateOf(goodChecks, "kernel-capabilities")).toBe("ok");
+    expect(stateOf(goodChecks, "kernel-no-new-privileges")).toBe("ok");
+    expect(stateOf(goodChecks, "kernel-seccomp")).toBe("ok");
+
+    const direct = await workspace.exec(["cat", "/proc/1/status"]);
+    expect(direct.exitCode).toBe(0);
+    const parsedDirect = parseKernelStatus(direct.stdout);
+    if (parsedDirect.kind !== "success") {
+      throw new Error(parsedDirect.message);
+    }
+    expect(status.value).toEqual(parsedDirect.value);
+
+    const withoutCapDrop = await makeTestWorkspace(target, { remove: ["--cap-drop"] });
+    workspaces.push(withoutCapDrop);
+    const withoutCapDropStatus = await readStatus(withoutCapDrop.name);
+    if (withoutCapDropStatus.kind !== "success") {
+      throw new Error(withoutCapDropStatus.message);
+    }
+    expect(stateOf(auditKernel(withoutCapDropStatus.value), "kernel-capabilities")).toBe("fail");
+
+    const withoutNoNewPrivileges = await makeTestWorkspace(target, {
+      remove: ["--security-opt no-new-privileges"],
+    });
+    workspaces.push(withoutNoNewPrivileges);
+    const withoutNoNewPrivilegesStatus = await readStatus(withoutNoNewPrivileges.name);
+    if (withoutNoNewPrivilegesStatus.kind !== "success") {
+      throw new Error(withoutNoNewPrivilegesStatus.message);
+    }
+    expect(
+      stateOf(auditKernel(withoutNoNewPrivilegesStatus.value), "kernel-no-new-privileges"),
+    ).toBe("fail");
   });
 
   test("ISO-32: the audit sees a namespace of the host on the engine", async () => {
