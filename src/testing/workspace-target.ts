@@ -1,4 +1,5 @@
 import { renderCreateArgs } from "../controller/containers/container-spec";
+import { createContainer, startContainer } from "../controller/containers/create-container";
 import {
   type HostEngine,
   hostEngineFacts,
@@ -6,6 +7,7 @@ import {
   type ProgramResult,
 } from "../controller/containers/host-engine";
 import { mainContainerSpec } from "../controller/containers/main-container";
+import { profileFor } from "../controller/containers/seccomp-profile";
 import { readEngineFacts } from "../controller/hosts/engine-facts";
 import { readSystemFacts } from "../controller/hosts/system-facts";
 import { createImageBuilder } from "../controller/images/image-builder";
@@ -61,9 +63,12 @@ function applyChange(
 ): string[] {
   const args = [...createArgs];
   for (const text of change?.remove ?? []) {
-    if (text === "--security-opt no-new-privileges") {
+    const space = text.indexOf(" ");
+    if (space !== -1) {
+      const option = text.slice(0, space);
+      const value = text.slice(space + 1);
       const index = args.findIndex(
-        (arg, position) => arg === "--security-opt" && args[position + 1] === "no-new-privileges",
+        (arg, position) => arg === option && args[position + 1] === value,
       );
       if (index === -1) {
         throw new Error(`option not found: ${text}`);
@@ -121,16 +126,29 @@ export async function makeTestWorkspace(
   workspaceCounter += 1;
   const id = `${target.runId}${String(workspaceCounter).padStart(4, "0")}`;
   const name = `manamurl-${id}`;
-  const rendered = renderCreateArgs(mainContainerSpec({ name, image: images.workspace }));
-  if (rendered.kind !== "success") {
-    throw new Error(rendered.message);
+  const spec = mainContainerSpec({ name, image: images.workspace });
+  if (change === undefined) {
+    const created = await createContainer(engine, spec);
+    if (created.kind !== "success") {
+      throw new Error(created.message);
+    }
+  } else {
+    const rendered = renderCreateArgs(spec);
+    if (rendered.kind !== "success") {
+      throw new Error(rendered.message);
+    }
+    const profile = profileFor(spec.role, engine.facts.architecture);
+    if (profile.kind !== "success") {
+      throw new Error(profile.message);
+    }
+    const createArgs = applyChange(rendered.value, images.workspace, change);
+    const stdin = change.profile ?? JSON.stringify(profile.value);
+    const created = await engine.change(createArgs, stdin);
+    if (created.kind !== "success") {
+      throw new Error(created.message);
+    }
   }
-  const createArgs = applyChange(rendered.value, images.workspace, change);
-  const created = await engine.change(createArgs);
-  if (created.kind !== "success") {
-    throw new Error(created.message);
-  }
-  const started = await engine.change(["start", name]);
+  const started = await startContainer(engine, name);
   if (started.kind !== "success") {
     throw new Error(started.message);
   }
