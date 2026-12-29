@@ -22,7 +22,7 @@ function exitedCode(item: unknown): number | undefined {
     return undefined;
   }
   const record = state as Record<string, unknown>;
-  if (record.Status !== "exited") {
+  if (record.Status !== "exited" && record.Status !== "stopped") {
     return undefined;
   }
   const exitCode = record.ExitCode;
