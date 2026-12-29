@@ -5,6 +5,8 @@ import type { EngineRefusal } from "../engine-results/classify";
 import type { EngineAccess, EngineCall } from "../engine-results/engine";
 import { ensureObject, type MadeObject } from "../engine-results/make-object";
 
+export const BUILD_TIME_LIMIT_MS = 2700000; // IMG-25
+
 export type ImageDefinition = {
   type: ImageType;
   files: readonly { path: string; mode: number; contents: Uint8Array }[];
@@ -46,6 +48,7 @@ export async function buildImage(
     object: { kind: "image", name },
     args,
     stdin: makeTar(definition.files),
+    timeLimitMs: BUILD_TIME_LIMIT_MS,
     ...(call.signal === undefined ? {} : { signal: call.signal }),
     ...(call.onOutput === undefined ? {} : { onOutput: call.onOutput }),
     isOurs: (data) => data.labels["manamurl.image"] === definition.type,
