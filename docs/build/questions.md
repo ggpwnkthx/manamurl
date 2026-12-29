@@ -200,3 +200,33 @@ Answer: Option a.
 - Status: answered
 
 Answer: Option a. The card may read and use `makeFakeEngine` and `FakeEngine` of `src/testing/fake-engine/fake-engine.ts` and `createImageBuilder` of `src/controller/images/image-builder.ts` as if they were in Uses. The builder of the module is the one that M1-S3-T11 made in `src/testing/target-images.ts`. In step 4 the request has `engine: target.engine`, `settings: targetBuildSettings(target)`, `onProgress` that does nothing, and no `pins` and no `signal`.
+
+## Q-12 The Files line omits two test files that call createHostService and need the new field store
+
+- Task: M1-S4-T11
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-04.md M1-S4-T11 line Files and step 1
+- Quote: "Add the field `store` to `HostServiceDeps`. Give it in `start-controller.ts` at the call of `createHostService`, and in each test of the file."
+- Problem: `src/controller/hosts/check-loop.test.ts` and `src/controller/hosts/offline-notice.test.ts` also call `createHostService`. With the new required field the type check of `bun run check` fails for them, and the line Files does not permit their change.
+- Options: (a) permit the change of the two test files, only to give `store` at each call of `createHostService` (b) make the field optional
+- Proposal: a, because an optional store would let a removal run without its check of use (HST-49).
+- Evidence: `grep -rln "createHostService(" src scripts tests` names the two files
+- Status: answered
+
+Answer: Option a. The agent of M1-S4-T11 may change `src/controller/hosts/check-loop.test.ts` and `src/controller/hosts/offline-notice.test.ts`, only to give the field `store` at each call of `createHostService`. No assertion and no other line of these files changes.
+
+## Q-13 How hostRemovalLines puts a cause with line ends on one line is not given
+
+- Task: M1-S4-T11
+- Date: 2026-12-29
+- Kind: open behavior
+- Where: docs/build/m1-hosts/sprint-04.md M1-S4-T11 step 6
+- Quote: "with the cause through `stripControlCharacters(outsideText(cause, "service"))` and in one line"
+- Problem: `stripControlCharacters` keeps the line feed and the tab (`src/shared/outside-text.ts`). The step does not say how a cause with more than one line becomes one line.
+- Options: (a) replace each sequence of line feeds, tabs and spaces by one space, and remove the spaces at the two ends (b) keep only the first line
+- Proposal: a, because the last line of an engine message often has the cause.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. After `stripControlCharacters`, replace each match of `/\s+/g` by one space and trim the text.
