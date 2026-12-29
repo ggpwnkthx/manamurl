@@ -274,6 +274,37 @@ export function makeObjectModel(): ObjectModel {
     return success(ABSENT);
   }
 
+  function listVolumeUsers(args: readonly string[]): Outcome<unknown, string> {
+    const filterIndex = args.indexOf("--filter");
+    const filter = filterIndex === -1 ? undefined : args[filterIndex + 1];
+    if (args[0] !== "ps" || filter === undefined || !filter.startsWith("volume=")) {
+      return failure("refused", `the object model does not handle ${args.join(" ")}`);
+    }
+    const volumeName = filter.slice("volume=".length);
+    const names: string[] = [];
+    for (const object of objects) {
+      if (object.kind !== "container") {
+        continue;
+      }
+      let usesVolume = false;
+      for (let index = 0; index < object.args.length; index += 1) {
+        if (object.args[index] !== "--volume") {
+          continue;
+        }
+        const mount = object.args[index + 1];
+        if (mount !== undefined && mount.split(":")[0] === volumeName) {
+          usesVolume = true;
+          break;
+        }
+      }
+      if (usesVolume) {
+        names.push(object.name);
+      }
+    }
+    const stdout = names.length === 0 ? "" : `${names.join("\n")}\n`;
+    return success({ stdout, stderr: "" });
+  }
+
   function answer(call: RecordedCall): Outcome<unknown, string> {
     const text = callText(call);
     for (const fault of faults) {
@@ -284,6 +315,9 @@ export function makeObjectModel(): ObjectModel {
     }
     if (call.method === "inspect") {
       return inspectObject(call.args[0], call.args[1]);
+    }
+    if (call.method === "read") {
+      return listVolumeUsers(call.args);
     }
     if (call.method !== "change") {
       return failure("refused", `the object model does not handle ${call.method}`);
