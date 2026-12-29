@@ -18,19 +18,46 @@ describe("engine-results classify", () => {
       }
     }
 
+    expect(classifyAnswer({ exitCode: 125, stderr: "Error: no such network x" })).toEqual({
+      kind: "absent",
+    });
+
     expect(
       classifyAnswer({
         exitCode: 125,
         stderr: 'Error: the container name "x" is already in use',
       }),
     ).toEqual({ kind: "refused", reason: "name_in_use" });
+    expect(classifyAnswer({ exitCode: 125, stderr: "Error: container already exists" })).toEqual({
+      kind: "refused",
+      reason: "name_in_use",
+    });
     expect(
       classifyAnswer({
         exitCode: 125,
         stderr: "Error: volume x is being used by the following container(s)",
       }),
     ).toEqual({ kind: "refused", reason: "object_in_use" });
+    expect(classifyAnswer({ exitCode: 125, stderr: "Error: image x is in use" })).toEqual({
+      kind: "refused",
+      reason: "object_in_use",
+    });
+    expect(
+      classifyAnswer({ exitCode: 125, stderr: "Error: network x has active endpoints" }),
+    ).toEqual({ kind: "refused", reason: "object_in_use" });
+    expect(classifyAnswer({ exitCode: 125, stderr: "Error: network x is being used" })).toEqual({
+      kind: "refused",
+      reason: "object_in_use",
+    });
     expect(classifyAnswer({ exitCode: 125, stderr: "invalid reference format" })).toEqual({
+      kind: "refused",
+      reason: "refused",
+    });
+    expect(classifyAnswer({ exitCode: 125, stderr: "permission denied while trying" })).toEqual({
+      kind: "refused",
+      reason: "refused",
+    });
+    expect(classifyAnswer({ exitCode: 125, stderr: "invalid argument" })).toEqual({
       kind: "refused",
       reason: "refused",
     });
@@ -38,6 +65,26 @@ describe("engine-results classify", () => {
 
   test("ENG-5: an engine service that does not answer is not known", () => {
     expect(classifyAnswer({ exitCode: 1, stderr: ENGINE_TEXTS.noService })).toEqual({
+      kind: "no_answer",
+      cause: "no_engine_service",
+    });
+    expect(classifyAnswer({ exitCode: 1, stderr: "cannot connect to the docker daemon" })).toEqual({
+      kind: "no_answer",
+      cause: "no_engine_service",
+    });
+    expect(classifyAnswer({ exitCode: 1, stderr: "is the docker daemon running" })).toEqual({
+      kind: "no_answer",
+      cause: "no_engine_service",
+    });
+    expect(classifyAnswer({ exitCode: 1, stderr: "cannot connect to podman" })).toEqual({
+      kind: "no_answer",
+      cause: "no_engine_service",
+    });
+    expect(classifyAnswer({ exitCode: 1, stderr: "unable to connect to podman socket" })).toEqual({
+      kind: "no_answer",
+      cause: "no_engine_service",
+    });
+    expect(classifyAnswer({ exitCode: 1, stderr: "error during connect" })).toEqual({
       kind: "no_answer",
       cause: "no_engine_service",
     });
