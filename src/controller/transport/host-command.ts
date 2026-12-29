@@ -1,7 +1,10 @@
 import type { Clock } from "../../shared/clock";
 import { CAUSE_TEXT, type Outcome, success, unknown } from "../../shared/outcome";
+import { quoteCommand } from "./quote";
 
-export type HostRoute = { kind: "local"; env?: Readonly<Record<string, string>> };
+export type HostRoute =
+  | { kind: "local"; env?: Readonly<Record<string, string>> }
+  | { kind: "shell"; prefix: readonly string[]; env?: Readonly<Record<string, string>> };
 
 export type HostCommand = {
   argv: readonly string[];
@@ -58,10 +61,13 @@ export async function runHostCommand(
     ...(route.env ?? {}),
   };
 
+  const spawnArgv =
+    route.kind === "shell" ? [...route.prefix, quoteCommand(command.argv)] : [...command.argv];
+
   let process_: Bun.Subprocess<"ignore" | Uint8Array, "pipe", "pipe">;
   try {
     process_ = Bun.spawn({
-      cmd: [...command.argv],
+      cmd: spawnArgv,
       env,
       stdin: command.stdin ?? "ignore",
       stdout: "pipe",
@@ -207,6 +213,14 @@ export async function runHostCommand(
     }
     if (streamReadError !== undefined) {
       finish(unknown("no_answer", CAUSE_TEXT.no_answer, errorText(streamReadError)));
+      return;
+    }
+    if (route.kind === "shell" && exitCode === 255) {
+      finish(unknown("connection_lost", CAUSE_TEXT.connection_lost, stderrSoFar()));
+      return;
+    }
+    if (route.kind === "shell" && exitCode === 127) {
+      finish(unknown("no_engine_program", CAUSE_TEXT.no_engine_program, stderrSoFar()));
       return;
     }
     finish(success({ exitCode, stdout: stdoutResult, stderr: stderrSoFar() }));
