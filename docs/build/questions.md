@@ -380,3 +380,33 @@ Answer: Option a, with the fields in the form that `storeWriteFailed` in `src/co
 - Status: answered
 
 Answer: Option a. `refresher.refresh` is not called then, and the `finally` deletes `<mirror>.check`.
+
+## Q-24 Step 2 calls buildSettingsOf without await, and Q-20 makes it async
+
+- Task: M1-S5-T15c
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T15c step 2 and the entry `buildSettingsOf` of Uses
+- Quote: "Gets `settings` from `buildSettingsOf(settings.state().settings, processor)`"
+- Problem: The answer to Q-20 makes `buildSettingsOf` give a `Promise`. Step 2 and the entry of `Uses` have the signature without it.
+- Options: (a) step 2 uses `await buildSettingsOf(...)` and then the `Outcome` as written (b) `buildSettingsOf` stays without a `Promise`
+- Proposal: a, because Q-20 decided it.
+- Evidence: `src/controller/images/certificates.ts` line 6
+- Status: answered
+
+Answer: Option a. Step 2 uses `await buildSettingsOf(...)`. The source that M1-S5-T11b makes is the reference for the signature.
+
+## Q-25 Step 2 writes hostIds as a value, and M1-S5-T05b made it a function
+
+- Task: M1-S5-T15
+- Date: 2026-12-29
+- Kind: two texts disagree
+- Where: docs/build/m1-hosts/sprint-05.md M1-S5-T15 step 2 and M1-S5-T05b step 1
+- Quote: "`hostIds: records.list().map((host) => host.id)`"
+- Problem: M1-S5-T05b calls `hostIds()`, a function. A value that is made one time at the start does not have a host that a person adds later.
+- Options: (a) `hostIds: () => records.list().map((host) => host.id)` (b) the value of the start
+- Proposal: a, because the type of the source is the reference and a new host must be a permitted value.
+- Evidence: none
+- Status: answered
+
+Answer: Option a. `hostIds` is the function `() => records.list().map((host) => host.id)`, in the type that `ProjectServiceDeps` of the source has.
