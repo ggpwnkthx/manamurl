@@ -66,6 +66,7 @@ Expected: exit code 0 for each command; the last line of the third one is `M1-S3
 4. Then read all containers, not only those of Manamurl. For Podman: `ps --all --no-trunc --format "{{.ImageID}} {{.Names}}"`, as one argument after `--format`.
 5. For Docker: `ps --all --no-trunc --quiet`, then `container inspect --format "{{.Image}} {{.Name}}"` with all identifiers, if there is one. Remove the `/` at the start of a name. Compare the identifiers of images without the start `sha256:`.
 6. A `failure` or `unknown` of one of these reads is the result of the function: `unknown` with its cause, or `unknown("error_text_not_known", <message>)` for a `failure`. An absent answer to `container inspect` is also `unknown`, with `bad_answer`.
+7. In `tests/e2e/image-upkeep.test.ts`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the `afterAll` of the file runs (see `tests/e2e/images.test.ts`).
 
 **Tests**
 
