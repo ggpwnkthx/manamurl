@@ -52,6 +52,34 @@ forEachTarget("audit", (target) => {
     const userChecks = await auditOf(withoutUser);
     expect(stateOf(userChecks, "user")).toBe("fail");
   });
+
+  test("ISO-29 ISO-33 ISO-34: the audit sees the three weaker containers on the engine", async () => {
+    const workspace = await makeTestWorkspace(target);
+    workspaces.push(workspace);
+    const goodChecks = await auditOf(workspace);
+    expect(stateOf(goodChecks, "no-new-privileges")).toBe("ok");
+    expect(stateOf(goodChecks, "read-only-root")).toBe("ok");
+    expect(stateOf(goodChecks, "devices")).toBe("ok");
+
+    const withoutNoNewPrivileges = await makeTestWorkspace(target, {
+      remove: ["--security-opt no-new-privileges"],
+    });
+    workspaces.push(withoutNoNewPrivileges);
+    const noNewPrivilegesChecks = await auditOf(withoutNoNewPrivileges);
+    expect(stateOf(noNewPrivilegesChecks, "no-new-privileges")).toBe("fail");
+
+    const writableRoot = await makeTestWorkspace(target, { remove: ["--read-only"] });
+    workspaces.push(writableRoot);
+    const writableRootChecks = await auditOf(writableRoot);
+    expect(stateOf(writableRootChecks, "read-only-root")).toBe("fail");
+
+    const withDevice = await makeTestWorkspace(target, {
+      add: ["--device", "/dev/null:/dev/test"],
+    });
+    workspaces.push(withDevice);
+    const withDeviceChecks = await auditOf(withDevice);
+    expect(stateOf(withDeviceChecks, "devices")).toBe("fail");
+  });
 });
 
 forEachTarget("audit-capabilities", (target) => {

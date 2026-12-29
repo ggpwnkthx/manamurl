@@ -7,6 +7,10 @@ export function goodReport(
   const name = `manamurl-${role}-test`;
   const hostConfig: Record<string, unknown> = {
     Privileged: false,
+    ReadonlyRootfs: true,
+    SecurityOpt:
+      role === "engine" ? ["seccomp=/dev/stdin"] : ["no-new-privileges", "seccomp=/dev/stdin"],
+    Devices: role === "engine" ? [{ PathOnHost: "/dev/net/tun" }, { PathOnHost: "/dev/fuse" }] : [],
   };
   if (engine === "docker") {
     hostConfig.CapDrop = ["ALL"];
