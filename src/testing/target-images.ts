@@ -1,6 +1,8 @@
 import { type BuildSettings, baseImageDefinition } from "../controller/images/base-image";
 import { createImageBuilder } from "../controller/images/image-builder";
+import { ensureWorkspaceImages } from "../controller/images/image-set";
 import { DEFAULT_OS_IMAGE, PINS } from "../controller/images/pins";
+import { productPrograms } from "../controller/images/workspace-image";
 import { Bug } from "../shared/bug";
 import type { E2eTarget } from "./e2e-target";
 
@@ -37,4 +39,24 @@ export async function targetBaseImage(target: E2eTarget): Promise<string> {
     throw new Error(result.message);
   }
   return result.value.name;
+}
+
+export async function targetImages(
+  target: E2eTarget,
+): Promise<{ base: string; helper: string; workspace: string }> {
+  const result = await ensureWorkspaceImages(imageBuilder, {
+    hostId: target.name,
+    engine: target.engine,
+    settings: targetBuildSettings(target),
+    programs: productPrograms(),
+    onProgress: () => {},
+  });
+  if (result.kind !== "success") {
+    throw new Error(result.message);
+  }
+  return {
+    base: result.value.base,
+    helper: result.value.helper,
+    workspace: result.value.workspace,
+  };
 }
