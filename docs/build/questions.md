@@ -725,3 +725,18 @@ Answer: Option a. In the second workspace (the same volume without `:ro`), `touc
 - Status: answered
 
 Answer: Option a. `runHelper` takes `State.ExitCode` if `State.Status` is `exited` or `stopped`. Each other state, and an exit code that is not an integer, give `unknown("interrupted", "it is not known if the helper container ended")` as before. Docker has only `exited`. A later card that reads the end of a container on Podman uses the same rule.
+
+## Q-47 The read before each stop changes the first stop that a test of M2-S1-T10b expects
+
+- Task: M2-S1-T11
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T11 step 6 and line Files; src/controller/containers/workspace-objects.test.ts, test `DAT-27: a removal of the containers keeps the volumes`
+- Quote: "In `removeWorkspaceContainers`, read each container before the `stop` ... An absent container goes to the next name."
+- Problem: The test of M2-S1-T10b expects the first `stop` for `manamurl-<id>-engine`. The model has no engine container, and with step 6 an absent container gets no `stop`, so the first `stop` is for the main container. The line Files of M2-S1-T11 does not name that test file.
+- Options: (a) M2-S1-T11 can change that one expectation: the first `inspect` of the removal is for `manamurl-<id>-engine` (the sequence stays proven) and the first `stop` is for the main container (b) keep a `stop` for absent containers
+- Proposal: a, because the test is about the sequence of the removal, and the read now comes first in that sequence.
+- Evidence: none (the agent of M2-S1-T11 asked before the change)
+- Status: answered
+
+Answer: Option a. M2-S1-T11 can change the test `DAT-27: a removal of the containers keeps the volumes` in `src/controller/containers/workspace-objects.test.ts`, and only its expectation about the first `stop`: the first `inspect` call of the removal is for `manamurl-<id>-engine`, and the first `stop` is `stop --time 10 manamurl-<id>` for the main container. The test name and all other assertions stay.
