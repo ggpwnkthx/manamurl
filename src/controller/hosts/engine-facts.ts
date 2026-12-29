@@ -206,26 +206,33 @@ export async function readEngineFacts(
       const output = result.value.item;
       if (engine.kind === "podman") {
         const parsed = readInfo(output, PODMAN_INFO_SCHEMA);
-        if (parsed.kind === "unknown") {
-          return parsed;
+        switch (parsed.kind) {
+          case "success":
+            return success(podmanFacts(parsed.value, at));
+          case "failure":
+            return parsed;
+          case "unknown":
+            return parsed;
+          default:
+            return assertNever(parsed);
         }
-        if (parsed.kind === "failure") {
-          return parsed;
-        }
-        return success(podmanFacts(parsed.value, at));
       }
       const parsed = readInfo(output, DOCKER_INFO_SCHEMA);
-      if (parsed.kind === "unknown") {
-        return parsed;
+      switch (parsed.kind) {
+        case "success": {
+          const errors = serverErrorText(parsed.value);
+          if (errors !== undefined) {
+            return unknown("no_engine_service", CAUSE_TEXT.no_engine_service, errors);
+          }
+          return success(dockerFacts(parsed.value, at));
+        }
+        case "failure":
+          return parsed;
+        case "unknown":
+          return parsed;
+        default:
+          return assertNever(parsed);
       }
-      if (parsed.kind === "failure") {
-        return parsed;
-      }
-      const errors = serverErrorText(parsed.value);
-      if (errors !== undefined) {
-        return unknown("no_engine_service", CAUSE_TEXT.no_engine_service, errors);
-      }
-      return success(dockerFacts(parsed.value, at));
     }
     default:
       return assertNever(result);
