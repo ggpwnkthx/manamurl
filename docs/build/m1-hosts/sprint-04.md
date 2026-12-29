@@ -125,6 +125,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 5. Export `pruneImages`. It calls `listManamurlImages`. A result that is not `success` goes back to the caller, and nothing is removed.
 6. Else remove each selected image with `removeObject`, one after the other, by its first name, or by its identifier without a name. Continue after a `failure` or an `unknown`: add the image to `failed` with `known: true` for a `failure` and `known: false` for an `unknown`. `cause` is `message`, then `: ` and `externalText` if there is one.
 7. In `classify.ts`, add `dependent child` and `image is in use by` to the texts that give `object_in_use`.
+8. In `tests/e2e/image-upkeep.test.ts`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the `afterAll` of the file runs (see `tests/e2e/images.test.ts`).
 
 **Tests**
 
