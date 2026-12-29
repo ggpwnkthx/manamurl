@@ -62,5 +62,22 @@ describe("host-command", () => {
       expect(result.value.exitCode).toBe(0);
       expect(result.value.stdout).toEqual(input);
     }
+
+    const earlyClose = await runHostCommand(
+      { kind: "local" },
+      {
+        argv: ["sh", "-c", "echo out; echo err >&2; exit 3"],
+        stdin: input,
+        timeLimitMs: null,
+      },
+      systemClock,
+    );
+
+    expect(earlyClose.kind).toBe("success");
+    if (earlyClose.kind === "success") {
+      expect(earlyClose.value.exitCode).toBe(3);
+      expect(decoder.decode(earlyClose.value.stdout)).toBe("out\n");
+      expect(earlyClose.value.stderr).toBe("err\n");
+    }
   });
 });
