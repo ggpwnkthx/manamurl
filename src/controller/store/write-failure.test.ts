@@ -72,6 +72,22 @@ test("STO-3: the caller gets the failure with its cause", async () => {
   }
 });
 
+test("STO-3: a write after the close is refused", async () => {
+  const stateDirectory = await mkdtemp(join(tmpdir(), "manamurl-write-failure-"));
+  try {
+    const store = await openTestStore(stateDirectory, {});
+    await store.close();
+    const outcome = await store.put(TEST_KIND, { id: "a", text: "new", count: 1 });
+    expect(outcome).toEqual({
+      kind: "failure",
+      reason: "not_writable",
+      message: "the store is closed",
+    });
+  } finally {
+    await rm(stateDirectory, { recursive: true, force: true });
+  }
+});
+
 test("STO-4: a refused change without a client reaches the listener", async () => {
   const stateDirectory = await mkdtemp(join(tmpdir(), "manamurl-write-failure-"));
   try {
