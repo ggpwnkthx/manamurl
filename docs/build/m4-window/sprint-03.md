@@ -3,14 +3,14 @@
 Milestone: M4 window
 Sprint: M4-S3
 Depends on: M4-S2
-Requirements: CLS 16-18; NAV 7-9, 30-49, 57-61
+Requirements: CLS 16-18; NAV 7-9, 30-49, 57-61, 63-65
 Specifications: docs/specs/window/client-state.md, docs/specs/window/navigation.md
 Tasks: 24
 New dependencies: none
 
 ## Goal
 
-The window has its navigation and its pages, and each page, view and item has an address that a reload and "Back" keep.
+The agent page starts with Preview and Chat and offers Split and Code. The window has its navigation and its pages, and each page, view and item has an address that a reload and "Back" keep.
 A person can filter the agents, see the tasks of a project on a board and in a graph, change each setting at one place and start a new agent.
 Unsent text survives a reload, and one part that fails does not stop the others.
 
@@ -64,7 +64,7 @@ Expected: exit code 0 for each; the trace prints `0 requirements without a test`
 1. In `addresses.ts`, export `Address` with `type Item = Record<string, string>`, and `PAGES`: the values of `page` without `unknown`.
 2. The texts are `#/overview`, `#/inbox/<entry>`, `#/usage`, `#/agents?state=&project=&harness=&host=&sort=`, `#/projects`, `#/projects/<id>/<view>`, `#/agents/<id>/<view>`, `#/settings/<part>` and `#/new?project=&removed=&issue=`.
 3. Export `PROJECT_VIEWS`: `board`, `graph`, `issues`, `compare` and `settings`. Export `AGENT_VIEW_NAMES`: `chat`, `terminal`, `timeline`, `tasks`, `changes`, `tests`, `preview`, `files`, `shell` and `environment`.
-4. The selected item and the filter are in the query of the address: `file`, `line`, `terminal`, `run`, `port`, `checkpoint`, and `at` with `find` for a hit. Keep a name that is not known. An address without a view gets the first view, and one without a part gets `window`.
+4. The selected item and the filter are in the query of the address: `file`, `line`, `terminal`, `run`, `port`, `checkpoint`, and `at` with `find` for a hit. Keep a name that is not known. An agent without a view gets `preview`. Preserve `mode=split` on preview addresses. A project defaults to its first view. Use `window` for settings without a part.
 5. Export `parseAddress` and `formatAddress`. The two are inverse. An empty text is `overview`. Each part goes through `encodeURIComponent`. A bad escape, an unknown page or an unknown view gives `unknown`.
 6. Export `useAddress` and `go`. `go` calls `history.pushState`, or `replaceState` with `replace: true`, and then tells each `useAddress`. The event `popstate` tells them too. A page, a view, an entry or an item that the person selects makes a new history entry. A filter replaces the present one.
 7. In `shell.tsx`, export `Shell`: a `<nav>` with links to the six sections of table 1 and a link "New agent" to `#/new`, and `<main>` with one `<h1>`, the name of the page. Below the links, the short list has the open agent, then the pinned agents, then those with the agent state `working`, each one time.
@@ -76,7 +76,7 @@ Expected: exit code 0 for each; the trace prints `0 requirements without a test`
 | --- | --- | --- |
 | `NAV-39: each page, view and entry has its own address` | `src/window/navigation/addresses.test.tsx` | Make a list with one `Address` for each page of `PAGES`, each view and an entry, with the identifier `a/b?c%d`. All texts of `formatAddress` are different, and `parseAddress` of each text equals the address. |
 | `NAV-41: an unknown address tells the person and gives links` | same | `#/zz` and `#/agents/a/zz` show "Manamurl does not know this address." and six links in `<main>`. |
-| `NAV-39: a selected item is in the address` | same | `parseAddress("#/agents/a1/files?file=src%2Fa.ts")` gives the page `agent`, the view `files` and the item `{ file: "src/a.ts" }`. |
+| `NAV-39: a selected item is in the address` | same | `parseAddress("#/agents/a1/files?file=src%2Fa.ts")` gives the page `agent`, the view `files` and the item `{ file: "src/a.ts" }`. An agent without a view opens Preview. Round-trip a Split address with file, line and port. |
 | `NAV-40: back shows the previous page with its view and item` | `tests/browser/navigation.test.ts` | Click the six links and "New agent", then set two addresses of an agent with a different view and item. "Back" eight times shows each `location.hash` in the opposite sequence, and the `<h1>` of its page. |
 
 **Acceptance**
@@ -152,7 +152,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 
 - Size: medium
 - Depends on: M4-S3-T01
-- Implements: NAV-36, NAV-37
+- Implements: NAV-36, NAV-37, NAV-63
 - Read: docs/specs/window/navigation.md section 4.8 with table 4
 - Files: create `src/window/navigation/agent-views.ts`; create `src/window/navigation/agent-page.tsx`; create `src/window/navigation/dialog.tsx`; change `src/window/navigation/shell.tsx`; create `src/window/navigation/agent-page.test.tsx`
 - Gives:
@@ -184,14 +184,15 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 3. Export `viewCondition`. A view without `needsRunning` is `ok`. A view with it is `ok` only for a controlled workspace with the shown state `running`.
 4. The causes are: `stopped` "The workspace is stopped." with `start`; `error` the cause of the workspace with `start`; `creating`, `stopping` and `removing` "The workspace is in the state <state>." with `wait`; `unreachable` "The workspace cannot be reached." and its cause with `none`; an adopted workspace "A different controller controls this workspace." with `takeover`.
 5. For `start`, the view shows the button "Start", which sends `workspace.start` with `useAction`. For `takeover`, it shows the command `manamurl takeover`.
-6. In `agent-page.tsx`, export `AgentPage`: the name, `WorkspaceState`, the project, the host, the branch, tabs with `role="tablist"`, and one view. The tab Tasks is there only for `role: "orchestrator"`. The tab Conversation has the three parts Chat, Terminal and Timeline, each with its own address.
+6. In `agent-page.tsx`, export `AgentPage`: the name, `WorkspaceState`, the project, the host, the branch, a mode switch and the views of section 4.13. Put the full tab list in a Views disclosure. The tab Tasks is there only for `role: "orchestrator"`. The tab Conversation has the three parts Chat, Terminal and Timeline, each with its own address.
 7. In `dialog.tsx`, export `Dialog`, a `<dialog>` with a heading and the button "Close". Escape and "Close" call `onClose`, and the focus goes back to the element that had it. `Shell` shows `AgentPage` for the page `agent`.
+8. Use pressed buttons for Preview, Split and Code. Route Files, Changes, Back and explicit items by Navigation 4.13. Arrange registered views in stable slots keyed by workspace and view. A missing view or a stopped workspace shows its own message. Keep Chat reachable.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `NAV-36: the views are those of table 4` | `src/window/navigation/agent-page.test.tsx` | Read table 4 of the specification file. For an orchestrator, the names of the tabs are the first column of table 4 in its sequence. For a different agent, they are the same without "Tasks". |
+| `NAV-36 NAV-63: modes retain the views of table 4` | `src/window/navigation/agent-page.test.tsx` | Read table 4 of the specification file. For an orchestrator, the names of the tabs are the first column of table 4 in its sequence. For a different agent, they are the same without "Tasks". Open Views for the list. From Preview select Split, Files and Code. Back restores Split with Files focused. An explicit Changes address opens Changes. |
 | `NAV-37: a stopped workspace shows the cause and a start in each view that needs it` | same | `terminal`, `changes`, `preview`, `files`, `shell` and `environment` show "The workspace is stopped." and "Start". `chat`, `timeline` and `tests` show neither. |
 | `NAV-37: an unreachable workspace shows a different cause and no start` | same | Each of these six views shows "The workspace cannot be reached.", and has no text "stopped" and no button "Start". |
 | `NAV-36: a dialog gives the focus back` | same | Open a `Dialog` from a button. "Close" calls `onClose` one time, and `document.activeElement` is the button. |
@@ -1164,8 +1165,8 @@ Expected: `5 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 
 - Size: medium
 - Depends on: M4-S3-T02, M4-S3-T09, M4-S3-T10, M4-S3-T13
-- Implements: NAV-7
-- Read: docs/specs/window/navigation.md section 4.12 with table 5
+- Implements: NAV-7, NAV-64, NAV-65
+- Read: docs/specs/window/navigation.md section 4.12 with table 5 and sections 4.13–4.14
 - Files: create `src/window/navigation/layout.css`; change `src/window/navigation/shell.tsx`; change `src/window/navigation/agent-page.tsx`; change `src/window/navigation/agents-page.tsx`; change `scripts/build-window.ts`; create `tests/browser/widths.test.ts`
 - Gives: none
 - Uses:
@@ -1186,15 +1187,17 @@ Expected: `5 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `layout.css`, use the media queries `(max-width: 760px)` and `(max-width: 1099px)`. `build-window.ts` adds the text of this file to the end of `window.css` in the output.
 2. At 760 pixels or less, the navigation is a bar at the bottom with Overview, Inbox, Agents and "More", which opens a list with all other sections. The short list is in "More". From 761 to 1099, each link shows its sign without text and has its name in `aria-label`.
-3. At 1100 pixels or more, `AgentPage` has the check box "Conversation adjacent", which `writePreference` keeps with the name `adjacent`. With it, the view `chat` is adjacent to the selected view.
+3. Use the Graphite header and pane sizes of section 4.13. At 1100 and above show Chat by default. Read and write the collapse preference with `readPreference` and `writePreference` under `adjacent` (true means open). Below 1100 give Chat a toggle. Avoid a second conversation when switching views.
 4. At 760 pixels or less, the Agents page shows each row as a card, with the name of the column adjacent to each value. The tabs of an agent scroll sideways in their own area.
+5. At this width switch Split panes with labeled controls. Use inert hidden panes and restore focus. Keep the same frame node, drafts and selections across width and mode changes. Test with stateful stand-ins until the views register.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `NAV-7: each page and view can be reached at each width` | `tests/browser/widths.test.ts` | At 320, 760, 761, 1099 and 1100 pixels, go by clicks to the six sections, to the page of one agent and to each of its views. Each clicked element is inside the area of the window, and `location.hash` is its address. |
-| `NAV-7: the layout changes at the limits of table 5` | same | At 760, the lower side of `<nav>` is at the lower side of the window. At 761, it is not, and the links have `innerText` `""`. At 1100 with the check box on, the view `chat` and the view `changes` are visible at the same time. |
+| `NAV-7 NAV-64: the layout changes at the limits of table 5` | same | At 760, the lower side of `<nav>` is at the lower side of the window. At 761, it is not, and the links have `innerText` `""`. At 1100 Preview and Chat start together at about 72:28. At all five widths use keys for each mode and Chat, then check focus after closing it. In both themes verify the selected button shape and Graphite colors. |
+| `NAV-65: mode changes preserve one set of panes per agent` | same | Fill the three stand-ins, select a file, resize and cycle modes. Assert one frame with the same value, scroll, file and drafts. Switch agents and check isolation. |
 | `NAV-7: no page is wider than the window` | same | At 320 pixels, `document.documentElement.scrollWidth` is 320 on each of the six sections. |
 
 **Acceptance**
@@ -1204,7 +1207,7 @@ MANAMURL_E2E_REQUIRE_BROWSER=1 bun test tests/browser/widths.test.ts
 bun run check
 ```
 
-Expected: `3 pass`, `0 fail`; exit code 0.
+Expected: `4 pass`, `0 fail`; exit code 0.
 
 **Done when**
 - [ ] The three limits of table 5 are in `layout.css` only, and in no other file.

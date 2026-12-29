@@ -3,7 +3,7 @@
 Milestone: M4 window
 Sprint: M4-S2
 Depends on: M4-S1
-Requirements: CMP 17, 20, 40, 43; TST 20-21, 38, 43; CLS 1-15, 36-53, 56; NAV 1-6; API 4
+Requirements: CMP 17, 20, 40, 43; TST 20-21, 38, 43; CLS 1-15, 36-53, 56; NAV 1-6, 62; API 4
 Specifications: docs/specs/controller/components.md, docs/specs/interfaces/server-interface.md, docs/specs/quality/testing.md, docs/specs/window/client-state.md, docs/specs/window/navigation.md
 Tasks: 15
 New dependencies: react, react-dom (window library, conventions.md section 2), @types/react, @types/react-dom (their types), happy-dom, @happy-dom/global-registrator (page model for unit tests), @testing-library/react, @testing-library/dom (drive components in unit tests), puppeteer-core (browser tests)
@@ -26,7 +26,7 @@ Expected: exit code 0; `0 requirements without a test`; the path of a Chromium b
 
 ## Deliveries
 
-- D1: The product build contains the window, and the server serves it (M4-S2-T01, M4-S2-T01b).
+- D1: The product build contains the Graphite window, and the server serves it (M4-S2-T01, M4-S2-T01b).
 - D2: `bun run test:browser` runs tests in a real browser and skips or fails by TST-20, TST-21, TST-38 and TST-43 (M4-S2-T02).
 - D3: A sign-in link with a code gives the window its token, and the token is not in the local storage (M4-S2-T03, M4-S2-T05, M4-S2-T11b).
 - D4: The client store applies the full state and each change, and connects again after a loss (M4-S2-T04, M4-S2-T05, M4-S2-T06, M4-S2-T07).
@@ -41,8 +41,8 @@ Expected: exit code 0; `0 requirements without a test`; the path of a Chromium b
 
 - Size: medium
 - Depends on: none
-- Implements: none
-- Read: docs/build/conventions.md section 2 rows "Window", "Window styles" and "Window state", and section 3
+- Implements: NAV-62
+- Read: docs/build/conventions.md section 2 rows "Window", "Window styles" and "Window state", and section 3 and docs/specs/window/navigation.md section 4.14
 - Files: change `package.json`; change `bun.lock`; create `src/window/main.tsx`; create `src/window/window.css`; create `scripts/build-window.ts`; create `scripts/build-window.test.ts`
 - Gives:
   - `buildWindow` in `scripts/build-window.ts`: `buildWindow(directory: string): Promise<Outcome<{ files: string[] }, "build_failed">>`
@@ -55,14 +55,14 @@ Expected: exit code 0; `0 requirements without a test`; the path of a Chromium b
 2. In `build-window.ts`, export `buildWindow`. It bundles `src/window/main.tsx` with `Bun.build` (target `browser`, `minify: true`) to `window.js`, copies `src/window/window.css` to `window.css`, and writes `index.html` from the constant `PAGE`, all in `directory`. If the program starts this file, it calls the function with `dist/window` and exits with 1 for a failure.
 3. `PAGE` is one HTML document with `<html lang="en">`, the title `Manamurl`, `<div id="root"></div>` and `<script type="module" src="/window.js"></script>`. It has no link to the style file.
 4. `main.tsx` first adds `<link rel="stylesheet" href="/window.css">` to the head of the document, and then draws `<h1>Manamurl</h1>` into `#root` with `createRoot`. M4-S2-T03 puts the removal of the sign-in code before this line (API-4).
-5. `window.css` sets the font `system-ui` and `margin: 0` for `body`.
+5. `window.css` sets the font `system-ui` and `margin: 0` for `body`. Define the Graphite color pairs, type, spacing and radii as custom properties from section 4.14. Apply dark and light through the system preference with explicit theme overrides. Keep the rules outside the preview document.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `the build of the window has three files` | `scripts/build-window.test.ts` | `buildWindow` with a temporary directory gives `files` with exactly `index.html`, `window.css` and `window.js`, and each has more than 0 bytes. |
-| `the page loads only the program` | same | `index.html` contains `lang="en"` and `src="/window.js"` one time each, and does not contain `window.css`. |
+| `NAV-62: the build includes both Graphite palettes` | `scripts/build-window.test.ts` | `buildWindow` with a temporary directory gives `files` with exactly `index.html`, `window.css` and `window.js`, and each has more than 0 bytes. Compare the CSS tokens for both themes against section 4.14, including primary foreground and background. |
+| `NAV-62: Graphite loads through the window program` | same | `index.html` contains `lang="en"` and `src="/window.js"` one time each, and does not contain `window.css`. The program loads the Graphite stylesheet. |
 
 **Acceptance**
 

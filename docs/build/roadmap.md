@@ -56,14 +56,14 @@ How to read a sprint entry:
 | M3-S15 | Command line output for hosts, projects and workspaces | 0 |
 | M3-S16 | Carried parts of agents, git and removal | 0 |
 | M4-S1 | Server state and catalog | 32 |
-| M4-S2 | Window shell and client state | 49 |
-| M4-S3 | Pages and addresses | 31 |
+| M4-S2 | Window shell and client state | 50 |
+| M4-S3 | Pages and addresses | 34 |
 | M4-S4 | Needs list and notifications | 27 |
 | M4-S5 | Terminal | 20 |
 | M4-S6 | Chat | 52 |
 | M4-S7 | Review: files, changes and notes | 40 |
 | M4-S8 | Review: checkpoints, test runs and comparison | 29 |
-| M4-S9 | Preview | 53 |
+| M4-S9 | Preview | 55 |
 | M4-S10 | Search and timeline | 52 |
 | M4-S11 | Accessibility | 50 |
 | M4-S12 | Pages for hosts, projects and removal, and the Environment view | 0 |
@@ -608,15 +608,17 @@ Expected result: The origin has the commit `hi`. The snapshot report names the s
 
 Directory: `docs/build/m4-window/`
 
-Goal: A person does the same work in the window: sees what needs them, talks to an agent, reviews its work, uses the terminal, the preview and the search, with the keyboard alone.
+Goal: Open an agent in Preview with Chat alongside, point to a change, then inspect or edit the source without losing the page or the conversation. The whole workflow also works by keyboard.
+
+M4-S2 establishes Graphite and M4-S3 arranges the views. Use the existing unavailable-view message until Chat (M4-S6), Files (M4-S7) and Preview (M4-S9) register. M4-S11 checks both themes and keyboard access.
 
 Exit demonstration: `sh scripts/demo/m4.sh`, then the manual procedure `docs/build/m4-window/demo.md` that the last sprint writes
 
 1. The script runs `MANAMURL_E2E_REQUIRE_BROWSER=1 bun run test:browser`, starts a server with one workspace of the scripted harness, and prints a sign-in link.
 2. Manual: open the link in a Chromium browser. The Agents page shows the workspace.
-3. Open the agent. Type `ls` in the terminal. Send a message in the chat. The chat shows the turn.
+3. Open the agent at desktop width. Check that Preview and Chat appear together. Type `ls` in the terminal. Send a message in the chat. The chat shows the turn.
 4. Open the review. The change of the agent is there. Add a note. Make and restore a checkpoint.
-5. Let the agent run `python3 -m http.server 8000`. Open the preview. Pick an element.
+5. Let the agent run `python3 -m http.server 8000`. Open port 8000. Pick an element, check the attachment and send a message in Chat. In Split edit a served HTML file, switch to Code and back, then save and reload that file in the preview. Check the change and the conversation.
 6. Search for a word of the conversation and go to the hit.
 7. Do the last four steps again with the keyboard alone.
 
@@ -638,10 +640,11 @@ Expected result: The browser tests pass and the script prints `M4 DEMO READY` wi
 ### M4-S2 Window shell and client state
 
 - Goal: Serve the window, sign in, and keep the client state in step with the server.
-- Requirements: CMP 17, 20, 40, 43; TST 20-21, 38, 43; CLS 1-15, 36-53, 56; NAV 1-6; API 4
+- Requirements: CMP 17, 20, 40, 43; TST 20-21, 38, 43; CLS 1-15, 36-53, 56; NAV 1-6, 62; API 4
 - Specifications: controller/components.md, interfaces/server-interface.md, quality/testing.md, window/client-state.md, window/navigation.md
 - Depends on: M4-S1
 - Deliveries:
+  - The shell uses Graphite in light and dark themes (NAV-62).
   - The product build contains the window, and the server serves it.
   - A sign-in link with a code gives the window its token, and the token is not in the local storage (NAV-1 to NAV-6).
   - The client store applies the full state and each change, and connects again after a loss (CLS-1 to CLS-15, CLS-48, CLS-49, CMP-20).
@@ -651,10 +654,11 @@ Expected result: The browser tests pass and the script prints `M4 DEMO READY` wi
 ### M4-S3 Pages and addresses
 
 - Goal: Build the pages of the window and their addresses.
-- Requirements: CLS 16-18; NAV 7-9, 30-49, 57-61
+- Requirements: CLS 16-18; NAV 7-9, 30-49, 57-61, 63-65
 - Specifications: window/client-state.md, window/navigation.md
 - Depends on: M4-S2
 - Deliveries:
+  - Preview, Split and Code preserve state and expose Chat at each width (NAV-63 to NAV-65).
   - The navigation, the Agents page with the board view and the task graph, and the page of an agent exist (NAV-7 to NAV-9, NAV-30 to NAV-38, CLS-16 to CLS-18).
   - Each page has an address, and a reload shows the same page (NAV-39 to NAV-43).
   - The settings pages show and change the settings, and absent data is shown as absent (NAV-44 to NAV-48, NAV-57 to NAV-61).
@@ -697,7 +701,7 @@ Expected result: The browser tests pass and the script prints `M4 DEMO READY` wi
 
 ### M4-S7 Review: files, changes and notes
 
-- Goal: Let a person read files and changes of a workspace, undo a change and add notes.
+- Goal: Let a person edit files in Split and Code, review changes, undo a change and add notes.
 - Requirements: CLS 28-35, 54-55; REV 1-26, 51-52, 58-59
 - Specifications: window/client-state.md, window/review.md
 - Depends on: M4-S6
@@ -721,10 +725,11 @@ Expected result: The browser tests pass and the script prints `M4 DEMO READY` wi
 ### M4-S9 Preview
 
 - Goal: Show a port of a workspace in the preview, with the bridge, the element picker and the screenshot editor.
-- Requirements: TST 22; PRV 1-52
+- Requirements: TST 22; PRV 1-54
 - Specifications: quality/testing.md, window/preview.md
 - Depends on: M4-S8
 - Deliveries:
+  - Resize the live page and attach a selected element to Chat (PRV-53, PRV-54).
   - The preview proxy serves a port of a workspace, adds the script and passes WebSocket traffic (PRV-1 to PRV-11, PRV-37 to PRV-43).
   - The bridge accepts messages only from the page, and a page frame cannot send messages for the page (PRV-12 to PRV-18, TST-22).
   - Errors of the page are shown and can go to the agent as data (PRV-19 to PRV-28).

@@ -160,6 +160,8 @@ It cannot watch a page frame from another place, so the window names that place.
 
 ### Pick an element
 
+The workspace starts in Preview (Navigation section 4.13). An empty preview offers a port field and Open. A person can work in Chat or Code before a server is available. Changing the frame width tests a responsive layout. It does not emulate a device or change the isolation of the page.
+
 In a pick, the person selects one element of the page, to tell the agent about it.
 The person can use the mouse, or the arrow keys and Enter.
 The page does not see the click or the keys, so a pick does not push a button of the page.
@@ -319,12 +321,19 @@ In this second form, page code can still read cookies of other sites that are no
 - **PRV-51** The screenshot editor must accept at most 80 shapes and 10 markers, and tell the person at the limit.
 - **PRV-52** If the save or the send fails, the screenshot editor must keep the picture and all shapes.
 
+### Preview and chat
+
+- **PRV-53** The preview must offer the available width, tablet (768 CSS pixels), phone (390 CSS pixels) and a positive custom width. Scroll within the pane when necessary. A size change must keep the same frame and port. With no open page, show how to open a port. A failed preview must leave Chat and Files usable.
+- **PRV-54** A completed pick must focus Chat with one removable selection attached to the current workspace's draft. Show the element name or tag and allow inspection of the selector and text. Keep the person's words. Only an explicit send may include the quoted selection. A failed send keeps it. Clear it after success, removal, page navigation or leaving the workspace. Keep page content in memory only.
+
 ## 6. Verification
 
 Use a test workspace server with pages and scripts that you control.
 
 | Requirement | Procedure |
 | --- | --- |
+| PRV-53 | Try a closed port, then open a form and enter text. Switch through all widths and modes. Check the frame width, form value and request count. |
+| PRV-54 | Pick by mouse and keyboard with an existing draft. Remove the pick, cancel another and retry a failed send. Verify one quoted selection on success and none in another workspace. |
 | PRV-1 | Open a preview. Compare its port with the forward port. Try to connect from another machine and make sure that it fails. |
 | PRV-2 | Load an HTML page, a page frame, a fetched HTML part, a download and a script. Look for the script element only in the first two. |
 | PRV-3 | Load a page with a script as the first element of its `head`. Make sure that the Manamurl script comes first. |

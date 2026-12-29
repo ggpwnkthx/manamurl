@@ -68,6 +68,10 @@ It does not include these subjects:
 
 ## 4. Concepts
 
+### Chat beside the project
+
+Preview, Split and Code share one conversation and message draft per workspace (Navigation 4.13). Switching modes keeps the reading position and unsent words. When the person picks an element, show the selection beside those words with a Remove control (PRV-54). Use the same delivery controls as for an ordinary message. Quote the page data only when building the outgoing message. Removing the attachment leaves the words untouched.
+
 ### Activity events
 
 The chat does not show the text of the terminal.
