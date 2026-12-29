@@ -40,9 +40,7 @@ forEachTarget("image digest", (target) => {
     reference = `${registry.address}/${name}@${pushed.digest}`;
     helperDefinition = {
       type: "helper",
-      files: [
-        { path: "Containerfile", mode: 0o644, contents: encoder.encode(HELPER_CONTAINERFILE) },
-      ],
+      files: [{ path: "Dockerfile", mode: 0o644, contents: encoder.encode(HELPER_CONTAINERFILE) }],
       args: { FROM_IMAGE: reference },
       labels: {},
     };
