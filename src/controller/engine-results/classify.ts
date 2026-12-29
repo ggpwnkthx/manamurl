@@ -39,6 +39,8 @@ const REFUSED_PATTERNS: readonly {
   { pattern: /already exists/i, reason: "name_in_use" },
   { pattern: /volume .* (is )?(being used|in use)/i, reason: "object_in_use" },
   { pattern: /image .* (is )?(being used|in use)/i, reason: "object_in_use" },
+  { pattern: /image is in use by/i, reason: "object_in_use" },
+  { pattern: /dependent child/i, reason: "object_in_use" },
   { pattern: /has active endpoints/i, reason: "object_in_use" },
   { pattern: /network .* is being used/i, reason: "object_in_use" },
   { pattern: /invalid reference format/i, reason: "refused" },

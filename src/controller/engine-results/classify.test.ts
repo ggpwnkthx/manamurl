@@ -63,6 +63,16 @@ describe("engine-results classify", () => {
     });
   });
 
+  test("ENG-1: an image with a dependent image is in use", () => {
+    expect(
+      classifyAnswer({
+        exitCode: 1,
+        stderr:
+          'conflict: unable to remove repository reference "x" (must force) - image has dependent child images',
+      }),
+    ).toEqual({ kind: "refused", reason: "object_in_use" });
+  });
+
   test("ENG-5: an engine service that does not answer is not known", () => {
     expect(classifyAnswer({ exitCode: 1, stderr: ENGINE_TEXTS.noService })).toEqual({
       kind: "no_answer",
