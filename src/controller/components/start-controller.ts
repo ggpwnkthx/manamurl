@@ -1,3 +1,4 @@
+import { accessSync, constants } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { assertNever } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
@@ -5,6 +6,7 @@ import { makeError, renderError } from "../../shared/errors/error-message";
 import type { IdSource } from "../../shared/id-source";
 import { failure, type Outcome, success } from "../../shared/outcome";
 import { ALL_RECORD_KINDS } from "../../shared/records/all-kinds";
+import { workspaceKind } from "../../shared/records/projects";
 import { PRODUCT_VERSION } from "../../shared/version";
 import { controllerFiles } from "../data-model/controller-files";
 import { logEvents } from "../diagnostics/events";
@@ -12,11 +14,15 @@ import { createLogger, type Logger } from "../diagnostics/logger";
 import { createProblems, type Problems } from "../diagnostics/problems";
 import { createSecretRegistry, type SecretRegistry } from "../diagnostics/redact";
 import { newRequestId, unexpectedError } from "../diagnostics/request-errors";
+import { ensureLocalHost, LOCAL_HOST_ID, openHostRecords } from "../hosts/host-records";
+import { createHostService, type HostService, localAccess } from "../hosts/host-service";
+import { type EnginePrograms, enginePrograms } from "../hosts/select-engine";
 import {
   type ManamurlDirectories,
   makeDirectories,
   resolveDirectories,
 } from "../installation/directories";
+import { examineEngines, firstStartText } from "../installation/machine-programs";
 import { type OpenRefusal, openStore, type Store } from "../store/store";
 import { tellLastEnd } from "./fatal";
 
@@ -28,8 +34,18 @@ export type Controller = {
   ids: IdSource;
   registry: SecretRegistry;
   problems: Problems;
+  hosts: HostService;
   stop(): Promise<void>;
 };
+
+function canReadFile(path: string): boolean {
+  try {
+    accessSync(path, constants.R_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function writeDirectoryNextStep(directory: string): string {
   return `Make sure that you can write to ${directory} and that the disk has free space.`;
@@ -64,6 +80,7 @@ export async function startController(options: {
   env: Record<string, string | undefined>;
   clock: Clock;
   ids: IdSource;
+  programs?: EnginePrograms;
 }): Promise<Outcome<Controller, "start_failed">> {
   const getuid = process.getuid;
   if (getuid === undefined) {
@@ -126,6 +143,49 @@ export async function startController(options: {
     }
     const store = openedStore.value;
     openStoreForCleanup = store;
+    const records = openHostRecords(store, options.ids);
+    const hadLocalHost = records.get(LOCAL_HOST_ID).found;
+    const ensuredLocalHost = await ensureLocalHost(store);
+    switch (ensuredLocalHost.kind) {
+      case "success":
+        break;
+      case "failure":
+      case "unknown": {
+        const body = makeError({
+          code: "store-not-writable",
+          outcome: ensuredLocalHost.kind === "failure" ? "failure" : "not known",
+          what: "The controller did not start.",
+          cause:
+            ensuredLocalHost.kind === "failure"
+              ? { known: true, text: ensuredLocalHost.message }
+              : { known: false },
+          next: writeDirectoryNextStep(directories.state),
+          request: newRequestId(options.ids),
+        });
+        await store.close();
+        return failure("start_failed", renderError(body));
+      }
+      default:
+        return assertNever(ensuredLocalHost);
+    }
+    const engineProgramsForLocal =
+      options.programs ?? enginePrograms({ kind: "local" }, options.clock);
+    const hosts = createHostService({
+      records,
+      clock: options.clock,
+      ids: options.ids,
+      accessOf: localAccess(engineProgramsForLocal, options.clock, options.ids),
+      countWorkspaces: (hostId) =>
+        store.list(workspaceKind).filter((stored) => stored.value.hostId === hostId).length,
+      countRunning: (hostId) =>
+        store
+          .list(workspaceKind)
+          .filter((stored) => stored.value.hostId === hostId && stored.value.state === "running")
+          .length,
+      canRead: canReadFile,
+      reconcile: async () => {},
+      problems,
+    });
     tellLastEnd({
       stateDirectory: directories.state,
       logger,
@@ -154,7 +214,9 @@ export async function startController(options: {
       ids: options.ids,
       registry,
       problems,
+      hosts,
       async stop(): Promise<void> {
+        hosts.stopChecks();
         logger.log(logEvents.controllerEnd(PRODUCT_VERSION));
         removeWriteFailureListener();
         await store.close();
@@ -166,6 +228,17 @@ export async function startController(options: {
     }
     for (const badRecord of store.badRecords()) {
       logger.log(logEvents.badRecord(badRecord.kind, badRecord.key, badRecord.cause));
+    }
+    if (options.programs !== undefined) {
+      hosts.startChecks();
+    }
+    if (!hadLocalHost && options.programs !== undefined) {
+      const programs = options.programs;
+      void examineEngines(programs).then((reports) => {
+        for (const line of firstStartText(reports)) {
+          logger.log(logEvents.machineEngines(line));
+        }
+      });
     }
     return success(controller);
   } catch (error) {
