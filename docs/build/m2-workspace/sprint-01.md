@@ -75,17 +75,18 @@ Only `host-engine.ts` (M2-S1-T01) and `workspace-target.ts` (M2-S1-T02) call the
 
 1. In `host-engine.ts`, export the types and the interface of Gives. The reply types are `EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>`, `ProgramReply = Promise<Outcome<ProgramResult, never>>`, `InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` and `FileReply = Promise<Outcome<string, never>>`.
 2. Export `hostEngineFacts`. A `version` that is not known gives the text `not known`. A `seccomp` or `apparmor` that is not known gives `not_known`, else `yes` or `no`. If `system.processor` is not known, give `unknown("no_answer", "the processor type of the host is not known")`.
-3. Export `openHostEngine`. `read` calls `readEngine` and `change` calls `changeEngine` with the arguments and the input as UTF-8 bytes. `found: false` becomes `failure("absent", "the engine has no such object")`. Each other result stays the same.
-4. `run` is for a command whose exit code can come from a program in a container, for example `exec`. It calls `runHostCommand` with `[access.program, ...args]` and 120000 ms, and gives the exit code and the two outputs of each command that ended.
-5. `inspect` calls `inspectObject` and gives `found(data.raw)` or `ABSENT`. `readHostFile` calls `readHostProgram` with `["cat", "--", path]` and 60000 ms, and gives the text.
-6. In `recording-engine.ts`, export `RecordingEngine` and `makeRecordingEngine`. Each method adds one entry to `calls` and returns `answer(entry)`. `args` of `inspect` is `[kind, name]`, that of `readHostFile` is `[path]`. The default facts are `{ engine: "podman", version: "5.7.0", architecture: "x86_64", seccomp: "yes", appArmor: "no" }`.
+3. Export `openHostEngine`. `read` calls `readEngine` and `change` calls `changeEngine` with the arguments and the input as UTF-8 bytes; a command that ended gives `{ stdout: new TextDecoder().decode(output.stdout), stderr: output.stderr }`. `found: false` becomes `failure("absent", "the engine has no such object")`. Each other result stays the same.
+4. `run` is for a command whose exit code can come from a program in a container, for example `exec`. It calls `runHostCommand` with `[access.program, ...args]` and 120000 ms, passes the input as UTF-8 bytes when it is given, and gives `{ exitCode, stdout: new TextDecoder().decode(output.stdout), stderr }` for each command that ended; other results stay the same.
+5. `inspect` calls `inspectObject` and gives `success(found(data.raw))` or `success(ABSENT)`, and passes other results unchanged. `readHostFile` calls `readHostProgram` with `["cat", "--", path]` and 60000 ms, gives the decoded `stdout` text on success, and passes other results unchanged.
+6. In `recording-engine.ts`, export `RecordingEngine` and `makeRecordingEngine`. Each method adds one entry to `calls` and returns `answer(entry)`; `stdin` is present only when given. `args` of `inspect` is `[kind, name]`, that of `readHostFile` is `[path]`. The default facts are `{ engine: "podman", version: "5.7.0", architecture: "x86_64", seccomp: "yes", appArmor: "no" }`; `facts` replaces fields.
+7. In each test that makes a fake engine, call `engine.remove()` in a `finally` block.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `inspect gives found, absent and not known` | `src/controller/containers/host-engine.test.ts` | With `makeFakeEngine("podman")` and a rule for `["volume", "inspect", "v"]`: stdout `[{"Name":"v"}]` gives `success` with `found: true`; stderr `Error: no such volume "v"` with exit code 125 gives `success` with `found: false`; stdout `[{` gives `unknown`. |
-| `a refused change is a failure and a silent engine is not known` | same | `change(["volume", "create", "v"])`: exit code 125 with stderr `Error: volume with name v already exists: volume already exists` gives `failure` `name_in_use`. A rule with `hang: true` gives `unknown` `timeout` after `advance(120000)` of the `TestClock`. |
+| `a refused change is a failure and a silent engine is not known` | same | `change(["volume", "create", "v"])`: exit code 125 with stderr `Error: volume with name v already exists: volume already exists` gives `failure` `name_in_use`. A rule with `hang: true` gives `unknown` `timeout` after the call is recorded and `advance(120000)` of the `TestClock`. |
 | `run gives the exit code of the program` | same | A rule for `["exec", "c", "false"]` with exit code 3, stdout `a` and stderr `Error: no such volume "v"` gives `success` with `{ exitCode: 3, stdout: "a", stderr: 'Error: no such volume "v"' }`. |
 | `the facts come from the host examination` | same | `seccomp` known `true` gives `yes`, known `false` gives `no`, not known gives `not_known`. A `processor` that is not known gives `unknown`. |
 | `the recording engine keeps the sequence and the input` | same | After `read(["ps"])` and `change(["create", "x"], "in")`, `calls` is `[{ method: "read", args: ["ps"] }, { method: "change", args: ["create", "x"], stdin: "in" }]`. |
@@ -143,8 +144,8 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 2. Export `renderCreateArgs`. It gives `["create", "--name", name, "--user", "59000:59000", "--cap-drop", "ALL", "--read-only", "--network", "none", image, ...command]`. Keep the user in `const CONTAINER_USER = "59000:59000" // ISO-1`.
 3. A name that does not match `^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$` gives `failure("bad_name", "<name> is not a container name")`. The role `engine` gives `failure("role_not_ready", "the engine container comes with M2-S10")`.
 4. In `workspace-target.ts`, export `testImages`. It calls `ensureWorkspaceImages(createImageBuilder(), …)` with `hostId` `target.name`, `engine` `target.engine`, `settings` `targetBuildSettings(target)`, `programs` `productPrograms()` and an `onProgress` that does nothing. Give `workspace` and `helper` of the `success`. A different result throws with its message. Keep one result for each target.
-5. Export `makeTestWorkspace`. It opens a `HostEngine` with the facts of `readEngineFacts` and `readSystemFacts`. It renders the arguments for the role `workspace`, the name `manamurl-<runId><4 digits of a counter>` and the command `tini -- sleep infinity`, applies `change`, and sends `create` and `start` with `engine.change`. A result other than `success` throws with its message.
-6. `change.remove` has two forms. `--cap-drop` removes this option and, if the next word does not start with `--` and is not the image, that word. `--security-opt no-new-privileges` (with a space) removes only this pair. A text that is not in the arguments throws `option not found: <text>`. `change.add` puts its words immediately after `create`.
+5. Export `makeTestWorkspace`. It opens a `HostEngine` with `hostEngineFacts` of `readEngineFacts` and `readSystemFacts`. It uses id `<runId><4 digits of a counter>`, name `manamurl-<id>` and the `images` of `testImages(target)`. It renders role `workspace`, command `tini -- sleep infinity`, applies `change`, and sends `create` and `start` with `engine.change`. Other results throw with their message.
+6. `change.remove` has two forms. `--cap-drop` removes this option and, if the next word does not start with `--` and is not the image, that word. `--security-opt` with its next word (with a space) removes only this pair. A text that is not in the arguments throws `option not found: <text>`. `change.add` puts its words immediately after `create`.
 7. `exec` calls `engine.run(["exec", "--user", user ?? "59000:59000", name, ...argv])` and throws for `unknown`. `cleanup` runs `rm --force` for the container of this call only, and throws for a result other than `success` or `absent`.
 8. In `tests/e2e/containers.test.ts`, use `forEachTarget("containers", ...)` and call `cleanup` in `afterEach`. Each test does the same action in a second container that `change` made without the option. The action must succeed there: this shows that the test can see a missing control.
 
@@ -196,8 +197,8 @@ Expected: `1 pass`, `0 fail`; `2 pass`, `0 fail` on the target `podman@local`; e
 
 1. In `renderCreateArgs`, add `--security-opt no-new-privileges` for each role except `engine`.
 2. Create `main-container.ts` with `SUPERVISOR_COMMAND` = `["tini", "--", "sleep", "infinity"]` and the comment `// ISO-9. M2-S5 replaces "sleep infinity" by the supervisor program.` `sleep infinity` is the stand-in for the supervisor.
-3. Export `mainContainerSpec`: the role `workspace`, the network `none` and the command `SUPERVISOR_COMMAND`.
-4. In `makeTestWorkspace`, take the container from `mainContainerSpec` and remove the command that is written there.
+3. Export `mainContainerSpec`: the name and image of the input, the role `workspace`, the network `none` and the command `SUPERVISOR_COMMAND`.
+4. In `makeTestWorkspace`, build the container with `mainContainerSpec` and remove from `workspace-target.ts` the command text that T02 wrote there.
 
 **Tests**
 
@@ -243,7 +244,7 @@ Expected: `2 pass`, `0 fail`; `4 pass`, `0 fail` on the target `podman@local`; e
 1. In `scripts/dev/make-seccomp.ts`, read `/usr/share/containers/seccomp.json` of the machine. Take the names of its rule with the action `SCMP_ACT_ALLOW` and without `args`, `includes` and `excludes`, and its `personality` rules.
 2. Remove the 14 names of the table of NST-31, and `bpf`, `keyctl`, `perf_event_open`, `fsopen`, `fsconfig`, `fsmount`, `fspick`, `reboot`, `kexec_load`, `kexec_file_load`, `init_module`, `finit_module`, `delete_module`, `settimeofday`, `stime`, `clock_settime`, `clock_settime64`, `adjtimex`, `clock_adjtime`, `clock_adjtime64`, `syslog`, `pidfd_getfd`, `fanotify_init`, `userfaultfd` and `socket`.
 3. Add `clone` with the argument 0, the operation `SCMP_CMP_MASKED_EQ`, `value` `2114060288` (the mask `0x7e020000`) and `valueTwo` `0`. Add `clone3` with `SCMP_ACT_ERRNO` and `errnoRet` `38`. Add `socket` with argument 0 equal to `1`, `2`, `10` and `16` (local, IPv4, IPv6, netlink), one rule each.
-4. Add `arch_prctl` and `modify_ldt` with `"processors": ["x86_64"]`, and `cacheflush`, `set_tls`, `breakpoint`, `sync_file_range2`, `arm_fadvise64_64` and `arm_sync_file_range` with `"processors": ["arm64"]`.
+4. Add rules with action `SCMP_ACT_ALLOW` for `arch_prctl` and `modify_ldt` with `"processors": ["x86_64"]`, and for `cacheflush`, `set_tls`, `breakpoint`, `sync_file_range2`, `arm_fadvise64_64` and `arm_sync_file_range` with `"processors": ["arm64"]`.
 5. Write `images/seccomp/workspace.json` with `defaultAction` `SCMP_ACT_ERRNO` and `defaultErrnoRet` `1`. Run the script one time and commit the file. A build does not run the script.
 6. In `seccomp-profile.ts`, import the JSON file and export `profileFor`. It keeps the rules of the processor type and removes the key `processors`. `architectures` is `SCMP_ARCH_X86_64`, `SCMP_ARCH_X86`, `SCMP_ARCH_X32`, or `SCMP_ARCH_AARCH64`, `SCMP_ARCH_ARM`. The role `engine` gives `failure("role_not_ready", ...)` until M2-S10. Each other role gets the same profile.
 7. Export `decideCall` for the tests: the first rule whose names have the call and whose arguments all agree, else the default. `SCMP_CMP_MASKED_EQ` agrees if `(argument & value) === valueTwo`, `SCMP_CMP_EQ` if they are equal. An absent `errnoRet` is `1`.
@@ -252,7 +253,7 @@ Expected: `2 pass`, `0 fail`; `4 pass`, `0 fail` on the target `podman@local`; e
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `ISO-7: the profile refuses the calls that change the isolation` | `src/controller/containers/seccomp-profile.test.ts` | `decideCall` gives `SCMP_ACT_ERRNO` with `errnoRet` 1 for each name that step 2 removes, except `socket` and `clone`. The test has the names as its own list. |
+| `ISO-7: the profile refuses the calls that change the isolation` | `src/controller/containers/seccomp-profile.test.ts` | `decideCall` gives `SCMP_ACT_ERRNO` with `errnoRet` 1 for each of `unshare`, `setns`, `mount`, `umount`, `umount2`, `pivot_root`, `chroot`, `mount_setattr`, `move_mount`, `open_tree`, `sethostname`, `setdomainname`, `bpf`, `keyctl`, `perf_event_open`, `fsopen`, `fsconfig`, `fsmount`, `fspick`, `reboot`, `kexec_load`, `kexec_file_load`, `init_module`, `finit_module`, `delete_module`, `settimeofday`, `stime`, `clock_settime`, `clock_settime64`, `adjtimex`, `clock_adjtime`, `clock_adjtime64`, `syslog`, `pidfd_getfd`, `fanotify_init`, `userfaultfd`. |
 | `ISO-7: clone is permitted only without namespace flags` | same | `clone` with argument 0 `0x11` gives `SCMP_ACT_ALLOW`. With `0x11` and each one of the bits of `0x7e020000`, it gives `SCMP_ACT_ERRNO`. `clone3` gives `SCMP_ACT_ERRNO` with `errnoRet` 38. |
 | `ISO-7: ordinary programs keep their calls` | same | `read`, `openat`, `mmap`, `execve`, `futex`, `kill`, `pipe2`, `connect` and `ptrace` give `SCMP_ACT_ALLOW`, also `socket` with 1, 2 and 10. `socket` with 40 gives `SCMP_ACT_ERRNO`. |
 | `ISO-7: each processor type has its own rules` | same | `arch_prctl` gives `SCMP_ACT_ALLOW` for `x86_64` and `SCMP_ACT_ERRNO` for `arm64`. No rule of the two results has the key `processors`. `profileFor("engine", "x86_64")` gives `failure` `role_not_ready`. |
@@ -298,9 +299,9 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Steps**
 
 1. In `renderCreateArgs`, add `--security-opt seccomp=/dev/stdin` for each role.
-2. In `create-container.ts`, export `createContainer`. It renders the arguments, takes `profileFor(spec.role, engine.facts.architecture)` and calls `engine.change(args, JSON.stringify(profile))`. A `failure` of one of the three goes back unchanged.
-3. If `change` gives `unknown`, call `engine.inspect("container", spec.name)` one time (ENG-19). A container that is there gives `success`. An absent one gives `failure("refused", "the engine did not make the container")`. A read that gives no answer returns `unknown`. Do not send a second `create`.
-4. Export `startContainer`. It calls `engine.change(["start", name])`. After `unknown`, read the container: `State.Running` `true` gives `success`, `false` gives `failure("refused", "the container does not run")`, an absent one gives `failure("absent", ...)`, no answer gives `unknown`.
+2. In `create-container.ts`, export `createContainer`. It renders the arguments, takes `profileFor(spec.role, engine.facts.architecture)` and calls `engine.change(args, JSON.stringify(profile))`. A `failure` of one of the three goes back unchanged; on `success` it gives `success({ name: spec.name })`.
+3. If `change` gives `unknown`, call `engine.inspect("container", spec.name)` one time (ENG-19). A container that is there gives `success({ name: spec.name })`. An absent one gives `failure("refused", "the engine did not make the container")`. A read that gives no answer returns `unknown`; a `failure` of the read goes back unchanged. Do not send a second `create`.
+4. Export `startContainer`. It calls `engine.change(["start", name])`. After `unknown`, read the container: `State.Running` `true` gives `success(true)`, `false` gives `failure("refused", "the container does not run")`, an absent one gives `failure("absent", ...)`, a read that gives no answer gives `unknown`; a `failure` of the read goes back unchanged.
 5. Let `makeTestWorkspace` use the two functions if it has no `change`. With `change`, it calls `engine.change` itself with the changed arguments and the same standard input. `change.profile` replaces that standard input.
 
 **Tests**
@@ -357,10 +358,11 @@ Expected: `2 pass`, `0 fail`; `5 pass`, `0 fail` on the target `podman@local`; e
 
 1. In `container-spec.ts`, add the field `volumes`. Render each entry as `--volume <name>:<at>`, or `--volume <name>:<at>:ro` with `readOnly`.
 2. In `renderCreateArgs`, a volume name that does not match `^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$` gives `failure("bad_volume", "<name> is not a volume name")` (ISO-10: no slash). A path that does not match `^/[A-Za-z0-9_./-]+$` (ISO-11: no colon) or has a part `..` gives `failure("bad_path", "<path> is not a mount path")`.
-3. In `volumes.ts`, export `ensureVolume`. It checks the name with the same expression, then reads the volume with `inspect`. For an absent volume it sends `volume create --label <k>=<v> ... <name>`. For a volume that is there, each label of the argument must have the same value in `Labels`, else `failure("labels_differ", ...)`.
+3. In `volumes.ts`, export `ensureVolume`. It checks the name with the same expression and `bad_volume` message as step 2, then reads the volume with `inspect`. For an absent volume it sends `volume create --label <k>=<v> ... <name>`. For a volume that is there, each label of the argument must have the same value in `Labels`, else `failure("labels_differ", ...)`.
 4. After an `unknown` of the first read, `ensureVolume` gives `unknown` and sends no `create`. After an `unknown` of the `create`, read one time: a volume that is there is a `success`, an absent one gives `failure("refused", ...)`.
 5. Let `mainContainerSpec` mount `codeVolume` at `/workspace` and `homeVolume` at `/home/agent`, with `readOnly: false`.
 6. Let `makeTestWorkspace` make the volumes `<name>-code` and `<name>-home` with `ensureVolume` and no labels, and remove them in `cleanup`. `replace()` removes the container and makes it again with the same volumes.
+7. In `tests/e2e/volumes.test.ts`, use `forEachTarget("volumes", ...)` and call `cleanup` in `afterEach` for each workspace that the test makes.
 
 **Tests**
 
