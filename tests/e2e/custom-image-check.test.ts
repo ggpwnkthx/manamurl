@@ -1,12 +1,20 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { removeObject } from "../../src/controller/engine-results/end-object";
 import { readEngine } from "../../src/controller/engine-results/engine";
+import { inspectObject } from "../../src/controller/engine-results/objects";
 import { buildImage } from "../../src/controller/images/build";
+import {
+  type BuiltImage,
+  createImageBuilder,
+  type ImageResult,
+} from "../../src/controller/images/image-builder";
+import { imageName } from "../../src/controller/images/image-name";
 import { DEFAULT_OS_IMAGE } from "../../src/controller/images/pins";
 import {
   customWorkspaceImageDefinition,
   productPrograms,
 } from "../../src/controller/images/workspace-image";
+import { buildFailureText } from "../../src/shared/build-failure";
 import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
 import { targetBaseImage, targetBuildSettings } from "../../src/testing/target-images";
 
@@ -34,6 +42,21 @@ function dnfDockerfile(): string {
     "RUN rm -f /usr/bin/apt-get",
     "COPY dnf /usr/bin/dnf",
     "USER 1000",
+    "",
+  ].join("\n");
+}
+
+function noAptDockerfile(): string {
+  return [`FROM ${DEFAULT_OS_IMAGE}`, "USER 0:0", "RUN rm /usr/bin/apt-get", ""].join("\n");
+}
+
+function noGlibcDockerfile(): string {
+  return [
+    `FROM ${DEFAULT_OS_IMAGE}`,
+    "USER 0:0",
+    "RUN apt-get update && apt-get install --yes busybox-static",
+    "FROM scratch",
+    "COPY --from=0 /usr/bin/busybox /bin/sh",
     "",
   ].join("\n");
 }
@@ -71,6 +94,20 @@ function requireBuild(value: BuildOutcome | undefined): BuildOutcome {
   return value;
 }
 
+function requireImageResult(value: ImageResult<BuiltImage> | undefined): ImageResult<BuiltImage> {
+  if (value === undefined) {
+    throw new Error("the custom image build did not run");
+  }
+  return value;
+}
+
+function buildCause(result: ImageResult<BuiltImage>): string {
+  if (result.build === undefined) {
+    throw new Error("the failed build has no build report");
+  }
+  return buildFailureText(result.build).cause;
+}
+
 forEachTarget("custom image check", (target) => {
   let engine: E2eTarget["engine"] | undefined;
   const testImages: string[] = [];
@@ -79,6 +116,10 @@ forEachTarget("custom image check", (target) => {
   let dnfBuild: BuildOutcome | undefined;
   let aptImage = "";
   let dnfWorkspaceImage = "";
+  let noAptWorkspaceImage = "";
+  let noGlibcWorkspaceImage = "";
+  let noAptBuild: ImageResult<BuiltImage> | undefined;
+  let noGlibcBuild: ImageResult<BuiltImage> | undefined;
 
   const currentEngine = (): E2eTarget["engine"] => {
     if (engine === undefined) {
@@ -127,6 +168,65 @@ forEachTarget("custom image check", (target) => {
       customWorkspaceImageDefinition(dnfImage, base, programs, settings),
       {},
     );
+
+    const noAptImage = `localhost/manamurl-e2e-${target.runId}:custom-check-no-apt`;
+    testImages.push(noAptImage);
+    const noAptTestImage = await buildImage(
+      engine,
+      noAptImage,
+      {
+        type: "base",
+        files: [{ path: "Dockerfile", mode: 0o644, contents: encoder.encode(noAptDockerfile()) }],
+        args: {},
+        labels: {},
+      },
+      {},
+    );
+    if (noAptTestImage.kind !== "success") {
+      throw new Error(noAptTestImage.message);
+    }
+
+    const noGlibcImage = `localhost/manamurl-e2e-${target.runId}:custom-check-no-glibc`;
+    testImages.push(noGlibcImage);
+    const noGlibcTestImage = await buildImage(
+      engine,
+      noGlibcImage,
+      {
+        type: "base",
+        files: [{ path: "Dockerfile", mode: 0o644, contents: encoder.encode(noGlibcDockerfile()) }],
+        args: {},
+        labels: {},
+      },
+      {},
+    );
+    if (noGlibcTestImage.kind !== "success") {
+      throw new Error(noGlibcTestImage.message);
+    }
+
+    const builder = createImageBuilder();
+
+    const noAptDefinition = customWorkspaceImageDefinition(noAptImage, base, programs, settings);
+    noAptWorkspaceImage = imageName(noAptDefinition);
+    testImages.push(noAptWorkspaceImage);
+    noAptBuild = await builder.ensure({
+      hostId: target.name,
+      engine,
+      definition: noAptDefinition,
+    });
+
+    const noGlibcDefinition = customWorkspaceImageDefinition(
+      noGlibcImage,
+      base,
+      programs,
+      settings,
+    );
+    noGlibcWorkspaceImage = imageName(noGlibcDefinition);
+    testImages.push(noGlibcWorkspaceImage);
+    noGlibcBuild = await builder.ensure({
+      hostId: target.name,
+      engine,
+      definition: noGlibcDefinition,
+    });
   }, 2700000);
 
   afterAll(async () => {
@@ -179,5 +279,30 @@ forEachTarget("custom image check", (target) => {
       "/opt/manamurl/version",
     ]);
     expect(version.exitCode).toBe(0);
+  });
+
+  test("IMG-9: an image without glibc stops the build", async () => {
+    const result = requireImageResult(noGlibcBuild);
+    expect(result.kind).not.toBe("success");
+    expect(buildCause(result)).toBe(
+      "A custom image that does not have the necessary programs: glibc",
+    );
+    const inspected = await inspectObject(currentEngine(), {
+      kind: "image",
+      name: noGlibcWorkspaceImage,
+    });
+    expect(inspected.kind).toBe("success");
+    if (inspected.kind !== "success") {
+      throw new Error(inspected.message);
+    }
+    expect(inspected.value.found).toBe(false);
+  });
+
+  test("IMG-11: an image without a way to get git stops the build", () => {
+    const result = requireImageResult(noAptBuild);
+    expect(result.kind).not.toBe("success");
+    expect(buildCause(result)).toBe(
+      "A custom image that does not have the necessary programs: git, apt-get or dnf",
+    );
   });
 });
