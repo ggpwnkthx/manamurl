@@ -12,6 +12,17 @@ export type BuildSettings = {
 
 const encoder = new TextEncoder();
 
+export function certificateFiles(certificates: readonly string[]): ImageDefinition["files"] {
+  return [
+    ...certificates.map((text, index) => ({
+      path: `certificates/manamurl-${index + 1}.crt`,
+      mode: 0o644,
+      contents: encoder.encode(text),
+    })),
+    { path: "certificates/none", mode: 0o644, contents: new Uint8Array() },
+  ];
+}
+
 export function baseImageDefinition(settings: BuildSettings, pins: Pins): ImageDefinition {
   const { node, bun, npm } = pins.packages;
   const nodePackage = node[settings.processor];
@@ -29,6 +40,7 @@ export function baseImageDefinition(settings: BuildSettings, pins: Pins): ImageD
         mode: 0o755,
         contents: encoder.encode(FETCH_PACKAGE_SH),
       },
+      ...certificateFiles(settings.certificates),
     ],
     args: {
       OS_IMAGE: settings.osImage,
