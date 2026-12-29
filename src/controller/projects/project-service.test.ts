@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Bug } from "../../shared/bug";
 import { type Outcome, success } from "../../shared/outcome";
+import { directoryLines, networkOffer } from "../../shared/project-view";
 import { makeGitRepository } from "../../testing/git-repository";
 import { type GitServer, startGitServer } from "../../testing/git-server";
 import { testProjectDeps } from "../../testing/project-deps";
@@ -24,10 +25,13 @@ type Bench = {
   readonly home: string;
 };
 
-async function withBench(run: (bench: Bench) => Promise<void>): Promise<void> {
+async function withBench(
+  run: (bench: Bench) => Promise<void>,
+  change?: Partial<ProjectServiceDeps>,
+): Promise<void> {
   const home = await mkdtemp(join(tmpdir(), "manamurl-project-service-home-"));
   const root = await mkdtemp(join(tmpdir(), "manamurl-project-service-root-"));
-  const deps = await testProjectDeps(home);
+  const deps = await testProjectDeps(home, change);
   const server = await startGitServer(root);
   try {
     await run({ deps, server, root, home });
@@ -411,6 +415,7 @@ test("PRJ-19: an agent changes no setting", async () => {
       updateImage: () => service.updateImage(agent, added.value.id),
       knownValues: () => service.knownValues(added.value.id),
       problems: () => service.problems(added.value.id),
+      preview: () => service.preview(path),
     };
     const recordsBefore = deps.records.list();
     const mirrorsBefore = await readdir(mirrorParentOf(deps));
@@ -429,4 +434,45 @@ test("PRJ-19: an agent changes no setting", async () => {
     expect(deps.records.list()).toEqual(recordsBefore);
     expect(await readdir(mirrorParentOf(deps))).toEqual(mirrorsBefore);
   });
+});
+
+test("GIT-51 GIT-52: a directory shows its branches before the addition", async () => {
+  await withBench(async ({ deps, root }) => {
+    const path = await placeRepository(root, "a/shop");
+    await runGitAt(path, ["branch", "dev"]);
+    await runGitAt(path, ["branch", "x"]);
+    const service = createProjectService(deps);
+
+    const preview = await service.preview(path);
+    expect(preview.kind).toBe("success");
+    if (preview.kind !== "success") {
+      return;
+    }
+    expect([...preview.value.branches].sort()).toEqual(["dev", "main", "x"]);
+    expect(preview.value.fromDirectory).toBe(true);
+    expect(directoryLines(preview.value.branches)).toHaveLength(4);
+    expect(deps.records.list()).toEqual([]);
+    expect(await mirrorEntriesIfPresent(deps)).toEqual([]);
+  });
+});
+
+test("PRJ-51: the preview has the destinations of the allowlist", async () => {
+  await withBench(
+    async ({ deps, root }) => {
+      const path = await placeRepository(root, "a/shop");
+      const service = createProjectService(deps);
+
+      const preview = await service.preview(path);
+      expect(preview.kind).toBe("success");
+      if (preview.kind !== "success") {
+        return;
+      }
+      const allowlist = preview.value.allowlist;
+      expect(allowlist.slice(0, 2)).toEqual(["api.example", "pypi.org"]);
+      expect(allowlist).toHaveLength(9);
+      expect(allowlist.filter((name) => name === "pypi.org")).toHaveLength(1);
+      expect(networkOffer(allowlist)[1]?.destinations).toEqual(allowlist);
+    },
+    { harnessDestinations: () => ["api.example", "pypi.org"] },
+  );
 });

@@ -92,5 +92,6 @@ export async function testProjectDeps(
     hostIds: change?.hostIds ?? (() => ["local"]),
     engineOf: change?.engineOf ?? (() => failure("host_not_online", "The host is not online.")),
     refresher,
+    harnessDestinations: change?.harnessDestinations ?? (() => []),
   };
 }

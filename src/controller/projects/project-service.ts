@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import type { StoredCustomImage } from "../../shared/custom-image";
+import { DEFAULT_GLOBAL_SETTINGS } from "../../shared/global-settings";
 import type { IdSource } from "../../shared/id-source";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { checkSettings, type KnownValues } from "../../shared/project-settings";
@@ -49,6 +50,13 @@ export type SetRefusal =
   | "host_not_online"
   | "not_saved";
 
+export type ProjectPreview = {
+  name: string;
+  branches: string[];
+  fromDirectory: boolean;
+  allowlist: string[];
+};
+
 export type ProjectServiceDeps = {
   records: ProjectRecords;
   store: Store;
@@ -58,6 +66,7 @@ export type ProjectServiceDeps = {
   hostIds: () => readonly string[];
   engineOf: (hostId: string) => Outcome<EngineAccess, "host_not_online">;
   refresher: Refresher;
+  harnessDestinations: () => readonly string[];
 };
 
 export interface ProjectService {
@@ -92,6 +101,7 @@ export interface ProjectService {
   ): Promise<Outcome<StoredProject, SetRefusal | "no_custom_image">>;
   knownValues(projectId: string): Promise<Outcome<KnownValues, GitRefusal | "not_found">>;
   problems(projectId: string): Promise<Outcome<SettingProblem[], GitRefusal | "not_found">>;
+  preview(source: string, signal?: AbortSignal): Promise<Outcome<ProjectPreview, AddRefusal>>;
 }
 
 export const CHANGING_METHODS = {
@@ -101,6 +111,7 @@ export const CHANGING_METHODS = {
   updateImage: true,
   knownValues: false,
   problems: false,
+  preview: false,
 } satisfies Record<keyof ProjectService, boolean>;
 
 export function createProjectService(deps: ProjectServiceDeps): ProjectService {
@@ -484,7 +495,60 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     return success(findSettingProblems(project.item, known.value));
   }
 
-  return { add, set, setSource, updateImage, knownValues, problems };
+  async function preview(
+    source: string,
+    signal?: AbortSignal,
+  ): Promise<Outcome<ProjectPreview, AddRefusal>> {
+    const parsed = parseSource(source);
+    if (parsed.kind !== "success") {
+      return parsed;
+    }
+    const address = parsed.value;
+
+    if (address.kind === "directory") {
+      const checked = await checkDirectory(deps.clock, address.path);
+      if (checked.kind !== "success") {
+        return checked;
+      }
+    }
+
+    const chosen = chooseName(
+      { source: address },
+      deps.records.list().map((project) => project.name),
+    );
+    if (chosen.kind !== "success") {
+      return chosen;
+    }
+
+    const target = address.kind === "directory" ? address.path : address.address;
+    const originResult = await readOrigin(deps.clock, target, signal);
+    if (originResult.kind !== "success") {
+      return originResult;
+    }
+    const origin = originResult.value;
+    if (origin.branches.length === 0) {
+      return failure(
+        "no_commit",
+        "The repository has no commit. Make the first commit, then add the project again.",
+      );
+    }
+
+    const allowlist: string[] = [];
+    for (const name of [...deps.harnessDestinations(), ...DEFAULT_GLOBAL_SETTINGS.allow]) {
+      if (!allowlist.includes(name)) {
+        allowlist.push(name);
+      }
+    }
+
+    return success({
+      name: chosen.value,
+      branches: origin.branches,
+      fromDirectory: address.kind === "directory",
+      allowlist,
+    });
+  }
+
+  return { add, set, setSource, updateImage, knownValues, problems, preview };
 }
 
 export async function removeUnfinishedMirrors(directories: ManamurlDirectories): Promise<void> {
