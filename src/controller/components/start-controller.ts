@@ -14,6 +14,8 @@ import { createLogger, type Logger } from "../diagnostics/logger";
 import { createProblems, type Problems } from "../diagnostics/problems";
 import { createSecretRegistry, type SecretRegistry } from "../diagnostics/redact";
 import { newRequestId, unexpectedError } from "../diagnostics/request-errors";
+import type { EngineAccess } from "../engine-results/engine";
+import { createRefresher, type Refresher } from "../git-flow/refresh";
 import { ensureLocalHost, LOCAL_HOST_ID, openHostRecords } from "../hosts/host-records";
 import { createHostService, type HostService, localAccess } from "../hosts/host-service";
 import { type EnginePrograms, enginePrograms } from "../hosts/select-engine";
@@ -23,6 +25,12 @@ import {
   resolveDirectories,
 } from "../installation/directories";
 import { examineEngines, firstStartText } from "../installation/machine-programs";
+import { openProjectRecords } from "../projects/project-records";
+import {
+  createProjectService,
+  type ProjectService,
+  removeUnfinishedMirrors,
+} from "../projects/project-service";
 import { openSettingsFile, type SettingsFile, type SettingsState } from "../settings/settings-file";
 import { tellSettings } from "../settings/settings-problems";
 import { type OpenRefusal, openStore, type Store } from "../store/store";
@@ -38,6 +46,8 @@ export type Controller = {
   problems: Problems;
   hosts: HostService;
   settings: SettingsFile;
+  projects: ProjectService;
+  refresher: Refresher;
   stop(): Promise<void>;
 };
 
@@ -209,6 +219,39 @@ export async function startController(options: {
       reconcile: async () => {},
       problems,
     });
+    await removeUnfinishedMirrors(directories);
+    const projectRecords = openProjectRecords(store);
+    const refresher = createRefresher({
+      clock: options.clock,
+      records: projectRecords,
+      directories,
+      countRunning: () => 0,
+    });
+    refresher.start();
+    const engineOf = (hostId: string): Outcome<EngineAccess, "host_not_online"> => {
+      const status = hosts.status(hostId);
+      const access = hosts.access(hostId);
+      const host = records.get(hostId);
+      if (status.state !== "online" || access.kind !== "success" || !host.found) {
+        return failure("host_not_online", "The host is not online.");
+      }
+      const kind = host.item.engine ?? status.facts?.engine.kind;
+      if (kind === undefined) {
+        return failure("host_not_online", "The host is not online.");
+      }
+      return success(access.value.programs[kind]);
+    };
+    const projects = createProjectService({
+      records: projectRecords,
+      store,
+      directories,
+      clock: options.clock,
+      ids: options.ids,
+      hostIds: () => records.list().map((host) => host.id),
+      engineOf,
+      refresher,
+      harnessDestinations: () => [],
+    });
     tellLastEnd({
       stateDirectory: directories.state,
       logger,
@@ -239,7 +282,10 @@ export async function startController(options: {
       problems,
       hosts,
       settings,
+      projects,
+      refresher,
       async stop(): Promise<void> {
+        await refresher.stop();
         settings.close();
         hosts.stopChecks();
         logger.log(logEvents.controllerEnd(PRODUCT_VERSION));
