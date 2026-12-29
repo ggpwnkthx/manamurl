@@ -247,6 +247,35 @@ test("IMG-23: the last request that ends also ends the build", async () => {
   }
 });
 
+test("IMG-40 IMG-41: a failed build gives type, cause and lines", async () => {
+  const engine = await makeFakeEngine("podman");
+  try {
+    const imageDefinition: ImageDefinition = { ...definition(), type: "base" };
+    const name = imageName(imageDefinition);
+    const outputLines = Array.from({ length: 50 }, (_, index) => `line ${index + 1}`);
+    outputLines[49] = "write /x: no space left on device";
+    engine.setRules([
+      { match: ["image", "inspect", name], answer: absentAnswer() },
+      {
+        match: ["build"],
+        answer: { stdout: `${outputLines.join("\n")}\n`, exitCode: 1 },
+      },
+    ]);
+    const builder = createImageBuilder();
+    const result = await builder.ensure({
+      hostId: "host-a",
+      engine: accessFor(engine),
+      definition: imageDefinition,
+    });
+    expect(result.kind).not.toBe("success");
+    expect(result.build?.type).toBe("base");
+    expect(result.build?.cause).toBe("no_space");
+    expect(result.build?.lines).toHaveLength(40);
+  } finally {
+    engine.remove();
+  }
+});
+
 test("IMG-43: a new request after a failed build starts a new build", async () => {
   const engine = await makeFakeEngine("podman");
   try {
