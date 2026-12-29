@@ -222,6 +222,11 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `workspaceImageDefinition` in `src/controller/images/workspace-image.ts`: `workspaceImageDefinition(from: string, programs: ManamurlFiles, settings: BuildSettings): ImageDefinition` (M1-S3-T12b)
   - `imageName` in `src/controller/images/image-name.ts`: `imageName(definition: ImageDefinition): string` (M1-S3-T03)
   - `startContainerRegistry` in `src/testing/container-registry.ts`: `startContainerRegistry(): Promise<ContainerRegistry>` (M1-S3-T07)
+  - `PULL_TIME_LIMIT_MS` in `src/controller/images/pull.ts`: `const PULL_TIME_LIMIT_MS: number` (M1-S3-T05, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05, source)
+  - `FakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `interface FakeEngine { readonly program: string; setRules(rules: FakeRule[]): void; calls(): { argv: string[]; stdin: string }[]; remove(): void }` (M1-S1-T05, source)
+  - `FakeRule` in `src/testing/fake-engine/fake-engine.ts`: `type FakeRule = { match: readonly string[]; times?: number; answer: FakeAnswer }` (M1-S1-T05, source)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** A custom image has one digest for all hosts, and only a request of a person changes it.
@@ -234,6 +239,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 5. Without such an entry, give `failure("no_digest", "The engine gave no digest for <name>.")`. The repository of a name is the name without its tag: a colon after the last `/` starts the tag, a colon before it belongs to a port. `at` is `clock.now()`.
 6. Export `customImageReference`: the repository of the name, then `@` and the digest. Export `getCustomImage`, which calls `pullImage` with this reference and `call`. It never uses the name with the tag.
 7. In the end-to-end test, use `startContainerRegistry` and an engine access whose `route.env` also has the variables of `engineEnvironment()`. The test compares the contents of an image by its digests in `RepoDigests`.
+8. In `tests/e2e/custom-image.test.ts`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the `afterAll` of the file runs (see `tests/e2e/images.test.ts`).
 
 **Tests**
 
