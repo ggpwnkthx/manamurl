@@ -103,6 +103,8 @@ test("TST-40 TST-41: a run leaves no directory", async () => {
     for (const home of homes) {
       expect(existsSync(home)).toBe(false);
     }
+    await checkContainerCleanupTargeting();
+    await checkCleanupFailureReporting();
   } finally {
     engine.remove();
     rmSync(directory, { recursive: true, force: true });
@@ -174,7 +176,7 @@ test("TST-10: a test target without an answer fails the run", async () => {
   }
 });
 
-test("cleanup removes only named containers, not application arguments", async () => {
+async function checkContainerCleanupTargeting(): Promise<void> {
   const engine = await makeFakeEngine("podman");
   try {
     engine.setRules([
@@ -235,9 +237,9 @@ test("cleanup parser", async () => {
   } finally {
     engine.remove();
   }
-});
+}
 
-test("cleanup tries every removal, removes home, then reports failures", async () => {
+async function checkCleanupFailureReporting(): Promise<void> {
   const engine = await makeFakeEngine("podman");
   try {
     engine.setRules([
@@ -322,7 +324,7 @@ test("cleanup failure", async () => {
   } finally {
     engine.remove();
   }
-});
+}
 
 test("TST-10: a direct target opening requires exactly one name", async () => {
   await expect(openE2eTarget("podman@local,docker@local")).rejects.toThrow(
