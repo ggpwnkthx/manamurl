@@ -523,7 +523,7 @@ Expected: `2 pass`, `0 fail` on the target `podman@local`; exit code 0.
 
 **Steps**
 
-1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts", and a store with `openStore({ stateDirectory: <its home>, kinds: ALL_RECORD_KINDS, clock: systemClock })`. Remove all objects in a `finally` part.
+1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts", and a store with `openStore({ stateDirectory: target.home, kinds: ALL_RECORD_KINDS, clock: systemClock })`. Close the store and remove all objects and the temporary directory in a `finally` part.
 2. Step 1: call `startTestWorkspace(target)`. Print one line `<container> <check> <state> <found>` for each check of `audits[0]`. Each state must be `ok`.
 3. Step 2: call it with `remove: ["--cap-drop"]`, `remove: ["--read-only"]` and `remove: ["--security-opt seccomp=/dev/stdin"]`. Print each message and `the agent did not start`. The messages must contain `capabilities`, `read-only-root` and `seccomp-profile`, and `stages` must be empty.
 4. Step 3: call it with an `afterCreate` that removes the main container with `rm --force`. Print the message, which must contain `container`.
