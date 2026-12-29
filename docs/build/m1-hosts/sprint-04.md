@@ -345,14 +345,21 @@ Expected: `3 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
   - `buildImage` in `src/controller/images/build.ts`: `buildImage(engine: EngineAccess, name: string, definition: ImageDefinition, call: { signal?: AbortSignal; onOutput?: EngineCall["onOutput"] }): Promise<Outcome<MadeObject, EngineRefusal | "not_ours">>` (M1-S3-T01)
   - `inspectObject` in `src/controller/engine-results/objects.ts`: `inspectObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<Found<ObjectData>, EngineRefusal>>` (M1-S1-T08)
   - `imageName` in `src/controller/images/image-name.ts`: `imageName(definition: ImageDefinition): string` (M1-S3-T03)
+  - `ImageRequest` in `src/controller/images/image-builder.ts`: `type ImageRequest = { hostId: string; engine: EngineAccess; definition: ImageDefinition; signal?: AbortSignal; onOutput?: EngineCall["onOutput"] }` (M1-S3-T04, source)
+  - `productPrograms` in `src/controller/images/workspace-image.ts`: `productPrograms(): ManamurlFiles` (M1-S3-T12b, source)
+  - `targetBaseImage` in `src/testing/target-images.ts`: `targetBaseImage(target: E2eTarget): Promise<string>` (M1-S3-T11, source)
+  - `targetBuildSettings` in `src/testing/target-images.ts`: `targetBuildSettings(target: E2eTarget): BuildSettings` (M1-S3-T11, source)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `removeObject` in `src/controller/engine-results/end-object.ts`: `removeObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<true, EngineRefusal>>` (M1-S1-T11, source)
 
 **Goal.** An image that cannot work stops the build with the names of the programs that it needs.
 
 **Steps**
-1. In `buildFailureText`, for the cause `programs_absent`: find the line of `lines` that contains `manamurl-cause: programs_absent `. If the text after it is not empty, `cause` is `A custom image that does not have the necessary programs: <that text>`. Else the text of table 3 stays.
+1. In `buildFailureText`, for the cause `programs_absent`: find the line of `lines` that contains `manamurl-cause: programs_absent `. If the text after it is not empty, `cause` is `A custom image that does not have the necessary programs: <that text>`. Else the text of table 3 stays. In `findBuildCause`, take the first word after `manamurl-cause:` as the cause, so `manamurl-cause: programs_absent glibc` gives `programs_absent` (test `IMG-9 IMG-11: the cause has the programs of the script`).
 2. In the end-to-end test, make the test image without `apt-get` and `dnf` from `DEFAULT_OS_IMAGE` with `RUN rm /usr/bin/apt-get`.
 3. Make the test image without `glibc` with two stages: the first one, from `DEFAULT_OS_IMAGE`, runs `apt-get update` and `apt-get install --yes busybox-static`; the second one is `FROM scratch` with `COPY --from=0 /usr/bin/busybox /bin/sh`.
-4. Build `customWorkspaceImageDefinition` from each one with `createImageBuilder().ensure`, and give the field `build` of the result to `buildFailureText`. Remove the test images in `afterAll`.
+4. Build `customWorkspaceImageDefinition` from each one with `createImageBuilder().ensure`, using `targetBaseImage(target)`, `productPrograms()` and `targetBuildSettings(target)`, and give the field `build` of the result to `buildFailureText`. Remove the test images in `afterAll` with `removeObject`.
+5. In `tests/e2e/custom-image-check.test.ts`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the `afterAll` of the file runs (see `tests/e2e/images.test.ts`).
 
 **Tests**
 
