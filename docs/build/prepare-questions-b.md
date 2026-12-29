@@ -48,3 +48,13 @@
 - Proposal: a, because the tests must exercise the new names and labels form and the other caller files are already in T08 Files.
 - Evidence: `grep -n 'ContainerSpec\|MainContainerInput' docs/build/m2-workspace/sprint-01.md` shows the test files in T05 and T07 tests and no `change` for them in T08 Files; `src/controller/containers/container-spec.ts` does not exist yet.
 
+## M2-S1-T10: The name_in_use message is not given
+
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-01.md M2-S1-T10 steps 3 and 4
+- Quote: "Else return `failure(\"name_in_use\", ...)`."
+- Problem: The exact message for `failure(\"name_in_use\", ...)` is not given, and the tests check only the reason `name_in_use`.
+- Options: (a) `<name>: a container with this name belongs to a different workspace` (b) another fixed text
+- Proposal: a, because the message names the object and the cause for a person.
+- Evidence: `grep -n 'name_in_use' docs/build/m2-workspace/sprint-01.md` shows only the elided message in T10; `src/controller/containers/workspace-objects.ts` does not exist yet.
+

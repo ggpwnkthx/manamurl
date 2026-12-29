@@ -609,9 +609,9 @@ Expected: `2 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; e
 **Steps**
 
 1. In `workspace-objects.ts`, export `createWorkspaceObjects`. First it calls `ensureVolume` for the code, home and owner volume of `workspaceNames` with `workspaceLabels` without a role, and for the repository volume `repositoryVolumeName(projectId)` with `repositoryLabels`.
-2. Then it reads the main container. If it is absent, call `createContainer` with `mainContainerSpec` (with `configLabel(input.discovery)`) and `startContainer`. Stop at the first result that is not `success` and return it.
+2. Then it reads the main container. A read that gives `failure` or `unknown` stops the creation and goes back unchanged. If it is absent, call `configLabel(input.discovery)`; a `bad_label` failure goes back unchanged. Otherwise call `createContainer` with `mainContainerSpec` (with the config label record of `configLabel`) and then `startContainer`. Stop at the first result that is not `success` and return it.
 3. If the main container is there and `State.Running` is `true`: with the same `Config.Image` and the label `manamurl.workspace` of this workspace, return `success` without a change. Else return `failure("name_in_use", ...)`.
-4. If the main container is there and does not run: with the label of this workspace, remove it with `rm` and make it again. With a different label, return `failure("name_in_use", ...)`.
+4. If the main container is there and does not run: with the label of this workspace, remove it with `rm`; a result that is not `success` goes back unchanged. Then make it again as in step 2. With a different label, return `failure("name_in_use", ...)`.
 5. In `object-model.ts`, export `makeObjectModel`: an engine without a process. `answer` handles `create`, `volume create`, `start`, `stop`, `rm`, `volume rm` and `inspect` on `objects`, with the refusals `name_in_use` and `absent`. `inspect` of a container has `Id`, `Name`, `State.Running`, `Config.Image` and `Config.Labels`; that of a volume has `Name` and `Labels`.
 6. `fault` gives `result` for the next `times` (default 1) calls whose words, joined with spaces, contain `match`. For `inspect`, the text is `inspect <kind> <name>`. The object does not change.
 
