@@ -845,3 +845,18 @@ Answer: Option a. A test that removes an option with a value gives the pair in o
 - Status: answered
 
 Answer: Option a. The control workspace has `remove: ["--user 59000:59000"]` and `add: ["--user", "0:0"]`, and its check `user` must be `fail`. A later card that needs a workspace with a different user does it in the same way.
+
+## Q-55 Rootless Podman does not report a device of --device in HostConfig.Devices
+
+- Task: M2-S2-T03
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T03 table Tests, `ISO-29 ISO-33 ISO-34: the audit sees the three weaker containers on the engine`; docs/specs/isolation/containers.md ISO-34
+- Quote: "`add: [\"--device\", \"/dev/null:/dev/test\"]` for `devices`"
+- Problem: A rootless Podman gives a device to a container as a bind mount in the OCI configuration (`destination /dev/test`, `type bind`, `source /dev/null`). Its report has `HostConfig.Devices: []` and `Mounts: []` for this container, so the check `devices` of ISO-34 is `ok` and the control of the test fails. The audit as specified does not see such a device on a rootless Podman.
+- Options: (a) the end-to-end test of M2-S2-T03 has the two controls that the report shows (no-new-privileges, read-only root); a fix task after M2-S2-T09 adds a check `device-mounts` to the audit that reads the OCI configuration file of a Podman container and refuses a bind mount with a source below `/dev/`, with the control of `--device` in its end-to-end test (b) keep the control and let the test fail on Podman
+- Proposal: a, because the device must not pass the audit, and the report alone cannot show it.
+- Evidence: podman 6.2.1 rootless: `podman create --device /dev/null:/dev/test ...`, `podman inspect --format '{{json .HostConfig.Devices}} {{json .Mounts}}'` prints `[] []`; the file of `OCIConfigPath` has `{"destination":"/dev/test","type":"bind","source":"/dev/null",...}` in `mounts`
+- Status: answered
+
+Answer: Option a. The end-to-end test of M2-S2-T03 keeps its name and checks: without a change the three checks are `ok`; `remove: ["--security-opt no-new-privileges"]` gives `fail` for `no-new-privileges`; `remove: ["--read-only"]` gives `fail` for `read-only-root`. The control with `--device` is not in this test: the fix task `audit-device-mounts` (after M2-S2-T09) adds it together with the check that can see it. The check `devices` of the report stays as the card has it (ISO-34 for Docker and for a Podman that reports the devices). This is an addition to the specification; the person is told in the sprint report.
