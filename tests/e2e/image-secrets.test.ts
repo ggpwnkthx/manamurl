@@ -142,6 +142,7 @@ function withTestLabel(definition: ImageDefinition, runId: string): ImageDefinit
 }
 
 forEachTarget("image secrets", (target) => {
+  let engine: E2eTarget["engine"] | undefined;
   let workDirectory = "";
   let repositoryPath: string | undefined;
   let baseName: string | undefined;
@@ -153,6 +154,7 @@ forEachTarget("image secrets", (target) => {
   let oldNpmToken: string | undefined;
 
   beforeAll(async () => {
+    engine = target.engine;
     const envToken = randomSecret();
     const npmToken = randomSecret();
     const keysSecret = randomSecret();
@@ -258,11 +260,21 @@ forEachTarget("image secrets", (target) => {
   });
 
   afterAll(async () => {
-    for (const name of [...builtNames].reverse()) {
-      const routeEnv = target.engine.route.env;
-      await runProgram([target.engine.program, "image", "rm", name], {
-        ...(routeEnv === undefined ? {} : { env: { ...routeEnv } }),
-      });
+    const failures: string[] = [];
+    if (engine !== undefined) {
+      for (const name of [...builtNames].reverse()) {
+        const routeEnv = engine.route.env;
+        const result = await runProgram([engine.program, "image", "rm", name], {
+          ...(routeEnv === undefined ? {} : { env: { ...routeEnv } }),
+        });
+        if (result.kind !== "success") {
+          failures.push(`could not remove image ${name}: ${result.message}`);
+        } else if (result.value.exitCode !== 0) {
+          failures.push(
+            `could not remove image ${name}: exit code ${result.value.exitCode}: ${result.value.stderr}`,
+          );
+        }
+      }
     }
     if (workDirectory !== "") {
       await rm(workDirectory, { recursive: true, force: true });
@@ -279,6 +291,9 @@ forEachTarget("image secrets", (target) => {
       delete process.env.NPM_TOKEN;
     } else {
       process.env.NPM_TOKEN = oldNpmToken;
+    }
+    if (failures.length > 0) {
+      throw new Error(failures.join("; "));
     }
   });
 });
