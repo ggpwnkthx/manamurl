@@ -1059,7 +1059,7 @@ Expected: `16 pass`, `0 fail`; exit code 0.
 **Goal.** The two clients get the same offers and warnings for a project.
 
 **Steps**
-1. Export `directoryLines`: one line for each branch, then `Each agent of this project can read all these branches, also those that you never published.`.
+1. Export `directoryLines`: one line for each branch, the name of the branch itself (GIT-51), then `Each agent of this project can read all these branches, also those that you never published.`.
 2. Export `networkOffer`. It gives first `public` with `selected: true`, no destinations and the text `Agents reach the internet, but not the network of the host.`. Then it gives `allowlist` with `selected: false`, the given names as `destinations` and the text `Agents reach only these names.`. The two texts are an addition to the specification.
 3. The mode `open` is not in the offer. Export `OPEN_NETWORK_TEXT` for a person who selects it: `Agents then also reach the network of the host.`.
 4. Export `publishWarning`. `allow` gives `Agents of this project then publish without a further approval.`. `ask` and `deny` give `ABSENT`.
@@ -1068,7 +1068,7 @@ Expected: `16 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-51 GIT-52: the lines name each branch and the agents` | `src/shared/project-view.test.ts` | `directoryLines(["main", "dev", "x"])` is these three texts and then the sentence of step 1. |
+| `GIT-51 GIT-52: the lines name each branch and the agents` | `src/shared/project-view.test.ts` | `directoryLines(["main", "dev", "x"])` is `main`, `dev` and `x` on separate lines, in that order, and then the sentence of step 1. |
 | `PRJ-51: the offer has the allowlist with its destinations` | same | `networkOffer(["a.example", "pypi.org"])` has two entries. The second one has `mode` `allowlist`, the two names and `selected` `false`. The first one has `mode` `public` and `selected` `true`. |
 | `PRJ-63: the setting allow has its warning` | same | `allow` gives `found: true` with the text of step 4. `ask` and `deny` give `found: false`. |
 
