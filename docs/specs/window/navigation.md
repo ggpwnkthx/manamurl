@@ -334,12 +334,13 @@ Use flat panels, thin dividers and quiet application controls around the project
 
 The colors come from the Manamurl logo. Use violet for primary actions, focus and the selected mode. Attention is the amber of the signs in Client state. Use it only for a condition that has an amber sign, never for an action or a selection. Keep violet distinct from the blue of work in progress. Give selection a pressed state and a visible shape. Keep status words and symbols distinct from selection. Respect the window's dark, light and system setting and forced colors. Accessibility contrast and sizing rules take precedence.
 
-The logo has a wordmark, a wall of bricks and a sprite with a spark. Its own colors, the spark included, are artwork and not a status.
+The logo is the sprite in a wall of bricks. The icon is the sprite alone. The files are in `docs/brand/`. Their colors, the spark included, are artwork and not a status.
 
-- Show the full logo on the sign-in screen. Use the sprite alone for small sizes, such as the browser tab icon and the navigation without text.
+- Use the logo only where it can be at least 96 CSS pixels wide, for example on the sign-in screen. Use the icon in each smaller space, such as the navigation and the browser tab. Never make the logo smaller to fit.
+- The logo and the icon have no visible text. Where the person must read the name, put "Manamurl" next to them as usual text.
 - The sprite can appear in a quiet state, for example an empty Inbox, a stopped workspace or a project without a running preview. The words and the next step stay the primary content. Never show it with a failure or a confirmation of a removal.
-- Keep the bricks out of the work area and the conversation. Keep the rounded letters in the logo only.
-- On the dark canvas use a light wordmark, and give the sprite an outline or a light background. The dark ink of the logo is not visible there.
+- Keep the bricks out of the work area and the conversation.
+- In the dark theme use the dark version of each file. It has an outline, because the dark ink of the sprite is not visible on the dark canvas.
 - The spark can move one time when a new entry needs the person. It does not move if the system asks for reduced motion.
 
 ## 5. Requirements
