@@ -12,6 +12,22 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+const REAL_ENVIRONMENT_NAMES = [
+  "HOME",
+  "PATH",
+  "XDG_RUNTIME_DIR",
+  "XDG_CONFIG_HOME",
+  "XDG_DATA_HOME",
+  "XDG_STATE_HOME",
+] as const;
+
+export const realEnvironment: Readonly<Record<string, string>> = Object.fromEntries(
+  REAL_ENVIRONMENT_NAMES.flatMap((name) => {
+    const value = process.env[name];
+    return value === undefined ? [] : [[name, value]];
+  }),
+);
+
 const MINIMUM_FREE_BYTES = 256 * 1024 * 1024;
 const SHARED_MEMORY_DIRECTORY = "/dev/shm";
 

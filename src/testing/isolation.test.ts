@@ -114,6 +114,49 @@ test("TST-5: the run removes its directory", () => {
   expect(existsSync(reportedPath)).toBe(false);
 });
 
+test("TST-10: the real environment is kept before the isolation", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manamurl-isolation-probe-"));
+  const probePath = join(directory, "probe.test.ts");
+  const moduleUrl = new URL("./isolation.ts", import.meta.url).href;
+  writeFileSync(
+    probePath,
+    `import { test } from "bun:test";
+import { realEnvironment, setUpIsolation, tearDownIsolation } from ${JSON.stringify(moduleUrl)};
+test("probe", () => {
+  const isolatedDirectory = setUpIsolation();
+  const report = { realHome: realEnvironment.HOME, isolatedHome: process.env.HOME };
+  tearDownIsolation(isolatedDirectory);
+  process.stdout.write("REPORT:" + JSON.stringify(report) + "\\n");
+});
+`,
+  );
+  try {
+    const child = Bun.spawn(["bun", "test", probePath], {
+      cwd: root,
+      env: { ...process.env, HOME: "/a" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [stdout, stderr, exitCode] = await Promise.all([
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+      child.exited,
+    ]);
+    expect(exitCode, stderr).toBe(0);
+    const line = stdout.split("\n").find((entry) => entry.startsWith("REPORT:"));
+    expect(line).toBeDefined();
+    const report = JSON.parse((line ?? "REPORT:{}").slice("REPORT:".length)) as {
+      realHome?: unknown;
+      isolatedHome?: unknown;
+    };
+    expect(report.realHome).toBe("/a");
+    expect(report.isolatedHome).not.toBe("/a");
+    expect(typeof report.isolatedHome).toBe("string");
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("TST-1 TST-6: a call of an engine is recorded and fails the file", async () => {
   const environment = snapshotEnvironment();
   const secondDirectory = setUpIsolation();
