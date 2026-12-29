@@ -128,7 +128,7 @@ Table 1. The sections of the window
 | Settings | The values for the window, logins, harnesses, models, hosts, skills, templates and schedules. |
 
 The page of a project and the page of an agent have views.
-Only one view is in front, but a wide window can keep the conversation adjacent to a different view.
+An agent workspace arranges existing views in three modes (section 4.13). A project page shows one view at a time.
 
 ### 4.2 The sign-in screen
 
@@ -298,9 +298,40 @@ Table 5. The widths of the window
 | --- | --- |
 | 760 or less | One part at a time. The navigation is a bar at the bottom. |
 | 761 to 1099 | The navigation shows signs without text. |
-| 1100 or more | The conversation can stay adjacent to a different view. |
+| 1100 or more | Chat starts alongside the work area. The person can resize or collapse it. |
 
 A phone has no keys for Escape, Tab and Ctrl, and a terminal program frequently needs them.
+
+### 4.13 Visual workspace
+
+Start with the running project and a conversation. Keep the project and agent name, state, open requests, mode switch, Files and Changes in a compact header. Keep the other views of table 4 reachable through a labeled Views disclosure. The modes arrange the views of this agent. They do not create another session.
+
+| Mode | Work area | Typical action |
+| --- | --- | --- |
+| Preview (default) | Live preview with port, reload, size and pick controls. Hide the file tree. | Select a button and describe the change in Chat. |
+| Split | Preview above the Files view. Start with about two thirds of the height for the preview. | Edit a style and check the result above it. |
+| Code | File tree and full-height text editor in the work area. | Edit several files or open Changes for review. |
+
+At 1100 CSS pixels and wider, start with about 72% for work and 28% for Conversation on the right, open to Chat. Respect a chosen width or collapse. Show only one conversation, including when Terminal or Timeline is selected. At 761–1099 use a toggle for Conversation and keep the stacked Split layout. At 760 or less, switch between one pane at a time with labeled controls. In Split, provide Preview and Editor selectors within the mode. Return focus to the opener when closing a pane.
+
+An agent address without a view opens Preview. An explicit view or item wins. Use `preview` for Preview, `files` for Code and `preview?mode=split` for Split. Keep file, line and port in the existing item fields when applicable. Files in Split focuses its editor. Elsewhere Files opens Code. Other views such as Changes remain addressable. Back returns to the prior layout and selection. Never put preview credentials, draft text or picked page content in an address.
+
+Keep a single preview frame for the open port while changing modes in the same workspace. Hide inactive panes from focus and assistive technology. A mode change does not reload the page, close a port, send a message or save a file. Keep drafts, scroll positions, editor selection and conversation history per workspace. Release the frame on close, workspace exit or lost authorization. The existing sign-in, draft and file conflict rules still apply.
+
+### 4.14 Graphite
+
+Use flat panels, thin dividers and quiet application controls around the project's own colors. Never restyle the preview document. Use the system sans-serif stack for controls and prose and the system monospace stack for code, diffs and paths. Use a 4 CSS pixel spacing unit, 8–16 pixel panel insets, 1 pixel dividers and 4–6 pixel control radii. Scale type in rem. Preserve touch targets and focus indicators when space is limited.
+
+| Role | Dark | Light |
+| --- | --- | --- |
+| Canvas | `#15171A` | `#F5F7F6` |
+| Panel | `#202327` | `#FFFFFF` |
+| Text | `#F3F5F6` | `#18211E` |
+| Quiet text | `#B2BDC4` | `#495952` |
+| Primary action and focus | `#76F2C2` | `#00684D` |
+| Text on primary | `#10251D` | `#FFFFFF` |
+
+Use mint for primary actions and the selected mode. Give selection a pressed state and a visible shape. Keep status words and symbols distinct from selection. Respect the window's dark, light and system setting and forced colors. Accessibility contrast and sizing rules take precedence.
 
 ## 5. Requirements
 
@@ -394,6 +425,13 @@ CLS-36 of Client state applies to an error on this screen.
 - **NAV-61** If the server refuses the server token, the window must show the saved text only after a new sign-in.
 - **NAV-48** If one view fails, the window must show the failure in that view and keep the other parts in operation.
 
+### Workspace and appearance
+
+- **NAV-62** The application must use the Graphite roles, typography and spacing of section 4.14 in both themes.
+- **NAV-63** The agent page must default to Preview and support Preview, Split and Code with the addressing, Files action and history behavior of section 4.13.
+- **NAV-64** At each width in table 5 the person must be able to switch modes and reach Chat with the keyboard. The initial arrangement and collapse behavior must follow section 4.13.
+- **NAV-65** Changing modes or width must preserve the workspace state in section 4.13 without mixing agents or duplicating views.
+
 ### Touch screens
 
 - **NAV-49** On a touch screen, the terminal view must have controls for Escape, Tab, Ctrl+C, the arrow keys and Enter.
@@ -404,6 +442,10 @@ Use a test server that sends a known state and refuses or delays requests when t
 
 | Requirement | Procedure |
 | --- | --- |
+| NAV-62 | Compare the computed panel, action and text colors with section 4.14 in both themes. Check the mode indicator without color. |
+| NAV-63 | Open an agent, select Split, open a file, select Code and go Back. Check the same file in Split. Follow a direct Changes link. |
+| NAV-64 | At 320, 760, 761, 1099 and 1100 pixels reach all three modes and Chat by keyboard. Check the initial pane sizes and focus after collapse. |
+| NAV-65 | Type in a preview form, a chat draft and a file. Switch modes, resize and return. Check the values, selected file, scroll and port. A second agent must see none of them. |
 | NAV-1 | Open a window without a server token. Look for the command on the sign-in screen. |
 | NAV-2 | Use a sign-in code two times. Repeat with an old code. Look for the refusal and its cause on the sign-in screen. |
 | NAV-3 | Stop the server and submit a sign-in code. Compare the words with the words of the procedure for NAV-2. |

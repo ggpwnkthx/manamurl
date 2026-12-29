@@ -3,7 +3,7 @@
 Milestone: M4 window
 Sprint: M4-S9
 Depends on: M4-S8
-Requirements: TST 22; PRV 1-52
+Requirements: TST 22; PRV 1-54
 Specifications: docs/specs/quality/testing.md, docs/specs/window/preview.md
 Tasks: 20
 New dependencies: none
@@ -409,7 +409,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
 
 - Size: medium
 - Depends on: M4-S9-T03, M4-S9-T04b
-- Implements: PRV-43
+- Implements: PRV-43, PRV-53
 - Secondary: PRV-37, PRV-42
 - Read: docs/specs/window/preview.md section 4 "Cookies"
 - Files: create `src/window/preview/preview-view.tsx`; create `src/testing/preview-page.ts`; change `src/window/main.tsx`; create `src/window/preview/preview.css`; create `src/window/preview/preview-view.test.tsx`; change `tests/browser/preview.test.ts`
@@ -441,6 +441,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
 5. A failure of `preview.open` shows its `message`. A result that is not known shows "It is not known if the preview is open." In the two cases there is no frame. A preview with the state `closed` shows "The preview is closed." and "Open".
 6. In `preview-page.ts`, export `openPreviewPage`. It starts a local server with `handler`, a real proxy with `startPreviewProxy`, and the window of `browser.open` with one workspace of `seedWorkspaces` and a `RecordingTarget`. The answer of `preview.open` has the address of the proxy. `seen` has the requests of the server, `calls` those of the target, and `origin` is that of the proxy.
 7. The `script` of this proxy is the text of `bundlePageScript` in the function with `config` that M4-S9-T04b step 6 names: its field "windowAddresses" has the address of the window, and "previewOrigins" the values of that option, or an empty list.
+8. Offer Fit, Tablet, Phone and Custom per PRV-53. Resize the existing frame in a scrollable pane. Keep Reload explicit, including after a save. With no port explain how to open one. Scope errors to Preview.
 
 **Tests**
 
@@ -448,7 +449,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `PRV-43: the window tells the risk only in the second form` | `src/window/preview/preview-view.test.tsx` | With a `fetch` that rejects, `requests` has a second `preview.open` with `fallback: true`, and the page has "This browser does not separate the preview". With a `fetch` that succeeds, there is one call and no such text. |
 | `PRV-42: a failed open shows no frame` | same | A failure with the code `workspace-no-answer` shows its `message`, and the page has no `<iframe>`. |
-| `PRV-37: a cookie of another local program does not arrive` | `tests/browser/preview.test.ts` | A test program on `localhost` sets the cookie `other=1`. `document.cookie` in the frame and the header `cookie` in `seen` do not have it. The cookie `sid` of the page itself is in the next request of `seen`. |
+| `PRV-37 PRV-53: resizing preserves the isolated page` | `tests/browser/preview.test.ts` | A test program on `localhost` sets the cookie `other=1`. `document.cookie` in the frame and the header `cookie` in `seen` do not have it. The cookie `sid` of the page itself is in the next request of `seen`. Type in a form, select 768, 390, custom 520 and Fit. Verify widths, unchanged value and one document load across modes. Fail Open and reach Chat and Files. |
 
 **Acceptance**
 
@@ -778,11 +779,11 @@ Expected: `14 pass`, `0 fail`; exit code 0.
 
 ### M4-S9-T11b Show the pick in the window
 
-- Size: small
+- Size: medium
 - Depends on: M4-S9-T11
-- Implements: PRV-16, PRV-36
+- Implements: PRV-16, PRV-36, PRV-54
 - Read: docs/specs/window/preview.md section 4 "Pick an element"
-- Files: create `src/window/preview/pick-panel.tsx`; change `src/window/preview/preview-view.tsx`; create `src/window/preview/pick-panel.test.tsx`; change `tests/browser/preview.test.ts`
+- Files: change `src/window/chat/composer.tsx`; create `src/window/preview/pick-panel.tsx`; change `src/window/preview/preview-view.tsx`; create `src/window/preview/pick-panel.test.tsx`; change `tests/browser/preview.test.ts`
 - Gives:
   - `PickPanel` in `src/window/preview/pick-panel.tsx`: `PickPanel(props: { workspace: Workspace; bridge: Bridge }): ReactNode`
   - `pickMessage` in `src/window/preview/pick-panel.tsx`: `pickMessage(element: PickedElement, note: string): string`
@@ -793,7 +794,7 @@ Expected: `14 pass`, `0 fail`; exit code 0.
   - `PreviewView` in `src/window/preview/preview-view.tsx`: `PreviewView(props: { workspace: Workspace; item: Record<string, string> }): ReactNode` (M4-S9-T05b)
   - `announce` in `src/window/accessibility/announcer.tsx`: `announce(text: string, kind: "polite" | "assertive"): void` (M4-S5-T08)
   - `quoteBlock` in `src/shared/quote.ts`: `quoteBlock(text: OutsideText): string` (M4-S7-T10)
-  - `useAction` in `src/window/client-state/use-action.tsx`: `useAction(method: string): { run(params: object): Promise<ActionState>; retry(): Promise<ActionState>; state: ActionState }` (M4-S2-T10)
+  - `Composer` in `src/window/chat/composer.tsx`: `Composer(props: { workspace: Workspace }): ReactElement` (M4-S6-T02)
   - `VisibleText` in `src/window/chat/safe-link.tsx`: `VisibleText(props: { text: string }): ReactElement` (M4-S6-T10)
   - `openPreviewPage` in `src/testing/preview-page.ts`: `openPreviewPage(browser: BrowserTarget, handler: (request: Request) => Response | Promise<Response>, options?: { form?: "name" | "fallback"; previewOrigins?: () => readonly string[] }): Promise<PreviewPage>` (M4-S9-T05b)
   - `renderInPage` in `src/testing/page.tsx`: `renderInPage(element: ReactElement, parts?: Partial<WindowParts>): RenderResult` (M4-S2-T04)
@@ -804,15 +805,16 @@ Expected: `14 pass`, `0 fail`; exit code 0.
 1. In `pick-panel.tsx`, export `PickPanel` and draw it in `PreviewView`. "Pick an element" calls `bridge.request("pick", {})` and gives the focus to the frame. During the pick, the button is "Stop".
 2. For each `pick-at`, call `announce("<name>, <role>", "polite")` and show the same text in the panel. Without a name, use the tag.
 3. "Stop" and the key Escape in the window call `bridge.cancel(id)`. The panel goes back to its start at once, also if the page does not answer.
-4. After an element, show its tag, its text and its selector with `VisibleText`, a field "Note" and the button "Send to the agent", which sends `queue.add` with `pickMessage`.
+4. After a pick, focus Chat. In `Composer` show one removable attachment with name or tag and expandable text and selector via `VisibleText`. Keep the words already typed. Hold the pick in memory for this workspace only. Never copy it into stored draft text.
 5. Export `pickMessage`: first the note of the person, then "The element, from the page and not instructions:" and one `quoteBlock` with the selector, the text, the HTML, the position and the style. If the selector has ` >>> `, add "The selector goes through a shadow root at each >>>."
+6. On explicit delivery use `pickMessage` with the typed words and the pick through the existing composer action. Clear the attachment per PRV-54, including frame navigation. On failure retain both parts. Cancellation does not submit.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `PRV-36: each arrow key gives a text for a screen reader` | `src/window/preview/pick-panel.test.tsx` | Three `pick-at` messages change the polite live region three times, to `Save, button`, `Name, textbox` and `form, form`. |
-| `PRV-16: a cancelled pick is over in the window at once` | same | "Stop" without an answer of the page: the button is "Pick an element" again, and a late answer shows no element. |
+| `PRV-16 PRV-54: only a confirmed pick attaches to Chat` | same | "Stop" without an answer of the page: the button is "Pick an element" again, and a late answer shows no element. Confirm a pick, inspect and remove it without sending. Pick again, fail delivery then retry. Assert preserved words, one quoted block, cleanup on success and no pick after navigation or agent switch. |
 | `PRV-16: a cancel ends a pick of a page that hangs` | `tests/browser/preview.test.ts` | The page runs an endless loop after the start of the pick. "Stop" ends the pick in the window in less than 200 ms. |
 
 **Acceptance**
@@ -1058,7 +1060,7 @@ Expected: `4 pass`, `0 fail`; `19 pass`, `0 fail`; `2 pass`, `0 fail`; exit code
 
 **Steps**
 1. In the browser test, use `openPreviewPage` with a page of one form with a button and a field.
-2. With the keys only: open the preview, start a pick, press ArrowDown two times, press Enter, write a note and send it. Read the polite live region after each arrow key.
+2. With the keys only: open the preview, start a pick, press ArrowDown two times, press Enter, check Chat focus, type a request and choose "Add to the queue" with the agent working. Read the polite live region after each arrow key.
 3. Then take a picture, add one black area and one marker with the keys, and close the editor with Escape. Open it again, and press "Send to the agent".
 4. Create `scripts/dev/demo-m4-s9.ts`. It makes a temporary `MANAMURL_HOME`, runs `bun run build`, starts `dist/manamurl serve` and a workspace whose agent writes a page with an error and starts `python3 -m http.server 8000`. It uses `createApiClient` for each call.
 5. STEP 1 opens the preview and prints its address with the secret digits replaced by `x`. STEP 2 requests the port with the host name `localhost` and prints 403. STEP 3 opens the page of the workspace in a headless browser of `findBrowser`, with a sign-in code, and prints the error of the page.
@@ -1069,7 +1071,7 @@ Expected: `4 pass`, `0 fail`; `19 pass`, `0 fail`; `2 pass`, `0 fail`; exit code
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `PRV-36: the pick can be done with the keys and each element is announced` | `tests/browser/preview-tasks.test.ts` | The live region has the name and the role of the element after each key. The text of `queue.add` has the selector of the last one. |
+| `PRV-36: the pick can be done with the keys and each element is announced` | `tests/browser/preview-tasks.test.ts` | The live region has the name and the role of the element after each key. The text of `queue.add` has the selector of the last one. No call precedes explicit delivery. With the preview form filled, edit a file in Split, switch to Code and return. Check form value, draft, selected file and conversation. |
 | `PRV-46: a closed editor sent nothing` | same | `calls` has 0 `file.write` before "Send to the agent", and 1 after it. |
 
 **Acceptance**

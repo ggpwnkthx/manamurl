@@ -81,7 +81,7 @@ Expected: the first two commands exit with 0; each `grep` prints a count above 0
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `ACC-47: each page has only the known faults` | `tests/browser/accessibility-pages.test.ts` | For each entry of `windowPages` and each theme, the faults of `checkPage` are exactly the entries of `KNOWN_FAULTS` for this page. An entry without a fault also fails. |
+| `ACC-47: each page has only the known faults` | `tests/browser/accessibility-pages.test.ts` | Include Preview, Split and Code with Chat open and collapsed. For each entry of `windowPages` and each theme, the faults of `checkPage` are exactly the entries of `KNOWN_FAULTS` for this page. An entry without a fault also fails. |
 | `ACC-47: a removed name and a low contrast each fail the check` | same | The test removes the name of one button, and then sets one text color to a contrast of 2:1. Each change gives a fault with the rule `button-name` and `color-contrast`. |
 | `ACC-47: a checker that does not run is not a pass` | same | With a page that closes during the check, the result of `checkPage` is not `success`. |
 
@@ -537,7 +537,7 @@ Expected: `1 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `part-width.tsx`, export `PartWidth`: a `separator` with the focus, `aria-valuenow`, `aria-valuemin`, `aria-valuemax` and the name "Width of the conversation". ArrowLeft and ArrowRight change the value by 2, Home and End set the limits. The buttons "Wider" and "Narrower" are next to it, and a drag calls the same `onChange`.
-2. `AgentPage` uses it between the conversation and the adjacent view, from 25 to 75 percent, and keeps the value with `writePreference` under the name `conversation-width`.
+2. `AgentPage` uses it between the conversation and the adjacent view, from 25 to 75 percent with an initial conversation width of 28 percent, and keeps the value with `writePreference` under the name `conversation-width`.
 3. In the three CSS files, find each rule with `:hover` that makes a control visible. Add `:focus-visible` and `:focus-within` to it, and show the control always in `@media (hover: none)`.
 4. For each text that is only in a `title`, use the same text in `aria-label` or as visible text.
 
@@ -783,7 +783,7 @@ Expected: `4 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 **Goal.** Text, signs and the focus are visible in the dark theme, the light theme and the colors of the system.
 
 **Steps**
-1. Put all colors as custom properties into `colors.css`, one set for each theme, and import it with `@import` at the start of `window.css`. The names are `--text`, `--text-quiet`, `--surface`, `--surface-selected`, `--edge`, `--focus`, `--blue`, `--green`, `--amber`, `--red`, `--gray`, and a `-text` and a `-surface` form of the five.
+1. Keep Graphite (Navigation 4.14). Move all color tokens into `colors.css`, one set for each theme, and import it with `@import` at the start of `window.css`. The names are `--text`, `--text-quiet`, `--surface`, `--surface-selected`, `--edge`, `--focus`, `--blue`, `--green`, `--amber`, `--red`, `--gray`, and a `-text` and a `-surface` form of the five.
 2. In `contrast.ts`, export `contrast` by the formula of WCAG 2.2 for colors in the form `#rrggbb` and `#rgb`, and `COLOR_PAIRS` with the names of each pair that the window uses.
 3. `text` needs at least 4.5, the others at least 3. A quiet text and a text on a selected row are `text`. The five colors of the syntax of code and the 16 colors of the terminal are pairs also.
 4. Replace each color value of `window.css`, `layout.css` and `search.css` with a custom property.
@@ -1161,7 +1161,7 @@ Expected: `3 pass`, `0 fail`; exit code 0; exit code 0.
 1. Create `scripts/demo/m4.sh`. It runs `MANAMURL_E2E_REQUIRE_BROWSER=1 bun run test:browser` and `bun scripts/check-accessibility-records.ts`, and exits with 1 if one of them fails.
 2. Then it makes a temporary `MANAMURL_HOME`, starts `manamurl serve` with one workspace of the scripted harness, and prints the sign-in link and `M4 DEMO READY` as the last line. Ctrl+C removes the workspace and the directory.
 3. With `--check`, it does the same and ends itself after `M4 DEMO READY`, with the same removal. With `--no-tests`, it omits the first step.
-4. Write `docs/build/m4-window/demo.md` with the manual steps 2 to 7 of the roadmap. Each step has the action, the keys for the second pass, and what the person must see. Step 5 has the text to send to the scripted agent: `$ python3 -m http.server 8000`.
+4. Write `docs/build/m4-window/demo.md` with the manual steps 2 to 7 of the roadmap. Each step has the action, the keys for the second pass, and what the person must see. For step 5 first create a disposable HTML file in the served directory with a visible heading. Start the server with `$ python3 -m http.server 8000` and open that file.
 
 **Tests**
 

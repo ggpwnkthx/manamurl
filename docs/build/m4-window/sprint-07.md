@@ -1286,7 +1286,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 2. Keep the text of an edited file in `Drafts` with the key `file:<workspace id>:<path>`, as JSON of `base` and `text`. Remove it for `clean`. A new page takes it from there.
 3. The button "Save" calls `file.write` through `ServerCalls` with `version: saveVersion`, or without `version` for `ABSENT_VERSION`. The code `file-conflict` and a result that is not known read the file again and give the event `read`. Then the same text is `clean`, and a different text is a conflict.
 4. In a conflict, show "The agent changed this file." or "The agent deleted this file." in the tab, with the buttons "Keep my text" (`keep-draft`) and "Use the file" (`take-file`).
-5. In the tree, show the word "edited" at each path of `edited`, and at each closed directory that contains one. `FilesView` gives the set of the paths that are not `clean`.
+5. In the tree, show the word "edited" at each path of `edited`, and at each closed directory that contains one. `FilesView` gives the set of the paths that are not `clean`. Use this same tree and editor in Split and Code. Keep the cursor, selection, scroll and conflict when changing modes. Preview never triggers a write.
 6. In `reviewHandlers`, add `file.write`; in `state.ts`, do not join the thin `file.write` of `controllerFileHandlers`. It sends `fs.write` with `{ path, contents: data, saveVersion: version ?? "absent" }` through `changeWorkspace`. `version_changed` gives the code `file-conflict` with the message `The file changed after you read it.` The supervisor compares the version (LNK-28).
 
 **Tests**
@@ -1295,7 +1295,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `CLS-35: the server refuses a write on a newer version` | `tests/e2e/review.test.ts` | The agent changes the file after the read of the client. `file.write` with the old `version` gives the code `file-conflict`, and the file has the text of the agent. |
 | `REV-2: the tree marks a file with a draft` | `src/window/review/files-view.test.tsx` | After an edit of `src/a.ts`, its row has the word "edited". After the directory `src` closes, the row of `src` has it. After "Save" with a success, no row has it. |
-| `CLS-33 CLS-34: the tab shows the conflict and keeps the text` | same | An edit and a new version from the server show "The agent changed this file." before a save. The editor has the typed text until "Use the file". |
+| `CLS-33 CLS-34: the tab shows the conflict and keeps the text` | same | An edit and a new version from the server show "The agent changed this file." before a save. The editor has the typed text until "Use the file". Switch from Split to Preview to Code before resolving. Check selection, edited mark, conflict and zero writes. |
 
 **Acceptance**
 

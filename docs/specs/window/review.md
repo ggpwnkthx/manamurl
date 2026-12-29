@@ -102,6 +102,8 @@ The person then thinks that the agent deleted the files.
 
 A file can be larger than a browser can show. A file can also contain data that is not text.
 
+The Files view is the editable part of both Split and Code (Navigation 4.13). Opening a file from the tree in Split keeps the preview above it. Code gives the editor the full work area. Both use the same file draft, save version and conflict controls (Client state, Open files, file draft and conflict). Switching layouts never resolves a conflict. After saving, a project with live reload can update the preview. Otherwise the person uses Reload.
+
 ### 4.2 The base and the diff
 
 An agent starts at a commit of the project. This commit is the base.

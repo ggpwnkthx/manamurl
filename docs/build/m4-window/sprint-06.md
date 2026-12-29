@@ -223,7 +223,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 2. If the agent is `idle`, the button "Send" sends `agent.say` with `id` and `text`. In each other state, and if the workspace does not run, the button is "Add to the queue" and sends `queue.add`. A second button "Send now" sends `queue.send` with `workspaceId` and `text`, if the workspace runs.
 3. In the states `waiting` and `unknown`, show "The text can answer a question of the harness." and the button "Send to this terminal". It sends `agent.say` with `force`, the identifier of the entry of `terminals` with the kind `agent`. No other button is there except "Add to the queue".
 4. Export `deliveryWords`: `sent` "Sent", `waits` "Waits at position <n>: <cause>", `started` "Started", `failed` "Not sent: <cause>", and `maybe` "Look at the terminal. It is not known if the text arrived." The composer shows them after each send.
-5. `ChatView` shows `Composer` below the rows. The text goes away only after a success, as `DraftField` does it.
+5. `ChatView` shows `Composer` below the rows. Keep one composer per active workspace across mode changes. Restore focus and the unsent text when Chat reopens. The text goes away only after a success, as `DraftField` does it.
 
 **Tests**
 
