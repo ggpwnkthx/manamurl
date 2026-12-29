@@ -64,6 +64,7 @@ Expected: exit code 0; `0 fail`; the last line `M2-S1 DEMO PASSED`.
 3. Export `auditReport`. The check `privileged` (ISO-25) is `ok` only if `Privileged === false`. The check `user` (ISO-26) is `ok` only if `User === "59000:59000"`. Each other value and an absent field give `fail`.
 4. Export `readAuditReport`. It calls `engine.inspect("container", name)`. Absent gives `failure("absent", "<name>: the engine has no such container")`. An `unknown` read stays `unknown`.
 5. In `engine-reports.ts`, export `goodReport`. Record the Podman report of a real main container of M2-S1 and keep only the fields that a check reads; write the Docker form by hand with the same fields. Each later card adds its fields. Each call returns a new copy.
+6. In `tests/e2e/audit.test.ts`, make each workspace in a test and call `workspace.cleanup()` for it, in an `afterEach` list or a `finally` part, so that every test in the file removes what it makes.
 
 **Tests**
 
