@@ -3,6 +3,7 @@ FROM ${OS_IMAGE} AS downloads
 COPY scripts/ /opt/manamurl-build/
 RUN sh /opt/manamurl-build/check-system.sh
 RUN sh /opt/manamurl-build/install-packages.sh ca-certificates curl openssl
+RUN sh /opt/manamurl-build/fetch-clients.sh
 COPY certificates/ /usr/local/share/ca-certificates/
 RUN update-ca-certificates
 ARG REGISTRY
@@ -18,7 +19,6 @@ ARG NPM_INTEGRITY
 RUN sh /opt/manamurl-build/fetch-package.sh "$NODE_NAME" "$NODE_VERSION" "$NODE_INTEGRITY" /opt/manamurl/node
 RUN sh /opt/manamurl-build/fetch-package.sh "$BUN_NAME" "$BUN_VERSION" "$BUN_INTEGRITY" /opt/manamurl/bun
 RUN sh /opt/manamurl-build/fetch-package.sh "$NPM_NAME" "$NPM_VERSION" "$NPM_INTEGRITY" /opt/manamurl/npm
-RUN sh /opt/manamurl-build/fetch-clients.sh
 # end of stage downloads
 FROM ${OS_IMAGE} AS tools
 COPY scripts/ /opt/manamurl-build/
