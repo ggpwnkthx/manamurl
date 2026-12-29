@@ -1,0 +1,166 @@
+import { renderCreateArgs } from "../controller/containers/container-spec";
+import {
+  type HostEngine,
+  hostEngineFacts,
+  openHostEngine,
+  type ProgramResult,
+} from "../controller/containers/host-engine";
+import { readEngineFacts } from "../controller/hosts/engine-facts";
+import { readSystemFacts } from "../controller/hosts/system-facts";
+import { createImageBuilder } from "../controller/images/image-builder";
+import { ensureWorkspaceImages } from "../controller/images/image-set";
+import { productPrograms } from "../controller/images/workspace-image";
+import { assertNever } from "../shared/bug";
+import type { E2eTarget } from "./e2e-target";
+import { targetBuildSettings } from "./target-images";
+
+export type TestChange = { remove?: string[]; add?: string[]; profile?: string };
+
+export type TestWorkspace = {
+  engine: HostEngine;
+  id: string;
+  name: string;
+  images: { workspace: string; helper: string };
+  exec(argv: string[], user?: string): Promise<ProgramResult>;
+  cleanup(): Promise<void>;
+};
+
+const imageBuilder = createImageBuilder();
+const imagesByTarget = new Map<string, Promise<{ workspace: string; helper: string }>>();
+let workspaceCounter = 0;
+
+export async function testImages(
+  target: E2eTarget,
+): Promise<{ workspace: string; helper: string }> {
+  const existing = imagesByTarget.get(target.name);
+  if (existing !== undefined) {
+    return await existing;
+  }
+  const promised = (async () => {
+    const result = await ensureWorkspaceImages(imageBuilder, {
+      hostId: target.name,
+      engine: target.engine,
+      settings: targetBuildSettings(target),
+      programs: productPrograms(),
+      onProgress: () => {},
+    });
+    if (result.kind !== "success") {
+      throw new Error(result.message);
+    }
+    return { workspace: result.value.workspace, helper: result.value.helper };
+  })();
+  imagesByTarget.set(target.name, promised);
+  return await promised;
+}
+
+function applyChange(
+  createArgs: readonly string[],
+  image: string,
+  change: TestChange | undefined,
+): string[] {
+  const args = [...createArgs];
+  for (const text of change?.remove ?? []) {
+    const index = args.indexOf(text);
+    if (index === -1) {
+      throw new Error(`option not found: ${text}`);
+    }
+    if (text === "--cap-drop") {
+      const next = args[index + 1];
+      if (next !== undefined && !next.startsWith("--") && next !== image) {
+        args.splice(index, 2);
+      } else {
+        args.splice(index, 1);
+      }
+    } else if (text === "--security-opt") {
+      const next = args[index + 1];
+      args.splice(index, next === undefined ? 1 : 2);
+    } else {
+      args.splice(index, 1);
+    }
+  }
+  const added = change?.add;
+  if (added !== undefined && added.length > 0) {
+    args.splice(1, 0, ...added);
+  }
+  return args;
+}
+
+async function openEngine(target: E2eTarget): Promise<HostEngine> {
+  const engineFacts = await readEngineFacts(target.engine);
+  if (engineFacts.kind !== "success") {
+    throw new Error(engineFacts.message);
+  }
+  const systemFacts = await readSystemFacts(target.engine.route, target.engine.clock);
+  if (systemFacts.kind !== "success") {
+    throw new Error(systemFacts.message);
+  }
+  const facts = hostEngineFacts(engineFacts.value, systemFacts.value);
+  if (facts.kind !== "success") {
+    throw new Error(facts.message);
+  }
+  return openHostEngine(target.engine, facts.value);
+}
+
+export async function makeTestWorkspace(
+  target: E2eTarget,
+  change?: TestChange,
+): Promise<TestWorkspace> {
+  const engine = await openEngine(target);
+  const images = await testImages(target);
+  workspaceCounter += 1;
+  const id = `${target.runId}${String(workspaceCounter).padStart(4, "0")}`;
+  const name = `manamurl-${id}`;
+  const rendered = renderCreateArgs({
+    name,
+    role: "workspace",
+    image: images.workspace,
+    command: ["tini", "--", "sleep", "infinity"],
+    network: { kind: "none" },
+  });
+  if (rendered.kind !== "success") {
+    throw new Error(rendered.message);
+  }
+  const createArgs = applyChange(rendered.value, images.workspace, change);
+  const created = await engine.change(createArgs);
+  if (created.kind !== "success") {
+    throw new Error(created.message);
+  }
+  const started = await engine.change(["start", name]);
+  if (started.kind !== "success") {
+    throw new Error(started.message);
+  }
+  return {
+    engine,
+    id,
+    name,
+    images,
+    async exec(argv: string[], user?: string): Promise<ProgramResult> {
+      const result = await engine.run(["exec", "--user", user ?? "59000:59000", name, ...argv]);
+      switch (result.kind) {
+        case "success":
+          return result.value;
+        case "failure":
+        case "unknown":
+          throw new Error(result.message);
+        default:
+          return assertNever(result);
+      }
+    },
+    async cleanup(): Promise<void> {
+      const result = await engine.change(["rm", "--force", name]);
+      switch (result.kind) {
+        case "success":
+          return;
+        case "failure":
+          if (result.reason === "absent") {
+            return;
+          }
+          throw new Error(result.message);
+        case "unknown":
+          throw new Error(result.message);
+        default:
+          return assertNever(result);
+      }
+    },
+  };
+}
