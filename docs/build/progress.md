@@ -15,8 +15,8 @@ Write what is done, what is left, and the command that fails now. The session th
 
 ## Milestones
 
-- [ ] M0 foundation
-- [ ] M1 hosts
+- [x] M0 foundation
+- [x] M1 hosts
 - [ ] M2 workspace
 - [ ] M3 agent
 - [ ] M4 window
