@@ -19,26 +19,6 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function errorCode(error: unknown): string | undefined {
-  if (typeof error === "object" && error !== null && "code" in error) {
-    const code = error.code;
-    if (typeof code === "string") {
-      return code;
-    }
-  }
-  return undefined;
-}
-
-function ignoreBrokenPipe(error: unknown): void {
-  if (errorCode(error) !== "EPIPE") {
-    throw error;
-  }
-}
-
-function propagateUnexpected(error: unknown): never {
-  throw error;
-}
-
 export async function runHostCommand(
   route: HostRoute,
   command: HostCommand,
@@ -51,42 +31,22 @@ export async function runHostCommand(
     ...(route.env ?? {}),
   };
 
-  let process_: Bun.Subprocess<"pipe", "pipe", "pipe">;
+  let process_: Bun.Subprocess<"ignore" | Uint8Array, "pipe", "pipe">;
   try {
     process_ = Bun.spawn({
       cmd: [...command.argv],
       env,
-      stdin: "pipe",
+      stdin: command.stdin ?? "ignore",
       stdout: "pipe",
       stderr: "pipe",
     });
   } catch (error) {
-    const code = errorCode(error);
-    if (code === "ENOENT" || code === "EACCES") {
-      return unknown("no_engine_program", CAUSE_TEXT.no_engine_program, errorText(error));
-    }
-    return propagateUnexpected(error);
-  }
-
-  const stdoutPromise = new Response(process_.stdout).arrayBuffer();
-  const stderrPromise = new Response(process_.stderr).text();
-
-  if (command.stdin !== undefined) {
-    try {
-      await process_.stdin.write(command.stdin);
-    } catch (error) {
-      ignoreBrokenPipe(error);
-    }
-  }
-  try {
-    await process_.stdin.end();
-  } catch (error) {
-    ignoreBrokenPipe(error);
+    return unknown("no_engine_program", CAUSE_TEXT.no_engine_program, errorText(error));
   }
 
   const [stdout, stderr, exitCode] = await Promise.all([
-    stdoutPromise,
-    stderrPromise,
+    new Response(process_.stdout).arrayBuffer(),
+    new Response(process_.stderr).text(),
     process_.exited,
   ]);
 
