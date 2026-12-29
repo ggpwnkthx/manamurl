@@ -21,6 +21,9 @@ const engineReportSchema = z.object({
     Privileged: z.unknown().optional(),
     CapAdd: z.unknown().optional(),
     CapDrop: z.unknown().optional(),
+    SecurityOpt: z.unknown().optional(),
+    ReadonlyRootfs: z.unknown().optional(),
+    Devices: z.unknown().optional(),
   }),
 });
 
@@ -101,10 +104,68 @@ function capabilityCheck(role: ContainerRole, report: EngineReport): AuditCheck 
   };
 }
 
+const NO_NEW_PRIVILEGES_VALUES = new Set([
+  "no-new-privileges",
+  "no-new-privileges:true",
+  "no-new-privileges=true",
+]);
+
+const ENGINE_DEVICE_PATHS = new Set(["/dev/net/tun", "/dev/fuse"]);
+
+function noNewPrivilegesCheck(report: EngineReport): AuditCheck {
+  const securityOpt = report.HostConfig.SecurityOpt;
+  const ok =
+    Array.isArray(securityOpt) &&
+    securityOpt.some((entry) => typeof entry === "string" && NO_NEW_PRIVILEGES_VALUES.has(entry));
+  return {
+    id: "no-new-privileges",
+    requirement: "ISO-29",
+    state: ok ? "ok" : "fail",
+    found: textOf(securityOpt),
+  };
+}
+
+function readOnlyRootCheck(report: EngineReport): AuditCheck {
+  const value = report.HostConfig.ReadonlyRootfs;
+  return {
+    id: "read-only-root",
+    requirement: "ISO-33",
+    state: value === true ? "ok" : "fail",
+    found: textOf(value),
+  };
+}
+
+function engineDeviceAllowed(entry: unknown): boolean {
+  if (typeof entry !== "object" || entry === null || !("PathOnHost" in entry)) {
+    return false;
+  }
+  const path = (entry as { PathOnHost?: unknown }).PathOnHost;
+  return typeof path === "string" && ENGINE_DEVICE_PATHS.has(path);
+}
+
+function devicesCheck(role: ContainerRole, report: EngineReport): AuditCheck {
+  const present = "Devices" in report.HostConfig && report.HostConfig.Devices !== undefined;
+  const devices = report.HostConfig.Devices;
+  let ok = false;
+  if (present) {
+    if (devices === null || (Array.isArray(devices) && devices.length === 0)) {
+      ok = true;
+    } else if (role === "engine" && Array.isArray(devices)) {
+      ok = devices.every(engineDeviceAllowed);
+    }
+  }
+  return {
+    id: "devices",
+    requirement: "ISO-34",
+    state: ok ? "ok" : "fail",
+    found: present ? textOf(devices) : "absent",
+  };
+}
+
 export function auditReport(role: ContainerRole, report: EngineReport): AuditCheck[] {
   const privileged = report.HostConfig.Privileged;
   const user = report.Config.User;
-  return [
+  const checks: AuditCheck[] = [
     {
       id: "privileged",
       requirement: "ISO-25",
@@ -119,6 +180,11 @@ export function auditReport(role: ContainerRole, report: EngineReport): AuditChe
     },
     capabilityCheck(role, report),
   ];
+  if (role !== "engine") {
+    checks.push(noNewPrivilegesCheck(report));
+  }
+  checks.push(readOnlyRootCheck(report), devicesCheck(role, report));
+  return checks;
 }
 
 export async function readAuditReport(

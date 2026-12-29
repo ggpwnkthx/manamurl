@@ -110,6 +110,85 @@ test("ISO-27: an added capability is refused for each role", () => {
   expect(checkOf("workspace", workspaceSetuid, "capabilities").state).toBe("fail");
 });
 
+test("ISO-29: no-new-privileges is necessary for the main container and the gate", () => {
+  for (const role of ["workspace", "egress"] as const) {
+    for (const engine of ENGINES) {
+      const good = checkOf(role, goodReport(role, engine), "no-new-privileges");
+      expect(good.state).toBe("ok");
+    }
+    for (const securityOpt of [
+      ["seccomp=/dev/stdin"],
+      ["no-new-privileges:false"],
+      [],
+      null,
+      undefined,
+    ]) {
+      const base = goodReport(role, "podman");
+      const hostConfig = { ...(base.HostConfig as Record<string, unknown>) };
+      if (securityOpt === undefined) {
+        delete hostConfig.SecurityOpt;
+      } else {
+        hostConfig.SecurityOpt = securityOpt;
+      }
+      const check = checkOf(role, { ...base, HostConfig: hostConfig }, "no-new-privileges");
+      expect(check.state).toBe("fail");
+    }
+  }
+
+  const engineChecks = auditReport("engine", reportOf(goodReport("engine", "podman")));
+  expect(engineChecks.some((check) => check.id === "no-new-privileges")).toBe(false);
+});
+
+test("ISO-33: only the value true for ReadonlyRootfs passes", () => {
+  const good = checkOf("workspace", goodReport("workspace", "podman"), "read-only-root");
+  expect(good.state).toBe("ok");
+
+  for (const value of [false, null, undefined]) {
+    const base = goodReport("workspace", "podman");
+    const hostConfig = { ...(base.HostConfig as Record<string, unknown>) };
+    if (value === undefined) {
+      delete hostConfig.ReadonlyRootfs;
+    } else {
+      hostConfig.ReadonlyRootfs = value;
+    }
+    const check = checkOf("workspace", { ...base, HostConfig: hostConfig }, "read-only-root");
+    expect(check.state).toBe("fail");
+  }
+});
+
+test("ISO-34: a device is refused for the main container and the gate", () => {
+  for (const role of ["workspace", "egress"] as const) {
+    const base = goodReport(role, "podman");
+    const hostConfig = { ...(base.HostConfig as Record<string, unknown>) };
+    const check = checkOf(
+      role,
+      { ...base, HostConfig: { ...hostConfig, Devices: [{ PathOnHost: "/dev/fuse" }] } },
+      "devices",
+    );
+    expect(check.state).toBe("fail");
+  }
+
+  for (const device of ["/dev/net/tun", "/dev/fuse"]) {
+    const base = goodReport("engine", "podman");
+    const hostConfig = { ...(base.HostConfig as Record<string, unknown>) };
+    const check = checkOf(
+      "engine",
+      { ...base, HostConfig: { ...hostConfig, Devices: [{ PathOnHost: device }] } },
+      "devices",
+    );
+    expect(check.state).toBe("ok");
+  }
+
+  const base = goodReport("engine", "podman");
+  const hostConfig = { ...(base.HostConfig as Record<string, unknown>) };
+  const bad = checkOf(
+    "engine",
+    { ...base, HostConfig: { ...hostConfig, Devices: [{ PathOnHost: "/dev/kvm" }] } },
+    "devices",
+  );
+  expect(bad.state).toBe("fail");
+});
+
 test("ISO-28: without BoundingCaps the report must have ALL in CapDrop", () => {
   const docker = goodReport("workspace", "docker");
   const hostConfig = docker.HostConfig as Record<string, unknown>;
