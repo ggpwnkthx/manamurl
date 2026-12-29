@@ -205,3 +205,149 @@ test("PRJ-7 PRJ-8: two additions at the same time get two names", async () => {
     expect((await readdir(mirrorParentOf(deps))).length).toBe(3);
   });
 });
+
+async function mirrorEntriesIfPresent(deps: ProjectServiceDeps): Promise<string[]> {
+  try {
+    return await readdir(mirrorParentOf(deps));
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+test("PRJ-10: one bad value refuses the command", async () => {
+  await withBench(async ({ deps, root }) => {
+    const path = await placeRepository(root, "a/shop");
+    const service = createProjectService(deps);
+    const added = await service.add({ kind: "person" }, { source: path });
+    expect(added.kind).toBe("success");
+    if (added.kind !== "success") {
+      return;
+    }
+    const before = deps.records.get(added.value.id);
+    expect(before.found).toBe(true);
+    if (!before.found) {
+      return;
+    }
+
+    const refused = await service.set({ kind: "person" }, added.value.id, {
+      cpus: 2,
+      memoryMb: "4g",
+    });
+    expect(refused.kind).toBe("failure");
+    if (refused.kind === "failure") {
+      expect(refused.reason).toBe("not_permitted");
+    }
+
+    const after = deps.records.get(added.value.id);
+    expect(after.found).toBe(true);
+    if (after.found) {
+      expect(after.item.settings).toEqual(before.item.settings);
+      expect("cpus" in after.item.settings).toBe(false);
+    }
+  });
+});
+
+test("PRJ-16: an empty value gives the default", async () => {
+  await withBench(async ({ deps, root }) => {
+    const path = await placeRepository(root, "a/shop");
+    await runGitAt(path, ["branch", "dev"]);
+    const service = createProjectService(deps);
+    const added = await service.add({ kind: "person" }, { source: path });
+    expect(added.kind).toBe("success");
+    if (added.kind !== "success") {
+      return;
+    }
+
+    const setValues = await service.set({ kind: "person" }, added.value.id, {
+      memoryMb: 2048,
+      setup: "bun install",
+    });
+    expect(setValues.kind).toBe("success");
+    if (setValues.kind === "success") {
+      expect(setValues.value.settings.memoryMb).toBe(2048);
+      expect(setValues.value.settings.setup).toBe("bun install");
+    }
+
+    const empty = await service.set({ kind: "person" }, added.value.id, {
+      memoryMb: null,
+      setup: "",
+    });
+    expect(empty.kind).toBe("success");
+    if (empty.kind === "success") {
+      expect("memoryMb" in empty.value.settings).toBe(false);
+      expect("setup" in empty.value.settings).toBe(false);
+    }
+
+    const dev = await service.set({ kind: "person" }, added.value.id, { mainBranch: "dev" });
+    expect(dev.kind).toBe("success");
+    if (dev.kind === "success") {
+      expect(dev.value.settings.mainBranch).toBe("dev");
+    }
+    const defaultBranch = await service.set({ kind: "person" }, added.value.id, { mainBranch: "" });
+    expect(defaultBranch.kind).toBe("success");
+    if (defaultBranch.kind === "success") {
+      expect(defaultBranch.value.settings.mainBranch).toBe("main");
+    }
+  });
+});
+
+test("PRJ-9: an absent host and an absent branch are refused", async () => {
+  await withBench(async ({ deps, root }) => {
+    const path = await placeRepository(root, "a/shop");
+    const service = createProjectService(deps);
+    const added = await service.add({ kind: "person" }, { source: path });
+    expect(added.kind).toBe("success");
+    if (added.kind !== "success") {
+      return;
+    }
+
+    const absentHost = await service.set({ kind: "person" }, added.value.id, {
+      host: "aaaaaaaaaa",
+    });
+    expect(absentHost.kind).toBe("failure");
+    if (absentHost.kind === "failure") {
+      expect(absentHost.reason).toBe("not_permitted");
+    }
+
+    const absentBranch = await service.set({ kind: "person" }, added.value.id, {
+      mainBranch: "nope",
+    });
+    expect(absentBranch.kind).toBe("failure");
+    if (absentBranch.kind === "failure") {
+      expect(absentBranch.reason).toBe("not_permitted");
+    }
+
+    const local = await service.set({ kind: "person" }, added.value.id, { host: "local" });
+    expect(local.kind).toBe("success");
+  });
+});
+
+test("PRJ-10: an addition with a bad setting copies nothing", async () => {
+  await withBench(async ({ deps, root }) => {
+    const path = await placeRepository(root, "a/shop");
+    const service = createProjectService(deps);
+
+    const refused = await service.add(
+      { kind: "person" },
+      { source: path, settings: { networkMode: "all" } },
+    );
+    expect(refused.kind).toBe("failure");
+    if (refused.kind === "failure") {
+      expect(refused.reason).toBe("not_permitted");
+    }
+    expect(deps.records.list()).toEqual([]);
+    expect(await mirrorEntriesIfPresent(deps)).toEqual([]);
+
+    const added = await service.add(
+      { kind: "person" },
+      { source: path, settings: { networkMode: "allowlist" } },
+    );
+    expect(added.kind).toBe("success");
+    if (added.kind === "success") {
+      expect(added.value.settings.networkMode).toBe("allowlist");
+    }
+  });
+});

@@ -1,13 +1,15 @@
 import { chmod, mkdir, readdir, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { assertNever } from "../../shared/bug";
+import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import type { IdSource } from "../../shared/id-source";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
+import { checkSettings, type KnownValues } from "../../shared/project-settings";
 import { newShortId } from "../../shared/records/identifiers";
 import { type ActionCaller, onlyPerson } from "../caller";
 import { controllerFiles } from "../data-model/controller-files";
-import { makeMirror, readOrigin } from "../git-flow/mirror";
+import type { EngineRefusal } from "../engine-results/classify";
+import { listBranches, makeMirror, readOrigin } from "../git-flow/mirror";
 import type { GitRefusal } from "../git-flow/run-git";
 import type { ManamurlDirectories } from "../installation/directories";
 import { chooseName } from "./project-name";
@@ -28,27 +30,82 @@ export type AddRefusal =
   | "main_branch_absent"
   | "not_saved";
 
+export type SetRefusal =
+  | GitRefusal
+  | EngineRefusal
+  | "person_only"
+  | "not_found"
+  | "not_permitted"
+  | "name_in_use"
+  | "main_branch_needed"
+  | "no_digest"
+  | "host_not_online"
+  | "not_saved";
+
 export type ProjectServiceDeps = {
   records: ProjectRecords;
   directories: ManamurlDirectories;
   clock: Clock;
   ids: IdSource;
+  hostIds: () => readonly string[];
 };
 
 export interface ProjectService {
   add(
     caller: ActionCaller,
-    input: { source: string; name?: string; mainBranch?: string },
+    input: {
+      source: string;
+      name?: string;
+      mainBranch?: string;
+      settings?: Record<string, unknown>;
+    },
     signal?: AbortSignal,
-  ): Promise<Outcome<StoredProject, AddRefusal>>;
+  ): Promise<Outcome<StoredProject, AddRefusal | "not_permitted">>;
+  set(
+    caller: ActionCaller,
+    projectId: string,
+    values: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<Outcome<StoredProject, SetRefusal>>;
+  knownValues(projectId: string): Promise<Outcome<KnownValues, GitRefusal | "not_found">>;
 }
 
 export function createProjectService(deps: ProjectServiceDeps): ProjectService {
+  async function knownValues(
+    projectId: string,
+  ): Promise<Outcome<KnownValues, GitRefusal | "not_found">> {
+    const project = deps.records.get(projectId);
+    if (!project.found) {
+      return failure("not_found", `There is no project ${projectId}.`);
+    }
+    const branches = await listBranches(
+      deps.clock,
+      controllerFiles(deps.directories).mirror(projectId),
+    );
+    if (branches.kind !== "success") {
+      return branches;
+    }
+    const harness =
+      typeof project.item.settings.harness === "string" ? project.item.settings.harness : "claude";
+    return success({
+      harness,
+      hosts: new Set(deps.hostIds()),
+      branches: new Set(branches.value.map((branch) => branch.name)),
+      harnesses: new Set(["claude"]),
+      modelPermitted: () => true,
+    });
+  }
+
   async function add(
     caller: ActionCaller,
-    input: { source: string; name?: string; mainBranch?: string },
+    input: {
+      source: string;
+      name?: string;
+      mainBranch?: string;
+      settings?: Record<string, unknown>;
+    },
     signal?: AbortSignal,
-  ): Promise<Outcome<StoredProject, AddRefusal>> {
+  ): Promise<Outcome<StoredProject, AddRefusal | "not_permitted">> {
     const person = onlyPerson(caller, "add a project");
     if (person.kind !== "success") {
       return person;
@@ -112,6 +169,34 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       mainBranch = origin.defaultBranch.item;
     }
 
+    const forbiddenLines: string[] = [];
+    const allowedSettings: Record<string, unknown> = { ...(input.settings ?? {}) };
+    if (Object.hasOwn(allowedSettings, "name")) {
+      forbiddenLines.push("name: there is no such setting.");
+      delete allowedSettings.name;
+    }
+    if (Object.hasOwn(allowedSettings, "mainBranch")) {
+      forbiddenLines.push("mainBranch: there is no such setting.");
+      delete allowedSettings.mainBranch;
+    }
+    const knownAdd: KnownValues = {
+      harness: "claude",
+      hosts: new Set(deps.hostIds()),
+      branches: new Set(origin.branches),
+      harnesses: new Set(["claude"]),
+      modelPermitted: () => true,
+    };
+    const checkedSettings = checkSettings(allowedSettings, knownAdd);
+    if (checkedSettings.kind === "failure") {
+      return failure("not_permitted", [...forbiddenLines, checkedSettings.message].join("\n"));
+    }
+    if (checkedSettings.kind === "unknown") {
+      return checkedSettings;
+    }
+    if (forbiddenLines.length > 0) {
+      return failure("not_permitted", forbiddenLines.join("\n"));
+    }
+
     const id = newShortId(deps.ids);
     const mirror = controllerFiles(deps.directories).mirror(id);
     const mirrorParent = dirname(mirror);
@@ -129,10 +214,11 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
       if (named.kind !== "success") {
         return named;
       }
+      const settings: Record<string, unknown> = { ...checkedSettings.value.set, mainBranch };
       const record: ProjectInput = {
         name: named.value,
         source: input.source,
-        settings: { mainBranch },
+        settings,
         approvedAddresses: [],
         refreshedAt,
       };
@@ -156,7 +242,90 @@ export function createProjectService(deps: ProjectServiceDeps): ProjectService {
     }
   }
 
-  return { add };
+  async function set(
+    caller: ActionCaller,
+    projectId: string,
+    values: Record<string, unknown>,
+    signal?: AbortSignal,
+  ): Promise<Outcome<StoredProject, SetRefusal>> {
+    const person = onlyPerson(caller, "change project settings");
+    if (person.kind !== "success") {
+      return person;
+    }
+
+    const project = deps.records.get(projectId);
+    if (!project.found) {
+      return failure("not_found", `There is no project ${projectId}.`);
+    }
+
+    const known = await knownValues(projectId);
+    if (known.kind !== "success") {
+      return known;
+    }
+    const checked = checkSettings(values, known.value);
+    if (checked.kind !== "success") {
+      return checked;
+    }
+
+    let defaultMainBranch: string | undefined;
+    if (checked.value.useDefault.includes("mainBranch")) {
+      const originResult = await readOrigin(deps.clock, project.item.source, signal);
+      if (originResult.kind !== "success") {
+        return originResult;
+      }
+      const origin = originResult.value;
+      if (!origin.defaultBranch.found) {
+        return failure(
+          "main_branch_needed",
+          `The origin has no default branch. Select the main branch: ${origin.branches.join(", ")}.`,
+        );
+      }
+      defaultMainBranch = origin.defaultBranch.item;
+    }
+
+    const saved = await deps.records.update(projectId, (old, otherNames) => {
+      const nextSettings: Record<string, unknown> = { ...old.settings };
+      let nextName = old.name;
+      for (const [key, value] of Object.entries(checked.value.set)) {
+        if (key === "name") {
+          if (typeof value !== "string") {
+            throw new Bug("checkSettings accepted a name that is not a string");
+          }
+          if (otherNames.includes(value)) {
+            return failure("name_in_use", `A different project has the name ${value}.`);
+          }
+          nextName = value;
+        } else {
+          nextSettings[key] = value;
+        }
+      }
+      for (const key of checked.value.useDefault) {
+        if (key !== "mainBranch") {
+          delete nextSettings[key];
+        }
+      }
+      if (defaultMainBranch !== undefined) {
+        nextSettings.mainBranch = defaultMainBranch;
+      }
+      return success({ ...old, name: nextName, settings: nextSettings });
+    });
+
+    switch (saved.kind) {
+      case "success":
+        return success(saved.value);
+      case "failure":
+        if (saved.reason === "name_in_use" || saved.reason === "not_found") {
+          return failure(saved.reason, saved.message, saved.externalText);
+        }
+        return failure("not_saved", saved.message);
+      case "unknown":
+        return unknown(saved.cause, saved.message, saved.externalText);
+      default:
+        return assertNever(saved);
+    }
+  }
+
+  return { add, set, knownValues };
 }
 
 export async function removeUnfinishedMirrors(directories: ManamurlDirectories): Promise<void> {

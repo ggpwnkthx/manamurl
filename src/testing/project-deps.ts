@@ -69,5 +69,5 @@ export async function testProjectDeps(
     }
   }
 
-  return { records, directories, clock, ids };
+  return { records, directories, clock, ids, hostIds: change?.hostIds ?? (() => ["local"]) };
 }
