@@ -11,3 +11,27 @@
 - Options: (a) every schema failure gives `failure("bad_report", "the engine report is not readable")` (b) separate exact sentences name the absent object or invalid field
 - Proposal: a, because the reason already identifies the fault for code and one sentence covers all schema failures.
 - Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-02.md --warnings` prints WARNING [failure-text] at M2-S2-T01 step 2
+
+## M2-S2-T06: the exact messages for bad_status are not given
+
+- Task: M2-S2-T06
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T06 step 1
+- Quote: "An absent line and a line that is there two times give `failure(\"bad_status\", ...)`."
+- Problem: The card gives the reason `bad_status` but not the message for an absent line or for a line that is there two times.
+- Options: (a) use `failure("bad_status", "the kernel status has no <field> line")` for an absent line and `failure("bad_status", "the kernel status has more than one <field> line")` for a repeated line, with `<field>` one of `CapEff`, `CapBnd`, `NoNewPrivs` and `Seccomp` (b) use one message for both cases
+- Proposal: a, because the field and the fault are then visible to a person without opening the status text.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-02.md --warnings` prints WARNING [failure-text] at M2-S2-T06 step 1
+
+## M2-S2-T06: the message and external text of no_answer are not given
+
+- Task: M2-S2-T06
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T06 step 2
+- Quote: "An exit code that is not 0 gives `unknown(\"no_answer\", <stderr>)`."
+- Problem: `unknown` needs a Manamurl message and may carry the program text as `externalText`; the step puts the program's stderr in the message and names neither the exact message nor the external text.
+- Options: (a) use `unknown("no_answer", "the kernel status could not be read", stderr)` (b) use `unknown("no_answer", `the kernel status could not be read: ${stderr}`)`
+- Proposal: a, because the program's stderr is outside text and belongs in `externalText`.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-02.md --warnings` prints WARNING [failure-text] at M2-S2-T06 step 2

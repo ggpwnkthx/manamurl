@@ -297,7 +297,7 @@ Expected: `10 pass`, `0 fail`; `5 pass`, `0 fail` on the target `podman@local`; 
 **Steps**
 
 1. In `src/shared/kernel-status.ts`, export `parseKernelStatus`. It reads the lines `CapEff:`, `CapBnd:`, `NoNewPrivs:` and `Seccomp:` and removes the white space around each value. An absent line and a line that is there two times give `failure("bad_status", ...)`. The supervisor uses this file in M2-S5.
-2. In `kernel-report.ts`, export `execKernelReport`. It calls `engine.run(["exec", container, "cat", "/proc/1/status"])` and `parseKernelStatus`. An exit code that is not 0 gives `unknown("no_answer", <stderr>)`. `unknown` stays `unknown`.
+2. In `kernel-report.ts`, export `execKernelReport`. It calls `engine.run(["exec", container, "cat", "/proc/1/status"])`. An `unknown` result stays `unknown`. A `success` with exit code 0 passes `stdout` to `parseKernelStatus` and returns its `success` or `failure`. An exit code that is not 0 gives `unknown("no_answer", <stderr>)`.
 3. Write the comment `// The stand-in for the supervisor report (ISO-35) until M2-S5.` above `execKernelReport`.
 4. Export `auditKernel` with the checks `kernel-capabilities` (ISO-37: `capEff` and `capBnd` match `^0+$`), `kernel-no-new-privileges` (ISO-38: `=== "1"`) and `kernel-seccomp` (ISO-39: `=== "2"`). Each other value gives `fail`.
 
