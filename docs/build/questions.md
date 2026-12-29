@@ -815,3 +815,18 @@ Answer: Option a. An empty list and a list without a target of the role `workspa
 - Status: answered
 
 Answer: Option a. M2-S2-T08 can change `src/controller/store/store.ts`: after `close()` started, `transact` gives `failure("not_writable", "the store is closed")` and sends nothing to the writer. No other behavior of the store changes, and each test of `src/controller/store/` must pass unchanged. The card can also add one test `STO-3: a write after the close is refused` to `src/controller/store/write-failure.test.ts`.
+
+## Q-53 remove of the word --user alone leaves its value in the arguments
+
+- Task: M2-S2-T01
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T01 table Tests, `ISO-25 ISO-26: the audit sees a weaker container on the engine` (and each later card of M2-S2 that removes an option with a value)
+- Quote: "With `remove: [\"--user\"]`, `user` is `fail`."
+- Problem: `change.remove` of `makeTestWorkspace` removes one word, except for `--cap-drop`, `--security-opt` and a text of the form `<option> <value>`. `remove: ["--user"]` leaves the value `59000:59000` as a word of its own, the engine takes it as the image name, and the creation fails (`Error text not known`).
+- Options: (a) the test gives the pair: `remove: ["--user 59000:59000"]` (b) change `applyChange` so that each option removes its value
+- Proposal: a, because the form `<option> <value>` exists for this and names exactly what goes away.
+- Evidence: `bun test tests/e2e/audit.test.ts` on podman 6.2.1 rootless: `error: Error text not known` at the creation of the third workspace; `podman create` with `--privileged` and the other options succeeds
+- Status: answered
+
+Answer: Option a. A test that removes an option with a value gives the pair in one text, for example `remove: ["--user 59000:59000"]`. This holds for each card of M2-S2 (for example `--pids-limit 512`, `--memory 1024m`, `--cpus 1.5`, `--network none`). The words `--cap-drop` and `--security-opt` alone keep their special handling.
