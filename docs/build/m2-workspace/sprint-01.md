@@ -782,12 +782,14 @@ Expected: `3 pass`, `0 fail`; `2 pass`, `0 fail` on the target `podman@local`; e
 
 **Steps**
 
-1. In `profile-identity.ts`, export `readAppliedProfile(engine: HostEngine, report: unknown): Promise<Outcome<FlatProfile, "no_evidence">>`. `report` is the value of `engine.inspect("container", name)`. Select the engine by `engine.facts.engine`.
+1. In `profile-identity.ts`, export `readAppliedProfile(engine: HostEngine, report: unknown): Promise<Outcome<FlatProfile, "no_evidence">>`. `report` is the raw container report object, the `item` of the `Found` value that a successful `engine.inspect("container", name)` gives; `basicAudit` in M2-S1-T14 passes this item. Select the engine by `engine.facts.engine`.
 2. For `podman`: take `OCIConfigPath` of the report, read the file with `engine.readHostFile`, and parse `linux.seccomp` with a strict `zod` schema. `SecurityOpt` of Podman has only the path `/dev/stdin` and is no evidence. A read of the file without an answer stays `unknown`.
 3. For `docker`: take the entry of `HostConfig.SecurityOpt` that starts with `seccomp=` and parse the JSON text after it with the same schema.
 4. An absent `OCIConfigPath`, an absent `linux.seccomp`, an absent entry, the text `unconfined`, a text that is not JSON, and a key that the schema does not know (for example `listenerPath`) give `failure("no_evidence", <what is absent or not known>)`.
 5. Export `sameProfile(applied: FlatProfile, expected: FlatProfile): boolean`. Make one entry for each name and rule: name, action, `errnoRet` (default 1 for `SCMP_ACT_ERRNO`) and `args` with `valueTwo` default 0. Compare the two sets, `defaultAction`, `defaultErrnoRet` (default 1) and the set of `architectures`. The sequence does not count.
 6. Export `checkProfileIdentity`. It reads the applied profile and compares it with `profileFor(role, engine.facts.architecture)`. A difference gives `failure("different_profile", "the container has a different seccomp profile")`.
+7. In `tests/e2e/profile-identity.test.ts`, use `forEachTarget("profile-identity", ...)`. Call `cleanup` in `afterEach` for each workspace the test makes, and remove the container of the role `egress` that the test makes with `engine.change(["rm", "--force", name])` in a `finally` part.
+8. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (the images test shows this variable pattern).
 
 **Tests**
 
@@ -895,8 +897,10 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 1. In `startup-sequence.ts`, export the types of Gives and `runStartup`. It runs `create`, `audit` with the targets of `create`, and `checkout`.
 2. If `startNestedEngine` is there, `runStartup` then calls it and calls `audit` with the targets of `create` and the new ones together. The last call is `startAgent`. Each result other than `success` ends the function and goes back unchanged.
 3. Before each `audit`, a list that is empty or has no target with the role `workspace` gives `failure("audit_failed", "the list of containers has no main container")`: an audit of nothing must not pass.
-4. Export `basicAudit`, the stand-in for the audit of M2-S2. For each target it calls `engine.inspect("container", name)`. Absent gives `failure("audit_failed", "<name>: the engine has no such container")`. `unknown` stays `unknown`.
-5. Then `basicAudit` calls `checkProfileIdentity`. A `failure` gives `failure("audit_failed", "<name>: <message>")`, and `unknown` stays `unknown`.
+4. Export `basicAudit`, the stand-in for the audit of M2-S2. For each target it calls `engine.inspect("container", name)`. `success` with `ABSENT` gives `failure("audit_failed", "<name>: the engine has no such container")`; `success` with `found` keeps its `item` as the report. `unknown` stays `unknown`.
+5. Then `basicAudit` calls `checkProfileIdentity(engine, target.role, report)`. A `failure` gives `failure("audit_failed", "<name>: <message>")`, and `unknown` stays `unknown`.
+6. In `tests/e2e/startup-sequence.test.ts`, use `forEachTarget("startup-sequence", ...)` and call `cleanup` in `afterEach` for each workspace the test makes.
+7. If the file uses an `afterAll`, keep `target.engine` in a variable that `beforeAll` or a test sets and use that variable in `afterAll`, because `forEachTarget` closes the target before the file's `afterAll` runs (the images test shows this variable pattern).
 
 **Tests**
 
@@ -938,19 +942,24 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail` on the target `podman@local`; e
   - `removeWorkspaceVolume` in `src/controller/containers/remove-object.ts`: `removeWorkspaceVolume(engine: HostEngine, name: string, expected: { workspaceId: string; projectId: string }): Promise<Outcome<"removed" | "absent", RemovalReason>>` (M2-S1-T11)
   - `ensureVolume` in `src/controller/containers/volumes.ts`: `ensureVolume(engine: HostEngine, name: string, labels: Record<string, string>): Promise<Outcome<true, VolumeReason>>` (M2-S1-T06)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
+  - `repositoryVolumeName` in `src/controller/data-model/object-names.ts`: `repositoryVolumeName(projectId: string): string` (M2-S1-T08)
+  - `workspaceLabels` in `src/controller/data-model/object-labels.ts`: `workspaceLabels(input: { workspaceId: string; projectId: string; role?: "workspace" | "engine" | "egress" | "helper" }): Record<string, string>` (M2-S1-T08)
+  - `profileFor` in `src/controller/containers/seccomp-profile.ts`: `profileFor(role: ContainerRole, architecture: "x86_64" | "arm64"): Outcome<FlatProfile, "role_not_ready">` (M2-S1-T04)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08)
   - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
 
 **Goal.** One script shows a workspace container and its limits on the real engine.
 
 **Steps**
 
-1. Create the script. It makes an `E2eTarget` value itself: the name `podman@local`, the program `podman`, the local route, a new directory below `os.tmpdir()` as `home`, the settings `{}`, 10 random hexadecimal digits as `runId`. All steps use `makeTestWorkspace`. Remove all objects in a `finally` part.
-2. Step 1: call `makeTestWorkspace`, which calls `createWorkspaceObjects`. Print the name and the labels of the main container and the four volumes.
-3. Step 2: print the outputs of `id`, `touch /usr/x` and `unshare -U true` in the main container. They must contain `uid=59000`, `Read-only file system` or `Permission denied`, and `Operation not permitted`.
-4. Step 3: print `Mounts`, `PidsLimit`, `Memory` and `NanoCpus` of the engine report. There must be 4 volume mounts and the limits 512, 1073741824 and 1500000000.
-5. Step 4: print the result of `checkProfileIdentity`: `success`. Then print it for a second workspace whose `profile` also permits `unshare`: `different_profile`.
-6. Step 5: make the volume `manamurl-<id>-code` of an identifier without a workspace with a different project label by `ensureVolume`. Call `removeWorkspaceVolume` and print its message. The reason must be `labels_differ`. Remove the volume with the engine.
-7. Print `STEP <n> OK: <text>` after each step and `M2-S1 DEMO PASSED` as the last line. Exit with 1 at the first step that does not give the expected result.
+1. Create the script. It makes an `E2eTarget` value itself: the name `podman@local`, the engine `{ kind: "podman", program: "podman", route: { kind: "local" }, clock: systemClock }`, a new directory below `os.tmpdir()` as `home`, the settings `{}`, a `cleanup` that does nothing, and 10 random hexadecimal digits as `runId`. All steps use `makeTestWorkspace`.
+2. Demo `STEP 1`: call `makeTestWorkspace`, which calls `createWorkspaceObjects`. Print the name and the labels of the main container and the four volumes: `codeVolume`, `homeVolume` and `ownerVolume` of `workspaceNames(workspace.id)`, and `repositoryVolumeName` of the default project identifier `<runId>aaaa`.
+3. Demo `STEP 2`: print the outputs of `workspace.exec(["id"])`, `workspace.exec(["touch", "/usr/x"])` and `workspace.exec(["unshare", "-U", "true"])`. They must contain `uid=59000`, `Read-only file system` or `Permission denied`, and `Operation not permitted`.
+4. Demo `STEP 3`: inspect the main container with `workspace.engine.inspect("container", workspace.name)` and print `Mounts` of its report and `PidsLimit`, `Memory` and `NanoCpus` of its `HostConfig`. `Mounts` must have 4 volume mounts and the limits must be 512, 1073741824 and 1500000000.
+5. Demo `STEP 4`: pass the report of that inspect to `checkProfileIdentity(workspace.engine, "workspace", report)`, print its result and require `success`.
+6. Then make a second workspace whose `profile` is the JSON text of `profileFor("workspace", workspace.engine.facts.architecture)` with the rule `{ names: ["unshare"], action: "SCMP_ACT_ALLOW" }` added to its `syscalls`. Inspect its main container, call `checkProfileIdentity`, print the result and require `different_profile`.
+7. Demo `STEP 5`: make volume `workspaceNames("dddddd").codeVolume` with `workspaceLabels({ workspaceId: "dddddd", projectId: "ffffff" })` by `ensureVolume`. Call `removeWorkspaceVolume(workspace.engine, name, { workspaceId: "dddddd", projectId: "eeeeee" })`, print its message and require `labels_differ`. Then remove it with `workspace.engine.change(["volume", "rm", name])`.
+8. Print `STEP <n> OK: <text>` after each step and `M2-S1 DEMO PASSED` as the last line. Exit with 1 at the first step that does not give the expected result. In a `finally` part, call `cleanup` for each workspace, remove the volume of demo `STEP 5` with the engine if it remains, and remove the `home` directory.
 
 **Tests**
 
