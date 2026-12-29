@@ -105,7 +105,10 @@ export function checkNewHost(
   HostRefusal
 > {
   if (input.target.length === 0 || input.target.startsWith("-")) {
-    return failure("target_not_valid", `the target "${input.target}" is not valid`);
+    return failure(
+      "target_not_valid",
+      `the target "${input.target}" is not valid: it must be nonempty and must not start with a hyphen`,
+    );
   }
 
   if (input.port !== undefined && !validPort(input.port)) {

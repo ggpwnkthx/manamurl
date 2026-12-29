@@ -46,6 +46,14 @@ test("HST-2 HST-3: a bad port and an absent key file are refused", () => {
   );
   expect(refusalOf(absentKey)).toBe("identity_file_not_readable");
   expect(messageOf(absentKey)).toContain("/missing/key");
+  for (const target of ["", "-a@build.example"]) {
+    const outcome = checkNewHost({ target }, [], () => true);
+    expect(refusalOf(outcome)).toBe("target_not_valid");
+    const message = messageOf(outcome);
+    expect(message).toContain(`the target "${target}"`);
+    expect(message).toContain("nonempty");
+    expect(message).toContain("hyphen");
+  }
 });
 
 test("HST-4: the name comes from the target", () => {
