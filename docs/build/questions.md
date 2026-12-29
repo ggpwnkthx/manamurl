@@ -36,4 +36,107 @@ Answer: <a person writes here, then sets Status to answered>
 
 ## Entries
 
-(none)
+## Q-1 SYSTEM_READ_SCRIPT line names and parseSystemFacts keys are not given (the test names max_user_namespaces, not a field name)
+
+- Task: M1-S2-T03
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-02.md M1-S2-T03 steps 2, 6 and 7, and the test HST-17: an error and an empty text give not known
+- Quote: "prints one line <name>=<value> for each fact" (step 2); the test names the empty key max_user_namespaces
+- Problem: The card does not give the line name that SYSTEM_READ_SCRIPT prints for each fact or that parseSystemFacts reads, and the test uses max_user_namespaces while the field is maxUserNamespaces. The notKnown cause also contains <name>, so the parser contract and message text cannot be written without choosing names.
+- Options: (a) list the exact key for each fact and the cause name in step 2 and step 6 (b) state that keys are the SystemFacts field names and correct the test key max_user_namespaces to match
+- Proposal: a, because the script keys are a contract with the test fixture and the cause is shown to a person.
+- Evidence: none
+- Status: open
+
+Answer:
+
+## Q-2 The message text of failure("mark_not_valid", ...) in readOrMakeHostMark is not given
+
+- Task: M1-S2-T06
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-02.md M1-S2-T06 step 4 and readOrMakeHostMark
+- Quote: "A volume whose label is absent or does not match `^[0-9a-f]{32}$` gives `failure` with `mark_not_valid`: `isOurs` tests the label, and `not_ours` becomes `mark_not_valid`."
+- Problem: failure requires a message, but the card does not give the message for mark_not_valid or say whether the message of not_ours is kept. The test checks the reason only, so implementers must guess the text.
+- Options: (a) give the exact message for mark_not_valid and say whether the not_ours message is replaced (b) reuse the message of not_ours from ensureObject while changing the reason
+- Proposal: a, because the ensureObject message says the object belongs to a different program, which does not describe an invalid host mark label.
+- Evidence: none
+- Status: open
+
+Answer:
+
+## Q-3 The exact failure message texts for the HostRefusal reasons are not given (only a content rule and one example)
+
+- Task: M1-S2-T07
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-02.md M1-S2-T07 steps 2 to 8 and the second Done when row
+- Quote: "Each message has the name of the setting and its value, for example `the port 0 is not an integer from 1 to 65535`."
+- Problem: Only the port example gives a full sentence; the exact messages for identity_file_not_readable, name_not_valid, name_in_use, target_in_use, target_not_valid, host_in_use and maximum_not_valid are not given. Tests check the reason and that the message contains the other host name, so the remaining text is open.
+- Options: (a) give the exact sentence for each of the eight HostRefusal reasons (b) give a template per setting and rule that all refusal messages follow
+- Proposal: a, because each refusal message is user-visible and the Done when row requires its content.
+- Evidence: none
+- Status: open
+
+Answer:
+
+## Q-4 The line names printed by the load script and used in notKnown("the host did not give <name>") are not given
+
+- Task: M1-S2-T11
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-02.md M1-S2-T11 steps 3 and 5
+- Quote: "The script prints the first word of `/proc/loadavg`, the value `MemAvailable` of `/proc/meminfo`, and the available kibibytes of `df -P -k "$1"` (times 1024 in the result), as lines `<name>=<value>`."
+- Problem: The card does not give the line names the script prints or the <name> in `notKnown("the host did not give <name>")` for the three load values. The tests only check whether a value is known or not known, so the keys and causes are open.
+- Options: (a) name the three script keys and the three cause names explicitly (b) state that the keys and cause names are processorLoad, freeMemoryBytes and freeVolumeBytes
+- Proposal: a, because the script keys and notKnown causes are a contract between the script, the parser and the tests.
+- Evidence: none
+- Status: open
+
+Answer:
+
+## Q-5 The hostLines labels for state, engine, load values, starts and failed starts, and the format of <time in UTC>, are not given
+
+- Task: M1-S2-T13
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-02.md M1-S2-T13 steps 2 to 4 and 6
+- Quote: "It gives one line for the state, one for the engine, one for the containers, and one for each load value." and "An `offline` host has the line `last good check: <time in UTC>`, or `no good check yet`."
+- Problem: The card gives the containers line, the age format and the last-good-check line, but not the labels for the state, engine, load values, starts in progress or failed starts lines, nor the format of <time in UTC>. Tests check only fragments such as `(read 12 s ago)` and `containers: not known:`, so the exact lines and time format are open.
+- Options: (a) give the exact line label or template for each of these lines and a UTC time format example (b) state that labels use the HostView field names and that the time is `new Date(time).toISOString()`
+- Proposal: a, because these lines are shared by the command line and the window and must have one exact form.
+- Evidence: none
+- Status: open
+
+Answer:
+
+## Q-6 The sentence of the warning when an online host containers are not known is not given
+
+- Task: M1-S2-T13
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-02.md M1-S2-T13 step 5 and the test ENG-28: the containers of an online host can be not known
+- Quote: "For an `online` host whose containers are not known, the line is `containers: not known: <cause>`, and `warnings` has the same fact as one sentence."
+- Problem: The card does not give the sentence that warnings contains when containers are not known; the test only requires one warning. The warning is user-visible text shared by both clients, so its wording is open.
+- Options: (a) give the exact warning sentence with the host name or cause placeholder (b) keep the requirement for one sentence and let the implementation choose its words
+- Proposal: a, because ENG-28 requires each client to show the same words and the warning has no deciding text in the specification.
+- Evidence: none
+- Status: open
+
+Answer:
+
+## Q-7 The sentence of the HST-22 warning for an ending process at logout is not given
+
+- Task: M1-S2-T13
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m1-hosts/sprint-02.md M1-S2-T13 step 7 and the test HST-22: a host that ends processes at logout has a warning with the repair
+- Quote: "It tells that the containers of the host end at the logout, and gives the command `loginctl enable-linger <account>`."
+- Problem: The card does not give the exact sentence of the HST-22 warning, only its meaning and the command it must contain. The test checks that the warning contains loginctl enable-linger, so the wording and the account placeholder are open.
+- Options: (a) give the exact warning sentence and how <account> is inserted (b) keep the semantic requirement and let the implementation choose the wording
+- Proposal: a, because the warning is user-visible text shown by each client and must be the same everywhere.
+- Evidence: none
+- Status: open
+
+Answer:
