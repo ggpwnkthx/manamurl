@@ -1,7 +1,7 @@
 ARG OS_IMAGE
 FROM ${OS_IMAGE} AS downloads
-ARG REGISTRY
 RUN apt-get update && apt-get install --yes --no-install-recommends ca-certificates curl openssl
+ARG REGISTRY
 COPY scripts/ /opt/manamurl-build/
 ARG NODE_NAME
 ARG NODE_VERSION
