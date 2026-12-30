@@ -1,0 +1,142 @@
+import { expect, test } from "bun:test";
+import { unknown } from "../../shared/outcome";
+import { workspaceKind } from "../../shared/records/projects";
+import { makeLifecycleBench } from "../../testing/lifecycle-bench";
+import { workspaceNames } from "../data-model/object-names";
+import type { ContainerData } from "../engine-results/container-list";
+import { connectLifecycle } from "./host-events";
+import { reconcileHost } from "./reconcile";
+import { changeState } from "./transitions";
+
+function mainContainer(
+  workspaceId: string,
+  main: { running: boolean; exitCode?: number; outOfMemory?: boolean },
+): ContainerData {
+  const names = workspaceNames(workspaceId);
+  return {
+    id: "1".repeat(64),
+    name: names.main,
+    labels: { "manamurl.workspace": workspaceId },
+    running: main.running,
+    image: "w1",
+    state: main.running ? "running" : "exited",
+    mounts: [],
+    addresses: [],
+    raw: {
+      State: {
+        Running: main.running,
+        ...(main.exitCode === undefined ? {} : { ExitCode: main.exitCode }),
+        OOMKilled: main.outOfMemory ?? false,
+      },
+    },
+  };
+}
+
+async function waitFor(condition: () => boolean): Promise<void> {
+  for (let attempt = 0; attempt < 10_000; attempt++) {
+    if (condition()) {
+      return;
+    }
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+  throw new Error("the condition did not become true");
+}
+
+test("LFC-29: the end of a link leads to a read of the main container", async () => {
+  const bench = await makeLifecycleBench();
+  const lifecycle = connectLifecycle(bench.deps);
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "running" });
+    const names = workspaceNames(workspaceId);
+    bench.engine.setContainer(names.main, { running: true });
+    const connected = await bench.deps.links.connect(workspaceId);
+    expect(connected.kind).toBe("success");
+    const before = bench.engine.calls().length;
+    await bench.supervisor(workspaceId).stop();
+    await waitFor(() => bench.engine.calls().length > before);
+    expect(bench.engine.calls()[before]).toEqual(["inspect", "container", names.main]);
+    await lifecycle.settled();
+  } finally {
+    lifecycle.stop();
+    await bench.stop();
+  }
+});
+
+test("LFC-13 LFC-30: a workspace that works gets only reads", async () => {
+  const bench = await makeLifecycleBench();
+  const lifecycle = connectLifecycle(bench.deps);
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "running" });
+    const names = workspaceNames(workspaceId);
+    bench.engine.setContainer(names.main, { running: true });
+    const connected = await bench.deps.links.connect(workspaceId);
+    expect(connected.kind).toBe("success");
+    const containers = [mainContainer(workspaceId, { running: true })];
+    await lifecycle.reconcile(bench.hostId, containers);
+    await lifecycle.reconcile(bench.hostId, containers);
+    await lifecycle.settled();
+    const calls = bench.engine.calls();
+    expect(calls.every((call) => ["ps", "inspect", "version"].includes(call[0] ?? ""))).toBe(true);
+  } finally {
+    lifecycle.stop();
+    await bench.stop();
+  }
+});
+
+test("LFC-31: a main container that ended gives stopped with its exit code", async () => {
+  const bench = await makeLifecycleBench();
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "running" });
+    const names = workspaceNames(workspaceId);
+    bench.engine.setContainer(names.main, { running: false, exitCode: 137, outOfMemory: true });
+    await reconcileHost(bench.deps, bench.hostId, [
+      mainContainer(workspaceId, { running: false, exitCode: 137, outOfMemory: true }),
+    ]);
+    const record = bench.read(workspaceId);
+    expect(record.state).toBe("stopped");
+    expect(record.lifecycle?.mainEnd?.exitCode).toBe(137);
+    expect(record.lifecycle?.mainEnd?.outOfMemory).toBe(true);
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("LFC-31: a read that is not known changes nothing", async () => {
+  const bench = await makeLifecycleBench();
+  const lifecycle = connectLifecycle(bench.deps);
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "running" });
+    const names = workspaceNames(workspaceId);
+    bench.engine.answer(["inspect", "container", names.main], unknown("timeout", "x"));
+    const before = bench.deps.store.list(workspaceKind);
+    await lifecycle.reconcile(bench.hostId, []);
+    await lifecycle.settled();
+    expect(bench.deps.store.list(workspaceKind)).toEqual(before);
+  } finally {
+    lifecycle.stop();
+    await bench.stop();
+  }
+});
+
+test("LFC-31: T4 and T9 remove the stored end of the main container", async () => {
+  const bench = await makeLifecycleBench();
+  try {
+    const lifecycle = {
+      taskPrompt: "Test task",
+      attempt: 1,
+      adopted: false,
+      promptTyped: false,
+      mainEnd: { exitCode: 137, outOfMemory: true, endedAt: 123 },
+    };
+    const t4 = await bench.addWorkspace({ state: "creating", lifecycle });
+    const t9 = await bench.addWorkspace({ state: "stopping", lifecycle });
+    expect(await changeState(bench.deps, t4, "T4")).toEqual({ kind: "success", value: true });
+    expect(await changeState(bench.deps, t9, "T9")).toEqual({ kind: "success", value: true });
+    const afterT4 = bench.read(t4);
+    const afterT9 = bench.read(t9);
+    expect(afterT4.lifecycle).not.toHaveProperty("mainEnd");
+    expect(afterT9.lifecycle).not.toHaveProperty("mainEnd");
+  } finally {
+    await bench.stop();
+  }
+});

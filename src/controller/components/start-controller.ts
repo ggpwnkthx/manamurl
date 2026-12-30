@@ -29,7 +29,7 @@ import {
 } from "../installation/directories";
 import { examineEngines, firstStartText } from "../installation/machine-programs";
 import type { AgentCommands } from "../lifecycle/agent-start";
-import { continueInterruptedStarts } from "../lifecycle/interrupted-start";
+import { connectLifecycle } from "../lifecycle/host-events";
 import { openLifecycle } from "../lifecycle/open-lifecycle";
 import type { LifecycleDeps } from "../lifecycle/start";
 import { openProjectRecords } from "../projects/project-records";
@@ -223,6 +223,7 @@ export async function startController(options: {
     const engineProgramsForLocal =
       options.programs ?? enginePrograms({ kind: "local" }, options.clock);
     const accessOf = localAccess(engineProgramsForLocal, options.clock, options.ids);
+    let lifecycleEvents: ReturnType<typeof connectLifecycle> | undefined;
     const hosts = createHostService({
       store,
       records,
@@ -237,9 +238,11 @@ export async function startController(options: {
           .filter((stored) => stored.value.hostId === hostId && stored.value.state === "running")
           .length,
       canRead: canReadFile,
-      reconcile: (hostId) => {
-        void continueInterruptedStarts(lifecycle, hostId);
-        return Promise.resolve();
+      reconcile: (hostId, containers) => {
+        if (lifecycleEvents === undefined) {
+          return Promise.resolve();
+        }
+        return lifecycleEvents.reconcile(hostId, containers);
       },
       problems,
     });
@@ -361,6 +364,7 @@ export async function startController(options: {
         promptRoute: "terminal",
       },
     });
+    lifecycleEvents = connectLifecycle(lifecycle);
     logger.log(logEvents.controllerStart(PRODUCT_VERSION));
     if (store.migration !== undefined) {
       logger.log(logEvents.storeMigration(store.migration.from, store.migration.to));

@@ -119,6 +119,15 @@ export async function changeState(
         lifecycle: { ...lifecycleOf(existingLifecycle), ...more.lifecycle },
       };
     }
+    if (
+      (transitionId === "T4" || transitionId === "T9") &&
+      next.lifecycle !== undefined &&
+      "mainEnd" in next.lifecycle
+    ) {
+      const withoutMainEnd: LifecycleData = { ...next.lifecycle };
+      delete withoutMainEnd.mainEnd;
+      next = { ...next, lifecycle: withoutMainEnd };
+    }
     if (more?.explanation !== undefined) {
       next = { ...next, explanation: more.explanation.text };
     }
