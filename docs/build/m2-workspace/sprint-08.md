@@ -278,10 +278,12 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 **Goal.** A real workspace gets the image that the project setting permits, and keeps the values of its start.
 
 **Steps**
-1. Write `tests/e2e/start-image.test.ts` first. Its `images()` gives the programs of the product. The function `newerImage()` of the test changes the result: one program file has one more byte. Thus the workspace image has a new name, and only its last layer is built.
-2. The image of a workspace is `Config.Image` or `ImageName` of `container inspect` for the main container. Compare it with `lifecycle.images.workspace` of the record.
+1. Write `tests/e2e/start-image.test.ts` first. Start a controller on the target and open a `LifecycleDeps` with `openLifecycle` whose `images()` gives the product settings and programs. `newerImage()` of the test changes one program file by one byte, so the helper and workspace image names change and the base image name stays.
+2. The image of a workspace is `Config.Image` of `container inspect` for the main container (the field that the container list reader reads as `image`). Compare it with `lifecycle.images.workspace` of the record.
 3. If a test fails, correct only `start-images.ts`. The decision itself is in the function of M1-S4-T07 and stays there.
-4. For IMG-49, stop the workspace, remove its containers and delete its image with `image rm`. The failure `last_image_absent` must come before a container is made. Its message has the command `manamurl restart <workspace>`.
+4. For IMG-49, stop the workspace, remove its containers and delete the image `lifecycle.images.workspace` with `image rm`. the image selection of M1-S4-T07 gives `failure("last_image_absent", "The image of the last start is not on the host. Run \"manamurl restart ${record.name}\" to move the workspace to the current image.")` before a container is made.
+5. In `tests/e2e/start-image.test.ts`, make one controller on the target with mutable `images()` and one workspace `demo`; tests run in the table order and leave `demo` `stopped` after IMG-48 and after IMG-27 stops it before IMG-49, and `running` after PRJ-14. IMG-50 makes an old workspace before `newerImage()` and a new workspace after it, and removes the extra workspace.
+6. In `afterAll`, stop the controller, remove all workspace containers, network, volumes, repository volume and temporary directory, and remove every image that did not exist before the test and that the test made; never remove an image that was present before.
 
 **Tests**
 
@@ -290,7 +292,7 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 | `IMG-50: a first start and a restart command get the current image` | `tests/e2e/start-image.test.ts` | The project setting for newer images is `off`. After `newerImage()`, a new workspace has the new name, and `restartWorkspace` gives an old workspace the new name. |
 | `IMG-48: a later start keeps the image with the setting off` | same | The setting is `off`. After `newerImage()`, `stopWorkspace` and `startWorkspace` with `other_start`, the image has the old name. |
 | `IMG-27: a later start gets the current image with the setting on` | same | The same sequence with the setting `on` gives the new name. |
-| `IMG-49: a start without its image is refused` | same | The setting is `off`, and the old image is deleted. The start gives a failure whose message contains `manamurl restart`, and `ps --all` shows no container of the workspace. |
+| `IMG-49: a start without its image is refused` | same | The setting is `off`, and the old image is deleted. The start gives a `failure` whose `message` contains `manamurl restart`, and `ps --all` has no container of the workspace. |
 | `PRJ-14: a restart keeps the values of the workspace` | same | The memory limit of the project was 1024 at the first start and is now 2048. After `restartWorkspace`, `HostConfig.Memory` is 1073741824. |
 
 **Acceptance**

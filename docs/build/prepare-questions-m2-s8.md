@@ -37,3 +37,13 @@
 - Options: (a) add `src/controller/lifecycle/start-steps.ts` to Files and call `closeLink` there too (the test of WorkspaceLinks keeps its direct call, so change the grep to exclude `workspace-links.test.ts` or say except tests) (b) leave `start-steps.ts` as it is and change the Done when to allow `start-steps.ts` and `workspace-links.test.ts` (c) another owner decision
 - Proposal: (b), because the call in `start-steps.ts` happens before replacing containers during a start, not before a stop of a running workspace, and the unit test of `WorkspaceLinks` must call `links.close` directly.
 - Evidence: `src/controller/lifecycle/start-steps.ts:181: context.deps.links.close(context.workspaceId);` and `src/controller/lifecycle/workspace-links.test.ts:181: links.close(workspaceId);`.
+
+## M2-S8-T02b: PRJ-14 reads HostConfig.Memory from a real engine report
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T02b test `PRJ-14: a restart keeps the values of the workspace`
+- Quote: "After `restartWorkspace`, `HostConfig.Memory` is 1073741824."
+- Problem: The test runs on a real engine (Podman or Docker) and relies on the container inspect report having `HostConfig.Memory` in bytes. No file below `src/` reads `HostConfig.Memory` or tells that both test engines fill it, and fact 13 says to ask when a card relies on such a field.
+- Options: (a) keep `HostConfig.Memory` and note that Podman and Docker report it for `container inspect` (b) read the limit from the cgroup file of the container instead (c) another check of the limit
+- Proposal: (a), because both engines report `HostConfig.Memory` as the integer byte limit set by `--memory <MiB>m`, and the engine create arguments in `src/controller/containers/container-spec.ts` use `--memory 1024m`.
+- Evidence: `src/controller/containers/container-spec.ts` line 112 passes `--memory <memoryMiB>m`; no source file reads `HostConfig.Memory`; `src/testing/engine-reports.ts` has a `HostConfig` object without `Memory`.
