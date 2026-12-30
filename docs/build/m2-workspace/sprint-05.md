@@ -1019,8 +1019,8 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; e
 
 1. In `status.ts`, export `parseListeners` for the text of `/proc/net/tcp` and `/proc/net/tcp6`: the ports of the lines with the state `0A`, sorted, each one time. A text without its head line gives `bad_table`.
 2. Export the class `SupervisorStatus`. `start()` calls `readPorts` at once and then each 2 seconds of `clock` (addition to the specification). A read without `success` sends nothing and changes nothing.
-3. After a change of the ports, call `notify("ports", ...)` with a `StateEvent`: `set` has each new port as text with the value `true`, and `removed` has each port that went away, as text.
-4. `terminalsChanged()` compares `terminals()` with the last list. After a difference, call `notify("terminals", ...)`: `set` has the `TerminalDetails` of each new or different terminal below its identifier, and `removed` has the identifiers that went away.
+3. After a change of the ports, call `notify("ports", ...)` with a `StateEvent`: `instance` is `instance()`, `revision` is the new counter value, `set` has each new port as text with the value `true`, and `removed` has each port that went away, as text.
+4. `terminalsChanged()` compares `terminals()` with the last list. After a difference, call `notify("terminals", ...)` with a `StateEvent`: `instance` is `instance()`, `revision` is the new counter value, `set` has the `TerminalDetails` of each new or different terminal below its identifier, and `removed` has the identifiers that went away.
 5. One counter for all events starts at 0 and goes up by 1 for each event. No difference sends no event and does not change the counter. `hello()` gives `revision`, `terminals` as a list of `TerminalDetails`, and `ports` as a list of numbers, or `not_known` before the first good read.
 6. In `src/supervisor/main.ts`, connect the parts: `onChange` of `Terminals` calls `terminalsChanged`, `notify` sends through `session()` of the supervisor and does nothing without a link, and `readPorts` reads the two files.
 

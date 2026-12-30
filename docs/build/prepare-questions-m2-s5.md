@@ -137,3 +137,13 @@
 - Options: (a) confirm on the test machine that the parent `comm` in the main container is `manamurl` and keep the assertion (b) use another command and expected text that the container program shows, such as `ps -o args= -p $PPID` containing `/opt/manamurl/bin/manamurl supervisor` or `connect`
 - Proposal: a, after the orchestrator runs a real-container terminal probe.
 - Evidence: `tests/e2e/workspace-image.test.ts:169` and `tests/e2e/custom-image-check.test.ts:277` assert `uid=59000(agent)`; no source or e2e test yet starts a terminal through the supervisor or reads the parent `comm`.
+
+## M2-S5-T13: The message of bad_table and the failure result of readPorts are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T13 steps 1, 2 and 6; table Tests `CMP-7: the port table gives the listeners`
+- Quote: "A text without its head line gives `bad_table`." / "A read without `success` sends nothing and changes nothing." / "`readPorts` reads the two files."
+- Problem: `parseListeners` returns `Outcome<number[], "bad_table">` and needs an exact failure message, and `readPorts` returns `Outcome<number[], string>` but the card does not say the reason and message when a file cannot be read or `parseListeners` fails. Fact 9 and fact 10 need both; no requirement or source file decides them.
+- Options: (a) `parseListeners` gives `failure("bad_table", "the port table has no head line")`; `readPorts` reads both files, gives `failure("read_failed", "the port table could not be read")` with the file error as external text when a read fails, and passes a `failure` of `parseListeners` back unchanged (b) another exact mapping from the source owner
+- Proposal: a, because the reason distinguishes a read fault from a malformed table and the message says which table failed; `SupervisorStatus` treats every failure and unknown as no change.
+- Evidence: `src/shared/outcome.ts` requires a message; T13 step 1 has only the reason `bad_table`; step 6 does not say how a failed read of `/proc/net/tcp` or `/proc/net/tcp6` is returned.
