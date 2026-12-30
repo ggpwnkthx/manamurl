@@ -543,6 +543,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `TerminalDetails` in `src/shared/link/schemas.ts`: `type TerminalDetails = { terminal: string; generation: number; cols: number; rows: number; state: "running" | "ended"; exitCode: number | null }`
 - Uses:
   - `Terminals` in `src/supervisor/terminals.ts`: `class Terminals implements SupervisorPart { constructor(deps: { clock: Clock; onChange?: () => void }); list(): TerminalDetails[]; stop(): Promise<void> }` (M2-S5-T12)
+  - `SessionRefusal` in `src/supervisor/session-guard.ts`: `type SessionRefusal = "old_generation" | "already_attached" | "absent"` (M2-S6-T06, source)
   - `ForwardTable` in `src/shared/forward-channel.ts`: `class ForwardTable { constructor(send: (frame: Frame) => void); setConfirms(on: boolean): void; reserve(channel: number): Outcome<true, "in_use">; release(channel: number): void; open(channel: number, socket: ForwardSocket): ForwardChannel; receive(frame: Frame): void; closeAll(): void }` (M2-S6-T03)
   - `makeLinkPair` in `src/testing/link-pair.ts`: `makeLinkPair(options?: { cutAt?: number }): Promise<LinkPair>` (M2-S6-T01b)
   - `requestChange` in `src/controller/transport/workspace-link.ts`: `requestChange(link: WorkspaceLink, method: string, params: unknown, op: string): Promise<Outcome<unknown>>` (M2-S6-T05)
