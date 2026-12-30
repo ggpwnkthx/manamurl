@@ -5,6 +5,7 @@ import type { Clock } from "../shared/clock";
 import type { IdSource } from "../shared/id-source";
 import type { LinkCatalogEntry } from "../shared/link/catalog";
 import type { Frame } from "../shared/link/frames";
+import { PROTOCOL } from "../shared/link/protocol";
 import type { HelloAnswer } from "../shared/link/schemas";
 import { type LinkHandlers, LinkSession, type RequestReason } from "../shared/link/session";
 import { failure, type Outcome, success, unknown } from "../shared/outcome";
@@ -27,6 +28,18 @@ export type SupervisorDeps = {
   ids: IdSource;
   parts: SupervisorPart[];
   catalog?: Record<string, LinkCatalogEntry>;
+  functions?: {
+    supports: readonly string[];
+    needs: readonly string[];
+  };
+};
+
+export const SUPERVISOR_FUNCTIONS: {
+  supports: readonly string[];
+  needs: readonly string[];
+} = {
+  supports: [],
+  needs: [],
 };
 
 export type Supervisor = {
@@ -64,7 +77,7 @@ function toHex(bytes: Uint8Array): string {
 
 function baseHello(instance: string): HelloAnswer {
   return {
-    protocol: 1,
+    protocol: PROTOCOL.newest.version,
     instance,
     revision: 0,
     supports: [],
@@ -139,11 +152,12 @@ export async function startSupervisor(
         Object.assign(answer, extra);
       }
     }
-    answer.protocol = 1;
+    const functions = deps.functions ?? SUPERVISOR_FUNCTIONS;
+    answer.protocol = PROTOCOL.newest.version;
     answer.instance = instance;
     answer.revision = 0;
-    answer.supports = [];
-    answer.needs = [];
+    answer.supports = [...functions.supports];
+    answer.needs = [...functions.needs];
     return answer;
   };
 
@@ -184,7 +198,12 @@ export async function startSupervisor(
       closed: false,
     };
 
-    handlers.hello = async () => {
+    handlers.hello = async (params) => {
+      const hello = params as { supports?: unknown };
+      const supports = Array.isArray(hello.supports)
+        ? hello.supports.filter((name): name is string => typeof name === "string")
+        : [];
+      session.setPeerFunctions(supports);
       connection.hasHello = true;
       return success(buildHello());
     };

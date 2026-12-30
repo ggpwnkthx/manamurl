@@ -371,3 +371,82 @@ test("CMP-18: only the controller starts the link", async () => {
     await supervisor.stop();
   }
 });
+
+test("LNK-37: hello has the lists of the two ends", async () => {
+  const supervisor = await startTestSupervisor(defaultScript({ supports: ["file.version"] }));
+  const link = new WorkspaceLink({
+    open: () => openHostStream({ kind: "local", env: realEnvironment }, supervisor.argv),
+    clock: new TestClock(0),
+    functions: { supports: ["devices"], needs: [] },
+  });
+  try {
+    link.start();
+    const pong = await withTimeout(link.request("ping", {}), 5000, "the hello of the link");
+    expect(pong).toEqual({ kind: "success", value: "pong" });
+    const received = await supervisor.received();
+    const hello = received.find((entry) => entry.method === "hello");
+    expect(hello?.params).toMatchObject({ supports: ["devices"], needs: [] });
+    expect(link.status().hello?.supports).toEqual(["file.version"]);
+    const put = await withTimeout(link.request("devices.put", {}), 5000, "the devices.put request");
+    expect(put.kind).toBe("failure");
+    if (put.kind === "failure") {
+      expect(put.reason).toBe("function_absent");
+    }
+  } finally {
+    link.close();
+    await supervisor.stop();
+  }
+});
+
+test("LNK-37: a function that one end needs and the other lacks refuses the link", async () => {
+  const supervisorNeeds = await startTestSupervisor(defaultScript({ needs: ["devices"] }));
+  let resolveSupervisorRefused!: (status: LinkStatus) => void;
+  const supervisorRefused = new Promise<LinkStatus>((resolve) => {
+    resolveSupervisorRefused = resolve;
+  });
+  const supervisorLink = new WorkspaceLink({
+    open: () => openHostStream({ kind: "local", env: realEnvironment }, supervisorNeeds.argv),
+    clock: new TestClock(0),
+    onStatus(status) {
+      if (status.state === "refused") {
+        resolveSupervisorRefused(status);
+      }
+    },
+  });
+  try {
+    supervisorLink.start();
+    const status = await withTimeout(supervisorRefused, 5000, "the refused link of the supervisor");
+    expect(status.state).toBe("refused");
+    expect(status.cause).toContain("devices");
+    expect((await supervisorNeeds.received()).map((entry) => entry.method)).toEqual(["hello"]);
+  } finally {
+    supervisorLink.close();
+    await supervisorNeeds.stop();
+  }
+
+  const controllerNeeds = await startTestSupervisor(defaultScript());
+  let resolveControllerRefused!: (status: LinkStatus) => void;
+  const controllerRefused = new Promise<LinkStatus>((resolve) => {
+    resolveControllerRefused = resolve;
+  });
+  const controllerLink = new WorkspaceLink({
+    open: () => openHostStream({ kind: "local", env: realEnvironment }, controllerNeeds.argv),
+    clock: new TestClock(0),
+    functions: { supports: [], needs: ["file.version"] },
+    onStatus(status) {
+      if (status.state === "refused") {
+        resolveControllerRefused(status);
+      }
+    },
+  });
+  try {
+    controllerLink.start();
+    const status = await withTimeout(controllerRefused, 5000, "the refused link of the controller");
+    expect(status.state).toBe("refused");
+    expect(status.cause).toBe(LINK_REFUSED_TEXT);
+    expect((await controllerNeeds.received()).map((entry) => entry.method)).toEqual(["hello"]);
+  } finally {
+    controllerLink.close();
+    await controllerNeeds.stop();
+  }
+});
