@@ -606,7 +606,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `terminal-clients.ts`, change the second parameter of `attach` to `{ id, generation }`. Send `generation` with `term.attach`, and with the `term.detach` of `detach()` of the `TerminalConnection`.
-2. A `term.attach` with an error response gives `failure("refused", <error text>)`, and `onScreen` is not called. An unanswered one gives its `unknown`.
+2. A `term.attach` with an error response gives `failure("refused", <clean error text>)`, where the text of the supervisor is cleaned with `stripControlCharacters(outsideText(text, "service"))` and cut at a fixed length (conventions section 5.3), and `onScreen` is not called. An unanswered one gives its `unknown`.
 3. In `link.test.ts` and `demo-m2-s5.ts`, take the generation from the answer of `term.open` and give it to `attach`. In `demo-m2-s5.ts`, send `term.open` with `requestChange` and an identifier of `newOperationId`.
 
 **Tests**
