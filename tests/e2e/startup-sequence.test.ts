@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
 import { createAudit } from "../../src/controller/containers/audit";
-import { execKernelReport } from "../../src/controller/containers/kernel-report";
+import { linkKernelReport } from "../../src/controller/containers/kernel-report";
 import { runStartup, type StartupStages } from "../../src/controller/containers/startup-sequence";
 import { removeWorkspaceContainers } from "../../src/controller/containers/workspace-objects";
+import { type WorkspaceLink, workspaceLink } from "../../src/controller/transport/workspace-link";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
 import { success } from "../../src/shared/outcome";
@@ -29,12 +30,16 @@ async function changeContainer(
   }
 }
 
-function startupStages(workspace: TestWorkspace, onAgent: () => void): StartupStages {
+function startupStages(
+  workspace: TestWorkspace,
+  link: WorkspaceLink,
+  onAgent: () => void,
+): StartupStages {
   return {
     create: async () => success([{ name: workspace.name, role: "workspace" as const }]),
     audit: createAudit({
       engine: workspace.engine,
-      kernelReport: execKernelReport(workspace.engine),
+      kernelReport: linkKernelReport(link),
       clock: systemClock,
       record: async () => success(true),
     }),
@@ -48,8 +53,21 @@ function startupStages(workspace: TestWorkspace, onAgent: () => void): StartupSt
 
 forEachTarget("startup-sequence", (target) => {
   const workspaces: TestWorkspace[] = [];
+  const links: WorkspaceLink[] = [];
+
+  const startLink = (workspace: TestWorkspace): WorkspaceLink => {
+    const link = workspaceLink(workspace.engine, workspace.name, workspace.id, {
+      clock: systemClock,
+    });
+    links.push(link);
+    link.start();
+    return link;
+  };
 
   afterEach(async () => {
+    for (const link of links.splice(0)) {
+      link.close();
+    }
     for (const workspace of workspaces.splice(0)) {
       await workspace.cleanup();
     }
@@ -62,8 +80,9 @@ forEachTarget("startup-sequence", (target) => {
     expect(removal.kind).toBe("success");
 
     let removedAgentCalls = 0;
+    const removedLink = startLink(removed);
     const removedResult = await runStartup(
-      startupStages(removed, () => {
+      startupStages(removed, removedLink, () => {
         removedAgentCalls += 1;
       }),
     );
@@ -76,8 +95,9 @@ forEachTarget("startup-sequence", (target) => {
     const present = await makeTestWorkspace(target);
     workspaces.push(present);
     let presentAgentCalls = 0;
+    const presentLink = startLink(present);
     const presentResult = await runStartup(
-      startupStages(present, () => {
+      startupStages(present, presentLink, () => {
         presentAgentCalls += 1;
       }),
     );

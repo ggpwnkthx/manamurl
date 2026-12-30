@@ -8,7 +8,7 @@ import {
   openHostEngine,
   type ProgramResult,
 } from "../controller/containers/host-engine";
-import { execKernelReport } from "../controller/containers/kernel-report";
+import { linkKernelReport } from "../controller/containers/kernel-report";
 import { mainContainerSpec } from "../controller/containers/main-container";
 import { profileFor } from "../controller/containers/seccomp-profile";
 import {
@@ -34,6 +34,7 @@ import { createImageBuilder } from "../controller/images/image-builder";
 import { ensureWorkspaceImages } from "../controller/images/image-set";
 import type { ManamurlFiles } from "../controller/images/workspace-image";
 import type { WorkspaceNetworkInput } from "../controller/network-access/workspace-access";
+import { type WorkspaceLink, workspaceLink } from "../controller/transport/workspace-link";
 import { assertNever, Bug } from "../shared/bug";
 import { systemClock } from "../shared/clock";
 import { systemIdSource } from "../shared/id-source";
@@ -68,6 +69,7 @@ export type StartedWorkspace = {
   stages: string[];
   audits: AuditResult[];
   workspace: TestWorkspace;
+  link: WorkspaceLink;
 };
 
 const imageBuilder = createImageBuilder();
@@ -398,24 +400,35 @@ export async function startTestWorkspace(
   const stages: string[] = [];
   const audits: AuditResult[] = [];
   let workspace: TestWorkspace | undefined;
+  let link: WorkspaceLink | undefined;
   let audit: Audit | undefined;
 
   const result = await runStartup({
     create: async () => {
       const created = await makeTestWorkspace(target, change);
       workspace = created;
+      if (afterCreate !== undefined) {
+        await afterCreate(created);
+      }
+      const workspaceLink_ = workspaceLink(created.engine, created.name, created.id, {
+        clock: systemClock,
+      });
+      link = workspaceLink_;
+      const cleanup = created.cleanup;
+      created.cleanup = async () => {
+        workspaceLink_.close();
+        await cleanup();
+      };
+      workspaceLink_.start();
       audit = createAudit({
         engine: created.engine,
-        kernelReport: execKernelReport(created.engine),
+        kernelReport: linkKernelReport(workspaceLink_),
         clock: systemClock,
         record: async (auditResult) => {
           audits.push(auditResult);
           return success(true);
         },
       });
-      if (afterCreate !== undefined) {
-        await afterCreate(created);
-      }
       return success(created.targets);
     },
     audit: async (targets) => {
@@ -437,5 +450,8 @@ export async function startTestWorkspace(
   if (workspace === undefined) {
     throw new Bug("the workspace was not created");
   }
-  return { result, stages, audits, workspace };
+  if (link === undefined) {
+    throw new Bug("the workspace link was not created");
+  }
+  return { result, stages, audits, workspace, link };
 }

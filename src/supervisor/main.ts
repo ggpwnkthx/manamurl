@@ -6,6 +6,7 @@ import { failure, type Outcome, success } from "../shared/outcome";
 import { runConnect } from "./connect";
 import { runGateCheck } from "./gate/gate-check";
 import { runGate } from "./gate/gate-main";
+import { kernelPart } from "./kernel-part";
 import { parseListeners, SupervisorStatus } from "./status";
 import { type Supervisor, startSupervisor } from "./supervisor";
 import { Terminals } from "./terminals";
@@ -120,7 +121,11 @@ export async function runSupervisorProgram(
         runDirectory: "/run/manamurl",
         clock: systemClock,
         ids: systemIdSource,
-        parts: [terminals, status],
+        parts: [
+          terminals,
+          status,
+          kernelPart(async () => await readFile("/proc/self/status", "utf8")),
+        ],
       });
       if (started.kind !== "success") {
         process.stderr.write(`${started.message}\n`);
