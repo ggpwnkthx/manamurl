@@ -179,3 +179,13 @@
 - Options: (a) `Bug("The agent-start mark cannot go back to asked after started.")`; an absent record gives `failure("absent", "There is no workspace <id>.")`; store refusal or unknown gives `failure("not_saved", <result.message>)`; a failed write of `started` after term.open success returns that failure and ends the step as failed (b) another exact set
 - Proposal: a, because fact 4 of conventions says a state is stored only when the write succeeded, and the agent is already running so a failed start is visible to a person.
 - Evidence: step 3 names no messages; step 5 says only "store `started`"; `setAgentStartMark` output has reason string.
+
+## M2-S7-T12: continueStart and continueInterruptedStarts leave messages, abort causes and log fields open
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T12 steps 2, 4 and 5
+- Quote: "`failure(\"not_permitted\", ...)`" / "The abort reason `controller_end` gives `unknown(\"interrupted\", \"controller_end\")`" / "A throw of one is logged and does not stop the others."
+- Problem: The card has a placeholder for the not_permitted message and does not say what continueStart does for an absent record or a stored state other than creating and running. It gives the result only for abort reason controller_end, not for another abort reason, and gives no event, code or cause for the log entry of a throw in continueInterruptedStarts.
+- Options: (a) `failure("not_permitted", "The workspace is not in a start that can continue.")`; an absent record gives `failure("not_permitted", "There is no workspace <id>.")`; each abort reason gives `unknown("interrupted", <reason>)` and calls no endFailedStart; the catch logs `{ level: "error", event: "start.continue_failed", code: "internal-error", cause: errorText }` (b) another exact set
+- Proposal: a, because every non-creating state is refused with one sentence, and an abort other than controller_end is still an interruption that must not record a failed start.
+- Evidence: step 2 has `...`; step 4 names only controller_end; diagnostics requires event and code/cause for an error entry.
