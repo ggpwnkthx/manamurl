@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from "bun:test";
 import { systemClock } from "../../src/shared/clock";
 import { encodeFrame, FrameReader } from "../../src/shared/link/frames";
 import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
+import { realEnvironment } from "../../src/testing/isolation";
 import { makeTestWorkspace, type TestWorkspace } from "../../src/testing/workspace-target";
 
 forEachTarget("supervisor", (target: E2eTarget) => {
@@ -66,7 +67,12 @@ forEachTarget("supervisor", (target: E2eTarget) => {
         "/opt/manamurl/bin/manamurl",
         "connect",
       ],
-      { stdin: "pipe", stdout: "pipe", stderr: "pipe", env: process.env },
+      {
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+        env: { ...process.env, ...realEnvironment },
+      },
     );
     try {
       const hello = encodeFrame({
@@ -99,12 +105,17 @@ forEachTarget("supervisor", (target: E2eTarget) => {
           }
           const next = await Promise.race([
             reader.read(),
+            live.exited.then(() => "exited" as const),
             new Promise<undefined>((resolve) => {
               cancelTimer = systemClock.after(remaining, () => resolve(undefined));
             }),
           ]);
           cancelTimer?.();
           cancelTimer = undefined;
+          if (next === "exited") {
+            const stderr = await new Response(live.stderr).text();
+            throw new Error(`the exec process ended before an answer: ${stderr.slice(0, 500)}`);
+          }
           if (next === undefined || next.done) {
             break;
           }
