@@ -81,16 +81,20 @@ const RAW_STATE_EVENT_SCHEMA = z.unknown();
 
 type StateListener = (name: string, changes: StateChanges) => void;
 type StatusListener = (status: LinkStatus) => void;
+type TerminalOutputListener = (bytes: Uint8Array) => void;
+
+function isStateEventEntry(name: string, entry: LinkCatalogEntry): boolean {
+  return entry.params === legacyStateEventSchema || name === "terminal.lagged";
+}
 
 function withRawStateEvents(
   base: Record<string, LinkCatalogEntry>,
 ): Record<string, LinkCatalogEntry> {
   const result: Record<string, LinkCatalogEntry> = {};
   for (const [name, entry] of Object.entries(base)) {
-    result[name] =
-      entry.params === legacyStateEventSchema
-        ? { ...entry, params: RAW_STATE_EVENT_SCHEMA }
-        : entry;
+    result[name] = isStateEventEntry(name, entry)
+      ? { ...entry, params: RAW_STATE_EVENT_SCHEMA }
+      : entry;
   }
   return result;
 }
@@ -104,6 +108,8 @@ export class WorkspaceLink {
   private readonly stateEvents = new StateEventReader();
   private readonly stateListeners = new Set<StateListener>();
   private readonly statusListeners = new Set<StatusListener>();
+  private readonly terminalOutputListeners = new Map<number, Set<TerminalOutputListener>>();
+  private terminalChannelCount = 0;
   private currentStatus: LinkStatus = { state: "closed" };
   private session: LinkSession | undefined;
   private process_: ByteProcess | undefined;
@@ -161,6 +167,12 @@ export class WorkspaceLink {
       onData: (frame) => {
         if (frame.kind === 1) {
           this.terminals.onData(frame);
+          const listeners = this.terminalOutputListeners.get(frame.channel);
+          if (listeners !== undefined) {
+            for (const listener of [...listeners]) {
+              listener(frame.payload);
+            }
+          }
           return;
         }
         if (frame.kind === 3 || frame.kind === 4 || frame.kind === 5) {
@@ -239,6 +251,26 @@ export class WorkspaceLink {
     return () => {
       this.stateListeners.delete(listener);
     };
+  }
+
+  onTerminalOutput(channel: number, listener: TerminalOutputListener): () => void {
+    let listeners = this.terminalOutputListeners.get(channel);
+    if (listeners === undefined) {
+      listeners = new Set<TerminalOutputListener>();
+      this.terminalOutputListeners.set(channel, listeners);
+    }
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0) {
+        this.terminalOutputListeners.delete(channel);
+      }
+    };
+  }
+
+  nextTerminalChannel(): number {
+    this.terminalChannelCount += 1;
+    return this.terminalChannelCount;
   }
 
   onStatusChange(listener: StatusListener): () => void {
@@ -505,7 +537,7 @@ export class WorkspaceLink {
     attempt: number,
   ): void {
     const entry = this.baseCatalog[name];
-    if (entry === undefined || entry.params !== legacyStateEventSchema) {
+    if (entry === undefined || !isStateEventEntry(name, entry)) {
       this.deps.onEvent?.(name, data);
       return;
     }
