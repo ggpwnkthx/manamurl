@@ -222,7 +222,7 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `restart.ts`, export `restartWorkspace`. From `stopped` and `error`, return `startWorkspace(deps, workspaceId, "restart_by_person")` unchanged (its `success`, `failure` or `unknown`). From `creating`, `stopping` and `removing`, give `failure("not_permitted", "A workspace in the state ${record.state} cannot be restarted.")`.
-2. From `running`, work in `deps.locks.run` with sequence name `start`, read the record again and get the host with `deps.hostOf(record.hostId)`: a `failure` or `unknown` goes back unchanged and nothing changes.
+2. From `running`, work in `deps.locks.run` with sequence name `start`, read the record again and get the host with `deps.hostOf(record.hostId)`: a `failure` or `unknown` goes back unchanged and nothing changes. A restart ends the old terminals; `/home/agent/.manamurl/operations.db` and the conversation stay in the home volume.
 3. Call `readMain(host.engine, workspaceId)`: a `failure` or `unknown` goes back unchanged and nothing changes; a `success` continues whatever its state is. Then do T6 with `changeState`: a `failure` goes back unchanged.
 4. Call `closeLink` and `stopContainers(host.engine, workspaceId)`. A `failure` or `unknown` of `stopContainers` goes to `endFailedStart` with `{ step: "containers", since, result }`, where `since` is `deps.clock.now()` before T6; ignore its result and return the `failure` or `unknown` unchanged.
 5. After a `success` of `stopContainers`, call `runSteps` with kind `restart_by_person`, `before: { main: "stopped" }`, `keep: false` and the signal of the lock, and return its result unchanged (`success`, `failure` or `unknown`). The mark `started` makes the agent program continue (LFC-16).
