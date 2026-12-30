@@ -5,6 +5,7 @@ import { runConnect } from "./connect";
 import { runGateCheck } from "./gate/gate-check";
 import { runGate } from "./gate/gate-main";
 import { startSupervisor } from "./supervisor";
+import { Terminals } from "./terminals";
 
 function ipv4Addresses(): string[] {
   const addresses: string[] = [];
@@ -76,11 +77,12 @@ export async function runSupervisorProgram(
       });
     }
     case "supervisor": {
+      const terminals = new Terminals({ clock: systemClock });
       const started = await startSupervisor({
         runDirectory: "/run/manamurl",
         clock: systemClock,
         ids: systemIdSource,
-        parts: [],
+        parts: [terminals],
       });
       if (started.kind !== "success") {
         process.stderr.write(`${started.message}\n`);
@@ -91,6 +93,7 @@ export async function runSupervisorProgram(
         process.once("SIGTERM", () => resolve());
       });
       await supervisor.stop();
+      await terminals.stop();
       return 0;
     }
     default:
