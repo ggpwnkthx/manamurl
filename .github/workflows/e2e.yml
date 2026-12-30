@@ -11,7 +11,8 @@ jobs:
     env:
       MANAMURL_E2E_REQUIRE_BROWSER: "1"
       MANAMURL_E2E_HOSTS: "podman@local"
-      MANAMURL_E2E_JOBS: "2"
+      # One worker: with two, the network tests failed on the Podman of the hosted machine (run 52805826240).
+      MANAMURL_E2E_JOBS: "1"
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
