@@ -74,6 +74,15 @@ async function main(): Promise<void> {
   }
   const id = workspaceId;
   const controller = await openDemoController({ home, agent: demoAgent });
+  if (command === "start") {
+    controller.lifecycle.steps = controller.lifecycle.steps.map((step) => ({
+      ...step,
+      run: async (context) => {
+        process.stdout.write(`step ${step.name}\n`);
+        return await step.run(context);
+      },
+    }));
+  }
   let lastState: string | undefined;
   function printState(): void {
     const stored = controller.store.get(workspaceKind, [id]);
