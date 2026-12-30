@@ -117,3 +117,23 @@
 - Options: (a) `outcome: "failure"`, `what: \`The gate replacement of workspace ${notice.workspaceId} could not finish.\``, `cause: { known: true, text: notice.cause }`, `next: "Start the workspace again."`, `request: newRequestId(deps.ids)` (b) another exact set
 - Proposal: (a), because `internal-error` with a sentence naming the workspace fits the other error bodies and `newRequestId(deps.ids)` is how other controller problems get a request identifier.
 - Evidence: `ErrorBody` in `src/shared/errors/error-message.ts` requires `code`, `outcome`, `what`, `cause`, `next`, `request`; `GateNotice` in `src/controller/network-access/gate-replacement.ts` has `workspaceId`, `cause`, `rulesInEffect`; `LifecycleDeps` has `ids`.
+
+## M2-S8-T07: readLabelData has no exact failure messages, check message format or optional field rule
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T07 steps 4 and 5
+- Quote: "gives `failure(\"not_readable\", <cause>)`" / "A bad optional field is dropped too." / "The message has the name of the check and at most 80 characters of the value, without control characters."
+- Problem: Fact 9 asks for exact message text, but the card gives a placeholder `<cause>` for each not-readable case and no exact format for the messages of the nine faults. It also does not say what "a bad optional field" means for `role`, `supervisorInstance` and `values`: whether each top-level optional field is dropped, whether one bad member of `values` drops all of `values` or only that member, or whether `supervisorInstance` has a maximum length or form.
+- Options: (a) `not_readable` messages are `The label manamurl.config is absent.`, `The label manamurl.config is longer than 65536 characters.`, `The label manamurl.config is not valid JSON.` and `The label manamurl.config has no <field>.`; each fault message is `<LabelFault>: <cleaned value cut at 80 characters>`; each top-level optional field is parsed with its schema and omitted when wrong, and `values` is omitted when its object is wrong (a bad member omits `values`) (b) another exact set and optional-field rule
+- Proposal: (a), because every message names the label or the check and contains the value without control characters, and dropping a whole bad optional field keeps `DiscoveryData` type-safe.
+- Evidence: `LabelFault` in the card has nine values; `ProjectLabelValues` has seven fields; components section 4 lists only the eight required data checks and no message text; `readLabelData` takes `labels: Readonly<Record<string, string>>` and `harnesses`.
+
+## M2-S8-T07: discoveryDataOf has no value for a missing mainBranch and no rule for an invalid stored setting
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T07 step 2
+- Quote: "A setting without a stored value has its `defaultValue` of `PROJECT_SETTINGS`; `publication` is the value of the project setting `publish` (default `ask`)."
+- Problem: `ProjectLabelValues.mainBranch` is required `string`, but the `PROJECT_SETTINGS` entry for `mainBranch` has `defaultValue: undefined`; a project record with no `mainBranch` has no string to put into the label. The card also does not say whether a stored setting of the wrong type is copied into the label or replaced by the default, nor what `keys` `ProjectLabelValues` takes from a project whose stored `publish`, `networkMode`, `allow`, `ports`, `pids` or `nested` has an invalid value.
+- Options: (a) use the stored value only when it has the type of its `ProjectLabelValues` field (for `publication`, the setting key is `publish`), else use the setting's `defaultValue`; for `mainBranch` with no stored string use `""` so `readLabelData` later refuses the branch; for other fields use `PROJECT_SETTINGS` defaults (`publication` `ask`, `networkMode` `public`, `allow` `[]`, `ports` `[]`, `pids` `4096`, `nested` `false`) (b) throw a `Bug` when a required default or stored value has the wrong type (c) another exact mapping
+- Proposal: (a), because `discoveryDataOf` always returns `DiscoveryData` and a label with a bad value is refused by the discovery checks instead of crashing the start.
+- Evidence: `src/shared/project-settings.ts` `mainBranch` has `defaultValue: undefined`; `publish` default `"ask"`, `networkMode` `"public"`, `allow` `[]`, `ports` `[]`, `pids` `4096`, `nested` `false`; card Gives says `discoveryDataOf` returns `DiscoveryData` (not an Outcome).

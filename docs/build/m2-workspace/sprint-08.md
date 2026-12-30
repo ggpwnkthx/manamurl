@@ -632,10 +632,11 @@ Expected: `1 pass`, `0 fail`; `1 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 
 **Goal.** The label `manamurl.config` has the data that a controller without a record needs, and a reader accepts only correct data.
 
 **Steps**
-1. In `object-labels.ts`, add `role`, `supervisorInstance` and `values` to the `zod` object of `DiscoveryData` (addition to the specification: the names of the fields). `configLabel` stays strict and refuses each other field.
-2. In `label-data.ts`, export `discoveryDataOf`. It builds the object field by field, and copies no record. A setting without a stored value has its `defaultValue` of `PROJECT_SETTINGS`; `publication` is `publish`. The task prompt, the setup command and the names of secrets are not in it (CMP-29). In `start-steps.ts`, the step `containers` gives its result to `createWorkspaceObjects`.
-3. Export `readLabelData`. A label that is absent, longer than 65536 characters, not JSON, or without the eight required fields gives `failure("not_readable", <cause>)`. It drops unknown fields, because a newer controller can write one. A bad optional field is dropped too.
-4. Then do each check of the list in Components section 4 "Discovery and ownership" as one function with its own `LabelFault`. The checks come in the sequence of the type. The message has the name of the check and at most 80 characters of the value, without control characters.
+1. In `object-labels.ts`, add `role`, `supervisorInstance` and `values` to the `zod` object of `DiscoveryData` (addition to the specification: the names of the fields). `configLabel` stays strict and refuses each other field, and checks `source` with the same forms of Components section 4 as `readLabelData` (absolute path, URL with scheme http/https/ssh/git without credentials, or user@host:path).
+2. In `label-data.ts`, export `discoveryDataOf`. It builds the object field by field, and copies no record. A setting without a stored value has its `defaultValue` of `PROJECT_SETTINGS`; `publication` is the value of the project setting `publish` (default `ask`).
+3. The task prompt, the setup command and the names of secrets are not in `discoveryDataOf` (CMP-29). In `start-steps.ts`, remove the manual `discovery` object and `labelSource`; the `containers` step calls `discoveryDataOf({ id: record.id, record }, storedProject.item)` and gives the result to `createWorkspaceObjects` as `discovery`.
+4. Export `readLabelData`. A label that is absent, longer than 65536 characters, not JSON, or without the eight required fields gives `failure("not_readable", <cause>)`. It drops unknown fields, because a newer controller can write one. A bad optional field is dropped too.
+5. Then do each check of the list in Components section 4 "Discovery and ownership" as one function with its own `LabelFault`. The checks come in the sequence of the type. The message has the name of the check and at most 80 characters of the value, without control characters.
 
 **Tests**
 
