@@ -1192,6 +1192,10 @@ Expected: `5 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `updateNetworkFault` in `src/controller/network-access/network-fault.ts`: `updateNetworkFault(store: Store, workspaceId: string, route: Outcome<RouteState, never>): Promise<Outcome<true, string>>` (M2-S4-T10)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** One function gives each client the state of a workspace, and a read without an answer never looks like a stop.
 
@@ -1200,7 +1204,7 @@ Expected: `5 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 2. If `main` is not known, the state is `unreachable` with the cause of `main` (LFC-7).
 3. For an adopted workspace, the state is `running` for `main` `running`, else `stopped`. Its link has no effect (LFC-52).
 4. For another workspace with the stored state `running` whose `main` is `running`, a link that is `down` gives `unreachable` with `linkCause`, or `The link is down.` without one (LFC-8). In each other case, the state is `stored` and the cause is `null`.
-5. In `workspace-view.ts`, export `readWorkspaceViews`. It joins each record of the store, the container list of its host and its link. A host without an entry in the map has a list that is not known, with the cause `no host check since the start`.
+5. In `workspace-view.ts`, export `readWorkspaceViews`. It joins each record of the store, the container list of its host and its link. A host without an entry in the map has a list that is not known, with the cause `no host check since the start`. A link cause is cleaned through `stripControlCharacters(outsideText(text, "service"))` and cut at 64 characters.
 6. A successful list without the main container gives `main` `absent`. A list that is not known makes `main` of each workspace of this host not known. The function writes nothing (ENG-21).
 
 **Tests**
@@ -1210,7 +1214,7 @@ Expected: `5 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 | `LFC-7 ENG-23: a list that is not known gives unreachable` | `src/controller/lifecycle/workspace-view.test.ts` | Two workspaces are `running`, and the list of their host is not known. The two views have the state `unreachable`, and none has `stopped`. |
 | `ENG-21: a list that is not known changes no stored state` | same | The two records are equal before and after the call. |
 | `LFC-8: a link that is down gives unreachable` | `src/shared/shown-state.test.ts` | The stored state is `running`, `main` is `running`, and the link is `down` with the cause `x`. The state is `unreachable`, and the cause is `x`. |
-| `LFC-9: unreachable has the stored state, the cause and the time` | same | `main` is not known with the cause `time limit`, and `mainReadAt` is 5000. The result has `stored: "running"`, `cause: "time limit"` and `lastAnswerAt: 5000`. |
+| `LFC-9: unreachable has the stored state, the cause and the time` | same | `main` is not known with the cause `time limit`, and `mainReadAt` is 5000. The result has `stored: "running"`, `cause: "time limit"` and `lastAnswerAt: 5000`. For each of the six stored states and each main `running`, `stopped` and `absent` with an open link and not adopted, the result has that stored state and cause null. |
 | `LFC-52: an adopted workspace shows its container` | same | `main` `running` with the link `down` gives `running` and `adopted: true`. `main` that is not known gives `unreachable`. |
 | `LFC-55: a network fault is separate` | same | With `networkFault: { cause: "no route" }`, the state is `running`, and the result has the same fault. |
 

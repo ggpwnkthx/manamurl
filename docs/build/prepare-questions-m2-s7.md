@@ -199,3 +199,13 @@
 - Options: (a) log `{ level: "info", event: "workspace.agent_start_decision", message: "The agent-start decision is <decision>." }`; one try per term.state read, failure/unknown or ended-with-null waits for the next 500 ms tick and at the limit gives success; a failed or unknown term.close goes back and ends the step; close and second open each get a new operation identifier (b) another exact set
 - Proposal: a, because the decision is recorded once per step, the poll loop is not held by a read problem, and a close that did not happen cannot be followed by a second terminal of the same identifier.
 - Evidence: steps 4 to 6 name these calls without result texts; `requestRead` requires tries; `term.close` and `term.open` are catalog change methods with `op`.
+
+## M2-S7-T14: readWorkspaceViews does not say how a missing link, mainReadAt and an old record join into a view
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T14 step 5
+- Quote: "It joins each record of the store, the container list of its host and its link."
+- Problem: The card does not say what link state and cause a record without a link (or with a link in state opening, closed or refused) gets, where `mainReadAt` comes from when the container list is known or not known, or what `mainEnd` is for an old record without `lifecycle` (where `lifecycleOf` throws a Bug).
+- Options: (a) a missing link or one not in state open gives link `down` with cause null; `mainReadAt` is the `at` time of a known container list and otherwise the host entry's `lastAnswerAt`; `mainEnd` is `record.lifecycle?.mainEnd ?? null` without throwing for an old record (b) another exact mapping
+- Proposal: a, because a workspace with a stored running state and no open link must show unreachable, and an old record must not break every view.
+- Evidence: step 5 names `left`/join only; `WorkspaceRecord.lifecycle` is optional; `WorkspaceLink.status()` has five states; `WorkspaceView.mainEnd` is `MainEnd | null`.
