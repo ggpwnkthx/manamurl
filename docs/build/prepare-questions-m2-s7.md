@@ -99,3 +99,23 @@
 - Options: (a) log `{ level: "warn", event: "repository.helper_remove_failed", code: "helper-remove-failed", cause: result.message }`; a missing project gives `failure("project_absent", "There is no project <projectId>.")` (b) another exact set
 - Proposal: a, because it uses the helper removal text as the cause and names the absent project like create.ts does.
 - Evidence: diagnostics table 1 requires `event` and for warn `code` and `cause`; step 7 does not mention an absent project result.
+
+## M2-S7-T07: the card changes earlier tests that Files does not name
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T07 line Files and step 1 and step 8
+- Quote: "In `catalog.ts`, `repo.init` has the parameters of `RepositoryInit` with `op`, and the answer `changeAnswerSchema`." / "In the answer of `hello`, `repository` is `complete` for a `.git` without the mark file, else `not_complete`."
+- Problem: Making `repo.init` ready breaks `src/shared/link/schemas.test.ts`, which expects 20 ready methods and has no `repo.init` sample. Changing the `repository` field of `hello` from `not_known` to `complete` or `not_complete` breaks `src/supervisor/supervisor.test.ts` (its LNK-2 test expects `repository` to be `not_known`), and Files names neither file. Fact 40 asks for a question.
+- Options: (a) allow changing `src/shared/link/schemas.test.ts` to add a `repo.init` sample and change the count to 21, and `src/supervisor/supervisor.test.ts` to expect the new repository value of a supervisor without a repository (`not_complete` or a value the owner chooses); keep the test name and all other assertions (b) another owner decision
+- Proposal: a, because the schema test must cover each ready catalog method and the supervisor test must match the new hello field.
+- Evidence: `src/shared/link/schemas.test.ts` line 71 has `expect(ready.length).toBe(20)`; `src/supervisor/supervisor.test.ts` line 52 has `repository` in `NOT_KNOWN_FIELDS`.
+
+## M2-S7-T07: the initRepository failure messages, examine result and hello repository source are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T07 steps 1, 3 and 5 to 8
+- Quote: "`examine` finds the effect if `initRepository` would change nothing." / "If `cat-file -e <base>^{commit}` fails, give `failure(\"base_absent\", ...)`."
+- Problem: The card gives exact messages only for the files-without-repository and absent-base cases. It gives no failure message or result for a failing `git init`, `for-each-ref`, `update-ref`, `checkout`, config or `rev-parse HEAD` command, nor the shape examine returns, nor where the supervisor reads `.git` and the mark file for the `hello` repository field (there is no repository part in `main.ts`'s parts).
+- Options: (a) every other failed git command gives `failure("git_failed", "The repository could not be prepared.", <stderr>)`; `examine` calls a read-only check that returns `found({ head, made: false })` only when `.git` exists without the mark, else `ABSENT`; `startSupervisor` reads `/workspace/.git` and `/workspace/.git/manamurl-checkout-open` for the hello field and reports `not_complete` when no git exists (b) another exact mapping and messages
+- Proposal: a, because the stderr stays in externalText, examine never runs a write, and the fixed workspace path is the only place the supervisor has.
+- Evidence: steps 5 to 7 name git commands without failure texts; `supervisor.ts` has no repository part and `main.ts` lists only terminals, status and kernel; step 8 has no root parameter.

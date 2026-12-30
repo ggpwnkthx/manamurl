@@ -726,23 +726,25 @@ Expected: `1 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `HelloAnswer` in `src/shared/link/schemas.ts`: `type HelloAnswer = { protocol: unknown; instance: string; revision: number; supports: string[]; needs: string[]; name?: unknown; kernel?: unknown; limits?: unknown; agent?: unknown; terminals?: unknown; ports?: unknown; engine?: unknown; tests?: unknown; repository?: unknown; prompted?: unknown }` (M2-S5-T02b)
   - `runRecordedChange` in `src/supervisor/run-recorded-change.ts`: `runRecordedChange(record: OperationRecord, request: { op: string; method: string; params: unknown }, examine: () => Promise<Outcome<Found<unknown>>>, act: () => Promise<Outcome<unknown>>): Promise<Outcome<ChangeAnswer>>` (M2-S6-T05)
   - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen">>` (M2-S5-T05)
+  - `openInside` in `src/supervisor/workspace-path.ts`: `openInside(roots: readonly string[], path: string, flags: number): Promise<Outcome<{ handle: FileHandle; realPath: string }, "outside" | "absent" | "not_readable">>` (M2-S6-T10)
 
 **Goal.** The supervisor makes the repository of the project in `/workspace` one time, on the branch of the workspace.
 
 **Steps**
 1. In `catalog.ts`, `repo.init` has the parameters of `RepositoryInit` with `op`, and the answer `changeAnswerSchema`. In `supervisor.ts`, its handler goes through `runRecordedChange` with the places `/workspace` and `/manamurl/repo`. `examine` finds the effect if `initRepository` would change nothing.
-2. In `repository-init.ts`, export `initRepository`. If `<root>/.git` is there without the file `<root>/.git/manamurl-checkout-open`, change nothing and give `made: false` with the present `HEAD` (LFC-24). With this file, delete all contents of the root and make the checkout again.
-3. If the root has files and no `.git`, give `failure("git_failed", "The workspace has files but no repository.")` and delete nothing: the files can be work.
-4. Run `git init` in the root and write the mark file immediately after it. Write `<source>/objects` into `.git/objects/info/alternates`. Read the references of the source with `for-each-ref`, and write each branch as `refs/remotes/origin/<branch>` and each tag with `update-ref --stdin`. Copy no object.
-5. If `cat-file -e <base>^{commit}` fails, give `failure("base_absent", "The base commit <base> is not in the repository volume.")`. Else run `checkout -b <branch> <base>`.
-6. Set `user.name` and `user.email` in this repository from the input, each one only if it is there (GIT-22). Keep the base and the main branch as `manamurl.base` and `manamurl.main` in its configuration. Delete the mark file as the last action.
-7. Run git with an environment of only `PATH`, `HOME`, `LC_ALL=C` and `GIT_CONFIG_NOSYSTEM=1`, and with `core.hooksPath=/dev/null`. In the answer of `hello`, `repository` is `complete` for a `.git` without the mark file, else `not_complete`.
+2. In `repository-init.ts`, export `initRepository`. Before any write, open the root and source directories with `openInside`; write files through a temporary file below `/proc/self/fd/<fd>/` and rename it, as the supervisor file write does, and never open a path for writing, creating or truncating before the check.
+3. If `<root>/.git` is there without `<root>/.git/manamurl-checkout-open`, change nothing and give `made: false` with the present `HEAD` (LFC-24). With this file, delete all contents of the root and make the checkout again.
+4. If the root has files and no `.git`, give `failure("git_failed", "The workspace has files but no repository.")` and delete nothing: the files can be work.
+5. Run `git init` in the root and write the mark file immediately after it. Write `<source>/objects` into `.git/objects/info/alternates`. Read the references of the source with `for-each-ref`, and write each branch as `refs/remotes/origin/<branch>` and each tag with `update-ref --stdin`. Copy no object.
+6. If `cat-file -e <base>^{commit}` fails, give `failure("base_absent", "The base commit <base> is not in the repository volume.")`. Else run `checkout -b <branch> <base>`.
+7. Set `user.name` and `user.email` in this repository from the input, each one only if it is there (GIT-22). Keep the base and the main branch as `manamurl.base` and `manamurl.main` in its configuration. Delete the mark file as the last action.
+8. Run git with an environment of only `PATH`, `HOME`, `LC_ALL=C` and `GIT_CONFIG_NOSYSTEM=1`, and with `core.hooksPath=/dev/null`. In the answer of `hello`, `repository` is `complete` for a `.git` without the mark file, else `not_complete`.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-21: the branch starts at the base commit` | `src/supervisor/repository-init.test.ts` | The source has 3 commits, and the base is the second. `git symbolic-ref HEAD` prints `refs/heads/manamurl/demo`, and `git rev-parse HEAD` prints the base. |
+| `GIT-21: the branch starts at the base commit` | `src/supervisor/repository-init.test.ts` | The source has 3 commits, and the base is the second. `git symbolic-ref HEAD` prints `refs/heads/manamurl/demo`, and `git rev-parse HEAD` prints the base. The test and each other test of the file remove their temporary directories. |
 | `GIT-22: a new commit has the author of the person` | same | After `git commit --allow-empty`, `git log -1 --format='%an <%ae>'` prints `Ada <ada@example.org>`, the values of the input. |
 | `LFC-24: a complete checkout stays` | same | The test changes `a.txt` and calls the function again. The answer has `made: false`, and `a.txt` has the change. |
 | `LFC-24: an incomplete checkout is made again` | same | The mark file is there, and `a.txt` is absent. After the call, `git status --porcelain` prints nothing, and the mark file is absent. |
