@@ -580,10 +580,10 @@ Expected: `12 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `start-controller.ts`, give the host service a `countRunning` that counts the workspace records of the host with the state `running`. Until now the count was 0 or a stand-in. An adopted workspace counts too.
-2. In `tests/e2e/reconcile.test.ts`, end a main container with the engine, do one host check of the host service, wait for `settled()`, and read `readWorkspaceViews`.
+2. In `tests/e2e/reconcile.test.ts` (one controller and workspace `demo`; T06 leaves it `stopped`), bring `demo` to `running` with the controller, end the main container with the engine, do one host check of the host service, wait for `settled()`, read `readWorkspaceViews` and leave `demo` `stopped`.
 3. In `host-events.ts`, export `onHostOnline`. For each record of `store.list(gateReplacement)` whose workspace is on this host, call `resumeReplacement` in the lock of the workspace, all at the same time. Log a throw and a result other than `success` with the level `warn`. Later cards add their work for a host here.
 4. The `ReplacementDeps` have the engine of `hostOf`, the clock, the same audit as the step `audit` of a start but with `requireWorkspace: false`, and a `notify` that raises the problem `gate-replacement:<workspaceId>` with `makeError`, the code `internal-error`, the cause of the notice and the next step `Start the workspace again.`
-5. In `start-controller.ts`, give the host service a new optional function `onOnline` that calls `onHostOnline`. In `host-service.ts`, call it when the state of a host changes to `online`, also at the first check after the start.
+5. In `start-controller.ts`, give the host service an optional `onOnline` that calls `onHostOnline`. In `host-service.ts`, call it in `setStatus` when the state changes to `online` from another state, including the first check after the start; an online-to-online check calls nothing.
 
 **Tests**
 

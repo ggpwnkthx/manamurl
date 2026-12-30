@@ -97,3 +97,23 @@
 - Options: (a) `stop_archived` applies only in states `running` and `stopped` (the two states whose action is given) and comes before the LFC-47 to LFC-49 rules of T06; a `stopping` record always gives `continue_stopping`, an `error` record gives `stop_after_error`, and `creating`/`removing` keep their own rules (b) `stop_archived` applies in `error` too with T13, `stopContainers`, T10/T9 (c) another priority and action table
 - Proposal: (a), because LFC-33 says only that it has priority over LFC-47 to LFC-49, and the card gives actions only for `running` and `stopped`.
 - Evidence: LFC-33 text in `docs/specs/workspaces/lifecycle.md` says "LFC-33 has priority over LFC-47 to LFC-49"; T05 steps 1 and 4 as quoted; table 3 T7 is from `running` only and T9 from `stopping` to `stopped`.
+
+## M2-S8-T06b: onHostOnline has no exact warn log fields or lock sequence name
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T06b step 3
+- Quote: "For each record of `store.list(gateReplacement)` whose workspace is on this host, call `resumeReplacement` in the lock of the workspace, all at the same time. Log a throw and a result other than `success` with the level `warn`."
+- Problem: `LogInput` requires `event` and `message`, and diagnostics table 1 requires `code` and `cause` at level `warn`; the card gives none of these exact texts. The lock has a sequence name in every other card (`start`, `stop`, `archive`, `reconcile`, `route`), but this step says only "in the lock". It also does not say whether a workspace record that is absent or has another `hostId` is skipped, nor what happens when `hostOf` gives failure or unknown.
+- Options: (a) lock sequence `"host_online"`; skip a record whose workspace record is absent or has another hostId; if `hostOf` gives failure or unknown, return and send no engine command; on throw log `{ level: "warn", event: "host.gate_replacement_failed", message: "The gate replacement of a workspace could not continue.", workspace: <workspaceId>, code: "gate-replacement-failed", cause: <error text> }`, and on a non-success result log the same with `cause: <result.message>` (b) another exact set
+- Proposal: (a), because each entry then has all required fields, carries the workspace and cause, and a host that does not answer sends nothing.
+- Evidence: `src/shared/log/log-entry.ts` requires `event` and `message`; diagnostics table 1 requires `code` and `cause` at warn; `WorkspaceLocks.run` takes a `sequence: string`; `src/controller/hosts/offline-notice.ts` uses the same `host.` event style.
+
+## M2-S8-T06b: the gate replacement problem has no exact what and request fields
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T06b step 4
+- Quote: "a `notify` that raises the problem `gate-replacement:<workspaceId>` with `makeError`, the code `internal-error`, the cause of the notice and the next step `Start the workspace again.`"
+- Problem: `makeError` requires `outcome`, `what` and `request` besides the fields the card names. The card gives no exact `what` sentence, no `request` source, and does not say whether the notice cause is always known (it is a string in `GateNotice`) or what `outcome` is.
+- Options: (a) `outcome: "failure"`, `what: \`The gate replacement of workspace ${notice.workspaceId} could not finish.\``, `cause: { known: true, text: notice.cause }`, `next: "Start the workspace again."`, `request: newRequestId(deps.ids)` (b) another exact set
+- Proposal: (a), because `internal-error` with a sentence naming the workspace fits the other error bodies and `newRequestId(deps.ids)` is how other controller problems get a request identifier.
+- Evidence: `ErrorBody` in `src/shared/errors/error-message.ts` requires `code`, `outcome`, `what`, `cause`, `next`, `request`; `GateNotice` in `src/controller/network-access/gate-replacement.ts` has `workspaceId`, `cause`, `rulesInEffect`; `LifecycleDeps` has `ids`.
