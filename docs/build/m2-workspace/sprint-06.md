@@ -390,7 +390,7 @@ Expected: `8 pass`, `0 fail`; exit code 0.
 4. The hash is SHA-256 of the method and the parameters as JSON with sorted names, without the field `op`. A known identifier with a different hash gives `failure("different_data", "The operation identifier has different data.")` (LNK-19).
 5. `end` writes the value and the time in one transaction. A write that the disk refuses gives `failure("not_saved", <error text>)`, in `begin` and in `end`.
 6. Define `OPERATION_KEEP_MS = 604800000` (7 days, addition to the specification). When the record opens, delete the rows that ended before this time. The first 12 digits of an identifier are its time in milliseconds: an identifier that is older gives `bad_identifier` with the message `The operation identifier is too old.`
-7. `operation-child.ts` takes a path, an identifier and `begin` or `end` as arguments. It calls `begin`, with `end` also `end` with `{ ok: true, result: 7 }`, prints `ready` and waits.
+7. `operation-child.ts` takes a path, an identifier and `begin` or `end` as arguments. It calls `begin`, with `end` also `end` with `{ ok: true, result: 7 }`, prints `ready` and waits. It imports no file that imports `src/testing/isolation.ts`. In `operation-record.test.ts`, start the child with `Bun.spawn([process.execPath, childPath, ...], { env: { ...process.env, ...realEnvironment }, stdout: "pipe", stderr: "pipe" })` with `realEnvironment` from `src/testing/isolation.ts`; if the child ends before it prints `ready`, include its standard error in the test error, then kill it with `SIGKILL`. Each test removes its temporary directory in `finally`.
 
 **Tests**
 
