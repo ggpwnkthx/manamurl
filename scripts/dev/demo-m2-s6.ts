@@ -255,13 +255,13 @@ function isStateEventFrame(frame: Frame): boolean {
   }
 }
 
-function wrapDropOneStateEvent(inner: ByteProcess): {
-  process: ByteProcess;
-  dropped: () => boolean;
-} {
+type DropState = {
+  dropArmed: boolean;
+  didDrop: boolean;
+};
+
+function wrapDropOneStateEvent(inner: ByteProcess, dropState: DropState): ByteProcess {
   const reader = new FrameReader();
-  let dropArmed = true;
-  let didDrop = false;
   let bytesHandler: ((bytes: Uint8Array) => void) | undefined;
   let endHandler: ((cause: string) => void) | undefined;
   const pendingBytes: Uint8Array[] = [];
@@ -290,9 +290,9 @@ function wrapDropOneStateEvent(inner: ByteProcess): {
         throw new Error(`the link stream gave a bad frame: ${read.message}`);
       case "success": {
         for (const frame of read.value) {
-          if (dropArmed && isStateEventFrame(frame)) {
-            dropArmed = false;
-            didDrop = true;
+          if (dropState.dropArmed && isStateEventFrame(frame)) {
+            dropState.dropArmed = false;
+            dropState.didDrop = true;
             continue;
           }
           const encoded = encodeFrame(frame);
@@ -321,29 +321,26 @@ function wrapDropOneStateEvent(inner: ByteProcess): {
   });
 
   return {
-    process: {
-      write(bytes: Uint8Array): void {
-        inner.write(bytes);
-      },
-      onBytes(run: (bytes: Uint8Array) => void): void {
-        bytesHandler = run;
-        for (const bytes of pendingBytes.splice(0)) {
-          run(bytes);
-        }
-      },
-      onEnd(run: (cause: string) => void): void {
-        endHandler = run;
-        if (pendingEnd !== undefined) {
-          const cause = pendingEnd;
-          pendingEnd = undefined;
-          run(cause);
-        }
-      },
-      kill(): void {
-        inner.kill();
-      },
+    write(bytes: Uint8Array): void {
+      inner.write(bytes);
     },
-    dropped: () => didDrop,
+    onBytes(run: (bytes: Uint8Array) => void): void {
+      bytesHandler = run;
+      for (const bytes of pendingBytes.splice(0)) {
+        run(bytes);
+      }
+    },
+    onEnd(run: (cause: string) => void): void {
+      endHandler = run;
+      if (pendingEnd !== undefined) {
+        const cause = pendingEnd;
+        pendingEnd = undefined;
+        run(cause);
+      }
+    },
+    kill(): void {
+      inner.kill();
+    },
   };
 }
 
@@ -508,10 +505,10 @@ async function step4(linked: LinkedWorkspace): Promise<void> {
 async function step5(linked: LinkedWorkspace, state: DemoState): Promise<void> {
   linked.link.close();
   const status = new WorkspaceStatus();
-  let dropped: () => boolean = () => false;
+  const dropState: DropState = { dropArmed: true, didDrop: false };
   const second = new WorkspaceLink({
-    open: () => {
-      const wrapped = wrapDropOneStateEvent(
+    open: () =>
+      wrapDropOneStateEvent(
         linked.engine.openStream([
           "exec",
           "-i",
@@ -519,10 +516,8 @@ async function step5(linked: LinkedWorkspace, state: DemoState): Promise<void> {
           "/opt/manamurl/bin/manamurl",
           "connect",
         ]),
-      );
-      dropped = wrapped.dropped;
-      return wrapped.process;
-    },
+        dropState,
+      ),
     clock: systemClock,
   });
   state.secondLink = second;
@@ -585,7 +580,7 @@ async function step5(linked: LinkedWorkspace, state: DemoState): Promise<void> {
       newOperationId(systemIdSource, systemClock),
     );
     await reopened;
-    if (!dropped()) {
+    if (!dropState.didDrop) {
       fail(5, "no state event frame was dropped");
     }
     const ports = await waitForPorts(second, status, 8000, LINK_TIMEOUT_MS);
