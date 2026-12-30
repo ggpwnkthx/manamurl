@@ -49,7 +49,7 @@ forEachTarget("isolation", (target) => {
 
     const writable = await makeTestWorkspace(target, { remove: ["--read-only"] });
     workspaces.push(writable);
-    const ownerWrite = await writable.exec(["sh", "-c", "echo x >> /usr/bin/x"], "59000:59000");
+    const ownerWrite = await writable.exec(["sh", "-c", "echo x >> /usr/bin/x"], "0:0");
     expect(ownerWrite.exitCode).toBe(0);
   });
 
