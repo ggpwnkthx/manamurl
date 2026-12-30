@@ -129,3 +129,13 @@
 - Options: (a) log `{ level: "warn", event: "workspace.git_author_absent", code: "git-author-absent", cause: "The git configuration has no name or no address.", message: "The git configuration has no name or no address. Commits of the workspace need one." }` (b) another exact set
 - Proposal: a, because diagnostics table 1 requires the three fields and the cause repeats the missing fact.
 - Evidence: `src/controller/diagnostics/events.ts` has no member for this warning; `src/shared/log/log-entry.ts` requires `event`; diagnostics table 1 requires `code` and `cause` at level warn.
+
+## M2-S7-T08: the handover permission lookup, cross-project case and result reference are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T08 steps 1 to 4
+- Quote: "An agent has it if its workspace is `orchestratorId`, the orchestrator of the project of the two workspaces." / "Each other case, also two workspaces of different projects, gives `failure(\"no_relation\", ...)`." / "The result has this reference and the commit."
+- Problem: The card does not say where `orchestratorId` comes from or what handOver does when there are zero or two orchestrators or when a workspace record is absent. It first says a person has permission and later says two workspaces of different projects are `no_relation`, which leaves the person across projects unclear. It also leaves whether the returned `reference` includes the leading `+` and `<commit>:` part.
+- Options: (a) orchestratorId is the id of the single workspace of the project with role `orchestrator` if there is one and undefined otherwise; different projects always give `no_relation` including a person; an absent workspace gives `no_relation`; the result reference is `refs/remotes/manamurl/<sender name>` and commit is the commit (b) another exact set
+- Proposal: a, because git-flow.md defines a handover inside one project and the git reference of table 1 has the bare name.
+- Evidence: `WorkspaceRecord` has `role` and no project-level orchestrator field; step 4 shows both `<commit>:refs/...` with `+` and calls it "this reference".

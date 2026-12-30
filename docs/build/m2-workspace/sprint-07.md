@@ -847,14 +847,14 @@ Expected: `1 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `handover.ts`, export the pure function `mayHandOver`. A person has permission. An agent has it if its workspace is `orchestratorId`, the orchestrator of the project of the two workspaces.
 2. An agent also has it if its workspace is the parent of the sender, and is the receiver or the parent of the receiver. Each other case, also two workspaces of different projects, gives `failure("no_relation", "This agent cannot hand over commits between these workspaces.")`.
-3. Export `handOver`. Read the two records, and call `mayHandOver` before all else. Read the commit with `readRef(deps.clock, mirror, workspaceRef(senderId, "head"))`; the mirror is `controllerFiles(deps.dirs).mirror(projectId)`. An absent one gives `failure("no_commits", "The controller has no commits of the workspace <sender name>.")`.
-4. Push this one commit with `enginePush` to the main container of the receiver, the directory `/workspace` and the reference `<commit>:refs/remotes/manamurl/<sender name>` with a leading `+`, without `prune`. The result has this reference and the commit.
+3. Export `handOver`. Read the two records, and call `mayHandOver` before all else. Read the commit with `readRef(deps.clock, mirror, workspaceRef(senderId, "head"))`; the mirror is `controllerFiles(deps.dirs).mirror(projectId)`. An absent one gives `failure("no_commits", "The controller has no commits of the workspace <sender name>.")`; a `failure` or `unknown` of `readRef` goes back unchanged.
+4. Push this one commit with `enginePush` to the main container of the receiver, the directory `/workspace` and the reference `<commit>:refs/remotes/manamurl/<sender name>` with a leading `+`, without `prune`. On `success` the result has this reference and the commit; its `failure` and `unknown` go back unchanged.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-19: only the receiver gets the commits` | `src/controller/git-flow/handover.test.ts` | `makeExecEngine` has the directories of two main containers and of `/manamurl/repo`. After `handOver`, `git cat-file -e <commit>` succeeds in the receiver and fails in the repository volume and in the third directory. |
+| `GIT-19: only the receiver gets the commits` | `src/controller/git-flow/handover.test.ts` | `makeExecEngine` has the directories of two main containers and of `/manamurl/repo`. After `handOver`, `git cat-file -e <commit>` succeeds in the receiver and fails in the repository volume and in the third directory. The file removes its temporary repositories, engine directories and bench directory. |
 | `GIT-20: an agent without a relation is refused` | same | An agent of the same project that is not the parent and not the orchestrator gets `failure` with `no_relation`, and `calls()` of the engine is empty. |
 | `GIT-20: the person, the parent and the orchestrator can hand over` | same | One case for each of the three gives `success`. A parent of the sender only gives `no_relation`. |
 | `GIT-19: a lost answer is examined` | same | `loseNext("after")` gives `success`, and `loseNext("before")` gives `unknown`. |
