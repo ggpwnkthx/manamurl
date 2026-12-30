@@ -56,9 +56,14 @@ function readSpecificationRows(): CatalogRow[] {
   return rows;
 }
 
+const ADDITIONS: CatalogRow[] = [
+  // addition to the specification (M2-S9-T08)
+  { name: "ownership", sender: "supervisor", seconds: "event", repeat: "state" },
+];
+
 describe("the link catalog", () => {
   test("LNK-1 LNK-4: the catalog has each row of the specification", () => {
-    const expected = readSpecificationRows();
+    const expected = [...readSpecificationRows(), ...ADDITIONS];
     const actual: CatalogRow[] = Object.entries(LINK_CATALOG).map(([name, entry]) => ({
       name,
       sender: entry.sender,

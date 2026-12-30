@@ -33,6 +33,19 @@ export type HelloRefused = {
   ownerConnected: boolean;
 };
 
+export type OwnershipEvent = {
+  owner: { controllerId: string; controllerName: string } | null;
+};
+
+const ownershipEventSchema: z.ZodType<OwnershipEvent> = z.object({
+  owner: z
+    .object({
+      controllerId: z.string(),
+      controllerName: z.string(),
+    })
+    .nullable(),
+});
+
 export const helloRefusedSchema: z.ZodType<HelloRefused> = z.strictObject({
   access: z.literal("none"),
   protocol: z.number(),
@@ -262,6 +275,9 @@ export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
   vitals: makeEntry("supervisor", "event", "state"),
   limits: makeEntry("supervisor", "event", "state"),
   turn: makeEntry("supervisor", "event", "state"),
+  ownership: makeEntry("supervisor", "event", "state", undefined, {
+    params: ownershipEventSchema,
+  }),
   "login.put": makeEntry("controller", 30, "change", 60),
   "login.look": makeEntry("controller", 60, "read"),
   "login.changed": makeEntry("controller", 60, "read"),
