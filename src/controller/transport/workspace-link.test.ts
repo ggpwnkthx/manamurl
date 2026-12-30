@@ -292,7 +292,7 @@ test("LNK-40: only messages and fields of the older version go out", async () =>
   const supervisor = await startTestSupervisor(
     defaultScript({
       protocol: 2,
-      answers: { "term.read": [{ ok: { text: "", cut: false } }] },
+      answers: { "term.read": [{ ok: { lines: [], cut: false } }] },
     }),
   );
   const link = new WorkspaceLink({
@@ -307,7 +307,7 @@ test("LNK-40: only messages and fields of the older version go out", async () =>
       5000,
       "the term.read request",
     );
-    expect(read).toEqual({ kind: "success", value: { text: "", cut: false } });
+    expect(read).toEqual({ kind: "success", value: { lines: [], cut: false } });
     const close = await withTimeout(
       link.request("term.close", { terminal: "shell-1" }),
       5000,

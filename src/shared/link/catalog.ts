@@ -19,8 +19,6 @@ import {
   termDetachParamsSchema,
   terminalScreenSchema,
   termOpenParamsSchema,
-  termReadAnswerSchema,
-  termReadParamsSchema,
   termResizeParamsSchema,
   termStateAnswerSchema,
   termStateParamsSchema,
@@ -54,6 +52,14 @@ const termTypeParamsSchema = z.object({
   generation: generationSchema,
   text: z.string().refine((text) => textEncoder.encode(text).byteLength <= INPUT_TEXT_LIMIT_BYTES),
   submit: z.boolean(),
+});
+const termReadParamsSchema = z.object({
+  terminal: termSchema,
+  lines: z.number().int().min(1).max(2001).optional(),
+});
+const termReadAnswerSchema = z.object({
+  lines: z.array(z.string()),
+  cut: z.boolean(),
 });
 
 function makeEntry(

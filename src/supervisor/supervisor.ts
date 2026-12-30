@@ -218,6 +218,8 @@ export async function startSupervisor(
         reportError(sent.message);
       }
     });
+    let waitingForDrain = false;
+    const drainListeners = new Set<() => void>();
     let session: LinkSession;
     session = new LinkSession({
       side: "supervisor",
@@ -226,7 +228,8 @@ export async function startSupervisor(
           return;
         }
         try {
-          socket.write(bytes);
+          const written = socket.write(bytes);
+          waitingForDrain = !written;
         } catch (error) {
           reportError(error);
           closeConnection(connection, false);
@@ -256,6 +259,22 @@ export async function startSupervisor(
       hasHello: false,
       closed: false,
     };
+    terminalsPart?.useLinkOutput(session, {
+      write(channel, bytes) {
+        const sent = session.sendData({ kind: 1, channel, payload: bytes });
+        if (sent.kind === "failure") {
+          reportError(sent.message);
+          return true;
+        }
+        return !waitingForDrain;
+      },
+      onDrain(run) {
+        drainListeners.add(run);
+        return () => {
+          drainListeners.delete(run);
+        };
+      },
+    });
 
     handlers.hello = async (params) => {
       const hello = params as { supports?: unknown };
@@ -318,6 +337,12 @@ export async function startSupervisor(
       } catch (error) {
         reportError(error);
         closeConnection(connection, false);
+      }
+    });
+    socket.on("drain", () => {
+      waitingForDrain = false;
+      for (const listener of [...drainListeners]) {
+        listener();
       }
     });
     socket.on("end", () => {
