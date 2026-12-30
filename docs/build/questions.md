@@ -2780,3 +2780,18 @@ Answer: a. `connectLifecycle.reconcile` does the check: for each workspace of th
 - Status: answered
 
 Answer: a. T11 can also change `scripts/dev/demo-m2-s8.ts` and `tests/e2e/reconcile.test.ts`: each call of `readWorkspaceViews` there gets `ownerReadingsOf(deps)` as its third argument. Nothing else changes in these two files.
+
+## Q-184 checkControl cannot read the ownership record before the first start chose its images
+
+- Task: M2-S9-T05
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-09.md M2-S9-T05 steps 1 and 3; src/controller/lifecycle/control.ts (`checkControl`)
+- Quote: "For a record in `creating` with the mark `none`, `no_record` permits the work, because the step `containers` writes the record later."
+- Problem: `readOwnership` needs a helper container, and its image is `record.lifecycle.images.helper`, which the step `images` of the first start writes. Before that step a real engine cannot make the helper, so the read is `unknown` and not `no_record`, and `runControlled` ends each first start. The bench answers every helper command and does not show it.
+- Options: (a) for a record without `lifecycle.images`, `checkControl` gives `failure("no_record", ...)` without an engine command (b) read the record with a different image
+- Proposal: a, because a record without images had no start of this controller that could write an ownership record, and `giveOwner` in the step `containers` writes with expected `absent` and refuses the record of a different controller.
+- Evidence: `bun run test:e2e tests/e2e/start.test.ts` on the test machine with the branch of the card: `error: no_answer: the engine did not make the container` at `tests/e2e/start.test.ts:174`; the same in stop, reconcile, start-image and ownership.
+- Status: answered
+
+Answer: a. Sent back to the agent of the card: no `OwnerPlace` with an empty helper image, no success without a read for the mark `none` outside `creating`, and one more unit test. An assumption of the orchestrator: no specification text decides it.
