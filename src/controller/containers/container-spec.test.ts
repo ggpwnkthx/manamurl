@@ -23,6 +23,7 @@ test("ISO-1 ISO-2 ISO-3 ISO-4 ISO-8: the arguments of a container have only the 
       tmpfs: [],
       limits: { processes: 1 },
       labels: {},
+      env: {},
     });
     expect(result.kind).toBe("success");
     if (result.kind !== "success") {
@@ -53,6 +54,7 @@ test("ISO-5: the main container and the gate get no-new-privileges", () => {
       tmpfs: [],
       limits: { processes: 1 },
       labels: {},
+      env: {},
     });
     expect(result.kind).toBe("success");
     if (result.kind !== "success") {
@@ -78,6 +80,7 @@ test("ISO-10: a volume name with a slash is refused before the engine", async ()
       tmpfs: [],
       limits: { processes: 1 },
       labels: {},
+      env: {},
     });
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
@@ -105,6 +108,7 @@ test("ISO-11: a mount path with a colon is refused before the engine", () => {
       tmpfs: [],
       limits: { processes: 1 },
       labels: {},
+      env: {},
     });
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
@@ -150,6 +154,7 @@ function workspaceSpec(limits: ResourceLimits): ContainerSpec {
     tmpfs: [],
     limits,
     labels: {},
+    env: {},
   };
 }
 
@@ -241,5 +246,49 @@ test("ISO-18 ISO-19 ISO-20: only positive limits go to the engine", () => {
     if (result.kind === "failure") {
       expect(result.reason).toBe("bad_limit");
     }
+  }
+});
+
+test("EGR-6: a network address that is not valid makes no container", () => {
+  for (const address of ["10.213.7", "10.213.7.300", "::1"]) {
+    const result = renderCreateArgs({
+      name: "test-workspace",
+      role: "workspace",
+      image: "localhost/manamurl-test:workspace",
+      command: ["tini", "--", "sleep", "infinity"],
+      network: { kind: "network", name: "n", address },
+      volumes: [],
+      tmpfs: [],
+      limits: { processes: 1 },
+      labels: {},
+      env: {},
+    });
+    expect(result.kind).toBe("failure");
+    if (result.kind === "failure") {
+      expect(result.reason).toBe("bad_network");
+      expect(result.message).toBe(`${address} is not an IPv4 address`);
+    }
+  }
+  const result = renderCreateArgs({
+    name: "test-workspace",
+    role: "workspace",
+    image: "localhost/manamurl-test:workspace",
+    command: ["tini", "--", "sleep", "infinity"],
+    network: { kind: "network", name: "n", address: "10.213.7.19" },
+    volumes: [],
+    tmpfs: [],
+    limits: { processes: 1 },
+    labels: {},
+    env: {},
+  });
+  expect(result.kind).toBe("success");
+  if (result.kind === "success") {
+    const networkAt = result.value.indexOf("--network");
+    expect(result.value.slice(networkAt, networkAt + 4)).toEqual([
+      "--network",
+      "n",
+      "--ip",
+      "10.213.7.19",
+    ]);
   }
 });
