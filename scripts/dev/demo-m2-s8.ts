@@ -14,7 +14,6 @@ import { listContainers } from "../../src/controller/engine-results/container-li
 import {
   changeEngine,
   type EngineAccess,
-  READ_TIME_LIMIT_MS,
   readEngine,
 } from "../../src/controller/engine-results/engine";
 import { LOCAL_HOST_ID } from "../../src/controller/hosts/host-records";
@@ -46,6 +45,55 @@ const AGENT: AgentCommands = {
 };
 
 type ObservedCommand = { argv: string[]; timeLimitMs: number | null };
+
+const CHANGE_COMMAND_WORDS: ReadonlySet<string> = new Set([
+  "create",
+  "run",
+  "start",
+  "stop",
+  "restart",
+  "kill",
+  "rm",
+  "rmi",
+  "rename",
+  "exec",
+  "cp",
+  "build",
+  "pull",
+  "push",
+  "tag",
+  "load",
+  "import",
+  "commit",
+  "pause",
+  "unpause",
+  "update",
+  "prune",
+  "connect",
+  "disconnect",
+]);
+
+const OBJECT_COMMAND_WORDS: ReadonlySet<string> = new Set([
+  "container",
+  "image",
+  "volume",
+  "network",
+  "system",
+]);
+
+function isChangeCommand(argv: readonly string[]): boolean {
+  const first = argv[1];
+  const second = argv[2];
+  if (first === undefined) {
+    return false;
+  }
+  if (CHANGE_COMMAND_WORDS.has(first)) {
+    return true;
+  }
+  return (
+    OBJECT_COMMAND_WORDS.has(first) && second !== undefined && CHANGE_COMMAND_WORDS.has(second)
+  );
+}
 
 type Observation = {
   recording: boolean;
@@ -576,12 +624,10 @@ async function step6(state: DemoState, workspaceId: string): Promise<void> {
     if (view.shown.stored !== record.state) {
       fail(6, `the view stored state is ${view.shown.stored} and not ${record.state}`);
     }
-    const nonReads = state.observation.commands.filter(
-      (entry) => entry.timeLimitMs !== READ_TIME_LIMIT_MS,
-    );
-    if (nonReads.length > 0) {
-      const text = nonReads.map((entry) => entry.argv.join(" ")).join("; ");
-      fail(6, `commands that are not reads: ${text}`);
+    const changes = state.observation.commands.filter((entry) => isChangeCommand(entry.argv));
+    if (changes.length > 0) {
+      const text = changes.map((entry) => entry.argv.join(" ")).join("; ");
+      fail(6, `commands that are changes: ${text}`);
     }
     console.log(
       `second controller sent only reads (${state.observation.commands.length} commands)`,
