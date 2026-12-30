@@ -14,6 +14,7 @@ import { failure, type Outcome, unknown } from "../../shared/outcome";
 import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import type { HostEngine } from "../containers/host-engine";
 import type { ByteProcess } from "./host-command";
+import { TerminalClients } from "./terminal-clients";
 
 export type LinkStatus = {
   state: "opening" | "open" | "down" | "closed" | "refused";
@@ -61,6 +62,7 @@ const PING_FAILED_TEXT = "no answer to ping";
 
 export class WorkspaceLink {
   private readonly deps: LinkDeps;
+  readonly terminals = new TerminalClients();
   private currentStatus: LinkStatus = { state: "closed" };
   private session: LinkSession | undefined;
   private process_: ByteProcess | undefined;
@@ -420,7 +422,11 @@ export class WorkspaceLink {
   }
 
   private updateStatus(status: LinkStatus): void {
+    const previous = this.currentStatus.state;
     this.currentStatus = status;
+    if (previous !== status.state && (status.state === "closed" || status.state === "refused")) {
+      this.terminals.linkClosed();
+    }
     this.deps.onStatus?.(status);
   }
 }
