@@ -1070,3 +1070,18 @@ Answer: Option a. `TestWorkspace` keeps `volumes: { code: string; home: string }
 - Status: answered
 
 Answer: Option a. The workspace of the test has `remove: ["--network none"]` and `add: ["--network", "bridge"]`. `attach` is for a container that is in a bridge network; this holds for each later card of M2-S3 that calls `attach`.
+
+## Q-70 The engine does not route between two bridge networks, so the open control cannot reach the destination
+
+- Task: M2-S3-T01b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T01b table Tests, `EGR-1 EGR-3: an internal network has no direct route out`
+- Quote: "With `internal: false`, the first one prints `destination 80`."
+- Problem: The destination is in a bridge network of its own. Podman (netavark) drops packets from one bridge network to another one, as Docker does. A container in a network of `createNetwork` with `internal: false` gets no answer from the destination (curl exit code 28), so the control fails although the network is open.
+- Options: (a) the control reads the route table: in the open network `/proc/net/route` of the container has a default route (a line whose second field is `00000000`), in the internal network it has none (b) attach the destination to the open workspace
+- Proposal: a, because it shows the difference between the two networks without a packet to any other network, and b would give the same answer for an internal network.
+- Evidence: podman 6.2.1 rootless: container in bridge network A, `curl --connect-timeout 5 http://<address in bridge network B>/` has exit code 28, from network B itself the answer is 200; `nft list ruleset` has the chains `NETAVARK-ISOLATION-1` to `-3` with each bridge; `cat /proc/net/route` in a container of an `--internal` network has only the line of the subnet, in an open network also `eth0 00000000 <gateway> 0003`
+- Status: answered
+
+Answer: Option a. The test keeps the two `curl` assertions with exit code 7 for the internal network and the `network inspect` assertions. The control with `internal: false` is: `cat /proc/net/route` in a container of that network has a line whose second field is `00000000`; the same command in the container of the internal network has no such line. No assertion needs a packet from one bridge network to a different one; a later card reaches the destination only from a container that `attach` connected (Q-69).
