@@ -1,26 +1,21 @@
 import { assertNever } from "../../shared/bug";
-import { type KernelStatus, parseKernelStatus } from "../../shared/kernel-status";
-import { type Outcome, unknown } from "../../shared/outcome";
+import type { KernelStatus } from "../../shared/kernel-status";
+import { failure, type Outcome, success, unknown } from "../../shared/outcome";
+import type { WorkspaceLink } from "../transport/workspace-link";
 import type { AuditCheck } from "./audit-report";
-import type { HostEngine } from "./host-engine";
 
 export type KernelReportSource = (container: string) => Promise<Outcome<KernelStatus, string>>;
 
-// The stand-in for the supervisor report (ISO-35) until M2-S5.
-export function execKernelReport(engine: HostEngine): KernelReportSource {
-  return async (container: string): Promise<Outcome<KernelStatus, string>> => {
-    const result = await engine.run(["exec", container, "cat", "/proc/1/status"]);
+export function linkKernelReport(link: WorkspaceLink): KernelReportSource {
+  return async (_container: string): Promise<Outcome<KernelStatus, string>> => {
+    const result = await link.request("supervisor.report", {});
     switch (result.kind) {
+      case "success":
+        return success(result.value as KernelStatus);
       case "failure":
-        return result;
+        return failure(result.reason, result.message);
       case "unknown":
-        return result;
-      case "success": {
-        if (result.value.exitCode === 0) {
-          return parseKernelStatus(result.value.stdout);
-        }
-        return unknown("no_answer", "the kernel status could not be read", result.value.stderr);
-      }
+        return unknown(result.cause, result.message, result.externalText);
       default:
         return assertNever(result);
     }

@@ -5,7 +5,13 @@ import {
   readAuditReport,
 } from "../../src/controller/containers/audit-report";
 import { checkDeviceMounts } from "../../src/controller/containers/device-mounts";
-import { auditKernel, execKernelReport } from "../../src/controller/containers/kernel-report";
+import {
+  auditKernel,
+  type KernelReportSource,
+  linkKernelReport,
+} from "../../src/controller/containers/kernel-report";
+import { type WorkspaceLink, workspaceLink } from "../../src/controller/transport/workspace-link";
+import { systemClock } from "../../src/shared/clock";
 import { parseKernelStatus } from "../../src/shared/kernel-status";
 import { forEachTarget } from "../../src/testing/e2e-target";
 import { makeTestWorkspace, type TestWorkspace } from "../../src/testing/workspace-target";
@@ -40,8 +46,21 @@ async function deviceCheckOf(workspace: TestWorkspace): Promise<AuditCheck> {
 
 forEachTarget("audit", (target) => {
   const workspaces: TestWorkspace[] = [];
+  const links: WorkspaceLink[] = [];
+
+  const kernelReportFor = (workspace: TestWorkspace): KernelReportSource => {
+    const link = workspaceLink(workspace.engine, workspace.name, workspace.id, {
+      clock: systemClock,
+    });
+    links.push(link);
+    link.start();
+    return linkKernelReport(link);
+  };
 
   afterEach(async () => {
+    for (const link of links.splice(0)) {
+      link.close();
+    }
     for (const workspace of workspaces.splice(0)) {
       await workspace.cleanup();
     }
@@ -127,7 +146,7 @@ forEachTarget("audit", (target) => {
   test("ISO-35 ISO-37 ISO-38: the kernel shows a weaker container", async () => {
     const workspace = await makeTestWorkspace(target);
     workspaces.push(workspace);
-    const readStatus = execKernelReport(workspace.engine);
+    const readStatus = kernelReportFor(workspace);
     const status = await readStatus(workspace.name);
     if (status.kind !== "success") {
       throw new Error(status.message);
@@ -137,7 +156,13 @@ forEachTarget("audit", (target) => {
     expect(stateOf(goodChecks, "kernel-no-new-privileges")).toBe("ok");
     expect(stateOf(goodChecks, "kernel-seccomp")).toBe("ok");
 
-    const direct = await workspace.exec(["cat", "/proc/1/status"]);
+    const ps = await workspace.exec(["ps", "-o", "pid=", "-C", "manamurl"]);
+    expect(ps.exitCode).toBe(0);
+    const pid = ps.stdout.trim().split(/\s+/)[0];
+    if (pid === undefined || pid === "") {
+      throw new Error("the supervisor has no process identifier");
+    }
+    const direct = await workspace.exec(["cat", `/proc/${pid}/status`]);
     expect(direct.exitCode).toBe(0);
     const parsedDirect = parseKernelStatus(direct.stdout);
     if (parsedDirect.kind !== "success") {
@@ -147,7 +172,8 @@ forEachTarget("audit", (target) => {
 
     const withoutCapDrop = await makeTestWorkspace(target, { remove: ["--cap-drop"] });
     workspaces.push(withoutCapDrop);
-    const withoutCapDropStatus = await readStatus(withoutCapDrop.name);
+    const readWithoutCapDrop = kernelReportFor(withoutCapDrop);
+    const withoutCapDropStatus = await readWithoutCapDrop(withoutCapDrop.name);
     if (withoutCapDropStatus.kind !== "success") {
       throw new Error(withoutCapDropStatus.message);
     }
@@ -157,7 +183,10 @@ forEachTarget("audit", (target) => {
       remove: ["--security-opt no-new-privileges"],
     });
     workspaces.push(withoutNoNewPrivileges);
-    const withoutNoNewPrivilegesStatus = await readStatus(withoutNoNewPrivileges.name);
+    const readWithoutNoNewPrivileges = kernelReportFor(withoutNoNewPrivileges);
+    const withoutNoNewPrivilegesStatus = await readWithoutNoNewPrivileges(
+      withoutNoNewPrivileges.name,
+    );
     if (withoutNoNewPrivilegesStatus.kind !== "success") {
       throw new Error(withoutNoNewPrivilegesStatus.message);
     }
