@@ -10,6 +10,7 @@ import type { OperationRecord } from "./operation-record";
 import { runRecordedChange } from "./run-recorded-change";
 import { SessionGuard, type SessionRefusal } from "./session-guard";
 import type { SupervisorPart } from "./supervisor";
+import type { InputTarget } from "./terminal-input";
 
 const SCROLLBACK_LINES = 2000;
 const DEFAULT_READ_LINES = 60;
@@ -162,6 +163,28 @@ export class Terminals implements SupervisorPart {
 
   list(): TerminalDetails[] {
     return [...this.terminals.values()].map((record) => this.details(record));
+  }
+
+  input(id: string): Found<InputTarget> {
+    const record = this.terminals.get(id);
+    if (record === undefined) {
+      return ABSENT;
+    }
+    return found({
+      write: (data: string): Outcome<true, "closed"> => {
+        if (record.state !== "running" || record.pty.closed) {
+          return failure("closed", `the terminal ${id} is closed`);
+        }
+        try {
+          record.pty.write(data);
+        } catch (error) {
+          reportError(error);
+          return failure("closed", `the terminal ${id} is closed`);
+        }
+        return success(true);
+      },
+      isRunning: (): boolean => record.state === "running" && !record.pty.closed,
+    });
   }
 
   async stop(): Promise<void> {
