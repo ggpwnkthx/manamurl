@@ -493,16 +493,18 @@ Expected: `6 pass`, `0 fail`; `4 pass`, `0 fail` on the target `podman@local`; e
   - `replaceGate` in `src/controller/network-access/gate-replacement.ts`: `replaceGate(deps: ReplacementDeps, input: ReplacementInput): Promise<Outcome<true, ReplacementReason>>` (M2-S4-T08)
   - `readGateState` in `src/controller/network-access/probe-gate.ts`: `readGateState(engine: HostEngine, gate: string, network: string): Promise<Outcome<Found<GateState>, string>>` (M2-S4-T05)
   - `makeObjectModel` in `src/testing/object-model.ts`: `makeObjectModel(): ObjectModel` (M2-S1-T10)
+  - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** After a lost answer, the controller reads the two gates before it removes one.
 
 **Steps**
 
 1. In `object-model.ts`, add `effect` to `fault`. With `true`, the command changes the objects and then gives `result`: a lost answer after the effect. The default is `false`.
-2. In `gate-replacement.ts`, send each command of `switchGates` and `rollBack` through one function `step(command, isDone)`. `isDone` looks at the values of `readGateState` for the two gates and says if the effect is there.
-3. After `unknown` for a command, `step` reads the two gates. If the effect is there, it gives `success`. If it is not there, it gives `failure("refused", "the engine did not do <command>")`, and `replaceGate` goes to `rollBack`.
-4. If this read is also `unknown`, `step` repeats it each 2 seconds of `deps.clock` up to the limit of `replaceGate`. It sends no command during this time.
-5. Before each `rm` of a gate, read the two gates with `readGateState`. The gate that stays must run and have offset 2. If not, send no `rm`.
+2. In `gate-replacement.ts`, send each command of `switchGates` and `rollBack` through one function `step(command, isDone)`. `isDone` looks at the values of `readGateState` for the two gates and says if the effect is there. A `success` or a `failure` of the command goes back unchanged; after an `unknown`, step 3 applies.
+3. After `unknown` for a command, `step` reads the two gates. If the effect is there, it gives `success`. If it is not there, it gives `failure("refused", "the engine did not do <command>")`, and `replaceGate` goes to `rollBack`. A `failure` of the read goes back unchanged.
+4. If this read is also `unknown`, `step` repeats it each 2 seconds of `deps.clock` up to the limit of `replaceGate`. It sends no command during this time. An `unknown` that remains at the limit goes to `replaceGate` as in step 6.
+5. Before each `rm` of a gate, read the two gates with `readGateState`. The gate that stays must run and have offset 2; the gate that goes must have the label `manamurl.workspace` equal to `input.workspaceId` (fact 21). If the staying gate is not ready, send no `rm` and give the same `no_gate` failure as M2-S4-T08 step 5. If the label of the gate that goes is absent or different, send no `rm` and give `failure("name_in_use", "<name>: a container with this name belongs to a different workspace")`. An `unknown` read follows step 4.
 6. If the reads give `unknown` up to the limit, `replaceGate` gives `unknown` and calls `rollBack` only up to its first read. The two gates stay.
 
 **Tests**
@@ -510,7 +512,7 @@ Expected: `6 pass`, `0 fail`; `4 pass`, `0 fail` on the target `podman@local`; e
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `EGR-55: no gate goes away before a read of the two gates` | `src/controller/network-access/gate-replacement.test.ts` | For each command of `replaceGate` in turn, one fault `unknown("timeout", "x")` with `effect` `true` and one with `false`. In `calls`, two `inspect` calls (one for each gate) are between the lost answer and the next `rm`. The end is one gate at offset 2 with the full old or the full new rules. |
-| `EGR-55: a host that does not answer loses no gate` | same | From the first `network disconnect` on, each call gives `unknown`. After `advance(60000)`, the result is `unknown`, and `calls` has no `rm` of the two gates. |
+| `EGR-55: a host that does not answer loses no gate` | same | From the first `network disconnect` on, each call gives `unknown`. Advance the `TestClock` in 2000 ms steps, awaiting the pending read after each, until 60000 ms: the result is `unknown`, and `calls` has no `rm` of the two gates. |
 
 **Acceptance**
 
