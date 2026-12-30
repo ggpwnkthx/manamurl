@@ -253,6 +253,7 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail` on the target `podman@local`; e
   - `runSupervisorProgram` in `src/supervisor/main.ts`: `runSupervisorProgram(argv: string[], env: Record<string, string | undefined>): Promise<number>` (M2-S3-T02)
   - `startProxy` in `src/supervisor/gate/proxy.ts`: `startProxy(deps: { rules: GateRules; resolve: (name: string) => Promise<Outcome<string[]>>; connect: (address: string, port: number) => Promise<Outcome<Socket>>; log: (line: GateLogLine) => void; clock: Clock }): ProxyServer` (M2-S3-T08)
   - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** The controller can learn if the proxy of a gate answers at one exact address.
 
@@ -261,9 +262,9 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail` on the target `podman@local`; e
 1. Create `gate-check.ts` with `runGateCheck(address: string, deps: { clock: Clock; print: (line: string) => void }): Promise<number>`. It connects to `<address>:3128`, sends `GET / HTTP/1.1` with an empty line, and expects a first line `HTTP/1.1 400`. It prints `answers` and returns 0, or prints the cause and returns 1.
 2. Set `GATE_CHECK_LIMIT_MS = 2000` for the whole check (addition to the specification). At the limit, print `no answer in 2 seconds` and return 1.
 3. Add the word `gate-check` to `SUPERVISOR_WORDS` in `src/container/main.ts`, and to `runSupervisorProgram` in `src/supervisor/main.ts`: `gate-check <address>`.
-4. In `probe-gate.ts`, export `readGateState`. `address` is `NetworkSettings.Networks[<network>].IPAddress`; an empty text and an absent network give `undefined`. `rules` is the value of `MANAMURL_GATE_RULES` in `Config.Env`.
-5. Export `probeGate`. It first calls `readGateState`. If the gate is absent, does not run or has a different address on the network, give `failure("no_answer", <which one>)`. `unknown` stays `unknown`.
-6. Then `probeGate` calls `engine.run(["exec", gate, "/opt/manamurl/bin/manamurl", "gate-check", address])`. Exit code 0 is a `success`, 1 gives `failure("no_answer", <output>)`, and each other code gives `unknown("no_answer", <stderr>)`. The check runs in the gate, because an agent can change what a program in the main container sees.
+4. In `probe-gate.ts`, export `readGateState`. `address` is `NetworkSettings.Networks[<network>].IPAddress`; an empty text and an absent network give `undefined`. `rules` is the value of `MANAMURL_GATE_RULES` in `Config.Env`. `running` is true only when `State.Running` is true; a report with `State.Running` false, including `State.Status` `stopped` or `exited`, is not running (Q-46). `labels` is the string map of `Config.Labels`, else `{}`. A found report is a `success(found(...))`, an absent container is `success(ABSENT)`, and a `failure` or `unknown` of `inspect` goes back unchanged with the same reason/message or cause/message.
+5. Export `probeGate`. It first calls `readGateState`. If the gate is absent, does not run or has a different address on the network, give `failure("no_answer", <which one>)`. `unknown` stays `unknown`. A `failure` of `readGateState` goes back with the same reason and message.
+6. Then `probeGate` calls `engine.run(["exec", gate, "/opt/manamurl/bin/manamurl", "gate-check", address])`. Exit code 0 is a `success`, 1 gives `failure("no_answer", <output>)`, and each other code gives `unknown("no_answer", <stderr>)`. A `failure` or `unknown` of `engine.run` goes back unchanged. The check runs in the gate, because an agent can change what a program in the main container sees.
 
 **Tests**
 
