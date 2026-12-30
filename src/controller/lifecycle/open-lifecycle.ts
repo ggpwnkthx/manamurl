@@ -14,6 +14,7 @@ import type { ImageBuilder } from "../images/image-builder";
 import type { ManamurlFiles } from "../images/workspace-image";
 import type { ProjectRecords } from "../projects/project-records";
 import type { ByteProcess } from "../transport/host-command";
+import type { AgentCommands } from "./agent-start";
 import type { LifecycleDeps, LifecycleHost } from "./start";
 import { productImages } from "./start-images";
 import { makeStartSteps } from "./start-steps";
@@ -29,6 +30,7 @@ export type LifecycleParts = {
   builder: ImageBuilder;
   images(): { settings: BuildSettings; programs: ManamurlFiles };
   accessOf: HostServiceDeps["accessOf"];
+  agent: AgentCommands;
 };
 
 function hostNotOnline(): Outcome<never, "host_not_online"> {
@@ -118,7 +120,7 @@ export function openLifecycle(controller: Controller, parts: LifecycleParts): Li
     refresher: parts.refresher,
     dirs: controller.directories,
     hostOf,
-    steps: makeStartSteps(productImages(parts.builder, parts.images)),
+    steps: makeStartSteps(productImages(parts.builder, parts.images), parts.agent),
     links,
     locks: new WorkspaceLocks(),
     registry: controller.registry,

@@ -19,6 +19,7 @@ import type { EngineAccess } from "../controller/engine-results/engine";
 import { createRefresher } from "../controller/git-flow/refresh";
 import type { HostStatus } from "../controller/hosts/host-state";
 import type { ManamurlDirectories } from "../controller/installation/directories";
+import type { AgentCommands } from "../controller/lifecycle/agent-start";
 import type { LifecycleDeps, LifecycleHost, StartStep } from "../controller/lifecycle/start";
 import type { StartImages } from "../controller/lifecycle/start-images";
 import { makeStartSteps } from "../controller/lifecycle/start-steps";
@@ -770,9 +771,16 @@ async function repositoryHead(path: string): Promise<string> {
 
 const DEFAULT_IMAGES: StartImages = async () => success({ workspace: "w1", helper: "h1" });
 
+const DEFAULT_AGENT: AgentCommands = {
+  first: () => ["bash"],
+  resume: () => ["bash"],
+  env: {},
+  promptRoute: "terminal",
+};
+
 function defaultStartSteps(): StartStep[] {
-  return makeStartSteps(DEFAULT_IMAGES).map((step) => {
-    if (step.name === "audit" || step.name === "repository") {
+  return makeStartSteps(DEFAULT_IMAGES, DEFAULT_AGENT).map((step) => {
+    if (step.name === "audit" || step.name === "repository" || step.name === "checkout") {
       return {
         name: step.name,
         run: async (): Promise<Outcome<true>> => success(true),
@@ -953,6 +961,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
             },
           },
         ],
+        "term.open": [{ ok: { state: "done", result: true } }],
       },
     });
   const supervisors = new Map<string, TestSupervisor>();
