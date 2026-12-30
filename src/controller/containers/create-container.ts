@@ -4,7 +4,7 @@ import { type ContainerSpec, renderCreateArgs, type SpecReason } from "./contain
 import type { HostEngine, HostEngineRefusal } from "./host-engine";
 import { profileFor } from "./seccomp-profile";
 
-export type CreateReason = SpecReason | HostEngineRefusal;
+export type CreateReason = SpecReason | HostEngineRefusal | "fact_not_known";
 
 function runningState(item: unknown): boolean | undefined {
   if (typeof item !== "object" || item === null) {
@@ -22,7 +22,7 @@ export async function createContainer(
   engine: HostEngine,
   spec: ContainerSpec,
 ): Promise<Outcome<{ name: string }, CreateReason>> {
-  const args = renderCreateArgs(spec);
+  const args = renderCreateArgs(spec, engine.facts);
   switch (args.kind) {
     case "failure":
     case "unknown":

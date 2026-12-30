@@ -366,7 +366,7 @@ export async function makeTestWorkspace(
         throw new Error(created.message);
       }
     } else {
-      const rendered = renderCreateArgs(spec);
+      const rendered = renderCreateArgs(spec, engine.facts);
       if (rendered.kind !== "success") {
         throw new Error(rendered.message);
       }
