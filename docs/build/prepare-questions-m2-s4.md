@@ -34,3 +34,21 @@
 - Options: (a) confirm that Podman 6.2.1 rootless and Docker 28 container inspect report `Config.Env` as an array like `["MANAMURL_GATE_RULES=...","MANAMURL_GATE_SUBNET=..."]`, and keep step 4 (b) if not, the card needs the field/path from which rules are read on a real engine
 - Proposal: (a), after checking `podman container inspect` on a gate container of the test machine.
 - Evidence: src/testing/engine-reports.ts `goodReport` Config has only `User`; tests/e2e/labels.test.ts and network.test.ts confirm labels/network settings on real Podman, not `Config.Env`; grep for `Config.Env` in src/tests/e2e/scripts is empty before T05.
+## M2-S4-T08: The message text of the no_gate failure is not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T08 step 5 (and the same failure in steps 3 and 4)
+- Quote: "If the old gate does not answer, keep the two containers and give `failure(\"no_gate\", ...)`."
+- Problem: The card uses `...` in place of the exact message text. Fact 9 requires the exact message text in the card and asks for the proposed text in a question when the card has `...`. No requirement text or source file decides this message.
+- Options: (a) `failure("no_gate", "the old gate does not answer")` for all `no_gate` results of step 5 (and steps 3 and 4) (b) another exact text from the source owner
+- Proposal: (a), because it says which gate and which fact failed without adding a new fact, and the same text can be used by T09 step 5 and T08 steps 3 and 4.
+- Evidence: all occurrences of `no_gate` in docs/build before preparation are in this sprint file with the placeholder; grep of src finds no `no_gate` text.
+## M2-S4-T08: rollBack removes the new gate but its Gives signature cannot give name_in_use
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T08 line Gives `rollBack` and step 4; fact 21
+- Quote: "`rollBack(deps: ReplacementDeps, input: ReplacementInput): Promise<Outcome<true, \"no_gate\">>`"
+- Problem: Fact 21 says an object is removed only if its label `manamurl.workspace` is exactly the workspace identifier; an absent or different label gives `name_in_use` and removes nothing, and each card that removes or replaces a container must say so. Step 4 removes the new gate, but the Gives signature of `rollBack` limits failure reasons to `"no_gate"`, so it cannot return `failure("name_in_use", ...)`. The Gives signature and Files cannot be changed in preparation.
+- Options: (a) widen the failure reason of `rollBack` in Gives and in the source to `GateReason` (or add `"name_in_use"`) so a foreign `newGate` gives `failure("name_in_use", "<name>: a container with this name belongs to a different workspace")` and is not removed (b) keep the Gives signature and define the foreign-label result as the existing `no_gate` failure with no removal
+- Proposal: (a), because fact 21 explicitly names `name_in_use` for an absent or different label, and GateReason already contains `name_in_use` through HostEngineRefusal.
+- Evidence: M2-S4-T08 Gives line `rollBack(...): Promise<Outcome<true, "no_gate">>`; M2-S4-T06 step 3 and the existing `ensureWorkspaceAccess` use `failure("name_in_use", "<name>: a container with this name belongs to a different workspace")`; no `name_in_use` is in the `"no_gate"` reason type.
