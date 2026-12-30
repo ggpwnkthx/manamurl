@@ -2795,3 +2795,168 @@ Answer: a. T11 can also change `scripts/dev/demo-m2-s8.ts` and `tests/e2e/reconc
 - Status: answered
 
 Answer: a. Sent back to the agent of the card: no `OwnerPlace` with an empty helper image, no success without a read for the mark `none` outside `creating`, and one more unit test. An assumption of the orchestrator: no specification text decides it.
+
+## Q-185 renderCreateArgs has no text for the bad_name failure of a container network on another role
+
+- Task: M2-S10-T04
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T04 step 1
+- Quote: "for each other role, `renderCreateArgs` gives `failure(\"bad_name\", ...)`."
+- Problem: The step gives the reason but no text for the message, and the test checks only the reason. Neither NST-2 nor `container-spec.ts` gives a sentence for a container network on another role.
+- Options: (a) `the network container belongs only to the engine container` (b) another fixed text
+- Proposal: (a), because it names the refused network kind and the only role that may use it.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-10.md --warnings` prints `WARNING [failure-text] step 1 gives a failure without the text of its message: bad_name`; `src/controller/containers/container-spec.ts` has only the name text for `bad_name`.
+- Status: open
+
+Answer:
+
+## Q-186 Files does not name create-container.ts and workspace-target.ts, which the new renderCreateArgs signature changes
+
+- Task: M2-S10-T05
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T05 Files and Gives
+- Quote: "- Files: change `src/controller/containers/container-spec.ts`; change `src/controller/containers/container-spec.test.ts`"
+- Problem: T05 adds a required `facts: HostEngineFacts` parameter and the failure reason `fact_not_known` to `renderCreateArgs`. `src/controller/containers/create-container.ts` calls `renderCreateArgs(spec)` and its `CreateReason` lacks `fact_not_known`, and `src/testing/workspace-target.ts` calls `renderCreateArgs(spec)` with one argument; neither file is in Files, so the type check of `bun run check` fails.
+- Options: (a) add `src/controller/containers/create-container.ts` and `src/testing/workspace-target.ts` to Files; `createContainer` passes `engine.facts` and adds `fact_not_known` to `CreateReason`, and `workspace-target.ts` passes `engine.facts` (b) another change
+- Proposal: (a), because both call the changed function and the source is the reference.
+- Evidence: `grep -rn 'renderCreateArgs(' src` prints `src/controller/containers/create-container.ts:25: const args = renderCreateArgs(spec);` and `src/testing/workspace-target.ts:369: const rendered = renderCreateArgs(spec);`; `create-container.ts` defines `CreateReason = SpecReason | HostEngineRefusal`.
+- Status: open
+
+Answer:
+
+## Q-187 Files does not name supervisor.test.ts, whose expectation of the supports list becomes false
+
+- Task: M2-S10-T08
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T08 Files and step 4
+- Quote: "Add `\"engine.details\"` to `supports` of `SUPERVISOR_FUNCTIONS`."
+- Problem: The existing test `src/supervisor/supervisor.test.ts` asserts that `answer.supports` is equal to `["tcp.confirm", "file.version"]`. After step 4 the list also has `engine.details`, and the test file is not in Files, so the unit suite of `bun run check` fails.
+- Options: (a) add `src/supervisor/supervisor.test.ts` to Files and change the expectation to `["tcp.confirm", "file.version", "engine.details"]` (b) another change
+- Proposal: (a), because the required supports list changes and the test must follow it.
+- Evidence: `src/supervisor/supervisor.test.ts:105` has `expect(answer.supports).toEqual(["tcp.confirm", "file.version"]);`; `src/supervisor/supervisor.ts:60` currently gives that list.
+- Status: open
+
+Answer:
+
+## Q-188 Files does not name workspace-target.ts and the two WorkspaceObjectsInput test files
+
+- Task: M2-S10-T08b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T08b Files and steps 1 and 3
+- Quote: "- Files: change `src/controller/containers/main-container.ts`; change `src/controller/containers/workspace-objects.ts`; change `src/controller/lifecycle/start-steps.ts`; change `src/testing/linked-workspace.ts`; change `tests/e2e/nested-engine.test.ts`"
+- Problem: Adding a required `nestedEngine` to `WorkspaceObjectsInput` breaks `src/testing/workspace-target.ts`, which calls `createWorkspaceObjects` without it, and the earlier test input constants in `src/controller/containers/workspace-objects.test.ts` and `src/controller/containers/seccomp-support.test.ts`. `makeLinkedWorkspace` also cannot pass its option to `startTestWorkspace` without changing `workspace-target.ts`; none of these files is in Files, so the type check fails and the option cannot take effect.
+- Options: (a) add `src/testing/workspace-target.ts`, `src/controller/containers/workspace-objects.test.ts` and `src/controller/containers/seccomp-support.test.ts` to Files; workspace-target takes the option and passes `nestedEngine` to `createWorkspaceObjects`, and each test input gives `false` (b) another change
+- Proposal: (a), because step 1 says each other caller gives `false` and step 3 requires workspace-target to forward the option.
+- Evidence: `grep -rn 'WorkspaceObjectsInput' src/controller/containers` shows the test constants; `src/testing/workspace-target.ts:318` calls `createWorkspaceObjects` without the new field, and `src/testing/linked-workspace.ts:18` calls `startTestWorkspace(target)` with no options.
+- Status: open
+
+Answer:
+
+## Q-189 MainContainerInput has no field that tells mainContainerSpec to add the engine address
+
+- Task: M2-S10-T08b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T08b Gives and step 2
+- Quote: "In `main-container.ts`, with a nested engine, add `DOCKER_HOST` and `CONTAINER_HOST` to `env`, the two with `tcp://` and `NESTED_ENGINE_ADDRESS`. Without one, the two are absent."
+- Problem: `mainContainerSpec` takes `MainContainerInput`, which has no nested-engine field, and T08b Gives changes only `WorkspaceObjectsInput` and `makeLinkedWorkspace`. The card does not say whether `MainContainerInput` gets a required or optional field or another parameter, nor which earlier callers change.
+- Options: (a) add `nestedEngine?: boolean` to `MainContainerInput` with default `false` and pass `input.nestedEngine` from `workspace-objects.ts` and `workspace-target.ts` (b) add a required `nestedEngine: boolean` and give it in `workspace-objects.ts`, `workspace-target.ts`, `container-spec.test.ts` and `tests/e2e/volumes.test.ts` (c) pass a second parameter to `mainContainerSpec`
+- Proposal: (a), because existing callers of `mainContainerSpec` keep their meaning without a field and the new required flag stays on `WorkspaceObjectsInput`.
+- Evidence: `MainContainerInput` in `src/controller/containers/main-container.ts` has no flag; its calls are at `src/controller/containers/workspace-objects.ts:164`, `src/testing/workspace-target.ts:354`, `src/controller/containers/container-spec.test.ts:182` and `tests/e2e/volumes.test.ts:77`.
+- Status: open
+
+Answer:
+
+## Q-190 start-images gives no exact unknown result when the status has no facts
+
+- Task: M2-S10-T09
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T09 step 1
+- Quote: "with the facts of `context.host.status()` (absent facts give `unknown`)"
+- Problem: The step gives neither the `UnknownCause` nor the message of that `unknown`, and neither NST-6 nor the source decides them.
+- Options: (a) `unknown("no_answer", "The host facts are not known.")` (b) `unknown("no_answer", "The host was not examined.")` as T10 uses for absent facts (c) another cause and text
+- Proposal: (b), because T10 gives `The host was not examined.` for absent host facts and `no_answer` is the cause for missing answers.
+- Evidence: step 1 of T09; `src/shared/outcome.ts` lists the eight `UnknownCause` values; `src/controller/lifecycle/start-images.ts` currently has no facts read.
+- Status: open
+
+Answer:
+
+## Q-191 startNestedEngine has no exact results for a failed main-container read and for a failed or unanswered engine.wait
+
+- Task: M2-S10-T09
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T09 steps 2 and 4
+- Quote: "A read without an answer gives `unknown`." / "No answer, and an `unknown` of `engineWaitAnswer`, give `unknown`."
+- Problem: The step does not give the cause and message for a failed main-container inspect or an unanswered engine.wait, nor the result for a `failure` of `requestRead` or of `engineWaitAnswer`. The test only checks that the start does not succeed and sends no `term.open`.
+- Options: (a) an `unknown` of the inspect or of `requestRead` goes back unchanged, an inspect `failure` gives `unknown("no_answer", "The main container did not answer.")`, a `failure` of `requestRead` goes back as that failure, and an `unknown` of `engineWaitAnswer` goes back unchanged with its cause and message (b) every such result becomes `unknown("bad_answer", "the answer of engine.wait is not correct")` (c) another exact set
+- Proposal: (a), because `read-before-start.ts` maps an inspect failure to `unknown("no_answer", ...)`, `engineWaitAnswer` already gives `unknown("bad_answer", "the answer of engine.wait is not correct")`, and a refusal of the supervisor is a `failure`.
+- Evidence: `src/controller/lifecycle/read-before-start.ts` has `const NO_ANSWER_TEXT = "The supervisor did not answer."` and maps inspect failure to `unknown("no_answer", NO_ANSWER_TEXT)`; `src/shared/link/functions.ts` returns `unknown("bad_answer", BAD_ANSWER_TEXT)`.
+- Status: open
+
+Answer:
+
+## Q-192 The failure message with the repair texts of nested_engine_not_possible is not given
+
+- Task: M2-S10-T10
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T10 step 5
+- Quote: "`not_possible` gives `failure(\"nested_engine_not_possible\", <the repair texts>)`"
+- Problem: The card gives no message format: how the repair texts of one or more failed conditions are joined and whether the condition names are included. HST-25 and table 2 give no message text.
+- Options: (a) join the `repair` texts of `failed` in condition order with `\n`, without condition names (b) join them with `; ` (c) another exact format
+- Proposal: (a), because table 2 gives one sentence for each repair and the HST-25 test only checks that the message contains `Load the kernel module`.
+- Evidence: `docs/specs/hosts/hosts.md` table 2 gives only the repair sentences; the HST-25 test asserts `a failure whose message contains Load the kernel module`.
+- Status: open
+
+Answer:
+
+## Q-193 The warn log entry for a not_known nested-engine answer has no fields
+
+- Task: M2-S10-T10
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T10 step 5
+- Quote: "With `not_known`, continue, and log the cause with the level `warn`."
+- Problem: `LogInput` requires `event` and `message`, and the diagnostics table requires `code` and `cause` at level `warn`; the card gives none of these texts or fields, and the two call sites have different available identifiers.
+- Options: (a) `{ level: "warn", event: "workspace.nested_engine_not_known", message: "The host can run a nested engine not known.", code: "nested-engine-not-known", cause: <the cause>, workspace: <workspaceId when known> }` (b) another exact set
+- Proposal: (a), because it names the event and cause and follows the fields of other warning entries (Q-163).
+- Evidence: `src/shared/log/log-entry.ts` requires `level`, `event` and `message`; `src/controller/lifecycle/adoption.ts` uses an `event` and `code` for a lifecycle warning.
+- Status: open
+
+Answer:
+
+## Q-194 The cause of not_known when remoteClient is not known is not given
+
+- Task: M2-S10-T10
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T10 step 4
+- Quote: "If this value is not known, the answer is `not_known` too."
+- Problem: The card gives the cause for `remoteClient` known `true` (`Only a deep examination can tell this.`) but none for `remoteClient` not known.
+- Options: (a) the cause of `facts.engine.remoteClient` (`facts.engine.remoteClient.cause`) (b) `The engine remote client is not known.` (c) another fixed text
+- Proposal: (a), because `Known<T>` carries the cause of a value that is not known and step 3 uses the fact's cause for the other conditions.
+- Evidence: `src/shared/known.ts` defines `{ known: false; cause: string }`; step 4 of T10 gives no cause for that case.
+- Status: open
+
+Answer:
+
+## Q-195 Files does not name demo-controller.ts, which cannot end at the step checkout as the card asks
+
+- Task: M2-S10-T12
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T12 Files and step 4
+- Quote: "- Files: create `scripts/demo/m2.ts`" / "Step 5 starts a second workspace in `demo-controller.ts`, ends this process with `SIGKILL` in the step `checkout`, opens a new controller, and prints `running` and the number of failed starts, `0`."
+- Problem: `scripts/dev/demo-controller.ts` has only the commands `start` and `stop` and prints only `state <state>`; it has no indication of the step or a hook to end the process in the step `checkout`. T12 Files names only `scripts/demo/m2.ts`, so the script cannot know or cause the kill at that step.
+- Options: (a) add `scripts/dev/demo-controller.ts` to Files and let its `start` print the step or end itself in `checkout` (b) change step 4 to end the child when it prints `state creating`, as the M2-S7 demonstration does, and not require the step `checkout`
+- Proposal: (a), because the card and the roadmap ask that the process end during the second workspace start in the step `checkout` and demo-controller is the process that runs the start.
+- Evidence: `scripts/dev/demo-controller.ts` prints only `state ${state}` and has only `start` and `stop`; the M2-S7 demonstration kills at `state creating` in `scripts/dev/demo-m2-s7.ts`.
+- Status: open
+
+Answer:

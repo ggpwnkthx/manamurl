@@ -358,6 +358,12 @@ Expected: `7 pass`, `0 fail`; `9 pass`, `0 fail`; exit code 0.
   - `makeLinkedWorkspace` in `src/testing/linked-workspace.ts`: `makeLinkedWorkspace(target: E2eTarget): Promise<LinkedWorkspace>` (M2-S6-T02)
   - `LinkedWorkspace` in `src/testing/linked-workspace.ts`: `type LinkedWorkspace = { workspaceId: string; main: string; engine: HostEngine; link: WorkspaceLink; exec(argv: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }>; cleanup(): Promise<void> }` (M2-S6-T02)
   - `ImageBuilder` in `src/controller/images/image-builder.ts`: `type ImageBuilder = { ensure(request: ImageRequest): Promise<ImageResult<BuiltImage>> }` (M1-S3-T14)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `readEngineFacts` in `src/controller/hosts/engine-facts.ts`: `readEngineFacts(engine: EngineAccess): Promise<Outcome<EngineFacts, EngineRefusal>>` (M1-S2-T02, source)
+  - `readSystemFacts` in `src/controller/hosts/system-facts.ts`: `readSystemFacts(route: HostRoute, clock: Clock): Promise<Outcome<SystemFacts, never>>` (M1-S2-T03, source)
+  - `known` in `src/shared/known.ts`: `known<T>(value: T, at: number): Known<T>` (M1-S2-T02, source)
+  - `createImageBuilder` in `src/controller/images/image-builder.ts`: `createImageBuilder(): ImageBuilder` (M1-S3-T04, source)
+  - `targetBuildSettings` in `src/testing/target-images.ts`: `targetBuildSettings(target: E2eTarget): BuildSettings` (M1-S3-T11, source)
 
 **Goal.** A workspace on a real engine has a second container with the limits of the nested engine.
 
@@ -365,7 +371,8 @@ Expected: `7 pass`, `0 fail`; `9 pass`, `0 fail`; exit code 0.
 1. In `engine-image-set.ts`, export `ensureEngineImage`. It gets the ranges from `subordinateRanges(facts)`, makes the definition, and gives the image name of `builder.ensure`. A `failure` of the ranges ends it without a build.
 2. In `engine-container.ts`, export `createEngineContainer`. It calls `ensureVolume` for `engineVolume`, removes an old engine container of this workspace with `rm --force`, and calls `createContainer` and `startContainer`. Each result other than `success` ends it. The result is `{ name, role: "engine" }`.
 3. An absent old container is no failure. The volume always stays. After an `unknown` answer to `create`, `createContainer` reads the container (ENG-19): send no second `create` here.
-4. In the end-to-end test, make a `makeLinkedWorkspace` and then its engine container. Remove the container and its volume in `cleanup`.
+4. In the end-to-end test, use `forEachTarget`; build the engine image with `ensureEngineImage` and `createImageBuilder`, with `targetBuildSettings(target)` and facts from `readEngineFacts`, `readSystemFacts` and `known`.
+5. Make a `makeLinkedWorkspace` and then its engine container with `createEngineContainer`. Remove the container and its volume in `cleanup`.
 
 **Tests**
 
@@ -567,7 +574,7 @@ Expected: `9 pass`, `0 fail`; exit code 0.
 **Goal.** The agent starts only after the nested engine answered and the second audit passed.
 
 **Steps**
-1. In `lifecycle-data.ts`, add `engine` to the images. In `start-images.ts`, call `ensureEngineImage` if `startSettings.nested` is `true`, with the facts of `context.host.status()` (absent facts give `unknown`), and store its name with the two others. The rules for an image of the last start apply to the three names together.
+1. In `lifecycle-data.ts`, add `engine` to the images. In `start-images.ts`, call `ensureEngineImage` if `startSettings.nested` is `true`, with the facts of `context.host.status()` (absent facts give `unknown`), and store its name with the two others. `StartImages` returns `Outcome<StartedImages>`. The rules for an image of the last start apply to the three names together.
 2. In `start-engine.ts`, export `startNestedEngine`. The gate address is that of `HTTPS_PROXY` in `Config.Env` of `container inspect` for the main container; it is absent in the mode `open`. A read without an answer gives `unknown`.
 3. The sequence is: `createEngineContainer` with this address and the process limit of the record; `engine.wait` with `{ details: true }` through `requestRead`, one try; and only after `ready: true`, `audit` of the targets of the context and the engine container together.
 4. `ready: false` gives `failure("not_ready", "The nested engine does not answer: <cause>")`. No answer, and an `unknown` of `engineWaitAnswer`, give `unknown`. The result of the audit goes back unchanged. Each of them ends the start as a failed start.
@@ -613,12 +620,19 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `startNestedEngine` in `src/controller/nested-engine/start-engine.ts`: `startNestedEngine(context: StartContext, audit: Audit): Promise<Outcome<true, string>>` (M2-S10-T09)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `openLifecycle` in `src/controller/lifecycle/open-lifecycle.ts`: `openLifecycle(controller: Controller, parts: LifecycleParts): LifecycleDeps` (M2-S7-T02c)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms; agent?: AgentCommands }): Promise<Outcome<Controller, string>>` (M2-S7-T11, source)
+  - `buildContainerProgram` in `scripts/build.ts`: `buildContainerProgram(processor: "x64" | "arm64"): Promise<number>` (M2-S3-T02b, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `EnginePrograms` in `src/controller/hosts/select-engine.ts`: `type EnginePrograms = { podman: EngineAccess; docker: EngineAccess }` (M1-S2-T04, source)
+  - `AgentCommands` in `src/controller/lifecycle/agent-start.ts`: `type AgentCommands = { first(text: string): string[]; resume(): string[]; env: Record<string, string>; promptRoute: "argument" | "terminal" }` (M2-S7-T11, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
 
 **Goal.** A workspace with a nested engine reaches `running` on a real engine and keeps the data of this engine.
 
 **Steps**
-1. Create `nested-start.test.ts`. Make a workspace with `createWorkspace`, the values `nested: true` and `networkMode: "public"`, and `test-agent.sh` as the agent. Remove all its objects after the test.
+1. Create `nested-start.test.ts` with `forEachTarget` and a controller from `startController` (`buildContainerProgram`, `systemClock`, `systemIdSource`, `EnginePrograms`, `AgentCommands` for `test-agent.sh`). Add a project from `makeGitRepository`, then make a workspace with `createWorkspace`, values `nested: true` and `networkMode: "public"`. Remove all its objects after the test.
 2. Read the environment of the service with `/proc/1/environ` in the engine container.
 3. If an assert fails because of a product file, do not change the assert. This card does not permit a change of that file: write a question with its path and the output. Do not make a limit weaker.
 
@@ -660,6 +674,9 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
   - `readBeforeStart` in `src/controller/lifecycle/read-before-start.ts`: `readBeforeStart(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<BeforeStart>>` (M2-S7-T03)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `createWorkspace` in `src/controller/lifecycle/create-workspace.ts`: `createWorkspace(deps: LifecycleDeps, input: CreateInput): Promise<Outcome<{ workspaceId: string }, string>>` (M2-S7-T02b, source)
+  - `known` in `src/shared/known.ts`: `known<T>(value: T, at: number): Known<T>` (M1-S2-T02, source)
+  - `notKnown` in `src/shared/known.ts`: `notKnown(cause: string): Known<never>` (M1-S2-T02, source)
 
 **Goal.** A person learns before a start if a host can run a nested engine, and what to repair.
 
@@ -708,16 +725,23 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `createEngineContainer` in `src/controller/nested-engine/engine-container.ts`: `createEngineContainer(engine: HostEngine, input: Parameters<typeof engineContainerSpec>[0]): Promise<Outcome<AuditTarget, string>>` (M2-S10-T06b)
   - `requestRead` in `src/controller/transport/workspace-link.ts`: `requestRead(link: WorkspaceLink, method: string, params: unknown, tries: number): Promise<Outcome<unknown>>` (M2-S6-T05)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
+  - `ensureEngineImage` in `src/controller/images/engine-image-set.ts`: `ensureEngineImage(builder: ImageBuilder, request: { hostId: string; engine: EngineAccess; settings: BuildSettings; facts: HostFacts; signal?: AbortSignal }): Promise<Outcome<string, BuildRefusal | "not_known">>` (M2-S10-T06b)
+  - `createImageBuilder` in `src/controller/images/image-builder.ts`: `createImageBuilder(): ImageBuilder` (M1-S3-T04, source)
+  - `targetBuildSettings` in `src/testing/target-images.ts`: `targetBuildSettings(target: E2eTarget): BuildSettings` (M1-S3-T11, source)
+  - `readEngineFacts` in `src/controller/hosts/engine-facts.ts`: `readEngineFacts(engine: EngineAccess): Promise<Outcome<EngineFacts, EngineRefusal>>` (M1-S2-T02, source)
+  - `readSystemFacts` in `src/controller/hosts/system-facts.ts`: `readSystemFacts(route: HostRoute, clock: Clock): Promise<Outcome<SystemFacts, never>>` (M1-S2-T03, source)
+  - `known` in `src/shared/known.ts`: `known<T>(value: T, at: number): Known<T>` (M1-S2-T02, source)
 
 **Goal.** An end-to-end test shows that an agent can build and run a nested container and that its root has no privileges outside.
 
 **Steps**
 1. `nested-rootfs.sh <directory>` makes a small root file system from the programs of the main container: `sh`, `id`, `cat`, `touch`, `sleep` and `stat`, with the libraries that `ldd` prints. Thus the test needs no image registry.
-2. In the test, make a `makeLinkedWorkspace` with `nestedEngine: true` and its engine container, and send `engine.wait` with `requestRead`. Copy the script into `/workspace` and run it with `exec`. Import the result with `tar -C <directory> -c . | docker import - manamurl-test/root`.
-3. Run `docker run -d --name probe -v /workspace:/workspace manamurl-test/root sleep 4242`. Then run `docker exec probe` with `id -u`, `cat /proc/self/uid_map` and `touch /workspace/from-nested`. Read the owner of this file with `stat -c %u` in the engine container.
-4. Find the process `sleep 4242` on the host with `ps -e -o pid=,ppid=,args=`, and read the line `Uid:` of `/proc/<pid>/status` there. Follow `ppid` up to `State.Pid` of the engine container, so that a different `sleep` cannot give the answer.
-5. Build an image with `docker build` from the two lines `FROM manamurl-test/root` and `RUN ["touch", "/made"]`, and run it with `podman run`.
-6. If a nested command fails, print the last 40 lines of the log of the engine container. Do not make a limit of an earlier card weaker: the limits are requirements. If the test cannot pass with them, ask.
+2. In the test, build the engine image with `ensureEngineImage` (`createImageBuilder`, `targetBuildSettings(target)`, facts from `readEngineFacts`, `readSystemFacts` and `known`). Then make a `makeLinkedWorkspace` with `nestedEngine: true` and its engine container, and send `engine.wait` with `requestRead`.
+3. Copy the script into `/workspace` and run it with `exec`. Import the result with `tar -C <directory> -c . | docker import - manamurl-test/root`.
+4. Run `docker run -d --name probe -v /workspace:/workspace manamurl-test/root sleep 4242`. Then run `docker exec probe` with `id -u`, `cat /proc/self/uid_map` and `touch /workspace/from-nested`. Read the owner of this file with `stat -c %u` in the engine container.
+5. Find the process `sleep 4242` on the host with `ps -e -o pid=,ppid=,args=`, and read the line `Uid:` of `/proc/<pid>/status` there. Follow `ppid` up to `State.Pid` of the engine container, so that a different `sleep` cannot give the answer.
+6. Build an image with `docker build` from the two lines `FROM manamurl-test/root` and `RUN ["touch", "/made"]`, and run it with `podman run`.
+7. If a nested command fails, print the last 40 lines of the log of the engine container. Do not make a limit of an earlier card weaker: the limits are requirements. If the test cannot pass with them, ask.
 
 **Tests**
 
@@ -761,7 +785,15 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `readWorkspaceViews` in `src/controller/lifecycle/workspace-view.ts`: `readWorkspaceViews(deps: LifecycleDeps, lists: ReadonlyMap<string, { containers: Known<ContainerData[]>; lastAnswerAt: number | null }>, owners: OwnerReadings): WorkspaceView[]` (M2-S9-T11)
   - `requestChange` in `src/controller/transport/workspace-link.ts`: `requestChange(link: WorkspaceLink, method: string, params: unknown, op: string): Promise<Outcome<unknown>>` (M2-S6-T05)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
+  - `buildContainerProgram` in `scripts/build.ts`: `buildContainerProgram(processor: "x64" | "arm64"): Promise<number>` (M2-S3-T02b, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `requestSupervisorReport` in `src/controller/transport/supervisor-report.ts`: `requestSupervisorReport(link: WorkspaceLink): Promise<Outcome<KernelStatus>>` (M2-S6-T12, source)
+  - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01, source)
+  - `TerminalDetails` in `src/shared/link/schemas.ts`: `type TerminalDetails = { terminal: string; generation: number; cols: number; rows: number; state: "running" | "ended"; exitCode: number | null }` (M2-S6-T06, source)
+  - `TerminalClient` in `src/controller/transport/terminal-clients.ts`: `type TerminalClient = { onScreen(screen: string, cols: number, rows: number): void; onOutput(bytes: Uint8Array): void; onLinkClosed(): void; onTerminalEnded(): void }` (M2-S6-T14, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
 
 **Goal.** One script shows the complete milestone on rootless Podman.
 
@@ -809,13 +841,16 @@ Expected: six lines that start with `STEP 1 OK` to `STEP 6 OK` and the last line
   - `readLastAudit` in `src/controller/containers/audit-record.ts`: `readLastAudit(store: Store, workspaceId: string): Found<StoredAudit>` (M2-S2-T08)
   - `profileFor` in `src/controller/containers/seccomp-profile.ts`: `profileFor(role: ContainerRole, architecture: "x86_64" | "arm64"): Outcome<FlatProfile, "role_not_ready">` (M2-S1-T04)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
   - `decideCall` in `src/controller/containers/seccomp-profile.ts`: `decideCall(profile: FlatProfile, name: string, args: number[]): { action: string; errnoRet: number }` (M2-S1-T04)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
+  - `buildContainerProgram` in `scripts/build.ts`: `buildContainerProgram(processor: "x64" | "arm64"): Promise<number>` (M2-S3-T02b, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `repositoryVolumeName` in `src/controller/data-model/object-names.ts`: `repositoryVolumeName(projectId: string): string` (M2-S1-T08, source)
 
 **Goal.** One script shows the deliveries of the sprint.
 
 **Steps**
-1. Create `demo-m2-s10.ts` with a temporary `MANAMURL_HOME`. Step 1 prints the answer of `decideNestedEngine` for the local host. Step 2 starts a workspace with a nested engine and prints the audit of its three containers.
+1. Create `demo-m2-s10.ts` with a temporary `MANAMURL_HOME`, a `buildContainerProgram` build, and a project from `makeGitRepository`. Step 1 prints the answer of `decideNestedEngine` for the facts of `controller.hosts.status(LOCAL_HOST_ID)`. Step 2 starts a workspace with a nested engine and prints the audit of its three containers.
 2. Step 3 prints the output of `docker info --format '{{.ServerVersion}}'` in the main container. Step 4 prints the actions of `decideCall` for `bpf` and `keyctl` with the engine profile, `SCMP_ACT_ERRNO` for each.
 3. Print `STEP <n> OK: <text>` for each step and `M2-S10 DEMO PASSED` at the end. Exit with 1 at the first step that fails. Remove all engine objects in each case.
 
