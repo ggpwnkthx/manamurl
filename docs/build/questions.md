@@ -2985,3 +2985,18 @@ Answer: a. T12 can also change `scripts/dev/demo-controller.ts`: its command `st
 - Status: answered
 
 Answer: a. The orchestrator measured it on the test machine (see Evidence). T01 and T02 are accepted without a passing run of `tests/e2e/nested-engine-image.test.ts`; the orchestrator runs this file with T03 and accepts T03 only when the tests of T01, T02 and T03 in it pass. T04 and T05 do not depend on it.
+
+## Q-197 A rootless Podman reports no devices in HostConfig.Devices
+
+- Task: M2-S10-T06b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T06b table Tests, `NST-23: the engine report has the two devices`
+- Quote: "The set of `PathOnHost` in `HostConfig.Devices` is `/dev/net/tun` and `/dev/fuse`."
+- Problem: A rootless Podman gives a device to a container as a mount and reports `HostConfig.Devices: []`; the two paths are only in `Config.CreateCommand`. The assertion of the card cannot hold on the test target, although the container has the two devices.
+- Options: (a) the test accepts the empty list only for a rootless Podman and then proves the two devices in the container and in `Config.CreateCommand` (b) the test runs only on a rootful engine
+- Proposal: a, because the tests of this project run on a rootless Podman.
+- Evidence: On Podman 6.2.1 rootless: `podman create --device /dev/fuse --device /dev/net/tun ...` then `podman inspect --format "{{json .HostConfig.Devices}}"` prints `[]`. The other four tests of `tests/e2e/nested-engine.test.ts` pass there.
+- Status: answered
+
+Answer: a. The test reads `HostConfig.Devices`. If the list is not empty, the set of `PathOnHost` is exactly the two paths. If it is empty, the facts of the target must say that the engine is a rootless Podman, and then the test asserts: the words after each `--device` in `Config.CreateCommand` are exactly the two paths, and `test -c /dev/fuse && test -c /dev/net/tun` exits with 0 in the engine container. Consequence that stays open: on a rootless Podman the check `devices` of the audit sees an empty list, so it cannot refuse a third device there (NST-24); the controller itself gives only the two (`ENGINE_DEVICES`). The orchestrator tells the person.
