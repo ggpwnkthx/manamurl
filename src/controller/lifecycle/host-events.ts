@@ -10,6 +10,7 @@ import { newRequestId } from "../diagnostics/request-errors";
 import type { ReconcileHost } from "../hosts/host-check";
 import type { ReplacementDeps } from "../network-access/gate-replacement";
 import { resumeReplacement } from "../network-access/resume-replacement";
+import { adoptWorkspaces } from "./adoption";
 import { continueInterruptedStarts } from "./interrupted-start";
 import { readMain } from "./read-before-start";
 import {
@@ -168,6 +169,7 @@ export function connectLifecycle(
     track(
       (async () => {
         await reconcileHost(deps, hostId, containers, continueRemoval);
+        await adoptWorkspaces(deps, hostId, containers);
         await checkWorkspaceRoutes(deps, hostId);
       })(),
     );
