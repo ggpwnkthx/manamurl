@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Bug } from "../bug";
 import { SUPERVISOR_LOG_LIMIT_BYTES } from "../log/memory-log";
+import { WorkspaceName } from "../records/identifiers";
 import { changeAnswerSchema } from "./change-answer";
 import {
   engineWaitAnswerSchema,
@@ -166,7 +167,10 @@ export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
     params: pingParamsSchema,
     answer: pongSchema,
   }),
-  rename: makeEntry("controller", 60, "change"),
+  rename: makeEntry("controller", 60, "change", undefined, {
+    params: z.object({ op: operationSchema, name: WorkspaceName }),
+    answer: changeAnswerSchema,
+  }),
   "engine.wait": makeEntry("controller", 60, "read", undefined, {
     params: engineWaitParamsSchema,
     answer: engineWaitAnswerSchema,

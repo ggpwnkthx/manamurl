@@ -21,7 +21,6 @@ import {
 const HELLO_PARAMS = { protocols: [1], supports: [], needs: [] };
 
 const NOT_KNOWN_FIELDS: readonly string[] = [
-  "name",
   "kernel",
   "limits",
   "agent",
@@ -108,6 +107,7 @@ test("LNK-2: the supervisor answers hello and ping", async () => {
       for (const field of NOT_KNOWN_FIELDS) {
         expect(answer[field as keyof HelloAnswer]).toBe("not_known");
       }
+      expect(answer).not.toHaveProperty("name");
       expect(answer.repository).toBe("not_complete");
       firstInstance = answer.instance;
     }
