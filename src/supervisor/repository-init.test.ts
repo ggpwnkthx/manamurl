@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { RepositoryInit } from "../shared/link/catalog";
@@ -181,6 +181,35 @@ test("GIT-21: an absent base commit is refused", async () => {
     if (result.kind === "failure") {
       expect(result.reason).toBe("base_absent");
     }
+  } finally {
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test("GIT-21: a value that git would read as an option is refused", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "manamurl-repo-init-option-"));
+  try {
+    const { source, base } = await makeSource(parent);
+    const root = join(parent, "root");
+    await mkdir(root);
+
+    const branchResult = await initRepository(
+      { root, source },
+      { ...inputFor(base), branch: "--orphan" },
+    );
+    expect(branchResult.kind).toBe("failure");
+    if (branchResult.kind === "failure") {
+      expect(branchResult.reason).toBe("git_failed");
+    }
+    expect(existsSync(join(root, ".git"))).toBe(false);
+    expect(await readdir(root)).toEqual([]);
+
+    const baseResult = await initRepository({ root, source }, inputFor("--all"));
+    expect(baseResult.kind).toBe("failure");
+    if (baseResult.kind === "failure") {
+      expect(baseResult.reason).toBe("base_absent");
+    }
+    expect(await readdir(root)).toEqual([]);
   } finally {
     await rm(parent, { recursive: true, force: true });
   }

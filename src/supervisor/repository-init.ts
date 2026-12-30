@@ -9,6 +9,8 @@ import { openInside } from "./workspace-path";
 
 const GIT_FAILED_MESSAGE = "The repository could not be prepared.";
 const FILES_WITHOUT_REPOSITORY_MESSAGE = "The workspace has files but no repository.";
+const BAD_VALUE_MESSAGE = "A value starts with - or has a control character.";
+const BASE_PATTERN = /^[0-9a-f]{40}$/;
 const MARK_NAME = "manamurl-checkout-open";
 const textEncoder = new TextEncoder();
 
@@ -38,6 +40,35 @@ function errorCode(error: unknown): string | undefined {
 function isAbsent(error: unknown): boolean {
   const code = errorCode(error);
   return code === "ENOENT" || code === "ENOTDIR";
+}
+
+function hasControlCharacter(value: string): boolean {
+  for (const character of value) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code < 32 || code === 127) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function safeBaseText(base: string): string {
+  let result = "";
+  for (const character of base) {
+    const code = character.codePointAt(0) ?? 0;
+    if (code < 32 || code === 127) {
+      continue;
+    }
+    if (result.length === 64) {
+      break;
+    }
+    result += character;
+  }
+  return result;
+}
+
+function validGitValue(value: string): boolean {
+  return value.length > 0 && !value.startsWith("-") && !hasControlCharacter(value);
 }
 
 function gitEnvironment(): Record<string, string> {
@@ -575,6 +606,21 @@ export async function initRepository(
   places: { root: string; source: string },
   input: RepositoryInit,
 ): Promise<Outcome<{ head: string; made: boolean }, "base_absent" | "git_failed">> {
+  if (!BASE_PATTERN.test(input.base)) {
+    return failure(
+      "base_absent",
+      `The base commit ${safeBaseText(input.base)} is not in the repository volume.`,
+    );
+  }
+  const optionalValues = [input.authorName, input.authorEmail];
+  if (
+    !validGitValue(input.branch) ||
+    !validGitValue(input.mainBranch) ||
+    optionalValues.some((value) => value !== undefined && !validGitValue(value))
+  ) {
+    return failure("git_failed", GIT_FAILED_MESSAGE, BAD_VALUE_MESSAGE);
+  }
+
   const openedRoot = await openDirectory(places.root);
   let rootDirectory: OpenedDirectory;
   switch (openedRoot.kind) {
