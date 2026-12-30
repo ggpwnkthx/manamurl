@@ -2,7 +2,7 @@ ARG OS_IMAGE
 FROM ${OS_IMAGE}
 ARG SUBORDINATE_IDS
 COPY scripts/ /opt/manamurl-build/
-RUN sh /opt/manamurl-build/install-packages.sh podman fuse-overlayfs uidmap netavark aardvark-dns passt crun tini libcap2-bin ca-certificates && \
+RUN sh /opt/manamurl-build/install-packages.sh podman fuse-overlayfs uidmap netavark aardvark-dns passt crun tini libcap2-bin ca-certificates nftables && \
     find / -xdev -type f -perm /6000 -exec chmod ug-s {} +
 RUN set -eu; \
     getcap -r / 2>/dev/null | while IFS= read -r line; do \
@@ -46,6 +46,7 @@ RUN mkdir -p /etc/containers && \
       '[containers]' \
       'cgroups = "disabled"' \
       'events_logger = "file"' \
+      'keyring = false' \
       > /etc/containers/containers.conf
 COPY start.sh /opt/manamurl/engine/start.sh
 RUN chmod 0755 /opt/manamurl/engine/start.sh
