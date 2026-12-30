@@ -10,7 +10,7 @@ function specFor(role: ContainerRole): ContainerSpec {
     name: `manamurl-test-${role}`,
     role,
     image: "manamurl-test-image",
-    command: ["sleep", "infinity"],
+    command: ["sleep", "1"],
     network: { kind: "none" },
     volumes: [],
     tmpfs: [],

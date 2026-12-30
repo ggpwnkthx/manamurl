@@ -96,7 +96,7 @@ forEachTarget("containers", (target: E2eTarget) => {
     expect(comm.exitCode).toBe(0);
     expect(comm.stdout.trim()).toBe("tini");
 
-    const ppid = await workspace.exec(["ps", "-o", "ppid=", "-C", "sleep"]);
+    const ppid = await workspace.exec(["ps", "-o", "ppid=", "-C", "manamurl"]);
     expect(ppid.exitCode).toBe(0);
     expect(ppid.stdout.trim()).toBe("1");
   });

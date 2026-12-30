@@ -14,8 +14,13 @@ export type MainContainerInput = {
 
 export const RUN_SIZE_MIB = 64; // ISO-15
 
-// ISO-9. M2-S5 replaces "sleep infinity" by the supervisor program.
-export const SUPERVISOR_COMMAND: readonly string[] = ["tini", "--", "sleep", "infinity"];
+// ISO-9
+export const SUPERVISOR_COMMAND: readonly string[] = [
+  "tini",
+  "--",
+  "/opt/manamurl/bin/manamurl",
+  "supervisor",
+];
 
 export function mainContainerSpec(input: MainContainerInput): ContainerSpec {
   const names = workspaceNames(input.workspaceId);
