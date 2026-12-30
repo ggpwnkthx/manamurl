@@ -693,7 +693,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 3. If the project has no record, make one with `limitedProject`. It takes the identifier, the name and the source; `approvedAddresses` is empty. `settings` has `mainBranch`, `host`, `publish` (`ask`, or `deny` for `deny`), `ports` `[]`, `nested` `false` and `pids` (at most 4096). Each value has a line in one table with `// LFC-36`.
 4. Its network mode is `public`, or `allowlist` with the list of the label for `allowlist`. A project that has a record stays without a change.
 5. Make the workspace record: `lifecycle: { taskPrompt: "", attempt: 1, adopted: true, promptTyped: false }`, the mark `asked` (LFC-51), no `supervisorInstance`, and state `running` (T2) or `stopped` (T3) from `running` of the container.
-6. `startSettings.nested` is `true` if the host shows its engine container. The two names of `lifecycle.images` are `Config.Image` of `raw` of the container. Write the two records in one `transact`, with the two kinds of `src/shared/records/projects.ts`.
+6. `startSettings.nested` is `true` if the host shows its engine container. The two names of `lifecycle.images` are `Config.Image` of `raw` of the container. Write the two records in one `transact`, with the two kinds of `src/shared/records/projects.ts`; a `failure` or `unknown` of the transaction writes no record and the next host check tries again.
 7. If the name is in use, take that of `uniqueWorkspaceName`. If the role is `orchestrator` and the project has a workspace with this role, use `independent` and log it (CMP-34). A fault of one workspace does not stop the others. Send no engine command.
 
 **Tests**
