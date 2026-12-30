@@ -544,6 +544,19 @@ export async function rollBack(
   const oldState = oldRead.value.item;
   const newState = newRead.value.found ? newRead.value.item : undefined;
 
+  if (oldState.labels["manamurl.workspace"] !== input.workspaceId) {
+    return failure(
+      "name_in_use",
+      `${names.gate}: a container with this name belongs to a different workspace`,
+    );
+  }
+  if (newState !== undefined && newState.labels["manamurl.workspace"] !== input.workspaceId) {
+    return failure(
+      "name_in_use",
+      `${names.newGate}: a container with this name belongs to a different workspace`,
+    );
+  }
+
   if (newState !== undefined && newState.address === address) {
     const disconnected = await changeForRollBack(deps, [
       "network",
@@ -584,12 +597,6 @@ export async function rollBack(
 
   if (newState === undefined) {
     return success(true);
-  }
-  if (newState.labels["manamurl.workspace"] !== input.workspaceId) {
-    return failure(
-      "name_in_use",
-      `${names.newGate}: a container with this name belongs to a different workspace`,
-    );
   }
 
   const stopped = await changeForRollBack(deps, ["stop", "--time", "2", names.newGate]);

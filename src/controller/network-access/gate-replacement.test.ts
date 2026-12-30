@@ -15,6 +15,7 @@ import {
   type ReplacementInput,
   type ReplacementReason,
   replaceGate,
+  rollBack,
   switchGates,
 } from "./gate-replacement";
 import { readGateState } from "./probe-gate";
@@ -564,5 +565,85 @@ test("EGR-43: the person gets one notice", async () => {
     if (newState.kind === "success") {
       expect(newState.value.found).toBe(true);
     }
+  }
+
+  {
+    const { model, names } = makeWorkspaceModel(networkName);
+    const oldGate = model.objects.find(
+      (object) => object.kind === "container" && object.name === names.gate,
+    );
+    if (oldGate === undefined) {
+      throw new Error("the old gate is missing");
+    }
+    oldGate.labels = { ...oldGate.labels, "manamurl.workspace": "wsother1" };
+    const engine = makeRecordingEngine(model.answer);
+    const result = await rollBack(
+      {
+        engine,
+        clock: new TestClock(0),
+        audit: async () => success(true),
+        notify: async () => success(true),
+      },
+      inputFor(networkName),
+    );
+    expect(result.kind).toBe("failure");
+    if (result.kind === "failure") {
+      expect(result.reason).toBe("name_in_use");
+      expect(result.message).toBe(
+        `${names.gate}: a container with this name belongs to a different workspace`,
+      );
+    }
+    expect(engine.calls.some((call) => call.method === "change")).toBe(false);
+  }
+
+  {
+    const { model, names } = makeWorkspaceModel(networkName);
+    model.objects.push({
+      kind: "container",
+      name: names.newGate,
+      id: "new-gate",
+      labels: {
+        ...workspaceLabels({
+          workspaceId: "wsother1",
+          projectId: PROJECT_ID,
+          role: "egress",
+        }),
+      },
+      image: IMAGE,
+      running: true,
+      args: [
+        "create",
+        "--name",
+        names.newGate,
+        "--network",
+        networkName,
+        "--ip",
+        addressAt(SUBNET, GATE_OFFSET),
+        "--env",
+        `MANAMURL_GATE_RULES=${JSON.stringify(NEW_RULES)}`,
+        IMAGE,
+      ],
+      networks: { [networkName]: addressAt(SUBNET, GATE_OFFSET) },
+    });
+    const engine = makeRecordingEngine(model.answer);
+    const result = await rollBack(
+      {
+        engine,
+        clock: new TestClock(0),
+        audit: async () => success(true),
+        notify: async () => success(true),
+      },
+      inputFor(networkName),
+    );
+    expect(result.kind).toBe("failure");
+    if (result.kind === "failure") {
+      expect(result.reason).toBe("name_in_use");
+      expect(result.message).toBe(
+        `${names.newGate}: a container with this name belongs to a different workspace`,
+      );
+    }
+    expect(engine.calls.some((call) => call.method === "change")).toBe(false);
+    const containers = model.objects.filter((object) => object.kind === "container");
+    expect(containers.map((container) => container.name)).toEqual([names.gate, names.newGate]);
   }
 });
