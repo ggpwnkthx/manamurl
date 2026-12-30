@@ -51,7 +51,13 @@ type Waiter = {
 };
 
 const HELLO_LIMIT_MS = 30_000; // TRN-31
+const PING_INTERVAL_MS = 30_000; // TRN-32
+const PING_LIMIT_MS = 20_000; // TRN-33
+const FIRST_PAUSE_MS = 500; // TRN-35
+const LAST_PAUSE_MS = 30_000; // TRN-35
 const NOT_OPEN_TEXT = "the link is not open";
+const CONNECTION_LOST_TEXT = "the link is closed before the answer";
+const PING_FAILED_TEXT = "no answer to ping";
 
 export class WorkspaceLink {
   private readonly deps: LinkDeps;
@@ -59,6 +65,10 @@ export class WorkspaceLink {
   private session: LinkSession | undefined;
   private process_: ByteProcess | undefined;
   private waiters: Waiter[] = [];
+  private attempt = 0;
+  private retryTimerCancel: (() => void) | undefined;
+  private pingTimerCancel: (() => void) | undefined;
+  private pauseMs = FIRST_PAUSE_MS;
 
   constructor(deps: LinkDeps) {
     this.deps = deps;
@@ -69,17 +79,27 @@ export class WorkspaceLink {
     if (state === "opening" || state === "open") {
       return;
     }
+    this.cancelRetryTimer();
+    this.cancelPingTimer();
+    this.attempt += 1;
+    const attempt = this.attempt;
     this.updateStatus({ state: "opening" });
     const process = this.deps.open();
     let session: LinkSession | undefined;
     const created = new LinkSession({
       side: "controller",
-      send(bytes) {
+      send: (bytes) => {
+        if (attempt !== this.attempt) {
+          return;
+        }
         process.write(bytes);
       },
       drop: (cause) => {
+        if (attempt !== this.attempt) {
+          return;
+        }
         if (session !== undefined) {
-          this.goDown(session, process, cause, true);
+          this.goDown(session, process, cause, true, attempt);
         }
       },
       clock: this.deps.clock,
@@ -96,11 +116,24 @@ export class WorkspaceLink {
     this.session = created;
     this.process_ = process;
     process.onBytes((bytes) => {
+      if (attempt !== this.attempt || this.session !== created) {
+        return;
+      }
       created.receive(bytes);
     });
     process.onEnd((cause) => {
-      this.handleEnd(cause, created, process);
+      if (attempt !== this.attempt || this.session !== created) {
+        return;
+      }
+      this.handleEnd(cause, created, process, attempt);
     });
+    if (
+      attempt !== this.attempt ||
+      this.session !== created ||
+      this.currentStatus.state !== "opening"
+    ) {
+      return;
+    }
     const support = this.deps.protocol ?? PROTOCOL;
     const protocols = [
       support.newest.version,
@@ -113,7 +146,7 @@ export class WorkspaceLink {
       needs: [...functions.needs],
     };
     void created.request("hello", helloParams, HELLO_LIMIT_MS).then((result) => {
-      this.handleHello(result, created, process, support);
+      this.handleHello(result, created, process, support, attempt);
     });
   }
 
@@ -121,6 +154,9 @@ export class WorkspaceLink {
     if (this.currentStatus.state === "closed") {
       return;
     }
+    this.attempt += 1;
+    this.cancelRetryTimer();
+    this.cancelPingTimer();
     const session = this.session;
     const process = this.process_;
     this.session = undefined;
@@ -168,8 +204,9 @@ export class WorkspaceLink {
     session: LinkSession,
     process: ByteProcess,
     support: ProtocolSupport,
+    attempt: number,
   ): void {
-    if (this.session !== session) {
+    if (attempt !== this.attempt || this.session !== session) {
       return;
     }
     if (this.currentStatus.state !== "opening") {
@@ -187,7 +224,7 @@ export class WorkspaceLink {
             session.setRules(selected.value);
             break;
           case "failure":
-            this.refuse(session, process, selected.message);
+            this.refuse(session, process, selected.message, attempt);
             return;
           case "unknown":
             throw new Bug("selectProtocol gave an unknown result");
@@ -208,6 +245,7 @@ export class WorkspaceLink {
             session,
             process,
             `The supervisor needs the function ${shown}. Install the newest version of Manamurl.`,
+            attempt,
           );
           return;
         }
@@ -215,11 +253,13 @@ export class WorkspaceLink {
           (name) => !parsed.data.supports.includes(name),
         );
         if (neededByController !== undefined) {
-          this.refuse(session, process, LINK_REFUSED_TEXT);
+          this.refuse(session, process, LINK_REFUSED_TEXT, attempt);
           return;
         }
         session.setPeerFunctions(parsed.data.supports);
+        this.pauseMs = FIRST_PAUSE_MS;
         this.updateStatus({ state: "open", hello: parsed.data });
+        this.schedulePing(attempt);
         const waiters = this.waiters;
         this.waiters = [];
         for (const waiter of waiters) {
@@ -230,7 +270,7 @@ export class WorkspaceLink {
       }
       case "failure":
       case "unknown":
-        this.goDown(session, process, result.message, true);
+        this.goDown(session, process, result.message, true, attempt);
         return;
       default:
         assertNever(result);
@@ -238,13 +278,16 @@ export class WorkspaceLink {
     }
   }
 
-  private refuse(session: LinkSession, process: ByteProcess, cause: string): void {
-    if (this.session !== session) {
+  private refuse(session: LinkSession, process: ByteProcess, cause: string, attempt: number): void {
+    if (attempt !== this.attempt || this.session !== session) {
       return;
     }
     if (this.currentStatus.state !== "opening") {
       return;
     }
+    this.attempt += 1;
+    this.cancelRetryTimer();
+    this.cancelPingTimer();
     this.session = undefined;
     this.process_ = undefined;
     session.close();
@@ -253,25 +296,38 @@ export class WorkspaceLink {
     process.kill();
   }
 
-  private handleEnd(cause: string, session: LinkSession, process: ByteProcess): void {
-    if (this.session !== session) {
+  private handleEnd(
+    cause: string,
+    session: LinkSession,
+    process: ByteProcess,
+    attempt: number,
+  ): void {
+    if (attempt !== this.attempt || this.session !== session) {
       return;
     }
     const state = this.currentStatus.state;
     if (state !== "opening" && state !== "open") {
       return;
     }
-    this.goDown(session, process, cause, false);
+    this.goDown(session, process, cause, false, attempt);
   }
 
-  private goDown(session: LinkSession, process: ByteProcess, cause: string, kill: boolean): void {
-    if (this.session !== session) {
+  private goDown(
+    session: LinkSession,
+    process: ByteProcess,
+    cause: string,
+    kill: boolean,
+    attempt: number,
+  ): void {
+    if (attempt !== this.attempt || this.session !== session) {
       return;
     }
     const state = this.currentStatus.state;
-    if (state === "down" || state === "closed") {
+    if (state === "down" || state === "closed" || state === "refused") {
       return;
     }
+    this.cancelPingTimer();
+    this.cancelRetryTimer();
     this.session = undefined;
     this.process_ = undefined;
     session.close();
@@ -280,13 +336,86 @@ export class WorkspaceLink {
     if (kill) {
       process.kill();
     }
+    this.scheduleRetry(attempt);
+  }
+
+  private scheduleRetry(attempt: number): void {
+    const delay = this.pauseMs;
+    this.pauseMs = Math.min(this.pauseMs * 2, LAST_PAUSE_MS);
+    this.retryTimerCancel = this.deps.clock.after(delay, () => {
+      this.retryTimerCancel = undefined;
+      if (attempt !== this.attempt) {
+        return;
+      }
+      if (this.currentStatus.state !== "down") {
+        return;
+      }
+      this.start();
+    });
+  }
+
+  private cancelRetryTimer(): void {
+    const cancel = this.retryTimerCancel;
+    this.retryTimerCancel = undefined;
+    cancel?.();
+  }
+
+  private schedulePing(attempt: number): void {
+    this.cancelPingTimer();
+    this.pingTimerCancel = this.deps.clock.after(PING_INTERVAL_MS, () => {
+      this.pingTimerCancel = undefined;
+      this.sendPing(attempt);
+    });
+  }
+
+  private sendPing(attempt: number): void {
+    if (attempt !== this.attempt) {
+      return;
+    }
+    const session = this.session;
+    const process = this.process_;
+    if (session === undefined || process === undefined) {
+      return;
+    }
+    if (this.currentStatus.state !== "open") {
+      return;
+    }
+    this.schedulePing(attempt);
+    void session.request("ping", {}, PING_LIMIT_MS).then((result) => {
+      this.handlePingResult(result, session, process, attempt);
+    });
+  }
+
+  private handlePingResult(
+    result: Outcome<unknown, RequestReason>,
+    session: LinkSession,
+    process: ByteProcess,
+    attempt: number,
+  ): void {
+    if (attempt !== this.attempt || this.session !== session) {
+      return;
+    }
+    if (this.currentStatus.state !== "open") {
+      return;
+    }
+    if (result.kind === "success" && result.value === "pong") {
+      return;
+    }
+    this.cancelPingTimer();
+    this.goDown(session, process, PING_FAILED_TEXT, true, attempt);
+  }
+
+  private cancelPingTimer(): void {
+    const cancel = this.pingTimerCancel;
+    this.pingTimerCancel = undefined;
+    cancel?.();
   }
 
   private rejectWaiters(): void {
     const waiters = this.waiters;
     this.waiters = [];
     for (const waiter of waiters) {
-      waiter.resolve(unknown("connection_lost", NOT_OPEN_TEXT));
+      waiter.resolve(unknown("connection_lost", CONNECTION_LOST_TEXT));
     }
   }
 
