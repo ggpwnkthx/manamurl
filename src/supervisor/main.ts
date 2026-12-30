@@ -1,5 +1,6 @@
 import { networkInterfaces } from "node:os";
 import { systemClock } from "../shared/clock";
+import { runGateCheck } from "./gate/gate-check";
 import { runGate } from "./gate/gate-main";
 
 function ipv4Addresses(): string[] {
@@ -37,6 +38,18 @@ export async function runSupervisorProgram(
       } finally {
         process.off("SIGTERM", abort);
       }
+    }
+    case "gate-check": {
+      const address = argv[1];
+      if (address === undefined) {
+        return 2;
+      }
+      return await runGateCheck(address, {
+        clock: systemClock,
+        print: (line) => {
+          process.stdout.write(`${line}\n`);
+        },
+      });
     }
     default:
       return 2;
