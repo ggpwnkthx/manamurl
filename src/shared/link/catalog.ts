@@ -61,6 +61,25 @@ const termReadAnswerSchema = z.object({
   lines: z.array(z.string()),
   cut: z.boolean(),
 });
+const base64Schema = z
+  .string()
+  .regex(/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/);
+const sha256Schema = z.string().regex(/^[0-9a-f]{64}$/);
+const fsPathParamsSchema = z.object({ path: z.string() });
+const fsReadAnswerSchema = z.object({
+  contents: base64Schema,
+  version: sha256Schema,
+});
+const fsListAnswerSchema = z.object({
+  items: z.array(
+    z.object({
+      name: z.string(),
+      kind: z.enum(["file", "directory", "link", "other"]),
+      size: z.number().int().min(0),
+    }),
+  ),
+  cut: z.boolean(),
+});
 
 function makeEntry(
   sender: LinkCatalogEntry["sender"],
@@ -154,8 +173,14 @@ export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
   "checkpoint.plan": makeEntry("controller", 60, "read"),
   "checkpoint.restore": makeEntry("controller", 300, "change"),
   changes: makeEntry("supervisor", "event", "state"),
-  "fs.list": makeEntry("controller", 60, "read"),
-  "fs.read": makeEntry("controller", 60, "read"),
+  "fs.list": makeEntry("controller", 60, "read", undefined, {
+    params: fsPathParamsSchema,
+    answer: fsListAnswerSchema,
+  }),
+  "fs.read": makeEntry("controller", 60, "read", undefined, {
+    params: fsPathParamsSchema,
+    answer: fsReadAnswerSchema,
+  }),
   "fs.write": makeEntry("controller", 60, "change"),
   "activity.list": makeEntry("controller", 3, "read"),
   "activity.checkpoints": makeEntry("controller", 2.5, "read"),
