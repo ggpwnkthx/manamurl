@@ -21,6 +21,7 @@ import type { ProjectRecords } from "../projects/project-records";
 import type { Store } from "../store/store";
 import { abortableEngine } from "./abortable-engine";
 import { closeLink } from "./close-link";
+import { runControlled } from "./control";
 import { endFailedStart } from "./failed-start";
 import { type BeforeStart, readBeforeStart } from "./read-before-start";
 import { stopContainers } from "./stop-containers";
@@ -299,7 +300,7 @@ export async function continueStart(
   deps: LifecycleDeps,
   workspaceId: string,
 ): Promise<Outcome<{ state: "running" }, string>> {
-  return await deps.locks.run(workspaceId, "start", async (signal) => {
+  return await runControlled(deps, workspaceId, "start", async (signal) => {
     const stored = deps.store.get(workspaceKind, [workspaceId]);
     if (!stored.found) {
       return failure("not_permitted", `There is no workspace ${workspaceId}.`);
@@ -336,7 +337,7 @@ export async function startWorkspace(
   workspaceId: string,
   kind: StartKind,
 ): Promise<Outcome<{ state: "running" }, string>> {
-  return await deps.locks.run(workspaceId, "start", async (signal) => {
+  return await runControlled(deps, workspaceId, "start", async (signal) => {
     const stored = deps.store.get(workspaceKind, [workspaceId]);
     if (!stored.found) {
       return failure("absent", `There is no workspace ${workspaceId}.`);
