@@ -11,7 +11,6 @@ import { systemClock } from "../shared/clock";
 import type { GateRules } from "../shared/gate-rules";
 import { success } from "../shared/outcome";
 import { ALL_RECORD_KINDS } from "../shared/records/all-kinds";
-import { realEnvironment } from "./isolation";
 
 function fail(message: string): never {
   process.stderr.write(`${message}\n`);
@@ -90,7 +89,7 @@ const kind = engineProgram === "docker" || engineProgram.endsWith("/docker") ? "
 const access: EngineAccess = {
   kind,
   program: engineProgram,
-  route: { kind: "local", env: realEnvironment },
+  route: { kind: "local" },
   clock: systemClock,
   observe: (argv) => {
     writeSync(1, `COMMAND ${argv.join(" ")}\n`);

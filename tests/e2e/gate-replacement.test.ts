@@ -21,6 +21,7 @@ import type { GateRules } from "../../src/shared/gate-rules";
 import { failure, success } from "../../src/shared/outcome";
 import { ALL_RECORD_KINDS } from "../../src/shared/records/all-kinds";
 import { forEachTarget } from "../../src/testing/e2e-target";
+import { realEnvironment } from "../../src/testing/isolation";
 import { startTestDestination, type TestDestination } from "../../src/testing/test-destination";
 import { makeTestWorkspace, type TestWorkspace } from "../../src/testing/workspace-target";
 
@@ -630,16 +631,23 @@ forEachTarget("gate replacement", (target) => {
           JSON.stringify(newRules),
           JSON.stringify(oldRules),
         ],
-        { stdin: "ignore", stdout: "pipe", stderr: "pipe", env: process.env },
+        {
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          env: { ...process.env, ...realEnvironment },
+        },
       );
       const stderrPromise = new Response(child.stderr).text();
       const disconnects = await killAfterSecondNetworkDisconnect(child);
       await child.exited;
       const stderr = await stderrPromise;
-      expect(disconnects).toBe(2);
       if (disconnects !== 2) {
-        throw new Error(`the child ended before the second network disconnect: ${stderr}`);
+        throw new Error(
+          `the child ended before the second network disconnect: ${stderr.slice(0, 500)}`,
+        );
       }
+      expect(disconnects).toBe(2);
 
       const opened = await openStore({
         stateDirectory,
