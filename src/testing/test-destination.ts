@@ -107,12 +107,33 @@ function decode(bytes: Uint8Array): string {
   return new TextDecoder().decode(bytes);
 }
 
-export async function startTestDestination(target: E2eTarget): Promise<TestDestination> {
+function randomPrivateSubnet(): { subnet: string; address: string } {
+  const bytes = new Uint8Array(2);
+  crypto.getRandomValues(bytes);
+  const index = ((bytes[0] ?? 0) << 8) + (bytes[1] ?? 0);
+  const third = (index >> 4) % 256;
+  const fourth = (index % 16) * 16;
+  return {
+    subnet: `10.214.${third}.${fourth}/28`,
+    address: `10.214.${third}.${fourth + 3}`,
+  };
+}
+
+type DestinationOptions = {
+  container: string;
+  network: string;
+  subnet: string;
+  address: string;
+  aliases: readonly string[];
+};
+
+async function startDestination(
+  target: E2eTarget,
+  options: DestinationOptions,
+): Promise<TestDestination> {
   const engine = target.engine;
   const images = await testImages(target);
-  const { subnet, address } = randomSubnet();
-  const network = `manamurl-destination-net-${target.runId}`;
-  const container = `manamurl-destination-${target.runId}`;
+  const { container, network, subnet, address, aliases } = options;
 
   const createdNetwork = await changeEngine(engine, {
     args: ["network", "create", "--subnet", subnet, network],
@@ -129,10 +150,7 @@ export async function startTestDestination(target: E2eTarget): Promise<TestDesti
       network,
       "--ip",
       address,
-      "--network-alias",
-      "listed.test",
-      "--network-alias",
-      "unlisted.test",
+      ...aliases.flatMap((alias) => ["--network-alias", alias]),
       "--sysctl",
       "net.ipv4.ip_unprivileged_port_start=0",
       images.helper,
@@ -222,4 +240,26 @@ export async function startTestDestination(target: E2eTarget): Promise<TestDesti
       requireSuccess(removedNetwork);
     },
   };
+}
+
+export async function startTestDestination(target: E2eTarget): Promise<TestDestination> {
+  const { subnet, address } = randomSubnet();
+  return await startDestination(target, {
+    container: `manamurl-destination-${target.runId}`,
+    network: `manamurl-destination-net-${target.runId}`,
+    subnet,
+    address,
+    aliases: ["listed.test", "unlisted.test"],
+  });
+}
+
+export async function startPrivateDestination(target: E2eTarget): Promise<TestDestination> {
+  const { subnet, address } = randomPrivateSubnet();
+  return await startDestination(target, {
+    container: `manamurl-private-${target.runId}`,
+    network: `manamurl-private-net-${target.runId}`,
+    subnet,
+    address,
+    aliases: ["private.test"],
+  });
 }
