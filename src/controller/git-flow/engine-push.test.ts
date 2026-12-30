@@ -157,3 +157,46 @@ test("GIT-17: a lost answer is examined", async () => {
   });
   expect(second.kind).toBe("unknown");
 });
+test("GIT-17: a lost push of one commit is not taken for done", async () => {
+  const root = await mkdtemp(join(tmpdir(), "manamurl-engine-push-one-"));
+  cleanupPaths.push(root);
+  const originResult = await makeGitRepository({ "one.txt": "one\n" });
+  if (originResult.kind !== "success") {
+    throw new Error(originResult.message);
+  }
+  const origin = originResult.value;
+  cleanupPaths.push(origin.path);
+
+  const afterTarget = join(root, "after");
+  await git(root, ["init", "--bare", "--quiet", afterTarget]);
+  const madeAfter = await makeExecEngine({ c1: { "/workspace": afterTarget } });
+  cleanupEngines.push(madeAfter.remove);
+  madeAfter.loseNext("after");
+  const after = await enginePush(madeAfter.engine, {
+    mirror: origin.path,
+    container: "c1",
+    directory: "/workspace",
+    references: [`+${origin.head}:refs/remotes/manamurl/x`],
+    prune: false,
+  });
+  expect(after.kind).toBe("success");
+
+  const beforeTarget = join(root, "before");
+  await git(root, ["init", "--bare", "--quiet", beforeTarget]);
+  const madeBefore = await makeExecEngine({ c1: { "/workspace": beforeTarget } });
+  cleanupEngines.push(madeBefore.remove);
+  madeBefore.loseNext("before");
+  const before = await enginePush(madeBefore.engine, {
+    mirror: origin.path,
+    container: "c1",
+    directory: "/workspace",
+    references: [`+${origin.head}:refs/remotes/manamurl/x`],
+    prune: false,
+  });
+  expect(before.kind).toBe("unknown");
+  const exists = await runProgram(["git", "-C", beforeTarget, "cat-file", "-e", origin.head]);
+  expect(exists.kind).toBe("success");
+  if (exists.kind === "success") {
+    expect(exists.value.exitCode).not.toBe(0);
+  }
+});

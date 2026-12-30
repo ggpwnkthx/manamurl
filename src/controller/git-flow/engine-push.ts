@@ -104,6 +104,24 @@ function referencesMatch(
     if (parsed === undefined) {
       return false;
     }
+    if (!parsed.left.includes("*")) {
+      if (/^[0-9a-f]{40}$/.test(parsed.left)) {
+        expectedTargetNames.add(parsed.right);
+        if (targetRefs.get(parsed.right) !== parsed.left) {
+          return false;
+        }
+        continue;
+      }
+      const objectName = mirrorRefs.get(parsed.left);
+      if (objectName === undefined) {
+        return false;
+      }
+      expectedTargetNames.add(parsed.right);
+      if (targetRefs.get(parsed.right) !== objectName) {
+        return false;
+      }
+      continue;
+    }
     for (const [name, objectName] of mirrorRefs) {
       const wildcard = wildcardPart(parsed.left, name);
       if (wildcard === undefined) {
