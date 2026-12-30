@@ -170,26 +170,35 @@ function storedState(controller: Controller, workspaceId: string): string | unde
   return stored.found ? stored.item.state : undefined;
 }
 
+function addWorkspaceId(state: DemoState, workspaceId: string): void {
+  if (!state.workspaceIds.includes(workspaceId)) {
+    state.workspaceIds.push(workspaceId);
+  }
+}
+
 async function step1(
   state: DemoState,
   controller: Controller,
   deps: LifecycleDeps,
 ): Promise<string> {
   const before = new Set(controller.store.list(workspaceKind).map((entry) => entry.value.id));
-  const seen = new Map<string, string>();
+  const seen = new Map<string, string[]>();
+  const record = (workspaceId: string, current: string): void => {
+    const history = seen.get(workspaceId) ?? [];
+    if (history[history.length - 1] !== current) {
+      history.push(current);
+      seen.set(workspaceId, history);
+      console.log(`state ${current} at ${new Date(controller.clock.now()).toISOString()}`);
+    }
+  };
   const timer = setInterval(() => {
     for (const stored of controller.store.list(workspaceKind)) {
       const id = stored.value.id;
       if (before.has(id)) {
         continue;
       }
-      const old = seen.get(id);
-      if (old !== stored.value.state) {
-        seen.set(id, stored.value.state);
-        console.log(
-          `state ${stored.value.state} at ${new Date(controller.clock.now()).toISOString()}`,
-        );
-      }
+      addWorkspaceId(state, id);
+      record(id, stored.value.state);
     }
   }, STATE_POLL_MS);
   let made: Outcome<{ workspaceId: string }, string>;
@@ -207,22 +216,21 @@ async function step1(
     fail(1, `createWorkspace failed: ${outcomeMessage(made)}`);
   }
   const id = made.value.workspaceId;
-  state.workspaceIds.push(id);
+  addWorkspaceId(state, id);
   const final = controller.store.get(workspaceKind, [id]);
-  if (final.found && seen.get(id) !== final.item.state) {
-    seen.set(id, final.item.state);
-    console.log(`state ${final.item.state} at ${new Date(controller.clock.now()).toISOString()}`);
+  if (final.found) {
+    record(id, final.item.state);
   }
-  const states = [...seen.values()];
+  const history = seen.get(id);
   if (
-    !seen.has(id) ||
-    !states.includes("creating") ||
-    states.indexOf("creating") > states.indexOf("running") ||
-    seen.get(id) !== "running"
+    history === undefined ||
+    history.length !== 2 ||
+    history[0] !== "creating" ||
+    history[1] !== "running"
   ) {
     fail(
       1,
-      `the stored states did not go through creating to running: ${JSON.stringify([...seen])}`,
+      `the stored states were not creating and then running: ${JSON.stringify(history ?? [])}`,
     );
   }
   for (const stored of controller.store.list(workspaceKind)) {
@@ -374,11 +382,26 @@ async function step4(state: DemoState, workspaceId: string): Promise<void> {
   await killChildAtCreating(state, state.home, workspaceId);
   const reopened = await openDemoController({ home: state.home, agent: AGENT });
   state.controller = reopened;
-  await continueInterruptedStarts(reopened.lifecycle, LOCAL_HOST_ID);
-  await waitFor(
-    () => storedState(reopened, workspaceId) === "running",
-    "the continued start reaching running",
-  );
+  addWorkspaceId(state, workspaceId);
+  const states: string[] = [];
+  const record = (): void => {
+    const current = storedState(reopened, workspaceId);
+    if (current !== undefined && states[states.length - 1] !== current) {
+      states.push(current);
+    }
+  };
+  record();
+  const timer = setInterval(record, STATE_POLL_MS);
+  try {
+    await continueInterruptedStarts(reopened.lifecycle, LOCAL_HOST_ID);
+    await waitFor(
+      () => storedState(reopened, workspaceId) === "running",
+      "the continued start reaching running",
+    );
+  } finally {
+    clearInterval(timer);
+  }
+  record();
   const stored = reopened.store.get(workspaceKind, [workspaceId]);
   if (!stored.found) {
     fail(4, "the continued workspace is absent");
@@ -386,41 +409,70 @@ async function step4(state: DemoState, workspaceId: string): Promise<void> {
   const attempt = stored.item.lifecycle?.attempt;
   console.log(`state ${stored.item.state}`);
   console.log(`attempt ${String(attempt)}`);
-  if (stored.item.state !== "running" || attempt !== 1) {
+  if (stored.item.state !== "running" || states[states.length - 1] !== "running" || attempt !== 1) {
     fail(4, `the continued state is ${stored.item.state} and attempt ${String(attempt)}`);
   }
 }
 
 async function step5(state: DemoState, controller: Controller): Promise<void> {
-  const made = await makeWorkspaceRecord(controller.lifecycle, {
-    projectId: state.projectId ?? "",
-    hostId: LOCAL_HOST_ID,
-    taskPrompt: TASK_PROMPT,
-  });
-  if (made.kind !== "success") {
-    fail(5, `makeWorkspaceRecord failed: ${outcomeMessage(made)}`);
+  const before = new Set(controller.store.list(workspaceKind).map((entry) => entry.value.id));
+  const histories = new Map<string, string[]>();
+  let workspaceId: string | undefined;
+  const record = (id: string, current: string): void => {
+    const history = histories.get(id) ?? [];
+    if (history[history.length - 1] !== current) {
+      history.push(current);
+      histories.set(id, history);
+    }
+  };
+  const timer = setInterval(() => {
+    for (const stored of controller.store.list(workspaceKind)) {
+      const id = stored.value.id;
+      if (before.has(id)) {
+        continue;
+      }
+      addWorkspaceId(state, id);
+      record(id, stored.value.state);
+    }
+  }, STATE_POLL_MS);
+  try {
+    const made = await makeWorkspaceRecord(controller.lifecycle, {
+      projectId: state.projectId ?? "",
+      hostId: LOCAL_HOST_ID,
+      taskPrompt: TASK_PROMPT,
+    });
+    if (made.kind !== "success") {
+      fail(5, `makeWorkspaceRecord failed: ${outcomeMessage(made)}`);
+    }
+    workspaceId = made.value.workspaceId;
+    addWorkspaceId(state, workspaceId);
+    const updated = await updateWorkspace(controller.store, workspaceId, (old) => ({
+      ...old,
+      baseCommit: ZERO_COMMIT,
+    }));
+    if (updated.kind !== "success") {
+      fail(5, `updateWorkspace failed: ${outcomeMessage(updated)}`);
+    }
+    const started = await startWorkspace(controller.lifecycle, workspaceId, "first_start");
+    if (started.kind !== "failure" && started.kind !== "unknown") {
+      fail(5, `the start with an absent base commit gave ${started.kind}`);
+    }
+  } finally {
+    clearInterval(timer);
   }
-  const workspaceId = made.value.workspaceId;
-  state.workspaceIds.push(workspaceId);
-  const updated = await updateWorkspace(controller.store, workspaceId, (old) => ({
-    ...old,
-    baseCommit: ZERO_COMMIT,
-  }));
-  if (updated.kind !== "success") {
-    fail(5, `updateWorkspace failed: ${outcomeMessage(updated)}`);
-  }
-  const started = await startWorkspace(controller.lifecycle, workspaceId, "first_start");
-  if (started.kind !== "failure" && started.kind !== "unknown") {
-    fail(5, `the start with an absent base commit gave ${started.kind}`);
+  if (workspaceId === undefined) {
+    fail(5, "makeWorkspaceRecord made no workspace");
   }
   const stored = controller.store.get(workspaceKind, [workspaceId]);
   if (!stored.found) {
     fail(5, "the failed workspace is absent");
   }
+  record(workspaceId, stored.item.state);
+  const history = histories.get(workspaceId) ?? [];
   const explanation = stored.item.explanation ?? "";
   console.log(`state ${stored.item.state}`);
   console.log(`explanation ${explanation}`);
-  if (stored.item.state !== "error") {
+  if (stored.item.state !== "error" || history[history.length - 1] !== "error") {
     fail(5, `the state is ${stored.item.state}`);
   }
   if (!explanation.includes("checkout")) {
