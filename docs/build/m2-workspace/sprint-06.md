@@ -1014,6 +1014,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 5. In `undo-guard.ts`, export `withUndoPoint`. With `lossConfirmed: false`, call `makeUndoPoint` first. Its `failure` and its `unknown` give `failure("no_undo_point", <their message>)`, and `change` does not run.
 6. With `lossConfirmed: true`, a `makeUndoPoint` without a success gives `undoPoint: null`, and `change` runs. The result of `change` goes back with its kind.
 7. Do not add handlers for `repo.discard` and `repo.restore`. The sprint that adds them uses `withUndoPoint`.
+8. The tests make their temporary directories with `mkdtemp` and remove them in `finally` (conventions section 6.2).
 
 **Tests**
 
