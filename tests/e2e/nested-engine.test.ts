@@ -1,0 +1,227 @@
+import { afterAll, beforeAll, expect, test } from "bun:test";
+import type { HostEngine, ProgramResult } from "../../src/controller/containers/host-engine";
+import { workspaceNames } from "../../src/controller/data-model/object-names";
+import { readEngineFacts } from "../../src/controller/hosts/engine-facts";
+import type { HostFacts } from "../../src/controller/hosts/examination";
+import { readSystemFacts } from "../../src/controller/hosts/system-facts";
+import { ensureEngineImage } from "../../src/controller/images/engine-image-set";
+import { createImageBuilder } from "../../src/controller/images/image-builder";
+import { createEngineContainer } from "../../src/controller/nested-engine/engine-container";
+import { assertNever } from "../../src/shared/bug";
+import { known } from "../../src/shared/known";
+import { forEachTarget } from "../../src/testing/e2e-target";
+import { type LinkedWorkspace, makeLinkedWorkspace } from "../../src/testing/linked-workspace";
+import { targetBuildSettings } from "../../src/testing/target-images";
+
+function statusField(status: string, field: string): string {
+  const match = new RegExp(`^${field}:\\s+(\\S+)$`, "m").exec(status);
+  if (match === null || match[1] === undefined) {
+    throw new Error(`/proc/1/status has no ${field}`);
+  }
+  return match[1];
+}
+
+function hostDevicePaths(item: unknown): string[] {
+  if (typeof item !== "object" || item === null || Array.isArray(item)) {
+    throw new Error("the inspect report of the engine container is not an object");
+  }
+  const hostConfig = (item as Record<string, unknown>).HostConfig;
+  if (typeof hostConfig !== "object" || hostConfig === null || Array.isArray(hostConfig)) {
+    throw new Error("the inspect report has no HostConfig");
+  }
+  const devices = (hostConfig as Record<string, unknown>).Devices;
+  if (!Array.isArray(devices)) {
+    throw new Error("the inspect report has no HostConfig.Devices");
+  }
+  return devices.map((device) => {
+    if (typeof device !== "object" || device === null || Array.isArray(device)) {
+      throw new Error("a device entry is not an object");
+    }
+    const path = (device as Record<string, unknown>).PathOnHost;
+    if (typeof path !== "string") {
+      throw new Error("a device entry has no PathOnHost");
+    }
+    return path;
+  });
+}
+
+async function execInEngine(
+  engine: HostEngine,
+  container: string,
+  argv: string[],
+): Promise<ProgramResult> {
+  const result = await engine.run(["exec", container, ...argv]);
+  if (result.kind !== "success") {
+    throw new Error(`${result.message} ${result.externalText ?? ""}`);
+  }
+  return result.value;
+}
+
+async function removeContainer(engine: HostEngine, name: string): Promise<void> {
+  const result = await engine.change(["rm", "--force", name]);
+  switch (result.kind) {
+    case "success":
+      return;
+    case "failure":
+      if (result.reason === "absent") {
+        return;
+      }
+      throw new Error(result.message);
+    case "unknown":
+      throw new Error(result.message);
+    default:
+      return assertNever(result);
+  }
+}
+
+async function removeVolume(engine: HostEngine, name: string): Promise<void> {
+  const result = await engine.change(["volume", "rm", name]);
+  switch (result.kind) {
+    case "success":
+      return;
+    case "failure":
+      if (result.reason === "absent") {
+        return;
+      }
+      throw new Error(result.message);
+    case "unknown":
+      throw new Error(result.message);
+    default:
+      return assertNever(result);
+  }
+}
+
+forEachTarget("nested engine container", (target) => {
+  let workspace: LinkedWorkspace | undefined;
+  let engineName = "";
+  let volumeName = "";
+
+  const currentWorkspace = (): LinkedWorkspace => {
+    if (workspace === undefined) {
+      throw new Error("the linked workspace is not ready");
+    }
+    return workspace;
+  };
+
+  beforeAll(async () => {
+    const engineFacts = await readEngineFacts(target.engine);
+    if (engineFacts.kind !== "success") {
+      throw new Error(`${engineFacts.kind}: ${engineFacts.message}`);
+    }
+    const systemFacts = await readSystemFacts(target.engine.route, target.engine.clock);
+    if (systemFacts.kind !== "success") {
+      throw new Error(`${systemFacts.kind}: ${systemFacts.message}`);
+    }
+    const at = target.engine.clock.now();
+    const facts: HostFacts = {
+      engine: engineFacts.value,
+      system: systemFacts.value,
+      mark: known("e2e", at),
+      at,
+    };
+    const image = await ensureEngineImage(createImageBuilder(), {
+      hostId: target.name,
+      engine: target.engine,
+      settings: targetBuildSettings(target),
+      facts,
+    });
+    if (image.kind !== "success") {
+      throw new Error(`${image.kind}: ${image.message} ${image.externalText ?? ""}`);
+    }
+    const linked = await makeLinkedWorkspace(target);
+    workspace = linked;
+    const names = workspaceNames(linked.workspaceId);
+    engineName = names.engine;
+    volumeName = names.engineVolume;
+    const created = await createEngineContainer(linked.engine, {
+      workspaceId: linked.workspaceId,
+      projectId: `${target.runId}aaaa`,
+      image: image.value,
+      processLimit: 512,
+      gateAddress: undefined,
+    });
+    if (created.kind !== "success") {
+      throw new Error(`${created.kind}: ${created.message} ${created.externalText ?? ""}`);
+    }
+    engineName = created.value.name;
+  }, 2700000);
+
+  afterAll(async () => {
+    if (workspace === undefined) {
+      return;
+    }
+    if (engineName !== "") {
+      await removeContainer(workspace.engine, engineName);
+    }
+    if (volumeName !== "") {
+      await removeVolume(workspace.engine, volumeName);
+    }
+    await workspace.cleanup();
+  }, 300000);
+
+  test("NST-1 NST-2: the two containers share only the network", async () => {
+    const linked = currentWorkspace();
+    const mainNet = await linked.exec(["readlink", "/proc/self/ns/net"]);
+    expect(mainNet.exitCode).toBe(0);
+    const engineNet = await execInEngine(linked.engine, engineName, [
+      "readlink",
+      "/proc/self/ns/net",
+    ]);
+    expect(engineNet.exitCode).toBe(0);
+    expect(engineNet.stdout.trim()).toBe(mainNet.stdout.trim());
+
+    for (const namespace of ["pid", "mnt"]) {
+      const mainNamespace = await linked.exec(["readlink", `/proc/self/ns/${namespace}`]);
+      expect(mainNamespace.exitCode).toBe(0);
+      const engineNamespace = await execInEngine(linked.engine, engineName, [
+        "readlink",
+        `/proc/self/ns/${namespace}`,
+      ]);
+      expect(engineNamespace.exitCode).toBe(0);
+      expect(engineNamespace.stdout.trim()).not.toBe(mainNamespace.stdout.trim());
+    }
+  });
+
+  test("NST-9: a file of the workspace is in the engine container", async () => {
+    const linked = currentWorkspace();
+    const written = await linked.exec(["sh", "-c", "printf abc > /workspace/a"]);
+    expect(written.exitCode).toBe(0);
+    const read = await execInEngine(linked.engine, engineName, ["cat", "/workspace/a"]);
+    expect(read.exitCode).toBe(0);
+    expect(read.stdout).toBe("abc");
+  });
+
+  test("NST-20 NST-21: the kernel shows the two capabilities", async () => {
+    const linked = currentWorkspace();
+    const status = await execInEngine(linked.engine, engineName, ["cat", "/proc/1/status"]);
+    expect(status.exitCode).toBe(0);
+    expect(statusField(status.stdout, "CapBnd")).toBe("00000000000000c0");
+    expect(statusField(status.stdout, "NoNewPrivs")).toBe("0");
+  });
+
+  test("NST-23: the engine report has the two devices", async () => {
+    const linked = currentWorkspace();
+    const inspected = await linked.engine.inspect("container", engineName);
+    expect(inspected.kind).toBe("success");
+    if (inspected.kind !== "success") {
+      throw new Error(inspected.message);
+    }
+    expect(inspected.value.found).toBe(true);
+    if (!inspected.value.found) {
+      throw new Error(`the engine has no report for ${engineName}`);
+    }
+    const paths = hostDevicePaths(inspected.value.item);
+    expect([...new Set(paths)].sort()).toEqual(["/dev/fuse", "/dev/net/tun"]);
+  });
+
+  test("NST-29: the engine container has the filter", async () => {
+    const linked = currentWorkspace();
+    const status = await execInEngine(linked.engine, engineName, ["cat", "/proc/1/status"]);
+    expect(status.exitCode).toBe(0);
+    expect(statusField(status.stdout, "Seccomp")).toBe("2");
+    const inEngine = await execInEngine(linked.engine, engineName, ["unshare", "-U", "true"]);
+    expect(inEngine.exitCode).toBe(0);
+    const inMain = await linked.exec(["unshare", "-U", "true"]);
+    expect(inMain.exitCode).not.toBe(0);
+  });
+});
