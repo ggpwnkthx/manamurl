@@ -3,6 +3,7 @@ import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
 import type { HostEngine } from "../containers/host-engine";
 import { recordFailedStart } from "../diagnostics/failed-starts";
+import { closeLink } from "./close-link";
 import { collectFacts, writeExplanation } from "./explanation";
 import type { LifecycleDeps, StartStep } from "./start";
 import { stopContainers } from "./stop-containers";
@@ -88,7 +89,7 @@ export async function endFailedStart(
   if (marked.kind !== "success") {
     return marked;
   }
-  deps.links.close(workspaceId);
+  await closeLink(deps, workspaceId);
   const engine = hostEngine(deps, workspaceId);
   switch (engine.kind) {
     case "failure":

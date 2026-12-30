@@ -40,6 +40,7 @@ if (holdWord !== undefined) {
       },
     ],
     "term.open": [{ ok: { state: "done", result: true } }],
+    "supervisor.log": [{ ok: { text: "" } }],
   };
   bench.setSupervisor(
     defaultScript({ answers: { ...defaultAnswers, [holdWord]: [{ silent: true }] } }),

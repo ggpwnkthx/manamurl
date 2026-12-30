@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -16,6 +16,7 @@ import { ensureWorkspaceImages } from "../../src/controller/images/image-set";
 import { productPrograms } from "../../src/controller/images/workspace-image";
 import type { AgentCommands } from "../../src/controller/lifecycle/agent-start";
 import { createWorkspace } from "../../src/controller/lifecycle/create-workspace";
+import { startWorkspace } from "../../src/controller/lifecycle/start";
 import { stopWorkspace } from "../../src/controller/lifecycle/stop";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
@@ -279,6 +280,48 @@ forEachTarget("stop", (target) => {
     ) {
       expect(outputText(volumesAfter.value.item)).toBe(outputText(volumesBefore.value.item));
       expect(outputText(networksAfter.value.item)).toBe(outputText(networksBefore.value.item));
+    }
+  });
+
+  test("DGN-47: a stop of a real workspace keeps its log", async () => {
+    const current = controller;
+    const made = workspace;
+    expect(current).toBeDefined();
+    expect(made).toBeDefined();
+    if (current === undefined || made === undefined) {
+      return;
+    }
+    if (made.kind !== "success") {
+      throw new Error(made.kind === "failure" ? made.message : `${made.cause}: ${made.message}`);
+    }
+    const id = made.value.workspaceId;
+    const before = current.store.get(workspaceKind, [id]);
+    expect(before.found).toBe(true);
+    if (before.found) {
+      expect(before.item.state).toBe("stopped");
+    }
+
+    const started = await startWorkspace(current.lifecycle, id, "other_start");
+    expect(started).toEqual(success({ state: "running" }));
+
+    const stopped = await stopWorkspace(current.lifecycle, id);
+    expect(stopped).toEqual(success({ state: "stopped" }));
+    const stored = current.store.get(workspaceKind, [id]);
+    expect(stored.found).toBe(true);
+    if (stored.found) {
+      expect(stored.item.state).toBe("stopped");
+    }
+
+    const stateDirectory = current.directories.state;
+    const files = readdirSync(stateDirectory).filter(
+      (name) => name.startsWith(`supervisor-${id}-`) && name.endsWith(".log"),
+    );
+    expect(files.length).toBeGreaterThan(0);
+    const newest = files.sort().at(-1);
+    expect(newest).toBeDefined();
+    if (newest !== undefined) {
+      const text = readFileSync(join(stateDirectory, newest), "utf8");
+      expect(text).toContain('"event":"supervisor.start"');
     }
   });
 
