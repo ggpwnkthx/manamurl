@@ -1,8 +1,10 @@
 import { type Controller, startController } from "../../src/controller/components/start-controller";
+import type { EngineAccess } from "../../src/controller/engine-results/engine";
 import { LOCAL_HOST_ID } from "../../src/controller/hosts/host-records";
-import { enginePrograms } from "../../src/controller/hosts/select-engine";
+import { type EnginePrograms, enginePrograms } from "../../src/controller/hosts/select-engine";
 import type { AgentCommands } from "../../src/controller/lifecycle/agent-start";
 import { type LifecycleDeps, startWorkspace } from "../../src/controller/lifecycle/start";
+import { stopWorkspace } from "../../src/controller/lifecycle/stop";
 import { systemClock } from "../../src/shared/clock";
 import { systemIdSource } from "../../src/shared/id-source";
 import { workspaceKind } from "../../src/shared/records/projects";
@@ -15,15 +17,26 @@ function wait(ms: number): Promise<void> {
   });
 }
 
+function programsOf(engine: EngineAccess): EnginePrograms {
+  return {
+    podman: engine.kind === "podman" ? engine : { ...engine, kind: "podman", program: "podman" },
+    docker: engine.kind === "docker" ? engine : { ...engine, kind: "docker", program: "docker" },
+  };
+}
+
 export async function openDemoController(options: {
   home: string;
   agent: AgentCommands;
+  engine?: EngineAccess;
 }): Promise<Controller & { lifecycle: LifecycleDeps }> {
   const started = await startController({
     env: { ...process.env, MANAMURL_HOME: options.home },
     clock: systemClock,
     ids: systemIdSource,
-    programs: enginePrograms({ kind: "local" }, systemClock),
+    programs:
+      options.engine === undefined
+        ? enginePrograms({ kind: "local" }, systemClock)
+        : programsOf(options.engine),
     agent: options.agent,
   });
   if (started.kind !== "success") {
@@ -50,8 +63,12 @@ const demoAgent: AgentCommands = {
 
 async function main(): Promise<void> {
   const [home, command, workspaceId] = process.argv.slice(2);
-  if (home === undefined || command !== "start" || workspaceId === undefined) {
-    process.stderr.write("usage: demo-controller.ts <home> start <workspaceId>\n");
+  if (
+    home === undefined ||
+    (command !== "start" && command !== "stop") ||
+    workspaceId === undefined
+  ) {
+    process.stderr.write("usage: demo-controller.ts <home> start|stop <workspaceId>\n");
     process.exitCode = 1;
     return;
   }
@@ -78,7 +95,10 @@ async function main(): Promise<void> {
     }
   };
   setImmediate(poll);
-  const result = await startWorkspace(controller.lifecycle, id, "other_start");
+  const result =
+    command === "start"
+      ? await startWorkspace(controller.lifecycle, id, "other_start")
+      : await stopWorkspace(controller.lifecycle, id);
   finished = true;
   printState();
   await controller.stop();

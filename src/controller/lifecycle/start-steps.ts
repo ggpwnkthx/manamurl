@@ -1,4 +1,3 @@
-import { pathToFileURL } from "node:url";
 import { assertNever, Bug } from "../../shared/bug";
 import type { RepositoryInit } from "../../shared/link/catalog";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
@@ -9,7 +8,7 @@ import { auditRecorder } from "../containers/audit-record";
 import type { ResourceLimits } from "../containers/container-spec";
 import { linkKernelReport } from "../containers/kernel-report";
 import { createWorkspaceObjects } from "../containers/workspace-objects";
-import type { DiscoveryData } from "../data-model/object-labels";
+import { discoveryDataOf } from "../data-model/label-data";
 import { workspaceNames } from "../data-model/object-names";
 import { readAuthor } from "../git-flow/author";
 import { updateRepositoryVolume } from "../git-flow/repository-volume";
@@ -42,14 +41,6 @@ function limitsOf(settings: Readonly<Record<string, unknown>>): ResourceLimits {
     ...(memoryMiB === undefined ? {} : { memoryMiB }),
     ...(processors === undefined ? {} : { processors }),
   };
-}
-
-function harnessOf(settings: Readonly<Record<string, unknown>>): string {
-  return typeof settings.harness === "string" ? settings.harness : "claude";
-}
-
-function labelSource(source: string): string {
-  return source.startsWith("/") ? pathToFileURL(source).href : source;
 }
 
 async function saveImages(
@@ -156,16 +147,6 @@ async function runContainers(context: StartContext): Promise<Outcome<true>> {
     default:
       return assertNever(network);
   }
-  const discovery: DiscoveryData = {
-    workspaceId: record.id,
-    workspaceName: record.name,
-    branch: record.branch,
-    baseCommit: record.baseCommit,
-    harness: harnessOf(record.startSettings),
-    projectId: record.projectId,
-    projectName: storedProject.item.name,
-    source: labelSource(storedProject.item.source),
-  };
   if (context.keep && context.before.main === "running") {
     const names = workspaceNames(context.workspaceId);
     context.hello = context.before.hello;
@@ -197,7 +178,7 @@ async function runContainers(context: StartContext): Promise<Outcome<true>> {
     workspaceId: context.workspaceId,
     projectId: record.projectId,
     images: { workspace: images.workspace, helper: images.helper },
-    discovery,
+    discovery: discoveryDataOf({ id: record.id, record }, storedProject.item),
     limits: limitsOf(record.startSettings),
     network: network.value,
   });

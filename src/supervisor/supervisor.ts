@@ -19,6 +19,7 @@ import { examineRepositoryInit, initRepository } from "./repository-init";
 import { runRecordedChange } from "./run-recorded-change";
 import { SessionGuard } from "./session-guard";
 import { StateEvents } from "./state-events";
+import { supervisorLog } from "./supervisor-log";
 import { typeInput } from "./terminal-input";
 import { Terminals } from "./terminals";
 
@@ -126,6 +127,12 @@ function isRecordUser(part: SupervisorPart): part is SupervisorPart & RecordUser
 export async function startSupervisor(
   deps: SupervisorDeps,
 ): Promise<Outcome<Supervisor, "cannot_listen" | "not_readable">> {
+  const { log, handlers: supervisorLogHandlers } = supervisorLog(deps.clock);
+  log({
+    level: "info",
+    event: "supervisor.start",
+    message: "The supervisor started.",
+  });
   const socketPath = join(deps.runDirectory, "control.sock");
   const workspaceRoot = deps.workspaceRoot ?? "/workspace";
   const repositorySource = "/manamurl/repo";
@@ -241,8 +248,15 @@ export async function startSupervisor(
   };
 
   const accept = (socket: Socket): void => {
+    log({
+      level: "info",
+      event: "supervisor.link",
+      message: "The supervisor has a new link.",
+      cause: instance,
+    });
     const handlers: LinkHandlers = {
       ...fileHandlers(["/workspace", "/home/agent"], record),
+      ...supervisorLogHandlers,
     };
     const forwardTable = new ForwardTable((frame) => {
       const sent = session.sendData(frame);
@@ -375,6 +389,22 @@ export async function startSupervisor(
         async () => await initRepository(places, input),
       );
     };
+
+    for (const [method, handler] of Object.entries(handlers)) {
+      handlers[method] = async (params) => {
+        const result = await handler(params);
+        if (result.kind === "failure") {
+          log({
+            level: "warn",
+            event: "supervisor.request_failed",
+            message: `The request ${method} failed.`,
+            code: "request-failed",
+            cause: result.reason,
+          });
+        }
+        return result;
+      };
+    }
 
     connections.add(connection);
     socket.on("data", (chunk: Buffer) => {

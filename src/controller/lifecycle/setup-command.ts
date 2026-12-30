@@ -14,9 +14,50 @@ import { updateWorkspace } from "./transitions";
 
 export const SETUP_LIMIT_MS = 900000; // LFC section 4.5
 
-function waitMs(clock: Clock, ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    clock.after(ms, resolve);
+function abortReason(signal: AbortSignal): string {
+  const reason: unknown = signal.reason;
+  if (typeof reason === "string") {
+    return reason;
+  }
+  if (reason instanceof Error) {
+    return reason.message;
+  }
+  return reason === undefined ? "interrupted" : String(reason);
+}
+
+function interrupted(signal: AbortSignal): Outcome<never> | undefined {
+  if (!signal.aborted) {
+    return undefined;
+  }
+  return unknown("interrupted", abortReason(signal));
+}
+
+function waitMs(clock: Clock, ms: number, signal: AbortSignal): Promise<boolean> {
+  if (signal.aborted) {
+    return Promise.resolve(false);
+  }
+  return new Promise<boolean>((resolve) => {
+    let finished = false;
+    let cancel: () => void = () => {};
+    const finish = (completed: boolean): void => {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      cancel();
+      signal.removeEventListener("abort", onAbort);
+      resolve(completed);
+    };
+    const onAbort = (): void => {
+      finish(false);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    cancel = clock.after(ms, () => {
+      finish(true);
+    });
+    if (signal.aborted) {
+      finish(false);
+    }
   });
 }
 
@@ -82,6 +123,10 @@ function propagateSave(result: Outcome<true, "absent" | "not_saved">): Outcome<t
 }
 
 export async function runSetupCommand(context: StartContext): Promise<Outcome<true>> {
+  const initialStop = interrupted(context.signal);
+  if (initialStop !== undefined) {
+    return initialStop;
+  }
   const stored = context.deps.store.get(workspaceKind, [context.workspaceId]);
   if (!stored.found) {
     return failure("absent", `There is no workspace ${context.workspaceId}.`);
@@ -104,6 +149,10 @@ export async function runSetupCommand(context: StartContext): Promise<Outcome<tr
   }
   const wasStarted = lifecycle.setup?.state === "started";
   if (!wasStarted) {
+    const stopBeforeSave = interrupted(context.signal);
+    if (stopBeforeSave !== undefined) {
+      return stopBeforeSave;
+    }
     const saved = propagateSave(await saveSetup(context, { state: "started" }));
     if (saved !== undefined) {
       return saved;
@@ -116,6 +165,10 @@ export async function runSetupCommand(context: StartContext): Promise<Outcome<tr
   const start = setupCommandStart(command);
   const skipOpen = wasStarted && hasSetupTerminal(context.hello, start.terminal);
   if (!skipOpen) {
+    const stopBeforeOpen = interrupted(context.signal);
+    if (stopBeforeOpen !== undefined) {
+      return stopBeforeOpen;
+    }
     const operation = newOperationId(context.deps.ids, context.deps.clock);
     const opened = await requestChange(
       link.item,
@@ -130,6 +183,10 @@ export async function runSetupCommand(context: StartContext): Promise<Outcome<tr
       },
       operation,
     );
+    const stopAfterOpen = interrupted(context.signal);
+    if (stopAfterOpen !== undefined) {
+      return stopAfterOpen;
+    }
     switch (opened.kind) {
       case "success":
         break;
@@ -143,7 +200,15 @@ export async function runSetupCommand(context: StartContext): Promise<Outcome<tr
   }
   const startedAt = context.deps.clock.now();
   for (;;) {
+    const stopBeforeRead = interrupted(context.signal);
+    if (stopBeforeRead !== undefined) {
+      return stopBeforeRead;
+    }
     const read = await requestRead(link.item, "term.state", { terminal: start.terminal }, 1);
+    const stopAfterRead = interrupted(context.signal);
+    if (stopAfterRead !== undefined) {
+      return stopAfterRead;
+    }
     let exitCode: number | undefined;
     switch (read.kind) {
       case "success":
@@ -156,6 +221,10 @@ export async function runSetupCommand(context: StartContext): Promise<Outcome<tr
         assertNever(read);
     }
     if (exitCode !== undefined) {
+      const stopBeforeSave = interrupted(context.signal);
+      if (stopBeforeSave !== undefined) {
+        return stopBeforeSave;
+      }
       const text = setupResultText(exitCode);
       const saved = propagateSave(
         await saveSetup(
@@ -168,6 +237,10 @@ export async function runSetupCommand(context: StartContext): Promise<Outcome<tr
         return saved;
       }
       if (text.found) {
+        const stopBeforeRaise = interrupted(context.signal);
+        if (stopBeforeRaise !== undefined) {
+          return stopBeforeRaise;
+        }
         context.deps.problems.raise(
           `setup:${context.workspaceId}`,
           makeError({
@@ -183,12 +256,19 @@ export async function runSetupCommand(context: StartContext): Promise<Outcome<tr
       return success(true);
     }
     if (context.deps.clock.now() - startedAt >= SETUP_LIMIT_MS) {
+      const stopBeforeSave = interrupted(context.signal);
+      if (stopBeforeSave !== undefined) {
+        return stopBeforeSave;
+      }
       const saved = propagateSave(await saveSetup(context, { state: "still_running" }));
       if (saved !== undefined) {
         return saved;
       }
       return success(true);
     }
-    await waitMs(context.deps.clock, 1000);
+    const waited = await waitMs(context.deps.clock, 1000, context.signal);
+    if (!waited) {
+      return unknown("interrupted", abortReason(context.signal));
+    }
   }
 }

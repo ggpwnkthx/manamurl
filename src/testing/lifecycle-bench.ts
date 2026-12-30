@@ -962,6 +962,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
           },
         ],
         "term.open": [{ ok: { state: "done", result: true } }],
+        "supervisor.log": [{ ok: { text: "" } }],
       },
     });
   const supervisors = new Map<string, TestSupervisor>();

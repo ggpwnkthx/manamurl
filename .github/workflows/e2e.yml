@@ -11,6 +11,8 @@ jobs:
     env:
       MANAMURL_E2E_REQUIRE_BROWSER: "1"
       MANAMURL_E2E_HOSTS: "podman@local"
+      # One worker: with two, the network tests failed on the Podman of the hosted machine (run 52805826240).
+      MANAMURL_E2E_JOBS: "1"
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -22,3 +24,13 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Run the end-to-end suite
         run: bun run test:e2e
+      - name: Print the logs of failed test files
+        if: failure()
+        run: |
+          for log in /tmp/manamurl-e2e-shards/logs/*.log; do
+            [ -f "$log" ] || continue
+            if grep -qE '^(\(fail\)|error:)' "$log"; then
+              echo "=== $(basename "$log") ==="
+              tail -n 80 "$log"
+            fi
+          done

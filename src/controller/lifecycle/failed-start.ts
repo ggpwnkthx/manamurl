@@ -3,16 +3,32 @@ import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
 import type { HostEngine } from "../containers/host-engine";
 import { recordFailedStart } from "../diagnostics/failed-starts";
+import { closeLink } from "./close-link";
 import { collectFacts, writeExplanation } from "./explanation";
 import type { LifecycleDeps, StartStep } from "./start";
 import { stopContainers } from "./stop-containers";
-import { changeState, type StateChange, type TransitionId } from "./transitions";
+import { changeState, type StateChange, type TransitionId, updateWorkspace } from "./transitions";
 
 export type FailedStep = {
   step: StartStep["name"];
   since: number;
   result: Outcome<never>;
 };
+
+async function clearPendingExplanation(deps: LifecycleDeps, workspaceId: string): Promise<void> {
+  await updateWorkspace(deps.store, workspaceId, (old) => {
+    if (old.lifecycle === undefined || old.lifecycle.pendingExplanation === undefined) {
+      const { state, ...rest } = old;
+      void state;
+      return rest;
+    }
+    const lifecycle = { ...old.lifecycle };
+    delete lifecycle.pendingExplanation;
+    const { state, ...rest } = old;
+    void state;
+    return { ...rest, lifecycle };
+  });
+}
 
 async function doTransition(
   deps: LifecycleDeps,
@@ -88,7 +104,7 @@ export async function endFailedStart(
   if (marked.kind !== "success") {
     return marked;
   }
-  deps.links.close(workspaceId);
+  await closeLink(deps, workspaceId);
   const engine = hostEngine(deps, workspaceId);
   switch (engine.kind) {
     case "failure":
@@ -120,6 +136,7 @@ export async function endFailedStart(
   if (finished.kind !== "success") {
     return finished;
   }
+  await clearPendingExplanation(deps, workspaceId);
   await recordFailedStart(deps.store, deps.clock, workspaceId, explanation);
   return success(true);
 }
@@ -168,6 +185,7 @@ export async function continueStopping(
         return changed;
       }
       if (pending !== undefined) {
+        await clearPendingExplanation(deps, workspaceId);
         await recordFailedStart(deps.store, deps.clock, workspaceId, pending);
       }
       return success({ state: "error" });
