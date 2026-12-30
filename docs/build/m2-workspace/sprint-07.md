@@ -1262,11 +1262,11 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `marks.ts`, export `archiveWorkspace`. In the lock, set the archived mark with `updateWorkspace` first. If `hostOf` gives `host_not_online`, give `stopped` as `unknown("no_answer", "The host does not answer.")`, send no engine command and keep the stored state (LFC-57).
-2. If the host is online and the state is `running`, do T7 with the stop cause `stop_command`, close the link, call `stopContainers`, and do T9 after its `success`. Its result goes into `stopped`. In each other state, `stopped` is `success(true)`.
+2. If the host is online and state is `running`, do T7 with stop cause `stop_command`, close the link, call `stopContainers` (which reads labels before its stops, M2-S7-T04), and do T9 after its `success`; its result goes into `stopped`. Otherwise `stopped` is `success(true)`. The stop ends the supervisor and its terminals; the home volume keeps `/home/agent/.manamurl/operations.db`.
 3. Export `unarchiveWorkspace`. It removes only the mark, sends no engine command and starts nothing (LFC-56).
-4. `updateNetworkFault` stays the only writer of a network fault. In `route-check.ts`, export `checkWorkspaceRoutes`. It takes each `running` workspace of the host that is not adopted and not archived, has no sequence in `locks.busy`, and has a network mode other than `open`. It works on all at the same time, each one in its lock with the sequence name `route`.
+4. `updateNetworkFault` stays the only writer of a network fault. In `route-check.ts`, export `checkWorkspaceRoutes`. It takes each `running` workspace of the host that is not adopted, not archived, has no `locks.busy` sequence, and has a network mode other than `open`. It works on all at once, each in its lock with sequence `route`.
 5. Read the network of `workspaceNames` with `inspect`; its label `manamurl.subnet` gives the subnet. Without this label or an answer, change nothing. Then call `repairGate` one time, with the offset 2, the helper image of `lifecycle.images`, the `rules` of `networkInputOf` and `workspaceLabels` of the role `egress`.
-6. Then call `checkRoute` with the address of `addressAt(subnet, 2)`, and give its result to `updateNetworkFault`, also if the repair failed. Log a throw and go on with the others. M2-S8-T04 calls the function at each host check.
+6. Then call `checkRoute` with `addressAt(subnet, 2)`, and give its result to `updateNetworkFault`, also if repair failed. Log a throw and go on with the others. M2-S8-T04 calls it at each host check.
 
 **Tests**
 

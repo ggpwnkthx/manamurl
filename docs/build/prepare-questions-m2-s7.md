@@ -209,3 +209,13 @@
 - Options: (a) a missing link or one not in state open gives link `down` with cause null; `mainReadAt` is the `at` time of a known container list and otherwise the host entry's `lastAnswerAt`; `mainEnd` is `record.lifecycle?.mainEnd ?? null` without throwing for an old record (b) another exact mapping
 - Proposal: a, because a workspace with a stored running state and no open link must show unreachable, and an old record must not break every view.
 - Evidence: step 5 names `left`/join only; `WorkspaceRecord.lifecycle` is optional; `WorkspaceLink.status()` has five states; `WorkspaceView.mainEnd` is `MainEnd | null`.
+
+## M2-S7-T15: archive and route-check leave results, messages and logging open
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T15 steps 1 to 6
+- Quote: "In the lock, set the archived mark with `updateWorkspace` first." / "It removes only the mark, sends no engine command and starts nothing" / "Then call `repairGate` one time" / "give its result to `updateNetworkFault`"
+- Problem: The card does not give the outer results when updateWorkspace or T7/T9 fail, what unarchiveWorkspace does when the record is absent or not archived, what route-check does when `networkInputOf` fails with bad_rule or `lifecycle.images` is absent, or what it does with failure/unknown of repairGate, updateNetworkFault or a failed `updateNetworkFault` write.
+- Options: (a) a failed mark write/T7/T9 gives that failure or unknown as the outer result; unarchive on absent gives `failure("absent", "There is no workspace <id>.")`, on a record already without mark gives `success(true)`; route-check skips a workspace with bad_rule or no images and logs it; repairGate failure or unknown still leads to checkRoute, and updateNetworkFault non-success is logged with `{ level: "warn", event: "workspace.route_fault_not_saved", code: "not-saved", cause: result.message }` (b) another exact set
+- Proposal: a, because the mark remains the important effect of archive, and a route check must not crash on one bad workspace.
+- Evidence: steps 1 to 6 name these calls without their non-success results; `updateWorkspace` returns absent or not_saved; `networkInputOf` has `bad_rule`; `lifecycle.images` is optional; diagnostics requires code/cause at warn.
