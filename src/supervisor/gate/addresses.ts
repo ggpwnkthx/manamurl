@@ -43,10 +43,12 @@ export function isPublicIpv4(address: number): boolean {
   return true;
 }
 
-function parseIpv6Groups(parts: string[]): number[] | undefined {
+function parseIpv6Groups(parts: string[], allowIpv4Last: boolean): number[] | undefined {
   const groups: number[] = [];
-  for (const part of parts) {
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i] ?? "";
     if (part.includes(".")) {
+      if (!allowIpv4Last || i !== parts.length - 1) return undefined;
       const ipv4 = parseIpv4(part);
       if (ipv4 === undefined) return undefined;
       groups.push(ipv4 >>> 16, ipv4 & 0xffff);
@@ -65,18 +67,16 @@ export function parseIpv6(text: string): bigint | undefined {
 
   let groups: number[];
   if (doubleColon === -1) {
-    const parts = text.split(":");
-    if (parts.length !== 8) return undefined;
-    const parsed = parseIpv6Groups(parts);
-    if (parsed === undefined) return undefined;
+    const parsed = parseIpv6Groups(text.split(":"), true);
+    if (parsed === undefined || parsed.length !== 8) return undefined;
     groups = parsed;
   } else {
     const leftText = text.slice(0, doubleColon);
     const rightText = text.slice(doubleColon + 2);
     const left = leftText.length === 0 ? [] : leftText.split(":");
     const right = rightText.length === 0 ? [] : rightText.split(":");
-    const leftGroups = parseIpv6Groups(left);
-    const rightGroups = parseIpv6Groups(right);
+    const leftGroups = parseIpv6Groups(left, false);
+    const rightGroups = parseIpv6Groups(right, true);
     if (leftGroups === undefined || rightGroups === undefined) return undefined;
     if (leftGroups.length + rightGroups.length >= 8) return undefined;
     const zeros = new Array<number>(8 - leftGroups.length - rightGroups.length).fill(0);

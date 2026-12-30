@@ -103,6 +103,14 @@ test("EGR-47: equal addresses in different forms have one number", () => {
   for (const text of ["1::2::3", "1:2:3:4:5:6:7:8:9", "fe80::1%eth0"]) {
     expect(checkAddress(text)).toEqual({ ok: false, reason: "invalid" });
   }
+  for (const text of ["1.2.3.4::1", "::1.2.3.4:5", "1:2:3:4:5:6:7:1.2.3.4"]) {
+    expect(checkAddress(text)).toEqual({ ok: false, reason: "invalid" });
+  }
+  expect(parseIpv6("0:0:0:0:0:ffff:10.0.0.1")).toEqual(parseIpv6("::ffff:a00:1"));
+  expect(checkAddress("0:0:0:0:0:ffff:10.0.0.1")).toEqual({
+    ok: false,
+    reason: "private",
+  });
 });
 
 test("EGR-29: mapped addresses get the IPv4 decision", () => {
