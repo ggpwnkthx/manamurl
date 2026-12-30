@@ -26,6 +26,25 @@ import {
   trueSchema,
 } from "./schemas";
 
+export type HelloRefused = {
+  access: "none";
+  protocol: number;
+  owner: { controllerId: string; controllerName: string } | null;
+  ownerConnected: boolean;
+};
+
+export const helloRefusedSchema: z.ZodType<HelloRefused> = z.strictObject({
+  access: z.literal("none"),
+  protocol: z.number(),
+  owner: z
+    .object({
+      controllerId: z.string(),
+      controllerName: z.string(),
+    })
+    .nullable(),
+  ownerConnected: z.boolean(),
+});
+
 export type LinkCatalogEntry = {
   sender: "controller" | "supervisor";
   seconds: number | "event";
@@ -127,8 +146,8 @@ function makeEntry(
 
 export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
   hello: makeEntry("controller", 30, "read", undefined, {
-    params: helloParamsSchema,
-    answer: helloAnswerSchema,
+    params: helloParamsSchema.extend({ controllerId: z.string().optional() }),
+    answer: z.union([helloAnswerSchema, helloRefusedSchema]),
   }),
   ping: makeEntry("controller", 20, "read", undefined, {
     params: pingParamsSchema,

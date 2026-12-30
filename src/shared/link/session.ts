@@ -21,6 +21,7 @@ export type LinkSessionDeps = {
   onEvent(name: string, data: unknown): void;
   onData(frame: Frame): void;
   catalog?: Record<string, LinkCatalogEntry>;
+  requestGate?: (method: string) => Promise<Outcome<true, string>>;
 };
 
 const TIMEOUT_TEXT = "the request has no answer before its time limit";
@@ -261,6 +262,39 @@ export class LinkSession {
 
   private handleRequest(message: Extract<LinkMessage, { t: "req" }>): void {
     const method = stripControlCharacters(outsideText(message.m, "service")).slice(0, 64);
+    const requestGate = this.deps.requestGate;
+    if (requestGate === undefined || method === "hello" || method === "ping") {
+      this.routeRequest(message, method);
+      return;
+    }
+    void this.gateRequest(message, method, requestGate);
+  }
+
+  private async gateRequest(
+    message: Extract<LinkMessage, { t: "req" }>,
+    method: string,
+    requestGate: (method: string) => Promise<Outcome<true, string>>,
+  ): Promise<void> {
+    const allowed = await requestGate(method);
+    if (this.closed) {
+      return;
+    }
+    switch (allowed.kind) {
+      case "success":
+        this.routeRequest(message, method);
+        return;
+      case "failure":
+        this.sendJson({ t: "res", id: message.id, ok: false, e: allowed.message });
+        return;
+      case "unknown":
+        this.sendJson({ t: "res", id: message.id, ok: false, e: allowed.message });
+        return;
+      default:
+        assertNever(allowed);
+    }
+  }
+
+  private routeRequest(message: Extract<LinkMessage, { t: "req" }>, method: string): void {
     const entry = this.catalog[method];
     const handler = this.deps.handlers[method];
     const otherSide = this.deps.side === "controller" ? "supervisor" : "controller";
