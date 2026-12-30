@@ -2750,3 +2750,33 @@ Answer:
 - Status: open
 
 Answer:
+
+## Q-182 the owner-mount problem has no what, cause or request and no place for the mount check
+
+- Task: M2-S9-T10
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-09.md M2-S9-T10 step 5
+- Quote: "If the main container has no mount at `/manamurl/owner`, it keeps running, and its supervisor refuses each request. Raise the problem `owner-mount:<workspaceId>` with an error value in the form of `ownershipLost`: the code `not-owner`, the outcome `failure` and the next step `Start the workspace again.`"
+- Problem: The card does not say which function checks the mount or from which data (the main container's `Mounts` through `inspect`, or `ContainerData.mounts` of the host check), and it gives only the code, outcome and next step of the problem. The other `makeError` fields (`what`, `cause`, `request`) and whether the claim still writes the ownership record when the mount is absent are not given.
+- Options: (a) in `connectLifecycle.reconcile`, for each workspace of the host with `made: true` whose main container appears in the host list and has no mount with target `/manamurl/owner`, raise `owner-mount:<workspaceId>` with code `not-owner`, outcome `failure`, what `The supervisor of workspace <workspace name> cannot see its ownership record.`, cause `The main container has no mount at /manamurl/owner.`, next `Start the workspace again.` and request `newRequestId(deps.ids)`; `claimLegacyWorkspace` still writes the ownership record and no container is changed (b) check through `inspect` inside `claimLegacyWorkspace` with another condition and texts
+- Proposal: (a), because `reconcile` already has the host container list with its `mounts` and `ContainerData` has the field; a claim is still the host record and does not restart the container.
+- Evidence: `src/controller/engine-results/container-list.ts` gives `ContainerData.mounts: { volume?: string; target: string }[]`; `src/controller/lifecycle/host-events.ts` `reconcile` receives `containers`; `src/shared/errors/error-message.ts` `makeError` requires `what`, `cause`, `next` and `request`.
+- Status: open
+
+Answer:
+
+## Q-183 readWorkspaceViews gets a required third argument but its callers are not in Files
+
+- Task: M2-S9-T11
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-09.md M2-S9-T11 Files, Gives and step 2
+- Quote: "A caller of `readWorkspaceViews` gets the third argument from this function."
+- Problem: T11 changes `readWorkspaceViews` to require a third argument `owners: OwnerReadings`, but existing callers `scripts/dev/demo-m2-s8.ts` and `tests/e2e/reconcile.test.ts` call it with two arguments, and neither file is in T11 Files. The typecheck of `bun run check` fails and those callers do not pass owner readings.
+- Options: (a) add `scripts/dev/demo-m2-s8.ts` and `tests/e2e/reconcile.test.ts` to T11 Files and pass `ownerReadingsOf(deps)` as the third argument at each call (b) make the `owners` parameter optional in `workspace-view.ts` and default it to `ownerReadingsOf(deps)` inside `readWorkspaceViews`
+- Proposal: (a), because the Gives signature has a required `owners` argument and step 2 says each caller gets it from `ownerReadingsOf`; only two calls change.
+- Evidence: `grep -rn "readWorkspaceViews(" src scripts tests` shows calls at `scripts/dev/demo-m2-s8.ts:605` and `tests/e2e/reconcile.test.ts:311` with two arguments; `src/controller/lifecycle/workspace-view.ts` has the two-argument function now.
+- Status: open
+
+Answer:

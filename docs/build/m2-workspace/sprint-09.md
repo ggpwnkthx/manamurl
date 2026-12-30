@@ -812,7 +812,7 @@ Expected: `4 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Add `made` to `LifecycleData`. `makeWorkspaceRecord` writes `made: true`, and the adoption does not write it. The value never changes, also not after a takeover. A record without it counts as adopted at some time.
-2. In `legacy-owner.ts`, export `claimLegacyWorkspace`. It claims only if `readOwnership` gave `success` with `found: false`, `made` is `true`, `adopted` is `false`, and the mark is not `none`. It writes the record with `expected: "absent"`. In each other case, it gives `claimed: false` and writes nothing.
+2. In `legacy-owner.ts`, export `claimLegacyWorkspace`. It claims only if `readOwnership` gave `success` with `found: false`, `made` is `true`, `adopted` is `false`, and the agent-start mark is not `none`. It writes with `expected: "absent"` and `{ ...ownIdentity(deps.store), changedAt: deps.clock.now() }`. In each other case, it gives `claimed: false` and writes nothing.
 3. A `failure` and an `unknown` of the read give this result and no write. `changed` of the write means that a different controller was faster: read the record and call `ownershipLost` with its owner.
 4. `reconcile` of `connectLifecycle` calls it before `reconcileHost`, for each workspace of the host with `made: true`, one time for each time the host becomes `online`.
 5. If the main container has no mount at `/manamurl/owner`, it keeps running, and its supervisor refuses each request. Raise the problem `owner-mount:<workspaceId>` with an error value in the form of `ownershipLost`: the code `not-owner`, the outcome `failure` and the next step `Start the workspace again.`
