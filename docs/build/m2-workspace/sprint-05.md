@@ -258,6 +258,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `FrameReader` in `src/shared/link/frames.ts`: `class FrameReader { push(bytes: Uint8Array): Outcome<Frame[], "bad_length" | "bad_kind" | "bad_json"> }` (M2-S5-T01)
   - `encodeFrame` in `src/shared/link/frames.ts`: `encodeFrame(frame: Frame): Outcome<Uint8Array, "too_large">` (M2-S5-T01)
   - `LinkSession` in `src/shared/link/session.ts`: `class LinkSession { constructor(deps: LinkSessionDeps); request(method: string, params: unknown, limit?: number): Promise<Outcome<unknown, RequestReason>>; notify(event: string, data: unknown): void; sendData(frame: Frame): Outcome<true, "too_large">; receive(data: Uint8Array): void; close(): void }` (M2-S5-T03)
+  - `realEnvironment` in `src/testing/isolation.ts`: `const realEnvironment: Readonly<Record<string, string>>` (M1-S1-T12)
 
 **Goal.** A small program speaks the link protocol and gives the answers that a test sets. It takes the place of `manamurl connect` and the supervisor.
 
@@ -270,6 +271,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 5. In `test-supervisor-main.ts`, speak the link on standard input and output. Append each received request and each received response as one JSON line to a file in the directory, with the running number of the process. `received()` and `answers()` read this file. The n-th answer counts over all processes.
 6. For `send`, the program listens on the Unix socket `control.sock` in the directory. A new process replaces the socket. `stop()` ends each process of the directory and removes it.
 7. Use `FrameReader` and `encodeFrame`, but not `LinkSession`: the test supervisor must be able to send what a correct session refuses.
+8. `test-supervisor-main.ts` must not import `src/testing/isolation.ts` or a file that imports it (its `beforeAll`). A test starts the child with `env: { ...process.env, ...realEnvironment }` and, if the child ends early, puts its standard error into the error. Each test stops the supervisor in a `finally` part so no process or temporary directory stays.
 
 **Tests**
 
