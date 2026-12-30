@@ -19,6 +19,7 @@ import { gateRules } from "../network-access/rule-sources";
 import type { WorkspaceNetworkInput } from "../network-access/workspace-access";
 import type { ProjectRecords } from "../projects/project-records";
 import type { Store } from "../store/store";
+import { endFailedStart } from "./failed-start";
 import { type BeforeStart, readBeforeStart } from "./read-before-start";
 import { changeState, type TransitionId } from "./transitions";
 import type { WorkspaceLinks } from "./workspace-links";
@@ -214,13 +215,16 @@ export async function startWorkspace(
       targets: [],
     };
     for (const step of deps.steps) {
+      const since = deps.clock.now();
       const result = await step.run(context);
       switch (result.kind) {
         case "success":
           break;
         case "failure":
+          await endFailedStart(deps, workspaceId, { step: step.name, since, result });
           return failure(result.reason, `${step.name}: ${result.message}`, result.externalText);
         case "unknown":
+          await endFailedStart(deps, workspaceId, { step: step.name, since, result });
           return unknown(result.cause, `${step.name}: ${result.message}`, result.externalText);
         default:
           return assertNever(result);
