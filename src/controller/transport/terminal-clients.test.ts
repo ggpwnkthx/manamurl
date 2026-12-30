@@ -1,7 +1,10 @@
 import { expect, test } from "bun:test";
-import type { Clock } from "../../shared/clock";
+import { type Clock, systemClock } from "../../shared/clock";
 import { encodeFrame, type Frame, FrameReader } from "../../shared/link/frames";
+import { realEnvironment } from "../../testing/isolation";
+import { defaultScript, startTestSupervisor } from "../../testing/test-supervisor";
 import type { ByteProcess } from "./host-command";
+import type { TerminalClient } from "./terminal-clients";
 import { WorkspaceLink } from "./workspace-link";
 
 class ManualClock implements Clock {
@@ -240,4 +243,150 @@ test("TRN-57: a link that only broke tells nothing", async () => {
   expect(removed.closed()).toBe(0);
   expect(kept.closed()).toBe(1);
   expect(client.closed()).toBe(1);
+});
+
+class SupervisorProcess implements ByteProcess {
+  private bytesHandler: ((bytes: Uint8Array) => void) | undefined;
+  private endHandler: ((cause: string) => void) | undefined;
+  private pending: Uint8Array[] = [];
+  private stderr = "";
+
+  constructor(private readonly child: Bun.Subprocess<"pipe", "pipe", "pipe">) {
+    void (async () => {
+      const errors = this.child.stderr;
+      void (async () => {
+        for await (const chunk of errors) {
+          this.stderr += new TextDecoder().decode(chunk);
+        }
+      })();
+      for await (const chunk of this.child.stdout) {
+        const handler = this.bytesHandler;
+        if (handler === undefined) {
+          this.pending.push(chunk);
+        } else {
+          handler(chunk);
+        }
+      }
+      const code = await this.child.exited;
+      this.endHandler?.(`the test supervisor ended with ${code}: ${this.stderr}`);
+    })();
+  }
+
+  write(bytes: Uint8Array): void {
+    this.child.stdin.write(bytes);
+    void this.child.stdin.flush();
+  }
+
+  onBytes(run: (bytes: Uint8Array) => void): void {
+    this.bytesHandler = run;
+    const pending = this.pending;
+    this.pending = [];
+    for (const chunk of pending) {
+      run(chunk);
+    }
+  }
+
+  onEnd(run: (cause: string) => void): void {
+    this.endHandler = run;
+  }
+
+  kill(): void {
+    this.child.kill();
+  }
+}
+
+async function waitFor(
+  condition: () => Promise<boolean>,
+  label: string,
+  ms: number,
+): Promise<void> {
+  const deadline = systemClock.now() + ms;
+  for (;;) {
+    if (await condition()) {
+      return;
+    }
+    if (systemClock.now() >= deadline) {
+      throw new Error(`not done in ${ms} ms: ${label}`);
+    }
+    await new Promise<void>((resolve) => {
+      systemClock.after(5, () => resolve());
+    });
+  }
+}
+
+test("CMP-6: the screen comes before the output", async () => {
+  const supervisor = await startTestSupervisor(
+    defaultScript({
+      answers: {
+        "term.attach": [
+          { afterMs: 200, ok: { cols: 80, rows: 24, screen: "S" } },
+          { error: "x" },
+          { ok: { cols: 80, rows: 24, screen: "S2" } },
+        ],
+        "term.detach": [{ ok: true }],
+      },
+    }),
+  );
+  const child = Bun.spawn(supervisor.argv, {
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
+    env: { ...process.env, ...realEnvironment },
+  });
+  const supervisorProcess = new SupervisorProcess(child);
+  const link = new WorkspaceLink({
+    open: () => supervisorProcess,
+    clock: systemClock,
+  });
+  try {
+    link.start();
+    await waitFor(async () => link.status().state === "open", "the open link", 5000);
+    const calls: string[] = [];
+    const client: TerminalClient = {
+      onScreen(screen: string): void {
+        calls.push(`screen:${screen}`);
+      },
+      onOutput(bytes: Uint8Array): void {
+        calls.push(`output:${new TextDecoder().decode(bytes)}`);
+      },
+      onLinkClosed(): void {
+        calls.push("closed");
+      },
+    };
+
+    const attaching = link.terminals.attach(link, "term-1", client);
+    await waitFor(
+      async () => (await supervisor.received()).some((request) => request.method === "term.attach"),
+      "the attach request",
+      5000,
+    );
+    await supervisor.send({ frame: { kind: 1, channel: 1, payload: "x" } });
+    const result = await attaching;
+    expect(result.kind).toBe("success");
+    if (result.kind !== "success") {
+      throw new Error(result.message);
+    }
+    expect(calls).toEqual(["screen:S", "output:x"]);
+    await result.value.detach();
+
+    const refused = await link.terminals.attach(link, "term-1", client);
+    expect(refused.kind).toBe("failure");
+    if (refused.kind === "failure") {
+      expect(refused.reason).toBe("refused");
+    }
+
+    const again = await link.terminals.attach(link, "term-1", client);
+    expect(again.kind).toBe("success");
+    const requests = (await supervisor.received()).filter(
+      (request) => request.method === "term.attach",
+    );
+    const channels = requests.map((request) => (request.params as { channel: number }).channel);
+    expect(channels).toEqual([1, 1, 1]);
+    if (again.kind === "success") {
+      await again.value.detach();
+    }
+  } finally {
+    link.close();
+    await supervisor.stop();
+  }
 });
