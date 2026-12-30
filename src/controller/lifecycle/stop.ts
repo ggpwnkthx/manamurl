@@ -1,6 +1,7 @@
 import { assertNever } from "../../shared/bug";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
+import { closeLink } from "./close-link";
 import { continueStopping } from "./failed-start";
 import type { LifecycleDeps } from "./start";
 import { stopContainers } from "./stop-containers";
@@ -55,7 +56,7 @@ export async function stopWorkspace(
           default:
             return assertNever(changed);
         }
-        deps.links.close(workspaceId);
+        await closeLink(deps, workspaceId);
 
         const hostResult = deps.hostOf(record.hostId);
         switch (hostResult.kind) {
