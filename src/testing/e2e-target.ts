@@ -497,6 +497,9 @@ export function forEachTarget(subject: string, body: (target: E2eTarget) => void
       beforeAll(async () => {
         opened = await openE2eTarget(testTarget.name);
       });
+      body(target);
+      // After the body: an afterAll of the test file then runs before the cleanup of the target,
+      // so that a file can share a workspace among its tests and remove it itself.
       afterAll(async () => {
         const value = opened;
         opened = undefined;
@@ -504,7 +507,6 @@ export function forEachTarget(subject: string, body: (target: E2eTarget) => void
           await value.cleanup();
         }
       });
-      body(target);
     });
   }
 }
