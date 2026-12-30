@@ -197,3 +197,23 @@
 - Options: (a) add `main_runs` to `ReconcileAction` in `reconcile.ts` (and to a Gives entry of T09) and make the adopted rule come before all other rules including `stop_archived` and `snapshotRun`; reconcileHost ignores a failure or unknown result of T17 because it returns void (b) another owner decision
 - Proposal: (a), because LFC-53 and `STO-41` restrict an adopted workspace to T8/T17/T18, and a void `reconcileHost` lets the next host check try again.
 - Evidence: T06 Gives `ReconcileAction = { kind: "none" | "continue_stopping" | "stop_after_error" | "stop_archived" | "continue_removal" | "connect" | "continue_agent" | "stop_again" | "new_instance" } | { kind: "main_ended"; end: MainEnd }`; T09 Gives has only `firstContact` and `changeState`; T05/T06 give `stop_archived` priority over container-running rules.
+
+## M2-S8-T10: isControlled has no cause or message for its unknown result
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T10 step 1
+- Quote: "In `control.ts`, export `isControlled`. For now it gives `success(!adopted)`, and `unknown` for an absent record."
+- Problem: `Outcome<boolean>` requires a cause, a message and optionally an external text for an `unknown`; the card gives none. It also does not say whether an adopted check is `record.lifecycle?.adopted === true` for an old record without `lifecycle`.
+- Options: (a) an absent record gives `unknown("bad_answer", "There is no workspace <id>.")` (or another cause) and an absent `lifecycle` counts as not adopted (`adopted !== true`), so `success(true)` (b) another cause and message
+- Proposal: (a), because step 3 says a failure or unknown means no link, and an old record without `lifecycle` is not an adopted record (`LFC-51` sets `adopted: true` in lifecycle).
+- Evidence: `unknown(cause, message)` in `src/shared/outcome.ts`; `WorkspaceRecord.lifecycle` is optional in `src/shared/records/projects.ts`; `LifecycleData.adopted` is required in `src/shared/records/lifecycle-data.ts`.
+
+## M2-S8-T10: the reconcile sequence and settled() do not say whether reconcile waits for links and adopt
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T10 steps 3 and 4
+- Quote: "The sequence of `reconcile` for one list is: `reconcileHost`, `adoptWorkspaces`, then `links.connect` for each workspace of `shouldConnect` without a link." / "Open at most 8 links at the same time for one host (addition to the specification). A link that does not open does not hold the others."
+- Problem: T04 step 5 says `connectLifecycle.reconcile` returns without waiting for the actions because a host check must not wait for a start, and `settled()` resolves when all actions end. T10 gives a new sequence that includes `adoptWorkspaces` and `links.connect`, whose results are asynchronous and can take 60 seconds; it does not say whether `reconcile` awaits this sequence (which would make the host check wait) or starts a tracked background task, nor whether `settled()` waits for the connect attempts and for `adoptWorkspaces`. The T10 tests say "After `reconcile`, `received()` has one `hello`" without naming `settled()`. It also does not say how `mainRuns` in `shouldConnect` is obtained from the given container list (main container name and `running`).
+- Options: (a) `reconcile` starts a tracked task that awaits `reconcileHost`, then `adoptWorkspaces`, then launches at most 8 `links.connect` attempts at once without waiting for their answers, and `reconcile` returns at once; `settled()` waits for that task and for all connect attempts; `mainRuns` is true when the container list has a container with the main container name of the workspace and `running: true` (b) `reconcile` awaits the sequence including connects (contrary to T04 step 5) (c) another ordering and wait rule
+- Proposal: (a), because T04's host check must not wait for a start and the 60-second connect limit of one silent supervisor must not hold the other links or the host check.
+- Evidence: T04 step 5 and its test assert `reconcile` returns without waiting; `WorkspaceLinks.connect` waits up to 60000 ms on a silent supervisor (`CONNECT_LIMIT_MS` in `src/controller/lifecycle/workspace-links.ts`); T10 tests quote `received()` after `reconcile`.

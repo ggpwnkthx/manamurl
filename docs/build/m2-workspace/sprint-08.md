@@ -819,7 +819,7 @@ Expected: `8 pass`, `0 fail`; exit code 0.
 3. The sequence of `reconcile` for one list is: `reconcileHost`, `adoptWorkspaces`, then `links.connect` for each workspace of `shouldConnect` without a link. A `failure` or an `unknown` of `isControlled` means no link. A list that is not known does not call `reconcile`, thus the next host check does the full sequence.
 4. Open at most 8 links at the same time for one host (addition to the specification). A link that does not open does not hold the others.
 5. When a host goes `offline`, do nothing: the links have their own pause and repair.
-6. In `workspace-links.ts`, add `onStatus` and `onStateEvent`. They pass on the listeners `onStatusChange` and `onStateEvent` of each link (M2-S6-T08b), also of a link that is made later. A listener that throws does not stop the others. Add `handle` to the constructor for the requests of the supervisor; `open-lifecycle.ts` gives `requestHandlerOf(controller)`.
+6. In `workspace-links.ts`, add `onStatus` and `onStateEvent`; they pass on the listeners `onStatusChange` and `onStateEvent` of each link (M2-S6-T08b), also of a link made later. A throwing listener does not stop the others. Make `handle` optional in the dependencies of `WorkspaceLinks` and give each link its handlers; `open-lifecycle.ts` gives `requestHandlerOf(controller)`.
 7. In `control.ts`, export `linkOf`, which gives the link in each state, and `openLink`, which gives it only in the state `open`. Both use `controller.lifecycle.links`.
 8. Export `onLinkStatus`, `onLinkOpen` for each new state `open`, and `onStateEvent` for the events with this one name. Each gives a function that removes the listener.
 
