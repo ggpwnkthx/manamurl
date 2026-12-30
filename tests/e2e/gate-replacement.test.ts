@@ -1,4 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createAudit } from "../../src/controller/containers/audit";
 import { workspaceNames } from "../../src/controller/data-model/object-names";
 import type { EngineAccess } from "../../src/controller/engine-results/engine";
@@ -9,12 +12,16 @@ import {
   switchGates,
 } from "../../src/controller/network-access/gate-replacement";
 import { readGateState } from "../../src/controller/network-access/probe-gate";
+import { resumeReplacement } from "../../src/controller/network-access/resume-replacement";
 import { addressAt } from "../../src/controller/network-access/workspace-network";
+import { openStore } from "../../src/controller/store/store";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
 import type { GateRules } from "../../src/shared/gate-rules";
 import { failure, success } from "../../src/shared/outcome";
+import { ALL_RECORD_KINDS } from "../../src/shared/records/all-kinds";
 import { forEachTarget } from "../../src/testing/e2e-target";
+import { realEnvironment } from "../../src/testing/isolation";
 import { startTestDestination, type TestDestination } from "../../src/testing/test-destination";
 import { makeTestWorkspace, type TestWorkspace } from "../../src/testing/workspace-target";
 
@@ -117,6 +124,54 @@ async function removeNewGate(workspace: TestWorkspace, name: string): Promise<vo
     default:
       return assertNever(removed);
   }
+}
+
+function killProcess(child: { pid: number }): void {
+  try {
+    process.kill(child.pid, "SIGKILL");
+  } catch (error) {
+    const code =
+      typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
+    if (code === "ESRCH") {
+      return;
+    }
+    throw error;
+  }
+}
+
+async function killAfterSecondNetworkDisconnect(child: {
+  pid: number;
+  stdout: ReadableStream<Uint8Array>;
+}): Promise<number> {
+  const reader = child.stdout.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let count = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      let newline = buffer.indexOf("\n");
+      while (newline !== -1) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        if (line.includes("network disconnect")) {
+          count += 1;
+          if (count === 2) {
+            killProcess(child);
+            return count;
+          }
+        }
+        newline = buffer.indexOf("\n");
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return count;
 }
 
 forEachTarget("gate replacement", (target) => {
@@ -542,6 +597,118 @@ forEachTarget("gate replacement", (target) => {
       expect(refused.stdout.trim()).toBe("403");
     } finally {
       await removeNewGate(readyWorkspace, names.newGate);
+    }
+  });
+
+  test("EGR-56: a controller process that ends is continued by the next one", async () => {
+    if (
+      destination === undefined ||
+      workspace === undefined ||
+      targetEngine === undefined ||
+      workspaceSubnet === ""
+    ) {
+      throw new Error("the shared destination and workspace are not ready");
+    }
+    const readyWorkspace: TestWorkspace = workspace;
+    const names = workspaceNames(readyWorkspace.id);
+    const oldRules: GateRules = { mode: "allowlist", allow: ["listed.test"] };
+    const newRules: GateRules = { mode: "allowlist", allow: ["unlisted.test"] };
+    const stateDirectory = await mkdtemp(join(tmpdir(), "manamurl-replacement-child-"));
+    const script = join(import.meta.dir, "..", "..", "src", "testing", "replacement-child.ts");
+    let child: Bun.Subprocess<"ignore", "pipe", "pipe"> | undefined;
+    try {
+      child = Bun.spawn(
+        [
+          process.execPath,
+          script,
+          stateDirectory,
+          targetEngine.program,
+          readyWorkspace.id,
+          workspaceProjectId,
+          names.network,
+          workspaceSubnet,
+          readyWorkspace.images.workspace,
+          JSON.stringify(newRules),
+          JSON.stringify(oldRules),
+        ],
+        {
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+          env: { ...process.env, ...realEnvironment },
+        },
+      );
+      const stderrPromise = new Response(child.stderr).text();
+      const disconnects = await killAfterSecondNetworkDisconnect(child);
+      await child.exited;
+      const stderr = await stderrPromise;
+      if (disconnects !== 2) {
+        throw new Error(
+          `the child ended before the second network disconnect: ${stderr.slice(0, 500)}`,
+        );
+      }
+      expect(disconnects).toBe(2);
+
+      const opened = await openStore({
+        stateDirectory,
+        kinds: ALL_RECORD_KINDS,
+        clock: systemClock,
+      });
+      if (opened.kind !== "success") {
+        throw new Error(`the store did not open: ${opened.kind}`);
+      }
+      const store = opened.value;
+      try {
+        const resumed = await resumeReplacement(
+          store,
+          {
+            engine: readyWorkspace.engine,
+            clock: systemClock,
+            audit: async () => success(true),
+            notify: async () => success(true),
+          },
+          readyWorkspace.id,
+        );
+        expect(resumed).toEqual(success(true));
+      } finally {
+        await store.close();
+      }
+
+      const gateState = stateOf(
+        await readGateState(readyWorkspace.engine, names.gate, names.network),
+      );
+      expect(gateState.address).toBe(addressAt(workspaceSubnet, 2));
+      const newState = await readGateState(readyWorkspace.engine, names.newGate, names.network);
+      expect(newState.kind).toBe("success");
+      if (newState.kind === "success") {
+        expect(newState.value.found).toBe(false);
+      }
+      const listed = await readyWorkspace.exec([
+        "curl",
+        "--silent",
+        "--show-error",
+        "--max-time",
+        "20",
+        "http://listed.test/",
+      ]);
+      const unlisted = await readyWorkspace.exec([
+        "curl",
+        "--silent",
+        "--show-error",
+        "--max-time",
+        "20",
+        "http://unlisted.test/",
+      ]);
+      expect(
+        listed.stdout.includes("destination 80") || unlisted.stdout.includes("destination 80"),
+      ).toBe(true);
+    } finally {
+      if (child !== undefined && child.exitCode === null) {
+        killProcess(child);
+        await child.exited;
+      }
+      await removeNewGate(readyWorkspace, names.newGate);
+      await rm(stateDirectory, { recursive: true, force: true });
     }
   });
 });

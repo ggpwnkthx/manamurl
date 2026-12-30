@@ -14,6 +14,7 @@ import {
   usageInterfaceKind,
   usageKind,
 } from "./credentials";
+import { gateReplacement } from "./gate-replacement";
 import {
   controllerIdentityKind,
   harnessOnHostKind,
@@ -114,4 +115,5 @@ export const ALL_RECORD_KINDS: readonly RecordKind<unknown>[] = [
   scheduleRunKind,
   settingKind,
   confirmationRequestKind,
+  gateReplacement,
 ];
