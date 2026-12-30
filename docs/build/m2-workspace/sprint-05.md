@@ -1065,6 +1065,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `workspaceLink` in `src/controller/transport/workspace-link.ts`: `workspaceLink(engine: HostEngine, container: string, workspaceId: string, deps: Omit<LinkDeps, "open" | "handlers"> & { handle?: SupervisorRequestHandler }): WorkspaceLink` (M2-S5-T11)
   - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
   - `TerminalClients` in `src/controller/transport/terminal-clients.ts`: `class TerminalClients { add(terminal: string, client: TerminalClient): () => void; linkClosed(): void; attach(link: WorkspaceLink, terminal: string, client: TerminalClient): Promise<Outcome<TerminalConnection, string>>; onData(frame: Frame): void }` (M2-S5-T12b)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
 
 **Goal.** The controller knows the terminals and ports of a workspace, and uses no value that it did not check.
 
@@ -1076,6 +1077,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 4. Give `message` through `stripControlCharacters(outsideText(message, "agent"))`, cut the text at 4096 characters (addition to the specification), and make it an `OutsideText` with the source `agent` again.
 5. The value `not_known` for the ports gives `found: false`, and not an empty list.
 6. Limit the lists to 256 terminals and 1024 ports (addition to the specification). Drop the entries above the limit and set `cut: true`.
+7. In `tests/e2e/link.test.ts`, use the one shared workspace and its `afterAll` removal. In the CMP-7 test close the terminal with `term.close` and stop the link in a `finally` part.
 
 **Tests**
 
