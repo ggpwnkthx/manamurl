@@ -34,7 +34,7 @@ export type FunctionLists = {
 };
 
 export const CONTROLLER_FUNCTIONS: FunctionLists = {
-  supports: [],
+  supports: ["tcp.confirm"],
   needs: [],
 };
 
@@ -277,6 +277,7 @@ export class WorkspaceLink {
           return;
         }
         session.setPeerFunctions(parsed.data.supports);
+        this.forwards.setConfirms(parsed.data.supports.includes("tcp.confirm"));
         this.pauseMs = FIRST_PAUSE_MS;
         this.updateStatus({ state: "open", hello: parsed.data });
         this.schedulePing(attempt);

@@ -316,3 +316,248 @@ test("TRN-43: a reverse channel is free after its connection closed", async () =
     table.closeAll();
   }
 });
+
+test("TRN-47: a download that nobody reads does not stop a second connection", async () => {
+  const bigSockets = new Set<import("node:net").Socket>();
+  const bigServer = createServer((socket) => {
+    bigSockets.add(socket);
+    socket.on("error", () => {});
+    const chunk = new Uint8Array(65536);
+    let written = 0;
+    const pump = (): void => {
+      while (written < 50 * 1024 * 1024) {
+        written += chunk.length;
+        if (!socket.write(chunk)) {
+          socket.once("drain", pump);
+          return;
+        }
+      }
+    };
+    pump();
+  });
+  const bigPort = await listen(bigServer);
+  const pair = await makeLinkPair();
+  let resolveFirstWrite: (() => void) | undefined;
+  const firstWrite = new Promise<void>((resolve) => {
+    resolveFirstWrite = resolve;
+  });
+  const firstSocket: ForwardSocket = {
+    write(_data: Uint8Array): boolean {
+      resolveFirstWrite?.();
+      return false;
+    },
+    onDrain(_run: () => void): void {},
+    end(): void {},
+    reset(): void {},
+    pause(): void {},
+    resume(): void {},
+  };
+  const secondSockets = new Set<import("node:net").Socket>();
+  const requestBytes = new Uint8Array(1024);
+  requestBytes.fill(7);
+  const answerBytes = new Uint8Array(1024);
+  answerBytes.fill(9);
+  let resolveRequestReceived: (() => void) | undefined;
+  const requestReceived = new Promise<void>((resolve) => {
+    resolveRequestReceived = resolve;
+  });
+  const secondServer = createServer((socket) => {
+    secondSockets.add(socket);
+    socket.on("error", () => {});
+    let received = 0;
+    socket.on("data", (chunk: Buffer) => {
+      received += chunk.length;
+      if (received >= requestBytes.length) {
+        resolveRequestReceived?.();
+        socket.write(Buffer.from(answerBytes));
+      }
+    });
+  });
+  const secondPort = await listen(secondServer);
+  const answerChunks: Uint8Array[] = [];
+  let answerLength = 0;
+  let resolveAnswer: (() => void) | undefined;
+  const answerArrived = new Promise<void>((resolve) => {
+    resolveAnswer = resolve;
+  });
+  const secondSocket: ForwardSocket = {
+    write(data: Uint8Array): boolean {
+      answerChunks.push(data.slice());
+      answerLength += data.length;
+      if (answerLength >= answerBytes.length) {
+        resolveAnswer?.();
+      }
+      return true;
+    },
+    end(): void {},
+    reset(): void {},
+    pause(): void {},
+    resume(): void {},
+  };
+  try {
+    const first = await openForward(pair.link, bigPort, firstSocket);
+    expect(first.kind).toBe("success");
+    await firstWrite;
+    const second = await openForward(pair.link, secondPort, secondSocket);
+    expect(second.kind).toBe("success");
+    if (second.kind !== "success") {
+      return;
+    }
+    second.value.fromSocket(requestBytes);
+    await Promise.all([requestReceived, answerArrived]);
+    expect(concatBytes(answerChunks)).toEqual(answerBytes);
+  } finally {
+    for (const socket of bigSockets) {
+      socket.destroy();
+    }
+    for (const socket of secondSockets) {
+      socket.destroy();
+    }
+    await pair.stop();
+    await closeServer(bigServer);
+    await closeServer(secondServer);
+  }
+});
+
+test("TRN-48: the controller breaks a connection above 4 MiB", async () => {
+  const clock = new TestClock(0);
+  const supervisor = await startTestSupervisor(
+    defaultScript({
+      supports: ["tcp.confirm"],
+      answers: { "tcp.open": [{ ok: { channel: 1 } }] },
+    }),
+  );
+  let resolveOpen: (() => void) | undefined;
+  const opened = new Promise<void>((resolve) => {
+    resolveOpen = resolve;
+  });
+  const link = new WorkspaceLink({
+    open: () => openHostStream({ kind: "local", env: realEnvironment }, supervisor.argv),
+    clock,
+    onStatus(status) {
+      if (status.state === "open") {
+        resolveOpen?.();
+      }
+    },
+  });
+  let waiting = 0;
+  let resetCalls = 0;
+  let resolveReset: (() => void) | undefined;
+  const wasReset = new Promise<void>((resolve) => {
+    resolveReset = resolve;
+  });
+  const socket: ForwardSocket = {
+    write(data: Uint8Array): boolean {
+      waiting += data.length;
+      return false;
+    },
+    waiting: () => waiting,
+    onDrain(_run: () => void): void {},
+    end(): void {},
+    reset(): void {
+      resetCalls += 1;
+      waiting = 0;
+      resolveReset?.();
+    },
+    pause(): void {},
+    resume(): void {},
+  };
+  try {
+    link.start();
+    await opened;
+    const forwarded = await openForward(link, 80, socket);
+    expect(forwarded.kind).toBe("success");
+    const payload = "x".repeat(1024 * 1024);
+    for (let round = 0; round < 5; round++) {
+      await supervisor.send({ frame: { kind: 3, channel: 1, payload } });
+    }
+    await wasReset;
+    expect(resetCalls).toBe(1);
+    const pong = await link.request("ping", {});
+    expect(pong).toEqual({ kind: "success", value: "pong" });
+  } finally {
+    link.close();
+    await supervisor.stop();
+  }
+});
+
+test("TRN-49: a supervisor without confirmations still forwards", async () => {
+  const pair = await makeLinkPair();
+  const textDecoder = new TextDecoder();
+  let confirmsToSupervisor = 0;
+  pair.filter((frame, to) => {
+    if (to === "supervisor" && frame.kind === 5) {
+      confirmsToSupervisor += 1;
+      return frame;
+    }
+    if (to !== "controller" || frame.kind !== 0) {
+      return frame;
+    }
+    try {
+      const message = JSON.parse(textDecoder.decode(frame.payload)) as {
+        t?: unknown;
+        r?: { supports?: unknown };
+      };
+      if (message.t === "res" && Array.isArray(message.r?.supports)) {
+        message.r.supports = message.r.supports.filter((name: unknown) => name !== "tcp.confirm");
+        return { ...frame, payload: encoder.encode(JSON.stringify(message)) };
+      }
+    } catch {
+      return frame;
+    }
+    return frame;
+  });
+  pair.breakLink();
+  pair.clock.advance(500);
+  const responseSize = 200 * 1024;
+  const response = new Uint8Array(responseSize);
+  for (let index = 0; index < responseSize; index++) {
+    response[index] = index % 251;
+  }
+  const sockets = new Set<import("node:net").Socket>();
+  const server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on("error", () => {});
+    socket.on("data", () => {
+      socket.write(Buffer.from(response));
+    });
+  });
+  const port = await listen(server);
+  try {
+    const chunks: Uint8Array[] = [];
+    let received = 0;
+    let resolveReceived: (() => void) | undefined;
+    const gotResponse = new Promise<void>((resolve) => {
+      resolveReceived = resolve;
+    });
+    const socket: ForwardSocket = {
+      write(data: Uint8Array): boolean {
+        chunks.push(data.slice());
+        received += data.length;
+        if (received >= responseSize) {
+          resolveReceived?.();
+        }
+        return true;
+      },
+      end(): void {},
+      reset(): void {},
+      pause(): void {},
+      resume(): void {},
+    };
+    const opened = await openForward(pair.link, port, socket);
+    expect(opened.kind).toBe("success");
+    if (opened.kind !== "success") {
+      return;
+    }
+    opened.value.fromSocket(encoder.encode("request"));
+    await gotResponse;
+    expect(concatBytes(chunks)).toEqual(response);
+    expect(confirmsToSupervisor).toBe(0);
+  } finally {
+    for (const socket of sockets) {
+      socket.destroy();
+    }
+    await pair.stop();
+    await closeServer(server);
+  }
+});
