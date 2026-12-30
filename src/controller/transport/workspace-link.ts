@@ -2,7 +2,12 @@ import { z } from "zod";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import { ForwardTable } from "../../shared/forward-channel";
-import { helloRefusedSchema, LINK_CATALOG, type LinkCatalogEntry } from "../../shared/link/catalog";
+import {
+  type HelloRefused,
+  helloRefusedSchema,
+  LINK_CATALOG,
+  type LinkCatalogEntry,
+} from "../../shared/link/catalog";
 import { changeAnswerSchema } from "../../shared/link/change-answer";
 import type { Frame } from "../../shared/link/frames";
 import {
@@ -34,6 +39,7 @@ export type LinkStatus = {
   state: "opening" | "open" | "down" | "closed" | "refused";
   cause?: string;
   hello?: HelloAnswer;
+  refused?: HelloRefused;
 };
 
 export type FunctionLists = {
@@ -74,7 +80,6 @@ const LAST_PAUSE_MS = 30_000; // TRN-35
 const NOT_OPEN_TEXT = "the link is not open";
 const CONNECTION_LOST_TEXT = "the link is closed before the answer";
 const PING_FAILED_TEXT = "no answer to ping";
-const NOT_OWNER_REFUSED_TEXT = "the controller is not the owner of this workspace";
 const BAD_CHANGE_ANSWER_TEXT =
   "The answer of the change does not have the fields of its operation.";
 const SERVICE_TEXT_LIMIT = 64;
@@ -132,7 +137,7 @@ export class WorkspaceLink {
 
   start(): void {
     const state = this.currentStatus.state;
-    if (state === "opening" || state === "open") {
+    if (state === "opening" || state === "open" || state === "refused") {
       return;
     }
     this.cancelRetryTimer();
@@ -324,7 +329,7 @@ export class WorkspaceLink {
       case "success": {
         const refused = helloRefusedSchema.safeParse(result.value);
         if (refused.success) {
-          this.refuse(session, process, NOT_OWNER_REFUSED_TEXT, attempt);
+          this.refuse(session, process, "not_owner", attempt, refused.data);
           return;
         }
         const parsed = helloAnswerSchema.safeParse(result.value);
@@ -393,7 +398,13 @@ export class WorkspaceLink {
     }
   }
 
-  private refuse(session: LinkSession, process: ByteProcess, cause: string, attempt: number): void {
+  private refuse(
+    session: LinkSession,
+    process: ByteProcess,
+    cause: string,
+    attempt: number,
+    refused?: HelloRefused,
+  ): void {
     if (attempt !== this.attempt || this.session !== session) {
       return;
     }
@@ -408,7 +419,11 @@ export class WorkspaceLink {
     session.close();
     this.forwards.closeAll();
     this.rejectWaiters();
-    this.updateStatus({ state: "refused", cause });
+    this.updateStatus({
+      state: "refused",
+      cause,
+      ...(refused === undefined ? {} : { refused }),
+    });
     process.kill();
   }
 

@@ -238,9 +238,19 @@ async function removeVolume(
   }
 }
 
+export type WorkspaceStart = {
+  engine: HostEngine;
+  workspaceId: string;
+  projectId: string;
+  images: { workspace: string; helper: string };
+};
+
+export type WorkspaceBeforeStart = (workspace: WorkspaceStart) => Promise<void>;
+
 export async function makeTestWorkspace(
   target: E2eTarget,
   change?: TestChange,
+  beforeStart?: WorkspaceBeforeStart,
 ): Promise<TestWorkspace> {
   const engine = await openEngine(target);
   const images = await testImages(target);
@@ -273,6 +283,20 @@ export async function makeTestWorkspace(
     change?.remove === undefined && change?.add === undefined && change?.profile === undefined;
   const makesGate = useObjects && network.mode !== "open";
   let targets: AuditTarget[] = [];
+
+  if (beforeStart !== undefined) {
+    const ensuredOwnerVolume = await ensureVolume(engine, ownerVolume, volumeLabels);
+    switch (ensuredOwnerVolume.kind) {
+      case "success":
+        break;
+      case "failure":
+      case "unknown":
+        throw new Error(ensuredOwnerVolume.message);
+      default:
+        return assertNever(ensuredOwnerVolume);
+    }
+    await beforeStart({ engine, workspaceId: id, projectId, images });
+  }
 
   const create = async (): Promise<void> => {
     if (useObjects) {
@@ -392,10 +416,16 @@ export async function makeTestWorkspace(
   };
 }
 
+export type StartTestWorkspaceOptions = {
+  beforeStart?: WorkspaceBeforeStart;
+  controllerId?: string;
+};
+
 export async function startTestWorkspace(
   target: E2eTarget,
   change?: TestChange,
   afterCreate?: (workspace: TestWorkspace) => Promise<void>,
+  options?: StartTestWorkspaceOptions,
 ): Promise<StartedWorkspace> {
   const stages: string[] = [];
   const audits: AuditResult[] = [];
@@ -405,13 +435,14 @@ export async function startTestWorkspace(
 
   const result = await runStartup({
     create: async () => {
-      const created = await makeTestWorkspace(target, change);
+      const created = await makeTestWorkspace(target, change, options?.beforeStart);
       workspace = created;
       if (afterCreate !== undefined) {
         await afterCreate(created);
       }
       const workspaceLink_ = workspaceLink(created.engine, created.name, created.id, {
         clock: systemClock,
+        ...(options?.controllerId === undefined ? {} : { controllerId: options.controllerId }),
       });
       link = workspaceLink_;
       const cleanup = created.cleanup;
