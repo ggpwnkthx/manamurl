@@ -37,3 +37,33 @@
 - Options: (a) `failure("cannot_listen", "the supervisor cannot listen on its socket")` and `unknown("connection_lost", "the controller is not connected")` (b) another exact pair from the source owner
 - Proposal: a, because each text names the side and the condition; the `cannot_listen` text is also the text that `runSupervisorProgram` writes to standard error in step 7.
 - Evidence: `src/shared/outcome.ts` requires a message on each failure and unknown; the card writes `...` only for `connection_lost` and omits the message of `cannot_listen`.
+
+## M2-S5-T05b: Done when asks for no sleep infinity in src, but earlier tests contain it and Files does not name them
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T05b line Files and Done when; src/controller/containers/container-spec.test.ts; src/controller/containers/create-container.test.ts
+- Quote: "`grep -rn \"sleep.*infinity\" src` prints nothing."
+- Problem: After step 3 changes `SUPERVISOR_COMMAND`, `src/controller/containers/container-spec.test.ts` has seven literal `command: ["tini", "--", "sleep", "infinity"]` values and `src/controller/containers/create-container.test.ts` has `command: ["sleep", "infinity"]`. The command in Done when still matches both files, and the line Files of T05b does not name either test file, so the card cannot make Done when true.
+- Options: (a) add `src/controller/containers/container-spec.test.ts` and `src/controller/containers/create-container.test.ts` to Files and replace their literal test command with a neutral command such as `["sleep", "1"]` (the tests do not assert the command) (b) narrow the Done when command to the production file `src/controller/containers/main-container.ts` and `src/testing/workspace-target.ts`
+- Proposal: a, because the card replaces the main container command and the Done when condition is about the production source; the two tests only use a command string as test data and their assertions stay.
+- Evidence: `grep -rn 'sleep.*infinity' src` lists container-spec.test.ts lines 20, 51, 77, 105, 151, 260, 278; create-container.test.ts line 13; main-container.ts lines 17-18.
+
+## M2-S5-T05b: Acceptance omits the isolation end-to-end test whose Done when requires it
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T05b line Acceptance and Done when; tests/e2e/isolation.test.ts
+- Quote: "`bun test tests/e2e/isolation.test.ts` passes with the new command."
+- Problem: Fact 27 says each end-to-end file whose assertions depend on the program inside the image must be in the card's Acceptance. T05b changes the main container command from `sleep infinity` to the supervisor program, and `tests/e2e/isolation.test.ts` runs its checks in that main container; its Done when names the file but its Acceptance does not run it. Acceptance cannot be changed in preparation.
+- Options: (a) add `bun test tests/e2e/isolation.test.ts` to Acceptance with expected `2 pass`, `0 fail` on `podman@local` (b) state that the file is checked by Done when only
+- Proposal: a, because fact 27 asks for the e2e file whose assertions depend on the changed program in Acceptance, and the file is already named in Done when.
+- Evidence: T05b Acceptance runs only `guest-socket.test.ts`, `tests/e2e/supervisor.test.ts`, `tests/e2e/containers.test.ts` and `bun run check`; `tests/e2e/isolation.test.ts` has 2 tests and creates the main container through `makeTestWorkspace`.
+
+## M2-S5-T05b: The message text of cannot_listen is not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T05b step 2
+- Quote: "If one of the two listeners fails, stop the other and give `cannot_listen`."
+- Problem: The new guest listener failure path in `startSupervisor` and `startGuestSocket` returns `Outcome<..., "cannot_listen">` with a message. The card gives no message text, and the question on T05 for the same failure is on an earlier card.
+- Options: (a) use the same text as T05: `failure("cannot_listen", "the supervisor cannot listen on its socket")` (b) another exact text from the source owner
+- Proposal: a, because both listeners belong to the same supervisor start and should give the same failure.
+- Evidence: `startGuestSocket` Gives returns `Outcome<{ stop(): Promise<void> }, "cannot_listen">`; `startSupervisor` Gives returns `Outcome<Supervisor, "cannot_listen">`; step 2 names `cannot_listen` twice without a text.

@@ -368,15 +368,21 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `SUPERVISOR_COMMAND` in `src/controller/containers/main-container.ts`: `const SUPERVISOR_COMMAND: readonly string[]` (M2-S1-T03)
   - `mainContainerSpec` in `src/controller/containers/main-container.ts`: `mainContainerSpec(input: MainContainerInput): ContainerSpec` (M2-S1-T03)
   - `makeTestWorkspace` in `src/testing/workspace-target.ts`: `makeTestWorkspace(target: E2eTarget, change?: TestChange): Promise<TestWorkspace>` (M2-S1-T02)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `ProgramReply` in `src/controller/containers/host-engine.ts`: `type ProgramReply = Promise<Outcome<ProgramResult, never>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** `tini` starts the real supervisor in the main container, and the supervisor listens on the socket of the agent command.
 
 **Steps**
 
-1. In `guest-socket.ts`, export `startGuestSocket`. It removes an old socket file and listens on `path` with the mode `0600`. It answers each received line with the line `{"ok":false,"e":"not available"}`. M5-S1 adds the agent requests. A line above 1 MiB closes the connection (addition to the specification).
+1. In `guest-socket.ts`, export `startGuestSocket`. It removes an old socket file and listens on `path` with the mode `0600`. It answers each received line with the line `{"ok":false,"e":"not available"}`. M5-S1 adds the agent requests. A line above 1 MiB closes the connection (addition to the specification). Each test removes its temporary directory.
 2. In `startSupervisor`, start it at `<runDirectory>/guest.sock` (CMP-8). If one of the two listeners fails, stop the other and give `cannot_listen`. `stop()` stops the two.
 3. In `main-container.ts`, set `SUPERVISOR_COMMAND` to `["tini", "--", "/opt/manamurl/bin/manamurl", "supervisor"]`. The workspace image already has this program (M2-S3-T02b).
 4. In "tests/e2e/containers.test.ts", change the test of ISO-9: `ps -o ppid= -C manamurl` takes the place of `ps -o ppid= -C sleep`.
+5. In `tests/e2e/supervisor.test.ts`, make one shared workspace in `beforeAll` and remove it in `afterAll`; the two tests only read it. `forEachTarget` closes the target after the file's `afterAll`, so the file removes its workspace itself.
 
 **Tests**
 
