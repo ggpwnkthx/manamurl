@@ -1,7 +1,22 @@
 ARG OS_IMAGE
 FROM ${OS_IMAGE}
 COPY scripts/ /opt/manamurl-build/
-RUN sh /opt/manamurl-build/install-packages.sh podman fuse-overlayfs uidmap netavark aardvark-dns passt crun tini libcap2-bin ca-certificates
+RUN sh /opt/manamurl-build/install-packages.sh podman fuse-overlayfs uidmap netavark aardvark-dns passt crun tini libcap2-bin ca-certificates && \
+    find / -xdev -type f -perm /6000 -exec chmod ug-s {} +
+RUN set -eu; \
+    getcap -r / 2>/dev/null | while IFS= read -r line; do \
+      file="${line%% *}"; \
+      case "$file" in \
+        /usr/bin/newuidmap|/usr/bin/newgidmap) ;; \
+        *) setcap -r "$file" ;; \
+      esac; \
+    done; \
+    setcap cap_setuid+ep /usr/bin/newuidmap; \
+    setcap cap_setgid+ep /usr/bin/newgidmap; \
+    test "$(getcap -r / 2>/dev/null | wc -l | tr -d '[:space:]')" = "2"; \
+    getcap -r / 2>/dev/null | grep -Eq '^/usr/bin/newuidmap cap_setuid[=+]ep$'; \
+    getcap -r / 2>/dev/null | grep -Eq '^/usr/bin/newgidmap cap_setgid[=+]ep$'; \
+    test -z "$(find / -xdev -type f -perm /6000)"
 COPY certificates/ /usr/local/share/ca-certificates/
 RUN update-ca-certificates
 RUN groupadd --gid 59000 engine && \

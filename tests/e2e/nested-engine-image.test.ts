@@ -204,6 +204,35 @@ forEachTarget("nested engine image", (target) => {
     expect(home).toBe("HOME=/storage/home");
   });
 
+  test("NST-17: no regular file has a setuid or setgid bit", async () => {
+    const privileges = await execIn(
+      target.engine,
+      containerName,
+      "find / -xdev -type f -perm /6000",
+    );
+    expect(privileges.exitCode).toBe(0);
+    expect(privileges.stdout.trim()).toBe("");
+  });
+
+  test("NST-18: newuidmap has only cap_setuid", async () => {
+    const capabilities = await execIn(target.engine, containerName, "getcap /usr/bin/newuidmap");
+    expect(capabilities.exitCode).toBe(0);
+    expect(capabilities.stdout.trim()).toMatch(/^\/usr\/bin\/newuidmap cap_setuid[=+]ep$/);
+  });
+
+  test("NST-19: newgidmap has only cap_setgid", async () => {
+    const capabilities = await execIn(target.engine, containerName, "getcap /usr/bin/newgidmap");
+    expect(capabilities.exitCode).toBe(0);
+    expect(capabilities.stdout.trim()).toMatch(/^\/usr\/bin\/newgidmap cap_setgid[=+]ep$/);
+    const all = await execIn(target.engine, containerName, "getcap -r / 2>/dev/null");
+    expect(all.exitCode).toBe(0);
+    const lines = all.stdout
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    expect(lines.length).toBe(2);
+  });
+
   test("IMG-17: the engine image trusts the certificates", async () => {
     const certificates = await execIn(
       target.engine,
