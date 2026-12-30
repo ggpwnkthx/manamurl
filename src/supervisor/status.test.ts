@@ -108,7 +108,9 @@ test("CMP-7: a terminal gives an event at its start and its end", () => {
     instance: () => INSTANCE,
   });
 
-  current = [{ terminal: "t", cols: 80, rows: 24, state: "running", exitCode: null }];
+  current = [
+    { terminal: "t", generation: 1, cols: 80, rows: 24, state: "running", exitCode: null },
+  ];
   status.terminalsChanged();
   expect(notifications).toHaveLength(1);
   expect(notifications[0]).toEqual({
@@ -118,14 +120,14 @@ test("CMP-7: a terminal gives an event at its start and its end", () => {
       revision: 1,
       changes: {
         set: {
-          t: { terminal: "t", cols: 80, rows: 24, state: "running", exitCode: null },
+          t: { terminal: "t", generation: 1, cols: 80, rows: 24, state: "running", exitCode: null },
         },
         removed: [],
       },
     },
   });
 
-  current = [{ terminal: "t", cols: 80, rows: 24, state: "ended", exitCode: 0 }];
+  current = [{ terminal: "t", generation: 1, cols: 80, rows: 24, state: "ended", exitCode: 0 }];
   status.terminalsChanged();
   expect(notifications).toHaveLength(2);
   expect(notifications[1]).toEqual({
@@ -135,7 +137,7 @@ test("CMP-7: a terminal gives an event at its start and its end", () => {
       revision: 2,
       changes: {
         set: {
-          t: { terminal: "t", cols: 80, rows: 24, state: "ended", exitCode: 0 },
+          t: { terminal: "t", generation: 1, cols: 80, rows: 24, state: "ended", exitCode: 0 },
         },
         removed: [],
       },

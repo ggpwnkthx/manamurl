@@ -4,6 +4,7 @@ const instanceSchema = z.string().regex(/^[0-9a-f]{32}$/);
 const revisionSchema = z.number().int().min(0);
 const terminalSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 const channelSchema = z.number().int().min(1).max(4294967295);
+const generationSchema = z.number().int().min(1);
 const colsSchema = z.number().int().min(1).max(1000);
 const rowsSchema = z.number().int().min(1).max(1000);
 const stateSchema = z.enum(["running", "ended"]);
@@ -46,6 +47,7 @@ export const helloAnswerSchema = z.object({
 
 export type TerminalDetails = {
   terminal: string;
+  generation: number;
   cols: number;
   rows: number;
   state: "running" | "ended";
@@ -54,6 +56,7 @@ export type TerminalDetails = {
 
 export const terminalDetailsSchema = z.object({
   terminal: terminalSchema,
+  generation: generationSchema,
   cols: colsSchema,
   rows: rowsSchema,
   state: stateSchema,
@@ -103,6 +106,7 @@ export const termOpenParamsSchema = z.object({
 
 export const termAttachParamsSchema = z.object({
   terminal: terminalSchema,
+  generation: generationSchema,
   channel: channelSchema,
 });
 export const termAttachAnswerSchema = z.object({
@@ -113,11 +117,13 @@ export const termAttachAnswerSchema = z.object({
 
 export const termDetachParamsSchema = z.object({
   terminal: terminalSchema,
+  generation: generationSchema,
   channel: channelSchema,
 });
 
 export const termResizeParamsSchema = z.object({
   terminal: terminalSchema,
+  generation: generationSchema,
   cols: colsSchema,
   rows: rowsSchema,
 });

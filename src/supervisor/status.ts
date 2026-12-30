@@ -56,6 +56,7 @@ export function parseListeners(tcp: string, tcp6: string): Outcome<number[], "ba
 function sameTerminal(left: TerminalDetails, right: TerminalDetails): boolean {
   return (
     left.terminal === right.terminal &&
+    left.generation === right.generation &&
     left.cols === right.cols &&
     left.rows === right.rows &&
     left.state === right.state &&
@@ -66,6 +67,7 @@ function sameTerminal(left: TerminalDetails, right: TerminalDetails): boolean {
 function copyTerminal(details: TerminalDetails): TerminalDetails {
   return {
     terminal: details.terminal,
+    generation: details.generation,
     cols: details.cols,
     rows: details.rows,
     state: details.state,

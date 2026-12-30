@@ -136,6 +136,7 @@ test("CMP-6: a client gets the screen before new output", async () => {
       state: "done",
       result: {
         terminal: "shell",
+        generation: 1,
         cols: 80,
         rows: 24,
         state: "running",
@@ -153,6 +154,7 @@ test("CMP-6: a client gets the screen before new output", async () => {
 
     const first = (await call(sessionOf(client), "term.attach", {
       terminal: "shell",
+      generation: 1,
       channel: 1,
     })) as { cols: number; rows: number; screen: string };
     expect(first.cols).toBe(80);
@@ -162,6 +164,7 @@ test("CMP-6: a client gets the screen before new output", async () => {
 
     const second = (await call(sessionOf(client), "term.attach", {
       terminal: "shell",
+      generation: 1,
       channel: 2,
     })) as { cols: number; rows: number; screen: string };
     expect(second.screen).toBe(first.screen);
@@ -228,6 +231,7 @@ test("CMP-6: output during an attach comes one time", async () => {
 
     const first = (await call(sessionOf(client), "term.attach", {
       terminal: "many",
+      generation: 1,
       channel: 1,
     })) as { cols: number; rows: number; screen: string };
 
@@ -261,6 +265,7 @@ test("CMP-6: output during an attach comes one time", async () => {
 
     const second = (await call(sessionOf(client), "term.attach", {
       terminal: "many",
+      generation: 1,
       channel: 2,
     })) as { cols: number; rows: number; screen: string };
     expect(serializer.serialize()).toBe(second.screen);
@@ -319,7 +324,11 @@ test("CMP-5: the terminal and its process belong to the supervisor", async () =>
     }, "the parent process number in the terminal");
     expect(printed).toContain(parentNumber);
 
-    await call(sessionOf(client), "term.attach", { terminal: "owner", channel: 1 });
+    await call(sessionOf(client), "term.attach", {
+      terminal: "owner",
+      generation: 1,
+      channel: 1,
+    });
 
     client.socket.destroy();
     await waitFor(
@@ -342,9 +351,14 @@ test("CMP-5: the terminal and its process belong to the supervisor", async () =>
       cols: 80,
       rows: 24,
     });
-    await call(sessionOf(client), "term.attach", { terminal: "sized", channel: 2 });
+    await call(sessionOf(client), "term.attach", {
+      terminal: "sized",
+      generation: 1,
+      channel: 2,
+    });
     const resized = await call(sessionOf(client), "term.resize", {
       terminal: "sized",
+      generation: 1,
       cols: 100,
       rows: 30,
     });

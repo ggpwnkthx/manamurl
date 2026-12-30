@@ -15,9 +15,9 @@ const validParams: Record<string, Record<string, unknown>> = {
     cols: 80,
     rows: 24,
   },
-  "term.attach": { terminal: "shell-1", channel: 1 },
-  "term.detach": { terminal: "shell-1", channel: 1 },
-  "term.resize": { terminal: "shell-1", cols: 80, rows: 24 },
+  "term.attach": { terminal: "shell-1", generation: 1, channel: 1 },
+  "term.detach": { terminal: "shell-1", generation: 1, channel: 1 },
+  "term.resize": { terminal: "shell-1", generation: 1, cols: 80, rows: 24 },
   "term.close": { terminal: "shell-1", op: "a".repeat(32) },
   "term.read": { terminal: "shell-1", lines: 100 },
   "term.state": { terminal: "shell-1" },
@@ -90,7 +90,8 @@ describe("link schemas", () => {
       entryFor("term.read").params.safeParse({ terminal: "shell-1", lines: 2001 }).success,
     ).toBe(false);
     expect(
-      entryFor("term.attach").params.safeParse({ terminal: "shell-1", channel: 0 }).success,
+      entryFor("term.attach").params.safeParse({ terminal: "shell-1", generation: 1, channel: 0 })
+        .success,
     ).toBe(false);
     expect(
       entryFor("hello").answer.safeParse({
