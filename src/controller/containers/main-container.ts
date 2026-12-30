@@ -39,5 +39,6 @@ export function mainContainerSpec(input: MainContainerInput): ContainerSpec {
       }),
       ...input.configLabel,
     },
+    env: {},
   };
 }

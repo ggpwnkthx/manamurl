@@ -12,16 +12,20 @@ export type ResourceLimits = {
   processors?: number;
 };
 
+export type ContainerNetwork =
+  { kind: "none" } | { kind: "network"; name: string; address: string };
+
 export type ContainerSpec = {
   name: string;
   role: ContainerRole;
   image: string;
   command: string[];
-  network: { kind: "none" };
+  network: ContainerNetwork;
   volumes: VolumeMount[];
   tmpfs: TmpfsMount[];
   limits: ResourceLimits;
   labels: Record<string, string>;
+  env: Record<string, string>;
   interactive?: true;
 };
 
@@ -42,9 +46,33 @@ const VOLUME_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/;
 
 const MOUNT_PATH = /^\/[A-Za-z0-9_./-]+$/;
 
+function isIpv4Address(text: string): boolean {
+  const parts = text.split(".");
+  if (parts.length !== 4) {
+    return false;
+  }
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) {
+      return false;
+    }
+    if (Number(part) > 255) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecReason> {
   if (!CONTAINER_NAME.test(spec.name)) {
     return failure("bad_name", `${spec.name} is not a container name`);
+  }
+  if (spec.network.kind === "network") {
+    if (!CONTAINER_NAME.test(spec.network.name)) {
+      return failure("bad_network", `${spec.network.name} is not a container name`);
+    }
+    if (!isIpv4Address(spec.network.address)) {
+      return failure("bad_network", `${spec.network.address} is not an IPv4 address`);
+    }
   }
   for (const key of Object.keys(spec.labels)) {
     if (!key.startsWith("manamurl.")) {
@@ -89,6 +117,7 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
     "--name",
     spec.name,
     ...Object.entries(spec.labels).flatMap(([key, value]) => ["--label", `${key}=${value}`]),
+    ...Object.entries(spec.env).flatMap(([key, value]) => ["--env", `${key}=${value}`]),
     "--user",
     CONTAINER_USER,
     "--cap-drop",
@@ -98,8 +127,9 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
     "no-new-privileges",
     "--security-opt",
     "seccomp=/dev/stdin",
-    "--network",
-    "none",
+    ...(spec.network.kind === "none"
+      ? ["--network", "none"]
+      : ["--network", spec.network.name, "--ip", spec.network.address]),
     ...(spec.role === "workspace" ? ["--restart=unless-stopped"] : []),
     ...(spec.interactive === true ? ["--interactive"] : []),
     ...spec.volumes.flatMap((volume) => [

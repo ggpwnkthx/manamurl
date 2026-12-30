@@ -53,6 +53,7 @@ export async function runHelper(
       "manamurl.project": job.projectId,
       "manamurl.role": "helper",
     },
+    env: {},
     interactive: true,
   };
   const created = await createContainer(engine, spec);
