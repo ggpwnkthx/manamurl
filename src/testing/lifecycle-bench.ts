@@ -941,7 +941,20 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
     });
   }
 
-  let supervisorScript: SupervisorScript = options?.supervisor ?? defaultScript();
+  let supervisorScript: SupervisorScript =
+    options?.supervisor ??
+    defaultScript({
+      answers: {
+        "repo.init": [
+          {
+            ok: {
+              state: "done",
+              result: { head: "0".repeat(40), made: true },
+            },
+          },
+        ],
+      },
+    });
   const supervisors = new Map<string, TestSupervisor>();
   const allSupervisors: TestSupervisor[] = [];
   const links = new WorkspaceLinks({
