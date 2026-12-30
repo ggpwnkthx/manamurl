@@ -63,14 +63,9 @@ async function execIn(
   container: string,
   script: string,
   shell = "sh",
-  user?: string,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
-  const args =
-    user === undefined
-      ? ["exec", container, shell, "-c", script]
-      : ["exec", "--user", user, container, shell, "-c", script];
   const result = await changeEngine(engine, {
-    args,
+    args: ["exec", container, shell, "-c", script],
     timeLimitMs: 30000,
   });
   if (result.kind !== "success") {
@@ -139,6 +134,7 @@ async function servicePid(engine: EngineAccess, container: string): Promise<stri
 forEachTarget("nested engine image", (target) => {
   let containerName = "";
   let certificateText = "";
+  let image = "";
 
   beforeAll(async () => {
     const authority = await makeTestAuthority();
@@ -166,7 +162,7 @@ forEachTarget("nested engine image", (target) => {
     }
     const definition = engineImageDefinition(settings, ranges.value);
     await ensure({ hostId: target.name, engine: target.engine, definition });
-    const image = imageName(definition);
+    image = imageName(definition);
     containerName = `engine-${target.runId}`;
     const volume = await changeEngine(target.engine, {
       args: ["volume", "create", "--label", `manamurl.test=${target.runId}`, containerName],
@@ -254,16 +250,32 @@ forEachTarget("nested engine image", (target) => {
   });
 
   test("NST-17: no regular file has a setuid or setgid bit", async () => {
-    const privileges = await execIn(
-      target.engine,
-      containerName,
-      "find / -xdev -type f -perm /6000",
-      "sh",
-      "0:0",
-    );
-    expect(privileges.exitCode).toBe(0);
-    expect(privileges.stdout).toBe("");
-    expect(privileges.stderr).toBe("");
+    const privileges = await changeEngine(target.engine, {
+      args: [
+        "run",
+        "--rm",
+        "--user",
+        "0:0",
+        "--entrypoint",
+        "find",
+        image,
+        "/",
+        "-xdev",
+        "-type",
+        "f",
+        "-perm",
+        "/6000",
+      ],
+      timeLimitMs: 30000,
+    });
+    expect(privileges.kind).toBe("success");
+    if (privileges.kind !== "success" || !privileges.value.found) {
+      throw new Error("the engine gave no answer for the find container");
+    }
+    const output = privileges.value.item;
+    expect(output.exitCode).toBe(0);
+    expect(decoder.decode(output.stdout)).toBe("");
+    expect(output.stderr).toBe("");
   });
 
   test("NST-18: newuidmap has only cap_setuid", async () => {
