@@ -27,3 +27,13 @@
 - Options: (a) `failure("too_large", "the frame is larger than 32 MiB")`, `unknown("timeout", "the request has no answer before its time limit")`, `unknown("connection_lost", "the link is closed before the answer")` and `unknown("bad_answer", "the answer does not have the fields of its operation")` (b) another exact set of texts from the source owner
 - Proposal: a, because each text names the condition and distinguishes no answer from a wrong answer; the `too_large` text agrees with M2-S5-T01.
 - Evidence: `src/shared/outcome.ts` has `CAUSE_TEXT` for engine commands, but no link-session text; the card writes `...` in each of the three steps.
+
+## M2-S5-T05: The message texts of cannot_listen and connection_lost are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T05 steps 1, 5 and 7
+- Quote: "A listener that fails gives `cannot_listen`." / "`requestController` sends through it, and gives `unknown(\"connection_lost\", ...)` if there is none." / "`cannot_listen` prints the message to standard error and gives 1."
+- Problem: The failure of `startSupervisor` and the unknown result of `requestController` need exact message texts. The card gives neither; no requirement or source file decides them.
+- Options: (a) `failure("cannot_listen", "the supervisor cannot listen on its socket")` and `unknown("connection_lost", "the controller is not connected")` (b) another exact pair from the source owner
+- Proposal: a, because each text names the side and the condition; the `cannot_listen` text is also the text that `runSupervisorProgram` writes to standard error in step 7.
+- Evidence: `src/shared/outcome.ts` requires a message on each failure and unknown; the card writes `...` only for `connection_lost` and omits the message of `cannot_listen`.
