@@ -12,15 +12,18 @@ import type { EngineObject } from "../../src/controller/engine-results/objects";
 import { inspectObject } from "../../src/controller/engine-results/objects";
 import type { EnginePrograms } from "../../src/controller/hosts/select-engine";
 import { createWorkspace } from "../../src/controller/lifecycle/create-workspace";
+import { ownerPlace } from "../../src/controller/lifecycle/owner-place";
 import { ownIdentity } from "../../src/controller/store/controller-identity";
 import {
   type OwnerPlace,
   readOwnership,
   writeOwnership,
 } from "../../src/controller/store/ownership-record";
+import { takeOver } from "../../src/controller/store/takeover";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
 import { systemIdSource } from "../../src/shared/id-source";
+import { type HelloAnswer, terminalDetailsSchema } from "../../src/shared/link/schemas";
 import { OWNER_FILE } from "../../src/shared/ownership";
 import { workspaceKind } from "../../src/shared/records/projects";
 import { forEachTarget } from "../../src/testing/e2e-target";
@@ -102,6 +105,39 @@ async function runInContainer(
       throw new Error(result.message);
     default:
       return assertNever(result);
+  }
+}
+
+function hasAgentTerminal(hello: HelloAnswer): boolean {
+  if (!Array.isArray(hello.terminals)) {
+    return false;
+  }
+  for (const entry of hello.terminals) {
+    const parsed = terminalDetailsSchema.safeParse(entry);
+    if (parsed.success && parsed.data.terminal === "agent" && parsed.data.state === "running") {
+      return true;
+    }
+  }
+  return false;
+}
+
+function newOperationId(): string {
+  return Array.from(systemIdSource.randomBytes(16), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+async function readAgentPid(engine: HostEngine, container: string): Promise<string> {
+  const deadline = systemClock.now() + 10000;
+  for (;;) {
+    const printed = await runInContainer(engine, container, ["cat", "/tmp/manamurl-agent.pid"]);
+    if (printed.exitCode === 0 && printed.stdout.trim() !== "") {
+      return printed.stdout.trim();
+    }
+    if (systemClock.now() > deadline) {
+      throw new Error("the test agent did not write its process identifier");
+    }
+    await new Promise<void>((resolve) => setImmediate(resolve));
   }
 }
 
@@ -250,6 +286,161 @@ forEachTarget("ownership", (target) => {
     } finally {
       if (controller !== undefined) {
         await controller.stop();
+      }
+      cleanupFailures =
+        workspaceId === undefined
+          ? []
+          : await removeWorkspaceObjects(target.engine, workspaceId, projectId);
+      await rm(repositoryPath, { recursive: true, force: true });
+      await rm(directory, { recursive: true, force: true });
+    }
+    if (cleanupFailures.length > 0) {
+      throw new Error(`cleanup failed: ${cleanupFailures.join("; ")}`);
+    }
+  });
+
+  test("STO-37: a takeover keeps the agent", async () => {
+    if (process.arch !== "x64" && process.arch !== "arm64") {
+      throw new Error(`the processor ${process.arch} has no container program`);
+    }
+    const code = await buildContainerProgram(process.arch);
+    if (code !== 0) {
+      throw new Error("the container program did not build");
+    }
+    const directory = await mkdtemp(join(tmpdir(), "manamurl-ownership-e2e-"));
+    const firstHome = join(directory, "first");
+    const secondHome = join(directory, "second");
+    const made = await makeGitRepository({ "README.md": "Ownership takeover test\n" });
+    if (made.kind !== "success") {
+      throw new Error(made.message);
+    }
+    const repositoryPath = made.value.path;
+    const testAgent = {
+      first: () => ["sh", "-c", "echo $$ > /tmp/manamurl-agent.pid; exec sleep 300"],
+      resume: () => ["sh", "-c", "echo $$ > /tmp/manamurl-agent.pid; exec sleep 300"],
+      env: {},
+      promptRoute: "terminal" as const,
+    };
+    let first: Controller | undefined;
+    let second: Controller | undefined;
+    let engine: HostEngine | undefined;
+    let projectId: string | undefined;
+    let workspaceId: string | undefined;
+    let cleanupFailures: string[] = [];
+    try {
+      await mkdir(firstHome, { recursive: true });
+      await mkdir(secondHome, { recursive: true });
+      const programs: EnginePrograms = {
+        podman: { ...target.engine, kind: "podman", program: "podman" },
+        docker: { ...target.engine, kind: "docker", program: "docker" },
+      };
+      const started = await startController({
+        env: { ...process.env, MANAMURL_HOME: firstHome },
+        clock: systemClock,
+        ids: systemIdSource,
+        programs,
+        agent: testAgent,
+      });
+      if (started.kind !== "success") {
+        throw new Error(started.message);
+      }
+      first = started.value;
+      const running = first;
+      await waitFor(
+        () => running.hosts.status("local").state === "online",
+        30000,
+        "the local host becoming online",
+      );
+      const host = running.lifecycle.hostOf("local");
+      if (host.kind !== "success") {
+        throw new Error(host.message);
+      }
+      engine = host.value.engine;
+      const added = await running.projects.add({ kind: "person" }, { source: repositoryPath });
+      if (added.kind !== "success") {
+        throw new Error(added.message);
+      }
+      projectId = added.value.id;
+      const created = await createWorkspace(running.lifecycle, {
+        projectId,
+        hostId: "local",
+        name: "taken",
+        taskPrompt: "Keep the agent",
+      });
+      if (created.kind !== "success") {
+        throw new Error(created.message);
+      }
+      workspaceId = created.value.workspaceId;
+      await waitFor(
+        () => {
+          const stored = running.store.get(workspaceKind, [workspaceId ?? ""]);
+          return stored.found && stored.item.state === "running";
+        },
+        30000,
+        "the workspace becoming running",
+      );
+      const names = workspaceNames(workspaceId);
+      const pidBefore = await readAgentPid(engine, names.main);
+
+      const secondStarted = await startController({
+        env: { ...process.env, MANAMURL_HOME: secondHome },
+        clock: systemClock,
+        ids: systemIdSource,
+        programs,
+        agent: testAgent,
+      });
+      if (secondStarted.kind !== "success") {
+        throw new Error(secondStarted.message);
+      }
+      second = secondStarted.value;
+      const secondRunning = second;
+      await waitFor(
+        () => secondRunning.hosts.status("local").state === "online",
+        30000,
+        "the second local host becoming online",
+      );
+      await waitFor(
+        () => secondRunning.store.get(workspaceKind, [workspaceId ?? ""]).found,
+        30000,
+        "the second controller adopting the workspace",
+      );
+      const place = ownerPlace(secondRunning.lifecycle, workspaceId);
+      if (place.kind !== "success") {
+        throw new Error(place.message);
+      }
+      const owner = await readOwnership(place.value);
+      expect(owner.kind).toBe("success");
+      if (owner.kind !== "success" || !owner.value.found) {
+        throw new Error("the ownership record is absent before the takeover");
+      }
+      const taken = await takeOver(secondRunning.lifecycle, {
+        operationId: newOperationId(),
+        workspaceId,
+        by: "person",
+        expected: {
+          controllerId: owner.value.item.controllerId,
+          revision: owner.value.item.revision,
+        },
+      });
+      expect(taken.kind).toBe("success");
+      const pidAfter = await readAgentPid(engine, names.main);
+      expect(pidAfter).toBe(pidBefore);
+      const link = secondRunning.lifecycle.links.get(workspaceId);
+      expect(link.found).toBe(true);
+      if (link.found) {
+        const status = link.item.status();
+        expect(status.state).toBe("open");
+        expect(status.hello).toBeDefined();
+        if (status.hello !== undefined) {
+          expect(hasAgentTerminal(status.hello)).toBe(true);
+        }
+      }
+    } finally {
+      if (first !== undefined) {
+        await first.stop();
+      }
+      if (second !== undefined) {
+        await second.stop();
       }
       cleanupFailures =
         workspaceId === undefined
