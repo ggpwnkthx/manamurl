@@ -1,14 +1,32 @@
 import { assertNever } from "../../shared/bug";
 import type { HelloAnswer } from "../../shared/link/schemas";
+import type { Outcome } from "../../shared/outcome";
 import type { MainEnd } from "../../shared/records/lifecycle-data";
 import { type WorkspaceRecord, workspaceKind } from "../../shared/records/projects";
 import { workspaceNames } from "../data-model/object-names";
 import type { ContainerData } from "../engine-results/container-list";
+import { closeLink } from "./close-link";
+import { continueStopping } from "./failed-start";
 import { readMain } from "./read-before-start";
-import type { LifecycleDeps } from "./start";
+import type { LifecycleDeps, LifecycleHost } from "./start";
+import { stopContainers } from "./stop-containers";
 import { changeState } from "./transitions";
 
-export type ReconcileAction = { kind: "none" } | { kind: "main_ended"; end: MainEnd };
+export type ReconcileAction =
+  | {
+      kind:
+        | "none"
+        | "continue_stopping"
+        | "stop_after_error"
+        | "stop_archived"
+        | "continue_removal";
+    }
+  | { kind: "main_ended"; end: MainEnd };
+
+export type ContinueRemoval = (
+  deps: LifecycleDeps,
+  workspaceId: string,
+) => Promise<Outcome<true, string>>;
 
 export type SeenWorkspace = {
   main: "running" | "stopped" | "absent";
@@ -24,11 +42,30 @@ const ABSENT_END: MainEnd = {
 };
 
 export function planReconciliation(record: WorkspaceRecord, seen: SeenWorkspace): ReconcileAction {
-  if (record.state !== "running" || seen.main === "running") {
-    return { kind: "none" };
+  const runs = seen.main === "running" || seen.othersRun;
+  if (record.archived && (record.state === "running" || record.state === "stopped") && runs) {
+    return { kind: "stop_archived" };
   }
-  const end = seen.main === "absent" ? { ...seen.end, exitCode: null } : seen.end;
-  return { kind: "main_ended", end };
+  switch (record.state) {
+    case "stopping":
+      return { kind: "continue_stopping" };
+    case "error":
+      return runs ? { kind: "stop_after_error" } : { kind: "none" };
+    case "removing":
+      return { kind: "continue_removal" };
+    case "running": {
+      if (seen.main === "running") {
+        return { kind: "none" };
+      }
+      const end = seen.main === "absent" ? { ...seen.end, exitCode: null } : seen.end;
+      return { kind: "main_ended", end };
+    }
+    case "stopped":
+    case "creating":
+      return { kind: "none" };
+    default:
+      return assertNever(record.state);
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -131,10 +168,44 @@ async function applyMainEnded(
   deps.links.close(workspaceId);
 }
 
+async function continueStoppingAction(deps: LifecycleDeps, workspaceId: string): Promise<void> {
+  await closeLink(deps, workspaceId);
+  await continueStopping(deps, workspaceId);
+}
+
+async function stopAfterError(deps: LifecycleDeps, workspaceId: string): Promise<void> {
+  const changed = await changeState(deps, workspaceId, "T13", {
+    lifecycle: { stopCause: "failed_start" },
+  });
+  if (changed.kind !== "success") {
+    return;
+  }
+  await continueStoppingAction(deps, workspaceId);
+}
+
+async function stopArchived(
+  deps: LifecycleDeps,
+  workspaceId: string,
+  engine: LifecycleHost["engine"],
+  state: "running" | "stopped",
+): Promise<void> {
+  if (state === "running") {
+    await changeState(deps, workspaceId, "T7", {
+      lifecycle: { stopCause: "stop_command" },
+    });
+  }
+  await closeLink(deps, workspaceId);
+  const stopped = await stopContainers(engine, workspaceId);
+  if (state === "running" && stopped.kind === "success") {
+    await changeState(deps, workspaceId, "T9");
+  }
+}
+
 export async function reconcileWorkspace(
   deps: LifecycleDeps,
   workspaceId: string,
   seen: SeenWorkspace,
+  continueRemoval: ContinueRemoval,
 ): Promise<void> {
   await deps.locks.run(workspaceId, "reconcile", async () => {
     const stored = deps.store.get(workspaceKind, [workspaceId]);
@@ -163,6 +234,20 @@ export async function reconcileWorkspace(
       case "main_ended":
         await applyMainEnded(deps, workspaceId, action.end);
         return;
+      case "continue_stopping":
+        await continueStoppingAction(deps, workspaceId);
+        return;
+      case "stop_after_error":
+        await stopAfterError(deps, workspaceId);
+        return;
+      case "stop_archived":
+        if (stored.item.state === "running" || stored.item.state === "stopped") {
+          await stopArchived(deps, workspaceId, hostResult.value.engine, stored.item.state);
+        }
+        return;
+      case "continue_removal":
+        await continueRemoval(deps, workspaceId);
+        return;
       default:
         return assertNever(action);
     }
@@ -190,6 +275,7 @@ export async function reconcileHost(
   deps: LifecycleDeps,
   hostId: string,
   containers: readonly ContainerData[],
+  continueRemoval: ContinueRemoval,
 ): Promise<void> {
   const groups = groupByWorkspace(containers);
   const records = deps.store
@@ -205,7 +291,7 @@ export async function reconcileHost(
       if (planReconciliation(record, seen).kind === "none") {
         return;
       }
-      await reconcileWorkspace(deps, record.id, seen);
+      await reconcileWorkspace(deps, record.id, seen, continueRemoval);
     }),
   );
 }
