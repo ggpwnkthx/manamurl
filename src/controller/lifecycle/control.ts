@@ -4,7 +4,7 @@ import { ABSENT, type Found, failure, type Outcome, success, unknown } from "../
 import { workspaceKind } from "../../shared/records/projects";
 import type { Controller } from "../components/start-controller";
 import { ownIdentity } from "../store/controller-identity";
-import { type OwnerPlace, readOwnership } from "../store/ownership-record";
+import { readOwnership } from "../store/ownership-record";
 import type { LinkStatus, WorkspaceLink } from "../transport/workspace-link";
 import { ownerPlace } from "./owner-place";
 import type { LifecycleDeps } from "./start";
@@ -22,43 +22,21 @@ export async function checkControl(
   if (record.lifecycle?.adopted === true) {
     return failure("adopted", ADOPTED_MESSAGE);
   }
-  let place: OwnerPlace;
-  if (record.lifecycle?.images !== undefined) {
-    const placeResult = ownerPlace(deps, workspaceId);
-    switch (placeResult.kind) {
-      case "failure":
-        return failure("no_record", placeResult.message, placeResult.externalText);
-      case "unknown":
-        return unknown(placeResult.cause, placeResult.message, placeResult.externalText);
-      case "success":
-        place = placeResult.value;
-        break;
-      default:
-        return assertNever(placeResult);
-    }
-  } else if (record.agentStartMark === "none" && record.state !== "creating") {
-    return success(true);
-  } else {
-    const hostResult = deps.hostOf(record.hostId);
-    switch (hostResult.kind) {
-      case "failure":
-        return failure("no_record", hostResult.message, hostResult.externalText);
-      case "unknown":
-        return unknown(hostResult.cause, hostResult.message, hostResult.externalText);
-      case "success":
-        place = {
-          engine: hostResult.value.engine,
-          ids: deps.ids,
-          helperImage: "",
-          workspaceId,
-          projectId: record.projectId,
-        };
-        break;
-      default:
-        return assertNever(hostResult);
-    }
+  if (record.lifecycle?.images === undefined) {
+    return failure("no_record", `The workspace ${workspaceId} has no ownership record.`);
   }
-  const ownership = await readOwnership(place);
+  const placeResult = ownerPlace(deps, workspaceId);
+  switch (placeResult.kind) {
+    case "failure":
+      return failure("no_record", placeResult.message, placeResult.externalText);
+    case "unknown":
+      return unknown(placeResult.cause, placeResult.message, placeResult.externalText);
+    case "success":
+      break;
+    default:
+      return assertNever(placeResult);
+  }
+  const ownership = await readOwnership(placeResult.value);
   switch (ownership.kind) {
     case "failure":
       return unknown("no_answer", ownership.message, ownership.externalText);
@@ -66,9 +44,6 @@ export async function checkControl(
       return unknown(ownership.cause, ownership.message, ownership.externalText);
     case "success": {
       if (!ownership.value.found) {
-        if (record.agentStartMark === "none" && record.state !== "creating") {
-          return success(true);
-        }
         return failure("no_record", `The workspace ${workspaceId} has no ownership record.`);
       }
       const identity = ownIdentity(deps.store);

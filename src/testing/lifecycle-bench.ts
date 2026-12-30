@@ -558,6 +558,16 @@ export class BenchEngine implements HostEngine {
       return unknown("no_answer", "the owner directory gave no answer");
     }
     const directory = this.ownerDirectoryPath(helper.workspaceId);
+    const script = helper.command[2];
+    if (script !== undefined && script.includes("printf absent") && script.includes("owner.json")) {
+      const file = join(directory, "owner.json");
+      helper.exitCode = 0;
+      return success({
+        exitCode: 0,
+        stdout: existsSync(file) ? readFileSync(file, "utf8") : "absent",
+        stderr: "",
+      });
+    }
     const ran = await runProgram(ownerCommandWords(helper.command, directory), {
       env: { ...REAL_ENVIRONMENT },
       ...(stdin === undefined ? {} : { stdin }),
@@ -1268,12 +1278,16 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       ...change,
       id: workspaceId,
       startSettings: change?.startSettings ?? defaultStartSettings(),
-      lifecycle: change?.lifecycle ?? { ...defaultLifecycle },
+      lifecycle: (() => {
+        const lifecycle = change?.lifecycle ?? { ...defaultLifecycle };
+        if (lifecycle.images !== undefined) {
+          return lifecycle;
+        }
+        return { ...lifecycle, images: { workspace: "w1", helper: "h1" } };
+      })(),
     };
     await putRecord(workspaceKind, record);
-    if (record.agentStartMark !== "none") {
-      await writeOwnerRecord(workspaceId, ownIdentity(store));
-    }
+    await writeOwnerRecord(workspaceId, ownIdentity(store));
     return workspaceId;
   }
 

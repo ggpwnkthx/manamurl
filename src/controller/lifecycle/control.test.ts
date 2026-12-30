@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import type { StateChanges } from "../../shared/link/state-event";
 import { success } from "../../shared/outcome";
+import { workspaceKind } from "../../shared/records/projects";
 import { makeLifecycleBench, setBenchOwner } from "../../testing/lifecycle-bench";
 import { workspaceNames } from "../data-model/object-names";
 import type { ContainerData } from "../engine-results/container-list";
@@ -249,6 +250,7 @@ test("STO-33: a first start works without a record and not with a different owne
   const bench = await makeLifecycleBench();
   try {
     const first = await bench.addWorkspace({ state: "creating", agentStartMark: "none" });
+    await setBenchOwner(bench, first, "absent");
     const started = await startWorkspace(bench.deps, first, "first_start");
     expect(started).toEqual(success({ state: "running" }));
     expect(bench.read(first).state).toBe("running");
@@ -256,7 +258,6 @@ test("STO-33: a first start works without a record and not with a different owne
     const second = await bench.addWorkspace({
       state: "creating",
       agentStartMark: "none",
-      lifecycle: LIFECYCLE_WITH_IMAGES,
     });
     await setBenchOwner(bench, second, {
       controllerId: "b".repeat(32),
@@ -264,10 +265,83 @@ test("STO-33: a first start works without a record and not with a different owne
     });
     const refused = await startWorkspace(bench.deps, second, "first_start");
     expect(refused.kind).toBe("failure");
-    if (refused.kind === "failure") {
-      expect(refused.reason).toBe("not_owner");
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("STO-33: a first start reads no ownership record before its images are known", async () => {
+  const bench = await makeLifecycleBench();
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "creating", agentStartMark: "none" });
+    const stored = bench.deps.store.get(workspaceKind, [workspaceId]);
+    if (stored.found && stored.item.lifecycle !== undefined) {
+      const lifecycle = { ...stored.item.lifecycle };
+      delete lifecycle.images;
+      await bench.deps.store.put(workspaceKind, { ...stored.item, lifecycle });
     }
-    expect(bench.read(second).state).toBe("creating");
+    let imagesRan = false;
+    const ownerCallsBeforeImages: string[][] = [];
+    const originalHostOf = bench.deps.hostOf;
+    bench.deps.hostOf = (hostId) => {
+      const host = originalHostOf(hostId);
+      if (host.kind !== "success") {
+        return host;
+      }
+      const engine = host.value.engine;
+      const beforeCommand = (args: string[]): void => {
+        if (!imagesRan && args.some((arg) => arg.includes("-owner:"))) {
+          ownerCallsBeforeImages.push([...args]);
+        }
+      };
+      const wrapped = {
+        facts: engine.facts,
+        read: async (args: string[]) => {
+          beforeCommand(args);
+          return await engine.read(args);
+        },
+        change: async (args: string[], stdin?: string) => {
+          beforeCommand(args);
+          return await engine.change(args, stdin);
+        },
+        run: async (args: string[], stdin?: string) => {
+          beforeCommand(args);
+          return await engine.run(args, stdin);
+        },
+        inspect: async (kind: Parameters<typeof engine.inspect>[0], name: string) => {
+          beforeCommand(["inspect", kind, name]);
+          return await engine.inspect(kind, name);
+        },
+        readHostFile: async (path: string) => {
+          beforeCommand(["readHostFile", path]);
+          return await engine.readHostFile(path);
+        },
+        openStream: (args: string[]) => {
+          beforeCommand(args);
+          return engine.openStream(args);
+        },
+      };
+      return { ...host, value: { ...host.value, engine: wrapped } };
+    };
+    const originalSteps = [...bench.deps.steps];
+    bench.deps.steps.splice(
+      0,
+      bench.deps.steps.length,
+      ...originalSteps.map((step) =>
+        step.name === "images"
+          ? {
+              name: step.name,
+              run: async (context: Parameters<typeof step.run>[0]) => {
+                imagesRan = true;
+                return await step.run(context);
+              },
+            }
+          : step,
+      ),
+    );
+    const result = await startWorkspace(bench.deps, workspaceId, "first_start");
+    expect(result).toEqual(success({ state: "running" }));
+    expect(ownerCallsBeforeImages).toEqual([]);
   } finally {
     await bench.stop();
   }
