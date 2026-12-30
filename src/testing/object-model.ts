@@ -1,3 +1,4 @@
+import { addressAt } from "../controller/network-access/workspace-network";
 import { ABSENT, failure, found, type Outcome, success } from "../shared/outcome";
 import type { RecordedCall } from "./recording-engine";
 
@@ -9,6 +10,7 @@ export type ModelObject = {
   image?: string;
   running?: boolean;
   args: string[];
+  networks?: Record<string, string>;
 };
 
 export type ObjectModel = {
@@ -72,6 +74,14 @@ function lastWord(args: readonly string[]): string | undefined {
   return args[args.length - 1];
 }
 
+function optionValue(args: readonly string[], option: string): string | undefined {
+  const index = args.indexOf(option);
+  if (index === -1) {
+    return undefined;
+  }
+  return args[index + 1];
+}
+
 export function makeObjectModel(): ObjectModel {
   const objects: ModelObject[] = [];
   const faults: Fault[] = [];
@@ -91,6 +101,34 @@ export function makeObjectModel(): ObjectModel {
     return objects.find((object) => object.kind === "volume" && object.name === name);
   }
 
+  function findNetwork(name: string): ModelObject | undefined {
+    return objects.find((object) => object.kind === "network" && object.name === name);
+  }
+
+  function allocateAddress(network: ModelObject): string | undefined {
+    const subnet = optionValue(network.args, "--subnet");
+    if (subnet === undefined) {
+      return undefined;
+    }
+    const used = new Set<string>();
+    for (const object of objects) {
+      if (object.kind !== "container" || object.networks === undefined) {
+        continue;
+      }
+      const address = object.networks[network.name];
+      if (address !== undefined) {
+        used.add(address);
+      }
+    }
+    for (let offset = 2; offset <= 14; offset += 1) {
+      const address = addressAt(subnet, offset);
+      if (!used.has(address)) {
+        return address;
+      }
+    }
+    return undefined;
+  }
+
   function removeObject(target: ModelObject): void {
     const index = objects.indexOf(target);
     if (index !== -1) {
@@ -102,11 +140,20 @@ export function makeObjectModel(): ObjectModel {
     let name: string | undefined;
     let image: string | undefined;
     const labels: Record<string, string> = {};
+    const networkNames: string[] = [];
     let index = 1;
     while (index < args.length) {
       const token = args[index];
       if (token === undefined) {
         break;
+      }
+      if (token === "--network") {
+        const network = args[index + 1];
+        if (network !== undefined) {
+          networkNames.push(network);
+        }
+        index += 2;
+        continue;
       }
       if (token === "--name") {
         name = args[index + 1] ?? name;
@@ -153,7 +200,137 @@ export function makeObjectModel(): ObjectModel {
     if (image !== undefined) {
       container.image = image;
     }
+    for (const networkName of networkNames) {
+      const network = findNetwork(networkName);
+      if (network === undefined) {
+        continue;
+      }
+      const address = allocateAddress(network);
+      if (address === undefined) {
+        continue;
+      }
+      container.networks = { ...(container.networks ?? {}), [network.name]: address };
+    }
     objects.push(container);
+    return success({ stdout: container.id, stderr: "" });
+  }
+
+  function createNetwork(args: readonly string[]): Outcome<unknown, string> {
+    const labels = labelsFromArgs(args);
+    let name: string | undefined;
+    let index = 2;
+    while (index < args.length) {
+      const token = args[index];
+      if (token === undefined) {
+        break;
+      }
+      if (
+        token === "--driver" ||
+        token === "--subnet" ||
+        token === "--label" ||
+        token === "--opt"
+      ) {
+        index += 2;
+        continue;
+      }
+      if (token.startsWith("--")) {
+        index += 1;
+        continue;
+      }
+      name = token;
+      index += 1;
+    }
+    if (name === undefined) {
+      return failure("refused", "the network create command has no name");
+    }
+    if (findNetwork(name) !== undefined) {
+      return failure("name_in_use", `${name}: a network with this name is in use`);
+    }
+    const network: ModelObject = {
+      kind: "network",
+      name,
+      id: makeId("network"),
+      labels,
+      args: [...args],
+    };
+    objects.push(network);
+    return success({ stdout: network.id, stderr: "" });
+  }
+
+  function listNetworks(args: readonly string[]): Outcome<unknown, string> {
+    if (args[0] !== "network" || args[1] !== "ls") {
+      return failure("refused", `the object model does not handle ${args.join(" ")}`);
+    }
+    const names = objects
+      .filter((object) => object.kind === "network")
+      .map((object) => object.name);
+    const stdout = names.length === 0 ? "" : `${names.join("\n")}\n`;
+    return success({ stdout, stderr: "" });
+  }
+
+  function removeNetwork(args: readonly string[]): Outcome<unknown, string> {
+    const name = lastWord(args);
+    if (name === undefined) {
+      return failure("refused", "the network rm command has no name");
+    }
+    const network = findNetwork(name);
+    if (network === undefined) {
+      return failure("absent", `${name}: the engine has no such network`);
+    }
+    removeObject(network);
+    for (const object of objects) {
+      if (
+        object.kind === "container" &&
+        object.networks !== undefined &&
+        network.name in object.networks
+      ) {
+        const remaining = { ...object.networks };
+        delete remaining[network.name];
+        object.networks = remaining;
+      }
+    }
+    return success({ stdout: name, stderr: "" });
+  }
+
+  function connectNetwork(args: readonly string[]): Outcome<unknown, string> {
+    let ip: string | undefined;
+    const positional: string[] = [];
+    let index = 2;
+    while (index < args.length) {
+      const token = args[index];
+      if (token === undefined) {
+        break;
+      }
+      if (token === "--ip") {
+        ip = args[index + 1];
+        index += 2;
+        continue;
+      }
+      if (token.startsWith("--")) {
+        index += 1;
+        continue;
+      }
+      positional.push(token);
+      index += 1;
+    }
+    const networkName = positional[0];
+    const containerName = positional[1];
+    if (networkName === undefined || containerName === undefined) {
+      return failure("refused", "the network connect command has no network or container");
+    }
+    const network = findNetwork(networkName);
+    if (network === undefined) {
+      return failure("absent", `${networkName}: the engine has no such network`);
+    }
+    const container = findContainer(containerName);
+    if (container === undefined) {
+      return failure("absent", `${containerName}: the engine has no such container`);
+    }
+    const address = ip ?? allocateAddress(network);
+    if (address === undefined) {
+      return failure("refused", `${networkName}: the network has no free address`);
+    }
+    container.networks = { ...(container.networks ?? {}), [network.name]: address };
     return success({ stdout: container.id, stderr: "" });
   }
 
@@ -271,6 +448,25 @@ export function makeObjectModel(): ObjectModel {
       }
       return success(found({ Name: volume.name, Labels: { ...volume.labels } }));
     }
+    if (kind === "network" && name !== undefined) {
+      const network = findNetwork(name);
+      if (network === undefined) {
+        return success(ABSENT);
+      }
+      const subnet = optionValue(network.args, "--subnet");
+      const driver = optionValue(network.args, "--driver") ?? "bridge";
+      return success(
+        found({
+          name: network.name,
+          id: network.id,
+          driver,
+          subnets: subnet === undefined ? [] : [{ subnet }],
+          internal: network.args.includes("--internal"),
+          dns_enabled: !network.args.includes("--disable-dns"),
+          labels: { ...network.labels },
+        }),
+      );
+    }
     return success(ABSENT);
   }
 
@@ -317,6 +513,9 @@ export function makeObjectModel(): ObjectModel {
       return inspectObject(call.args[0], call.args[1]);
     }
     if (call.method === "read") {
+      if (call.args[0] === "network") {
+        return listNetworks(call.args);
+      }
       return listVolumeUsers(call.args);
     }
     if (call.method !== "change") {
@@ -340,6 +539,15 @@ export function makeObjectModel(): ObjectModel {
     }
     if (command === "volume" && call.args[1] === "rm") {
       return removeVolume(call.args);
+    }
+    if (command === "network" && call.args[1] === "create") {
+      return createNetwork(call.args);
+    }
+    if (command === "network" && call.args[1] === "rm") {
+      return removeNetwork(call.args);
+    }
+    if (command === "network" && call.args[1] === "connect") {
+      return connectNetwork(call.args);
     }
     return failure("refused", `the object model does not handle ${text}`);
   }

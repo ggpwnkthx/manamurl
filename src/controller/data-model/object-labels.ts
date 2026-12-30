@@ -47,6 +47,17 @@ export function workspaceLabels(input: {
   };
 }
 
+export function networkLabels(input: {
+  workspaceId: string;
+  projectId: string;
+  subnet: string;
+}): Record<string, string> {
+  return {
+    ...workspaceLabels({ workspaceId: input.workspaceId, projectId: input.projectId }),
+    "manamurl.subnet": input.subnet,
+  };
+}
+
 export function repositoryLabels(projectId: string): Record<string, string> {
   return {
     "manamurl.managed": "1",
