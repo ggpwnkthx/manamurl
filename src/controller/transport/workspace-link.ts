@@ -1,7 +1,8 @@
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import { ForwardTable } from "../../shared/forward-channel";
-import type { LinkCatalogEntry } from "../../shared/link/catalog";
+import { LINK_CATALOG, type LinkCatalogEntry } from "../../shared/link/catalog";
+import { changeAnswerSchema } from "../../shared/link/change-answer";
 import type { Frame } from "../../shared/link/frames";
 import {
   LINK_REFUSED_TEXT,
@@ -11,7 +12,7 @@ import {
 } from "../../shared/link/protocol";
 import { type HelloAnswer, helloAnswerSchema } from "../../shared/link/schemas";
 import { type LinkHandlers, LinkSession, type RequestReason } from "../../shared/link/session";
-import { failure, type Outcome, unknown } from "../../shared/outcome";
+import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import type { HostEngine } from "../containers/host-engine";
 import type { ByteProcess } from "./host-command";
@@ -65,6 +66,9 @@ const LAST_PAUSE_MS = 30_000; // TRN-35
 const NOT_OPEN_TEXT = "the link is not open";
 const CONNECTION_LOST_TEXT = "the link is closed before the answer";
 const PING_FAILED_TEXT = "no answer to ping";
+const BAD_CHANGE_ANSWER_TEXT =
+  "The answer of the change does not have the fields of its operation.";
+const SERVICE_TEXT_LIMIT = 64;
 
 export class WorkspaceLink {
   private readonly deps: LinkDeps;
@@ -451,6 +455,87 @@ export class WorkspaceLink {
     }
     this.deps.onStatus?.(status);
   }
+}
+
+function cleanServiceText(text: string): string {
+  return stripControlCharacters(outsideText(text, "service")).slice(0, SERVICE_TEXT_LIMIT);
+}
+
+function withOperation(params: unknown, op: string): unknown {
+  if (params === null || typeof params !== "object" || Array.isArray(params)) {
+    throw new Bug("the parameters of a change are not an object");
+  }
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(params)) {
+    result[key] = value;
+  }
+  result.op = op;
+  return result;
+}
+
+export async function requestChange(
+  link: WorkspaceLink,
+  method: string,
+  params: unknown,
+  op: string,
+): Promise<Outcome<unknown>> {
+  const result = await link.request(method, withOperation(params, op));
+  switch (result.kind) {
+    case "success": {
+      const parsed = changeAnswerSchema.safeParse(result.value);
+      if (!parsed.success) {
+        return unknown("bad_answer", BAD_CHANGE_ANSWER_TEXT);
+      }
+      switch (parsed.data.state) {
+        case "done":
+          return success(parsed.data.result);
+        case "not_known":
+          return unknown("no_answer", cleanServiceText(parsed.data.message));
+        default:
+          return assertNever(parsed.data);
+      }
+    }
+    case "failure":
+      return failure(result.reason, cleanServiceText(result.message));
+    case "unknown":
+      if (result.cause === "bad_answer") {
+        return unknown("bad_answer", BAD_CHANGE_ANSWER_TEXT);
+      }
+      return result;
+    default:
+      return assertNever(result);
+  }
+}
+
+export async function requestRead(
+  link: WorkspaceLink,
+  method: string,
+  params: unknown,
+  tries: number,
+): Promise<Outcome<unknown>> {
+  const entry = LINK_CATALOG[method];
+  if (entry === undefined || entry.repeat !== "read") {
+    throw new Bug(`the method ${method} is not a read`);
+  }
+  let last: Outcome<unknown> | undefined;
+  for (let attempt = 0; attempt < tries; attempt += 1) {
+    const result = await link.request(method, params);
+    switch (result.kind) {
+      case "success":
+        return success(result.value);
+      case "failure":
+        return failure(result.reason, cleanServiceText(result.message));
+      case "unknown":
+        last = result;
+        break;
+      default:
+        return assertNever(result);
+    }
+  }
+  if (last === undefined) {
+    throw new Bug("a read needs at least one try");
+  }
+  return last;
 }
 
 export function workspaceLink(
