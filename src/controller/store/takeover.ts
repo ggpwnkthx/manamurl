@@ -10,6 +10,7 @@ import type { LifecycleDeps } from "../lifecycle/start";
 import { updateWorkspace } from "../lifecycle/transitions";
 import { ownIdentity } from "./controller-identity";
 import { type OwnerPlace, readOwnership, writeOwnership } from "./ownership-record";
+import { recoverRecords } from "./recovery";
 import { runOperation } from "./run-operation";
 
 export type TakeoverCommand = {
@@ -55,6 +56,7 @@ async function finishTakeover(
   workspaceId: string,
   earlierOwner: string | null,
 ): Promise<TakeoverOutcome> {
+  await recoverRecords(deps, workspaceId);
   const connected = await deps.links.connect(workspaceId);
   switch (connected.kind) {
     case "success": {
