@@ -160,35 +160,47 @@ test("CMP-36: a link that is down is not open", async () => {
 test("STO-33: a different controller changes nothing", async () => {
   const bench = await makeLifecycleBench();
   try {
-    const workspaceId = await bench.addWorkspace({
-      state: "running",
-      agentStartMark: "started",
-      lifecycle: LIFECYCLE_WITH_IMAGES,
-    });
-    const names = workspaceNames(workspaceId);
-    bench.engine.setContainer(names.main, { running: true });
-    await setBenchOwner(bench, workspaceId, {
-      controllerId: "b".repeat(32),
-      controllerName: "the other controller",
-    });
+    const newWorkspace = async (): Promise<string> => {
+      const workspaceId = await bench.addWorkspace({
+        state: "running",
+        agentStartMark: "started",
+        lifecycle: LIFECYCLE_WITH_IMAGES,
+      });
+      const names = workspaceNames(workspaceId);
+      bench.engine.setContainer(names.main, { running: true });
+      await setBenchOwner(bench, workspaceId, {
+        controllerId: "b".repeat(32),
+        controllerName: "the other controller",
+      });
+      return workspaceId;
+    };
+    const startId = await newWorkspace();
+    const stopId = await newWorkspace();
+    const restartId = await newWorkspace();
+    const archiveId = await newWorkspace();
     const before = bench.engine.calls().length;
 
-    const started = await startWorkspace(bench.deps, workspaceId, "first_start");
+    const started = await startWorkspace(bench.deps, startId, "first_start");
     expect(started.kind).toBe("failure");
     if (started.kind === "failure") {
       expect(started.reason).toBe("not_owner");
     }
-    const stopped = await stopWorkspace(bench.deps, workspaceId);
+    const again = await stopWorkspace(bench.deps, startId);
+    expect(again.kind).toBe("failure");
+    if (again.kind === "failure") {
+      expect(again.reason).toBe("adopted");
+    }
+    const stopped = await stopWorkspace(bench.deps, stopId);
     expect(stopped.kind).toBe("failure");
     if (stopped.kind === "failure") {
       expect(stopped.reason).toBe("not_owner");
     }
-    const restarted = await restartWorkspace(bench.deps, workspaceId);
+    const restarted = await restartWorkspace(bench.deps, restartId);
     expect(restarted.kind).toBe("failure");
     if (restarted.kind === "failure") {
       expect(restarted.reason).toBe("not_owner");
     }
-    const archived = await archiveWorkspace(bench.deps, workspaceId);
+    const archived = await archiveWorkspace(bench.deps, archiveId);
     expect(archived.kind).toBe("success");
     if (archived.kind === "success") {
       expect(archived.value.stopped.kind).toBe("failure");
@@ -196,7 +208,9 @@ test("STO-33: a different controller changes nothing", async () => {
         expect(archived.value.stopped.reason).toBe("not_owner");
       }
     }
-    expect(bench.read(workspaceId).state).toBe("running");
+    for (const workspaceId of [startId, stopId, restartId, archiveId]) {
+      expect(bench.read(workspaceId).state).toBe("running");
+    }
     const calls = bench.engine.calls().slice(before);
     expect(calls.every((call) => READ_COMMANDS.has(call[0] ?? ""))).toBe(true);
   } finally {

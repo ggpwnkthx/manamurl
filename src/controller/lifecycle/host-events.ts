@@ -15,6 +15,7 @@ import { resumeReplacement } from "../network-access/resume-replacement";
 import { adoptWorkspaces } from "./adoption";
 import { isControlled } from "./control";
 import { continueInterruptedStarts } from "./interrupted-start";
+import { ownershipLost } from "./lost-ownership";
 import { readMain } from "./read-before-start";
 import {
   type ContinueRemoval,
@@ -174,6 +175,12 @@ export function connectLifecycle(
     }
     track(reconcileEndedWorkspace(deps, workspaceId, continueRemoval));
   });
+  const removeRefusalListener = deps.links.onRefusal((workspaceId, owner) => {
+    if (stopped) {
+      return;
+    }
+    track(ownershipLost(deps, workspaceId, owner));
+  });
 
   const linkCandidates = async (
     hostId: string,
@@ -261,6 +268,7 @@ export function connectLifecycle(
     }
     stopped = true;
     removeEndListener();
+    removeRefusalListener();
   }
 
   return { reconcile, settled, stop };
