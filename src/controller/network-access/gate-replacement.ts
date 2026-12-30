@@ -7,7 +7,7 @@ import type { Audit } from "../containers/startup-sequence";
 import { workspaceLabels } from "../data-model/object-labels";
 import { workspaceNames } from "../data-model/object-names";
 import { createGate, GATE_OFFSET, type GateReason, NEW_GATE_OFFSET } from "./gate-container";
-import { probeGate, readGateState } from "./probe-gate";
+import { type GateState, probeGate, readGateState } from "./probe-gate";
 import { addressAt } from "./workspace-network";
 
 export type GateNotice = {
@@ -41,15 +41,18 @@ const PROBE_INTERVAL_MS = 500;
 const REPLACEMENT_LIMIT_MS = 30_000;
 const ROLLBACK_PROBE_INTERVAL_MS = 500;
 const ROLLBACK_PROBE_LIMIT_MS = 10_000;
+const STEP_READ_RETRY_MS = 2000;
 const NO_GATE_MESSAGE = "the old gate does not answer";
 
 type CancelControl = {
   cancelled: boolean;
   cancels: Set<() => void>;
+  deadline: number;
+  unknownReadPending: boolean;
 };
 
-function makeCancelControl(): CancelControl {
-  return { cancelled: false, cancels: new Set() };
+function makeCancelControl(deadline: number): CancelControl {
+  return { cancelled: false, cancels: new Set(), deadline, unknownReadPending: false };
 }
 
 function wait(clock: Clock, ms: number, control?: CancelControl): Promise<void> {
@@ -260,6 +263,149 @@ export async function prepareNewGate(
   return await prepareNewGateWith(deps, input);
 }
 
+type GateStates = {
+  oldGate: GateState | undefined;
+  newGate: GateState | undefined;
+};
+
+async function readTwoGates(
+  deps: ReplacementDeps,
+  names: ReturnType<typeof workspaceNames>,
+  network: string,
+): Promise<Outcome<GateStates, ReplacementReason>> {
+  const oldRead = await readGateState(deps.engine, names.gate, network);
+  const newRead = await readGateState(deps.engine, names.newGate, network);
+  switch (oldRead.kind) {
+    case "failure":
+      return failure(oldRead.reason as ReplacementReason, oldRead.message, oldRead.externalText);
+    case "unknown":
+      return unknown(oldRead.cause, oldRead.message, oldRead.externalText);
+    case "success":
+      break;
+    default:
+      return assertNever(oldRead);
+  }
+  switch (newRead.kind) {
+    case "failure":
+      return failure(newRead.reason as ReplacementReason, newRead.message, newRead.externalText);
+    case "unknown":
+      return unknown(newRead.cause, newRead.message, newRead.externalText);
+    case "success":
+      break;
+    default:
+      return assertNever(newRead);
+  }
+  return success({
+    oldGate: oldRead.value.found ? oldRead.value.item : undefined,
+    newGate: newRead.value.found ? newRead.value.item : undefined,
+  });
+}
+
+async function readTwoGatesWithRetry(
+  deps: ReplacementDeps,
+  names: ReturnType<typeof workspaceNames>,
+  network: string,
+  control: CancelControl,
+): Promise<Outcome<GateStates, ReplacementReason>> {
+  while (true) {
+    const read = await readTwoGates(deps, names, network);
+    switch (read.kind) {
+      case "success":
+      case "failure":
+        return read;
+      case "unknown": {
+        if (deps.clock.now() >= control.deadline) {
+          return read;
+        }
+        const remaining = control.deadline - deps.clock.now();
+        control.unknownReadPending = true;
+        try {
+          await wait(deps.clock, Math.min(STEP_READ_RETRY_MS, remaining), control);
+        } finally {
+          control.unknownReadPending = false;
+        }
+        if (deps.clock.now() >= control.deadline) {
+          return read;
+        }
+        break;
+      }
+      default:
+        return assertNever(read);
+    }
+  }
+}
+
+async function step(
+  deps: ReplacementDeps,
+  input: ReplacementInput,
+  names: ReturnType<typeof workspaceNames>,
+  control: CancelControl,
+  command: string[],
+  isDone: (states: GateStates) => boolean,
+): Promise<Outcome<true, ReplacementReason>> {
+  const changed = await deps.engine.change(command);
+  switch (changed.kind) {
+    case "success":
+      return success(true);
+    case "failure":
+      return failure(changed.reason as ReplacementReason, changed.message, changed.externalText);
+    case "unknown": {
+      const read = await readTwoGatesWithRetry(deps, names, input.network, control);
+      switch (read.kind) {
+        case "failure":
+        case "unknown":
+          return read;
+        case "success":
+          if (isDone(read.value)) {
+            return success(true);
+          }
+          return failure("refused", `the engine did not do ${command.join(" ")}`);
+        default:
+          return assertNever(read);
+      }
+    }
+    default:
+      return assertNever(changed);
+  }
+}
+
+async function checkBeforeRemove(
+  deps: ReplacementDeps,
+  input: ReplacementInput,
+  names: ReturnType<typeof workspaceNames>,
+  control: CancelControl,
+  staying: "old" | "new",
+  going: "old" | "new",
+): Promise<Outcome<true, ReplacementReason>> {
+  const read = await readTwoGatesWithRetry(deps, names, input.network, control);
+  switch (read.kind) {
+    case "failure":
+    case "unknown":
+      return read;
+    case "success": {
+      const stayingState = staying === "old" ? read.value.oldGate : read.value.newGate;
+      const goingState = going === "old" ? read.value.oldGate : read.value.newGate;
+      const goingName = going === "old" ? names.gate : names.newGate;
+      const address = addressAt(input.subnet, GATE_OFFSET);
+      if (stayingState === undefined || !stayingState.running || stayingState.address !== address) {
+        return failure("no_gate", NO_GATE_MESSAGE);
+      }
+      if (
+        goingState === undefined ||
+        goingState.labels["manamurl.workspace"] !== input.workspaceId
+      ) {
+        return failure(
+          "name_in_use",
+          `${goingName}: a container with this name belongs to a different workspace`,
+        );
+      }
+      return success(true);
+    }
+    default:
+      return assertNever(read);
+  }
+}
+
 async function readGateLabel(
   deps: ReplacementDeps,
   name: string,
@@ -278,23 +424,6 @@ async function readGateLabel(
   }
 }
 
-async function requireChange(
-  deps: ReplacementDeps,
-  args: string[],
-): Promise<Outcome<true, ReplacementReason>> {
-  const changed = await deps.engine.change(args);
-  switch (changed.kind) {
-    case "success":
-      return success(true);
-    case "failure":
-      return changed;
-    case "unknown":
-      return changed;
-    default:
-      return assertNever(changed);
-  }
-}
-
 async function switchGatesWith(
   deps: ReplacementDeps,
   input: ReplacementInput,
@@ -304,6 +433,7 @@ async function switchGatesWith(
   if (initial !== undefined) {
     return initial;
   }
+  const stepControl = control ?? makeCancelControl(deps.clock.now() + REPLACEMENT_LIMIT_MS);
   const names = workspaceNames(input.workspaceId);
   const address = addressAt(input.subnet, GATE_OFFSET);
 
@@ -348,26 +478,58 @@ async function switchGatesWith(
       return assertNever(newLabel);
   }
 
-  const commands: string[][] = [
+  const disconnectOld = await step(
+    deps,
+    input,
+    names,
+    stepControl,
     ["network", "disconnect", input.network, names.gate],
+    (states) => states.oldGate === undefined || states.oldGate.address === undefined,
+  );
+  switch (disconnectOld.kind) {
+    case "success":
+      break;
+    case "failure":
+    case "unknown":
+      return disconnectOld;
+    default:
+      return assertNever(disconnectOld);
+  }
+
+  const disconnectNew = await step(
+    deps,
+    input,
+    names,
+    stepControl,
     ["network", "disconnect", input.network, names.newGate],
+    (states) => states.newGate === undefined || states.newGate.address === undefined,
+  );
+  switch (disconnectNew.kind) {
+    case "success":
+      break;
+    case "failure":
+    case "unknown":
+      return disconnectNew;
+    default:
+      return assertNever(disconnectNew);
+  }
+
+  const connectNew = await step(
+    deps,
+    input,
+    names,
+    stepControl,
     ["network", "connect", "--ip", address, input.network, names.newGate],
-  ];
-  for (const args of commands) {
-    const changed = await requireChange(deps, args);
-    const afterChange = cancelledResult(control);
-    if (afterChange !== undefined) {
-      return afterChange;
-    }
-    switch (changed.kind) {
-      case "success":
-        break;
-      case "failure":
-      case "unknown":
-        return changed;
-      default:
-        return assertNever(changed);
-    }
+    (states) => states.newGate !== undefined && states.newGate.address === address,
+  );
+  switch (connectNew.kind) {
+    case "success":
+      break;
+    case "failure":
+    case "unknown":
+      return connectNew;
+    default:
+      return assertNever(connectNew);
   }
 
   let answered = false;
@@ -403,11 +565,14 @@ async function switchGatesWith(
     }
   }
 
-  const stopped = await requireChange(deps, ["stop", "--time", "2", names.gate]);
-  const afterStop = cancelledResult(control);
-  if (afterStop !== undefined) {
-    return afterStop;
-  }
+  const stopped = await step(
+    deps,
+    input,
+    names,
+    stepControl,
+    ["stop", "--time", "2", names.gate],
+    (states) => states.oldGate === undefined || !states.oldGate.running,
+  );
   switch (stopped.kind) {
     case "success":
       break;
@@ -417,11 +582,24 @@ async function switchGatesWith(
     default:
       return assertNever(stopped);
   }
-  const removed = await requireChange(deps, ["rm", names.gate]);
-  const afterRemove = cancelledResult(control);
-  if (afterRemove !== undefined) {
-    return afterRemove;
+  const guarded = await checkBeforeRemove(deps, input, names, stepControl, "new", "old");
+  switch (guarded.kind) {
+    case "success":
+      break;
+    case "failure":
+    case "unknown":
+      return guarded;
+    default:
+      return assertNever(guarded);
   }
+  const removed = await step(
+    deps,
+    input,
+    names,
+    stepControl,
+    ["rm", names.gate],
+    (states) => states.oldGate === undefined,
+  );
   switch (removed.kind) {
     case "success":
       break;
@@ -432,11 +610,17 @@ async function switchGatesWith(
       return assertNever(removed);
   }
 
-  const renamed = await requireChange(deps, ["rename", names.newGate, names.gate]);
-  const afterRename = cancelledResult(control);
-  if (afterRename !== undefined) {
-    return afterRename;
-  }
+  const renamed = await step(
+    deps,
+    input,
+    names,
+    stepControl,
+    ["rename", names.newGate, names.gate],
+    (states) =>
+      states.newGate === undefined &&
+      states.oldGate !== undefined &&
+      states.oldGate.address === address,
+  );
   switch (renamed.kind) {
     case "success":
       return success(true);
@@ -455,23 +639,21 @@ export async function switchGates(
   return await switchGatesWith(deps, input);
 }
 
-async function changeForRollBack(
-  deps: ReplacementDeps,
-  args: string[],
-): Promise<Outcome<true, "no_gate" | "name_in_use">> {
-  const changed = await deps.engine.change(args);
-  switch (changed.kind) {
+function asRollBackResult(
+  result: Outcome<true, ReplacementReason>,
+): Outcome<true, "no_gate" | "name_in_use"> {
+  switch (result.kind) {
     case "success":
       return success(true);
     case "unknown":
-      return unknown(changed.cause, changed.message, changed.externalText);
+      return unknown(result.cause, result.message, result.externalText);
     case "failure":
-      if (changed.reason === "name_in_use") {
-        return failure("name_in_use", changed.message, changed.externalText);
+      if (result.reason === "name_in_use") {
+        return failure("name_in_use", result.message, result.externalText);
       }
       return failure("no_gate", NO_GATE_MESSAGE);
     default:
-      return assertNever(changed);
+      return assertNever(result);
   }
 }
 
@@ -508,9 +690,10 @@ async function probeOldGate(
   }
 }
 
-export async function rollBack(
+async function rollBackWith(
   deps: ReplacementDeps,
   input: ReplacementInput,
+  control: CancelControl,
 ): Promise<Outcome<true, "no_gate" | "name_in_use">> {
   const names = workspaceNames(input.workspaceId);
   const address = addressAt(input.subnet, GATE_OFFSET);
@@ -558,35 +741,44 @@ export async function rollBack(
   }
 
   if (newState !== undefined && newState.address === address) {
-    const disconnected = await changeForRollBack(deps, [
-      "network",
-      "disconnect",
-      input.network,
-      names.newGate,
-    ]);
+    const disconnected = await step(
+      deps,
+      input,
+      names,
+      control,
+      ["network", "disconnect", input.network, names.newGate],
+      (states) => states.newGate === undefined || states.newGate.address === undefined,
+    );
     if (disconnected.kind !== "success") {
-      return disconnected;
+      return asRollBackResult(disconnected);
     }
   }
 
   if (oldState.address !== address) {
-    const connected = await changeForRollBack(deps, [
-      "network",
-      "connect",
-      "--ip",
-      address,
-      input.network,
-      names.gate,
-    ]);
+    const connected = await step(
+      deps,
+      input,
+      names,
+      control,
+      ["network", "connect", "--ip", address, input.network, names.gate],
+      (states) => states.oldGate !== undefined && states.oldGate.address === address,
+    );
     if (connected.kind !== "success") {
-      return connected;
+      return asRollBackResult(connected);
     }
   }
 
   if (!oldState.running) {
-    const started = await changeForRollBack(deps, ["start", names.gate]);
+    const started = await step(
+      deps,
+      input,
+      names,
+      control,
+      ["start", names.gate],
+      (states) => states.oldGate !== undefined && states.oldGate.running,
+    );
     if (started.kind !== "success") {
-      return started;
+      return asRollBackResult(started);
     }
   }
 
@@ -599,15 +791,41 @@ export async function rollBack(
     return success(true);
   }
 
-  const stopped = await changeForRollBack(deps, ["stop", "--time", "2", names.newGate]);
+  const stopped = await step(
+    deps,
+    input,
+    names,
+    control,
+    ["stop", "--time", "2", names.newGate],
+    (states) => states.newGate === undefined || !states.newGate.running,
+  );
   if (stopped.kind !== "success") {
-    return stopped;
+    return asRollBackResult(stopped);
   }
-  const removed = await changeForRollBack(deps, ["rm", names.newGate]);
+  const guarded = await checkBeforeRemove(deps, input, names, control, "old", "new");
+  if (guarded.kind !== "success") {
+    return asRollBackResult(guarded);
+  }
+  const removed = await step(
+    deps,
+    input,
+    names,
+    control,
+    ["rm", names.newGate],
+    (states) => states.newGate === undefined,
+  );
   if (removed.kind !== "success") {
-    return removed;
+    return asRollBackResult(removed);
   }
   return success(true);
+}
+
+export async function rollBack(
+  deps: ReplacementDeps,
+  input: ReplacementInput,
+): Promise<Outcome<true, "no_gate" | "name_in_use">> {
+  const control = makeCancelControl(deps.clock.now() + REPLACEMENT_LIMIT_MS);
+  return await rollBackWith(deps, input, control);
 }
 
 async function tryRenameAgain(
@@ -649,7 +867,7 @@ export async function replaceGate(
   deps: ReplacementDeps,
   input: ReplacementInput,
 ): Promise<Outcome<true, ReplacementReason>> {
-  const control = makeCancelControl();
+  const control = makeCancelControl(deps.clock.now() + REPLACEMENT_LIMIT_MS);
   let resolveTimeout: (() => void) | undefined;
   const timeoutPromise = new Promise<"timeout">((resolve) => {
     resolveTimeout = () => resolve("timeout");
@@ -663,7 +881,7 @@ export async function replaceGate(
   })();
   const cancelTimeout = deps.clock.after(REPLACEMENT_LIMIT_MS, () => {
     control.cancelled = true;
-    if (resolveTimeout !== undefined) {
+    if (!control.unknownReadPending && resolveTimeout !== undefined) {
       resolveTimeout();
     }
     for (const cancel of control.cancels) {
