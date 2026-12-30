@@ -1,3 +1,4 @@
+import { buildContainerProgram } from "../../scripts/build";
 import { type AuditResult, createAudit } from "../controller/containers/audit";
 import { renderCreateArgs } from "../controller/containers/container-spec";
 import { createContainer, startContainer } from "../controller/containers/create-container";
@@ -24,9 +25,10 @@ import {
 import { repositoryVolumeName, workspaceNames } from "../controller/data-model/object-names";
 import { readEngineFacts } from "../controller/hosts/engine-facts";
 import { readSystemFacts } from "../controller/hosts/system-facts";
+import { containerPrograms } from "../controller/images/container-programs";
 import { createImageBuilder } from "../controller/images/image-builder";
 import { ensureWorkspaceImages } from "../controller/images/image-set";
-import { productPrograms } from "../controller/images/workspace-image";
+import type { ManamurlFiles } from "../controller/images/workspace-image";
 import { assertNever, Bug } from "../shared/bug";
 import { systemClock } from "../shared/clock";
 import { type Outcome, success } from "../shared/outcome";
@@ -62,7 +64,28 @@ export type StartedWorkspace = {
 
 const imageBuilder = createImageBuilder();
 const imagesByTarget = new Map<string, Promise<{ workspace: string; helper: string }>>();
+let containerProgramsPromise: Promise<ManamurlFiles> | undefined;
 let workspaceCounter = 0;
+
+function testContainerPrograms(): Promise<ManamurlFiles> {
+  if (containerProgramsPromise === undefined) {
+    containerProgramsPromise = (async () => {
+      if (process.arch !== "x64" && process.arch !== "arm64") {
+        throw new Bug(`the processor ${process.arch} has no container program`);
+      }
+      const code = await buildContainerProgram(process.arch);
+      if (code !== 0) {
+        throw new Error("the container program did not build");
+      }
+      const result = await containerPrograms("dist/manamurl-container");
+      if (result.kind !== "success") {
+        throw new Error(result.message);
+      }
+      return result.value;
+    })();
+  }
+  return containerProgramsPromise;
+}
 
 export async function testImages(
   target: E2eTarget,
@@ -72,11 +95,12 @@ export async function testImages(
     return await existing;
   }
   const promised = (async () => {
+    const programs = await testContainerPrograms();
     const result = await ensureWorkspaceImages(imageBuilder, {
       hostId: target.name,
       engine: target.engine,
       settings: targetBuildSettings(target),
-      programs: productPrograms(),
+      programs,
       onProgress: () => {},
     });
     if (result.kind !== "success") {
