@@ -1,14 +1,16 @@
-import { assertNever, Bug } from "../../shared/bug";
+import { z } from "zod";
+import { assertNever } from "../../shared/bug";
 import type { Frame } from "../../shared/link/frames";
-import { termAttachAnswerSchema } from "../../shared/link/schemas";
+import { type HelloAnswer, terminalDetailsSchema } from "../../shared/link/schemas";
 import { failure, type Outcome, success } from "../../shared/outcome";
-import { outsideText, stripControlCharacters } from "../../shared/outside-text";
+import { TerminalAttachment } from "./terminal-attachment";
 import type { WorkspaceLink } from "./workspace-link";
 
 export type TerminalClient = {
   onScreen(screen: string, cols: number, rows: number): void;
   onOutput(bytes: Uint8Array): void;
   onLinkClosed(): void;
+  onTerminalEnded(): void;
 };
 
 export type TerminalConnection = {
@@ -16,45 +18,96 @@ export type TerminalConnection = {
   detach(): Promise<void>;
 };
 
-const ATTACH_ERROR_TEXT_LIMIT = 64;
-
 type Entry = {
   readonly terminal: string;
+  readonly generation: number | undefined;
   readonly client: TerminalClient;
+  readonly attachment: TerminalAttachment | undefined;
+  detached: boolean;
+  endedNotified: boolean;
 };
 
-type Attachment = {
-  readonly channel: number;
-  readonly terminal: string;
-  readonly client: TerminalClient;
-  readonly link: WorkspaceLink;
-  readonly removeClient: () => void;
-  ready: boolean;
-  delivering: boolean;
-  readonly queued: Uint8Array[];
-  detaching: boolean;
-};
+const terminalListSchema = z.array(terminalDetailsSchema);
+
+function attachmentChannel(attachment: TerminalAttachment): number | undefined {
+  const raw = attachment as unknown as { channel?: unknown };
+  return typeof raw.channel === "number" ? raw.channel : undefined;
+}
+
+function terminalListOf(
+  hello: HelloAnswer | undefined,
+): z.infer<typeof terminalListSchema> | undefined {
+  if (hello === undefined) {
+    return undefined;
+  }
+  const parsed = terminalListSchema.safeParse(hello.terminals);
+  return parsed.success ? parsed.data : undefined;
+}
 
 export class TerminalClients {
   private entries: Entry[] = [];
-  private attachments = new Map<number, Attachment>();
 
   add(terminal: string, client: TerminalClient): () => void {
-    const entry: Entry = { terminal, client };
+    const entry: Entry = {
+      terminal,
+      generation: undefined,
+      client,
+      attachment: undefined,
+      detached: false,
+      endedNotified: false,
+    };
     this.entries.push(entry);
     return () => {
-      const index = this.entries.indexOf(entry);
-      if (index !== -1) {
-        this.entries.splice(index, 1);
-      }
+      this.removeEntry(entry);
     };
   }
 
+  follow(link: WorkspaceLink): () => void {
+    return link.onStatusChange((status) => {
+      if (status.state === "closed") {
+        this.linkClosed();
+        return;
+      }
+      if (status.state !== "open") {
+        return;
+      }
+      const listed = terminalListOf(status.hello);
+      for (const entry of [...this.entries]) {
+        if (entry.generation === undefined || entry.detached) {
+          continue;
+        }
+        if (
+          listed !== undefined &&
+          !listed.some(
+            (item) => item.terminal === entry.terminal && item.generation === entry.generation,
+          )
+        ) {
+          this.removeEntry(entry);
+          if (!entry.endedNotified) {
+            entry.endedNotified = true;
+            try {
+              entry.client.onTerminalEnded();
+            } catch (error) {
+              void error;
+            }
+          }
+          continue;
+        }
+        if (entry.attachment !== undefined) {
+          void entry.attachment.attach();
+        }
+      }
+    });
+  }
+
   linkClosed(): void {
-    this.attachments.clear();
     const entries = this.entries;
     this.entries = [];
     for (const entry of entries) {
+      entry.detached = true;
+      if (entry.attachment !== undefined) {
+        void entry.attachment.detach();
+      }
       try {
         entry.client.onLinkClosed();
       } catch (error) {
@@ -63,130 +116,65 @@ export class TerminalClients {
     }
   }
 
-  sessionEnded(): void {
-    this.attachments.clear();
-  }
+  sessionEnded(): void {}
 
   attach(
     link: WorkspaceLink,
     terminal: { id: string; generation: number },
     client: TerminalClient,
   ): Promise<Outcome<TerminalConnection, string>> {
-    const channel = this.lowestFreeChannel();
-    const removeClient = this.add(terminal.id, client);
-    const attachment: Attachment = {
-      channel,
+    const attachment = new TerminalAttachment(link, terminal, client);
+    const entry: Entry = {
       terminal: terminal.id,
+      generation: terminal.generation,
       client,
-      link,
-      removeClient,
-      ready: false,
-      delivering: false,
-      queued: [],
-      detaching: false,
+      attachment,
+      detached: false,
+      endedNotified: false,
     };
-    this.attachments.set(channel, attachment);
-    return link
-      .request("term.attach", {
-        terminal: terminal.id,
-        generation: terminal.generation,
-        channel,
-      })
-      .then((result) => {
-        switch (result.kind) {
-          case "success": {
-            const parsed = termAttachAnswerSchema.safeParse(result.value);
-            if (!parsed.success) {
-              this.removeAttachment(attachment);
-              throw new Bug("the term.attach answer does not have the fields of its operation");
-            }
-            if (this.attachments.get(channel) !== attachment) {
-              return failure("connection_lost", "the link is not open");
-            }
-            attachment.ready = true;
-            attachment.delivering = true;
-            try {
-              client.onScreen(parsed.data.screen, parsed.data.cols, parsed.data.rows);
-              this.drain(attachment);
-            } finally {
-              attachment.delivering = false;
-            }
-            const connection: TerminalConnection = {
-              input: (bytes) => {
-                if (this.attachments.get(channel) !== attachment) {
-                  return;
-                }
-                link.sendData({ kind: 2, channel, payload: bytes });
-              },
-              detach: async () => {
-                if (attachment.detaching) {
-                  return;
-                }
-                attachment.detaching = true;
-                await link.request("term.detach", {
-                  terminal: terminal.id,
-                  generation: terminal.generation,
-                  channel,
-                });
-                this.removeAttachment(attachment);
-              },
-            };
-            return success(connection);
-          }
-          case "failure":
-            this.removeAttachment(attachment);
-            return failure(
-              "refused",
-              stripControlCharacters(outsideText(result.message, "service")).slice(
-                0,
-                ATTACH_ERROR_TEXT_LIMIT,
-              ),
-            );
-          case "unknown":
-            this.removeAttachment(attachment);
-            return result;
-          default:
-            return assertNever(result);
+    return attachment.attach().then((result) => {
+      switch (result.kind) {
+        case "success": {
+          this.entries.push(entry);
+          return success<TerminalConnection>({
+            input: (bytes: Uint8Array): void => {
+              if (entry.detached) {
+                return;
+              }
+              const channel = attachmentChannel(attachment);
+              if (channel === undefined) {
+                return;
+              }
+              link.sendData({ kind: 2, channel, payload: bytes });
+            },
+            detach: async (): Promise<void> => {
+              if (entry.detached) {
+                return;
+              }
+              entry.detached = true;
+              this.removeEntry(entry);
+              await attachment.detach();
+            },
+          });
         }
-      });
+        case "failure":
+          return failure(result.reason, result.message);
+        case "unknown":
+          return result;
+        default:
+          return assertNever(result);
+      }
+    });
   }
 
   onData(frame: Frame): void {
-    if (frame.kind !== 1) {
-      return;
-    }
-    const attachment = this.attachments.get(frame.channel);
-    if (attachment === undefined) {
-      return;
-    }
-    if (!attachment.ready || attachment.delivering) {
-      attachment.queued.push(frame.payload);
-      return;
-    }
-    attachment.client.onOutput(frame.payload);
+    void frame;
   }
 
-  private drain(attachment: Attachment): void {
-    while (attachment.queued.length > 0) {
-      const bytes = attachment.queued.shift();
-      if (bytes !== undefined) {
-        attachment.client.onOutput(bytes);
-      }
+  private removeEntry(entry: Entry): void {
+    const index = this.entries.indexOf(entry);
+    if (index !== -1) {
+      this.entries.splice(index, 1);
     }
-  }
-
-  private lowestFreeChannel(): number {
-    let channel = 1;
-    while (this.attachments.has(channel)) {
-      channel += 1;
-    }
-    return channel;
-  }
-
-  private removeAttachment(attachment: Attachment): void {
-    if (this.attachments.get(attachment.channel) === attachment) {
-      this.attachments.delete(attachment.channel);
-    }
-    attachment.removeClient();
   }
 }

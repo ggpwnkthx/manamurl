@@ -76,7 +76,7 @@ class FakeProcess implements ByteProcess {
 }
 
 function makeClient(): {
-  client: { onScreen(): void; onOutput(): void; onLinkClosed(): void };
+  client: { onScreen(): void; onOutput(): void; onLinkClosed(): void; onTerminalEnded(): void };
   closed: () => number;
 } {
   let closed = 0;
@@ -87,6 +87,7 @@ function makeClient(): {
       onLinkClosed(): void {
         closed += 1;
       },
+      onTerminalEnded(): void {},
     },
     closed: () => closed,
   };
@@ -356,6 +357,7 @@ test("CMP-6: the screen comes before the output", async () => {
       onLinkClosed(): void {
         calls.push("closed");
       },
+      onTerminalEnded(): void {},
     };
 
     const attaching = link.terminals.attach(link, { id: "term-1", generation: 1 }, client);
@@ -385,7 +387,7 @@ test("CMP-6: the screen comes before the output", async () => {
       (request) => request.method === "term.attach",
     );
     const channels = requests.map((request) => (request.params as { channel: number }).channel);
-    expect(channels).toEqual([1, 1, 1]);
+    expect(channels).toEqual([1, 2, 3]);
     if (again.kind === "success") {
       await again.value.detach();
     }
@@ -450,6 +452,7 @@ test("LNK-20: a client of an old terminal gets no screen of the new one", async 
       },
       onOutput(): void {},
       onLinkClosed(): void {},
+      onTerminalEnded(): void {},
     };
     const old = await pair.link.terminals.attach(
       pair.link,
@@ -527,6 +530,7 @@ test("LNK-20: a client that goes away detaches its own terminal", async () => {
       onScreen(): void {},
       onOutput(): void {},
       onLinkClosed(): void {},
+      onTerminalEnded(): void {},
     };
     const attached = await pair.link.terminals.attach(
       pair.link,
@@ -543,6 +547,157 @@ test("LNK-20: a client that goes away detaches its own terminal", async () => {
     expect(attachGenerations).toEqual([details.generation]);
     expect(detachGenerations).toEqual([details.generation]);
     expect(detachGenerations[0]).toBe(attachGenerations[0]);
+  } finally {
+    await pair.stop();
+  }
+});
+
+test("CMP-26: a client gets its terminal back after a new link", async () => {
+  const pair = await makeLinkPair();
+  const removeFollow = pair.link.terminals.follow(pair.link);
+  try {
+    const ids = new SequenceIdSource();
+    const nextOp = (): string => {
+      pair.clock.advance(1);
+      return newOperationId(ids, pair.clock);
+    };
+    const opened = await requestChange(
+      pair.link,
+      "term.open",
+      {
+        terminal: "keeper",
+        argv: ["cat"],
+        env: {},
+        cwd: pair.runDirectory,
+        cols: 80,
+        rows: 24,
+      },
+      nextOp(),
+    );
+    expect(opened.kind).toBe("success");
+    if (opened.kind !== "success") {
+      throw new Error(opened.message);
+    }
+    const details = opened.value as TerminalDetails;
+    const screens: string[] = [];
+    const outputs: string[] = [];
+    const decoder = new TextDecoder();
+    const client: TerminalClient = {
+      onScreen(screen: string): void {
+        screens.push(screen);
+      },
+      onOutput(bytes: Uint8Array): void {
+        outputs.push(decoder.decode(bytes, { stream: true }));
+      },
+      onLinkClosed(): void {},
+      onTerminalEnded(): void {},
+    };
+    const attached = await pair.link.terminals.attach(
+      pair.link,
+      { id: "keeper", generation: details.generation },
+      client,
+    );
+    expect(attached.kind).toBe("success");
+    if (attached.kind !== "success") {
+      throw new Error(attached.message);
+    }
+    expect(screens.length).toBe(1);
+    pair.breakLink();
+    pair.clock.advance(500);
+    await waitFor(async () => screens.length >= 2, "the second screen", 5000);
+    attached.value.input(new TextEncoder().encode("abc"));
+    await waitFor(async () => outputs.join("").includes("abc"), "the output abc", 5000);
+  } finally {
+    removeFollow();
+    await pair.stop();
+  }
+});
+
+test("CMP-25: a client that goes away does not end the terminal", async () => {
+  const pair = await makeLinkPair();
+  try {
+    const ids = new SequenceIdSource();
+    const nextOp = (): string => {
+      pair.clock.advance(1);
+      return newOperationId(ids, pair.clock);
+    };
+    const opened = await requestChange(
+      pair.link,
+      "term.open",
+      {
+        terminal: "shell-1",
+        argv: ["cat"],
+        env: {},
+        cwd: pair.runDirectory,
+        cols: 80,
+        rows: 24,
+      },
+      nextOp(),
+    );
+    expect(opened.kind).toBe("success");
+    if (opened.kind !== "success") {
+      throw new Error(opened.message);
+    }
+    const details = opened.value as TerminalDetails;
+    let detaches = 0;
+    let closes = 0;
+    const decoder = new TextDecoder();
+    pair.filter((frame, to) => {
+      if (to === "supervisor" && frame.kind === 0) {
+        const message = JSON.parse(decoder.decode(frame.payload)) as { t?: string; m?: string };
+        if (message.t === "req" && message.m === "term.detach") {
+          detaches += 1;
+        }
+        if (message.t === "req" && message.m === "term.close") {
+          closes += 1;
+        }
+      }
+      return frame;
+    });
+    const client: TerminalClient = {
+      onScreen(): void {},
+      onOutput(): void {},
+      onLinkClosed(): void {},
+      onTerminalEnded(): void {},
+    };
+    const attached = await pair.link.terminals.attach(
+      pair.link,
+      { id: "shell-1", generation: details.generation },
+      client,
+    );
+    expect(attached.kind).toBe("success");
+    if (attached.kind !== "success") {
+      throw new Error(attached.message);
+    }
+    await attached.value.detach();
+    expect(detaches).toBeGreaterThanOrEqual(1);
+    expect(closes).toBe(0);
+
+    let secondScreens = 0;
+    const secondClient: TerminalClient = {
+      onScreen(): void {
+        secondScreens += 1;
+      },
+      onOutput(): void {},
+      onLinkClosed(): void {},
+      onTerminalEnded(): void {},
+    };
+    const second = await pair.link.terminals.attach(
+      pair.link,
+      { id: "shell-1", generation: details.generation },
+      secondClient,
+    );
+    expect(second.kind).toBe("success");
+    if (second.kind !== "success") {
+      throw new Error(second.message);
+    }
+    expect(secondScreens).toBe(1);
+    const state = await pair.link.request("term.state", { terminal: "shell-1" });
+    expect(state.kind).toBe("success");
+    if (state.kind === "success") {
+      expect(state.value).toMatchObject({ state: "running" });
+    }
+    await second.value.detach();
   } finally {
     await pair.stop();
   }
