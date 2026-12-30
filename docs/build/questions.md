@@ -2672,9 +2672,9 @@ Answer: a. The task gate-announce changed `renderCreateArgs`: the role `egress` 
 - Options: (a) after `openBenchStore`, write one `controllerIdentityKind` record when absent, with a fixed 32-hex `controllerId` and `schemaVersion: CONTROLLER_SCHEMA_VERSION`, so `ownIdentity` returns it and a reopened store keeps it (b) add an own-identity field to `LifecycleBench` and use it in the bench helpers
 - Proposal: (a), because `giveOwner` and `ownIdentity` use the real store record and the bench store persists across `restartController`, so one seeded record keeps the bench close to the real controller.
 - Evidence: `src/testing/lifecycle-bench.ts` `makeLifecycleBench` puts `hostKind` and `projectKind` only; T02 step 5 says an absent identity in the store is a `Bug`.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. After `openBenchStore`, `makeLifecycleBench` writes one `controllerIdentityKind` record when it is absent, with a fixed `controllerId` of 32 hexadecimal characters and `schemaVersion: CONTROLLER_SCHEMA_VERSION`. `ownIdentity` then gives it, and a store that `restartController` opens again keeps it. The source decides the form of the record (T02); that the bench writes it is an assumption of the orchestrator.
 
 ## Q-177 the owner gate needs session.ts and the T04 tests depend on T04b
 
@@ -2687,9 +2687,9 @@ Answer:
 - Options: (a) add `src/shared/link/session.ts` and `src/controller/transport/workspace-link.ts` to T04 Files, move the `controllerId` in `hello` and `HelloRefused`/`refused` handling into T04, and let T04's request test use a link accepted before the ownership record changes to another controller (with the separate `hello` test using a new link of `b` that gets `HelloRefused`) (b) another split and order of T04 and T04b
 - Proposal: (a), because a gate before the handler search must be in `LinkSession`, and a refused link cannot carry requests; request refusal can be shown on an open link whose controller is no longer the owner.
 - Evidence: `src/shared/link/session.ts` lines 286-301 reject an undefined entry, a `notReady` schema or an absent handler; `src/controller/transport/workspace-link.ts` parses `helloAnswerSchema` as `HelloAnswer` only and has no `refused` field in `LinkStatus`; T04b `Depends on: M2-S9-T04`.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. T04 can also change `src/shared/link/session.ts` and `src/controller/transport/workspace-link.ts`. T04 puts the `controllerId` into `hello` and handles `HelloRefused` with the state `refused` of the link; T04b then finds this done and does only what is left of its step 1. The request test of T04 uses a link that was accepted before the ownership record changes to another controller; the `hello` test uses a new link of `b`, which gets `HelloRefused`. The check runs in `LinkSession` before the search for the catalog row and the handler, so a method with a stand-in row is refused with `not_owner: ` too.
 
 ## Q-178 makeLinkedWorkspace cannot write the owner before the main container starts
 
@@ -2702,9 +2702,9 @@ Answer:
 - Options: (a) add `src/testing/workspace-target.ts` to T04b Files and give `startTestWorkspace`/`makeTestWorkspace` a before-start step (or let them write the ownership record with the chosen controller identifier and helper image before `startContainer`), then pass the same controller identifier to the link (b) relax step 5 to write the record after the main container starts
 - Proposal: (a), because STO-31 and STO-32 require the record on the host before the agent's container exists, and the engine/helper image of the real workspace are private to `workspace-target.ts`.
 - Evidence: `src/testing/workspace-target.ts` `makeTestWorkspace` calls `startContainer(engine, name)` inside `create`, before `startTestWorkspace` calls `afterCreate`; `openEngine` is not exported; T04b Files names only `src/testing/linked-workspace.ts` among test helpers.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. T04b can also change `src/testing/workspace-target.ts`: `startTestWorkspace` and `makeTestWorkspace` get an optional step that runs before `startContainer` of the main container, and `makeLinkedWorkspace` writes the ownership record for its identifier there and uses the same identifier on its link. STO-31 and STO-32 decide that the record is there before the container of the agent.
 
 ## Q-179 the owner for ownershipLost is missing on the checkControl result
 
@@ -2717,9 +2717,9 @@ Answer:
 - Options: (a) `checkControl` calls `ownershipLost` with `{ controllerId, controllerName }` from the record it just read before it returns `failure("not_owner", ...)`, and `runControlled` and `isControlled` only propagate the result (b) `runControlled` and `isControlled` call `readOwnership` again on `not_owner` and pass that owner to `ownershipLost` (c) give the failure of `checkControl` an owner field
 - Proposal: (a), because `checkControl` already has the owner record in hand and needs no second engine command; the step text changes to call `ownershipLost` there.
 - Evidence: T05 gives `checkControl(deps, workspaceId): Promise<Outcome<true, "adopted" | "not_owner" | "no_record">>`; T08b gives `ownershipLost(deps, workspaceId, owner: {...} | null): Promise<void>` and step 2 says a `null` owner does nothing.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. `checkControl` calls `ownershipLost` with `{ controllerId, controllerName }` of the record that it read, before it returns `failure("not_owner", ...)`. `runControlled` and `isControlled` only pass the result on. T08b can change the file of `checkControl` for this.
 
 ## Q-180 the rename catalog row is a stand-in and catalog.ts is not in Files
 
@@ -2732,9 +2732,9 @@ Answer:
 - Options: (a) add `src/shared/link/catalog.ts` to T08c Files and give `rename` `params: z.object({ op: operationSchema, name: WorkspaceName })` and `answer: changeAnswerSchema`, as `repo.init` and `term.open` do (b) let another card change the catalog row
 - Proposal: (a), because step 1 gives the request `{ op, name }` and handler answer `ChangeAnswer` from `runRecordedChange`, and only the catalog row makes them valid on the link.
 - Evidence: `src/shared/link/catalog.ts` line 137 has `rename: makeEntry("controller", 60, "change")`; `src/shared/link/session.ts` rejects a catalog row whose `params` or `answer` is `notReady` with `not permitted: rename`; T08c Files lists only workspace-name.ts, workspace-name.test.ts and supervisor.ts.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. T08c can also change `src/shared/link/catalog.ts`: the row `rename` gets `params: z.object({ op: operationSchema, name: WorkspaceName })` and `answer: changeAnswerSchema`, in the way of the rows `repo.init` and `term.open`. If a test of the catalog counts the rows that are ready, correct its count.
 
 ## Q-181 the project problem of recovery has no what, next or request text
 
@@ -2747,9 +2747,9 @@ Answer:
 - Options: (a) `what` is `The origin of project <projectId> did not give an answer.`, cause is `{ known: true, text: <message of makeMirror, refresher.refresh or keepBase> }` (or `{ known: false }` for an unknown result), `next` is `The next refresh tries again.`, `request` is `newRequestId(deps.ids)`, and `recoverRecords` gives `failure("origin_not_available", what)` (b) another set of exact texts
 - Proposal: (a), because a person reads the problem and the next host refresh is the stated repair, and the existing `host-events.ts` problems use `newRequestId(deps.ids)`.
 - Evidence: `src/shared/errors/error-message.ts` `makeError` throws a `Bug` for empty `what`, `cause` or `next`; `src/controller/git-flow/run-git.ts` gives `GitRefusal` failures with a message; no source file raises `origin-no-answer`.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. `what`: `The origin of project <projectId> did not give an answer.` `cause`: `{ known: true, text: <the message of the failure of makeMirror, refresher.refresh or keepBase> }`, or `{ known: false }` for an unknown result. `next`: `The next refresh tries again.` `request`: `newRequestId(deps.ids)`. `recoverRecords` gives `failure("origin_not_available", <the text of what>)`. No specification text has these sentences: they are an assumption of the orchestrator.
 
 ## Q-182 the owner-mount problem has no what, cause or request and no place for the mount check
 
@@ -2762,9 +2762,9 @@ Answer:
 - Options: (a) in `connectLifecycle.reconcile`, for each workspace of the host with `made: true` whose main container appears in the host list and has no mount with target `/manamurl/owner`, raise `owner-mount:<workspaceId>` with code `not-owner`, outcome `failure`, what `The supervisor of workspace <workspace name> cannot see its ownership record.`, cause `The main container has no mount at /manamurl/owner.`, next `Start the workspace again.` and request `newRequestId(deps.ids)`; `claimLegacyWorkspace` still writes the ownership record and no container is changed (b) check through `inspect` inside `claimLegacyWorkspace` with another condition and texts
 - Proposal: (a), because `reconcile` already has the host container list with its `mounts` and `ContainerData` has the field; a claim is still the host record and does not restart the container.
 - Evidence: `src/controller/engine-results/container-list.ts` gives `ContainerData.mounts: { volume?: string; target: string }[]`; `src/controller/lifecycle/host-events.ts` `reconcile` receives `containers`; `src/shared/errors/error-message.ts` `makeError` requires `what`, `cause`, `next` and `request`.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. `connectLifecycle.reconcile` does the check: for each workspace of the host with `made: true` whose main container is in the list of the host and has no mount with the target `/manamurl/owner`, raise `owner-mount:<workspaceId>` with the code `not-owner`, the outcome `failure`, `what`: `The supervisor of workspace <workspace name> cannot see its ownership record.`, `cause`: `{ known: true, text: "The main container has no mount at /manamurl/owner." }`, `next`: `Start the workspace again.`, `request`: `newRequestId(deps.ids)`. `claimLegacyWorkspace` still writes the ownership record, and no container is changed. T10 can change `src/controller/lifecycle/host-events.ts` for this. The sentences of `what` and `cause` are an assumption of the orchestrator.
 
 ## Q-183 readWorkspaceViews gets a required third argument but its callers are not in Files
 
@@ -2777,6 +2777,6 @@ Answer:
 - Options: (a) add `scripts/dev/demo-m2-s8.ts` and `tests/e2e/reconcile.test.ts` to T11 Files and pass `ownerReadingsOf(deps)` as the third argument at each call (b) make the `owners` parameter optional in `workspace-view.ts` and default it to `ownerReadingsOf(deps)` inside `readWorkspaceViews`
 - Proposal: (a), because the Gives signature has a required `owners` argument and step 2 says each caller gets it from `ownerReadingsOf`; only two calls change.
 - Evidence: `grep -rn "readWorkspaceViews(" src scripts tests` shows calls at `scripts/dev/demo-m2-s8.ts:605` and `tests/e2e/reconcile.test.ts:311` with two arguments; `src/controller/lifecycle/workspace-view.ts` has the two-argument function now.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. T11 can also change `scripts/dev/demo-m2-s8.ts` and `tests/e2e/reconcile.test.ts`: each call of `readWorkspaceViews` there gets `ownerReadingsOf(deps)` as its third argument. Nothing else changes in these two files.
