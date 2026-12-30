@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
+import { realEnvironment } from "../../testing/isolation";
 import { makeLinkPair } from "../../testing/link-pair";
-import type { LinkStatus } from "./workspace-link";
+import { TestClock } from "../../testing/test-clock";
+import { defaultScript, startTestSupervisor } from "../../testing/test-supervisor";
+import { openHostStream } from "./host-command";
+import { type LinkStatus, WorkspaceLink } from "./workspace-link";
 import { WorkspaceStatus } from "./workspace-status";
 
 test("LNK-24: a repeated event has one effect", async () => {
@@ -144,27 +148,72 @@ test("LNK-24: a gap opens a new link with a new baseline", async () => {
 });
 
 test("LNK-24: an event of an earlier instance has no effect", async () => {
-  const pair = await makeLinkPair();
+  const instance = "a".repeat(32);
+  const supervisor = await startTestSupervisor(
+    defaultScript({
+      answers: {
+        hello: [
+          {
+            ok: {
+              protocol: 1,
+              instance,
+              revision: 2,
+              supports: [],
+              needs: [],
+            },
+          },
+        ],
+      },
+    }),
+  );
+  let markOpen: () => void = () => {};
+  const opened = new Promise<void>((resolve) => {
+    markOpen = resolve;
+  });
   let applied = 0;
-  pair.link.onStateEvent(() => {
+  let dependencyEvents = 0;
+  const link = new WorkspaceLink({
+    open: () => openHostStream({ kind: "local", env: { ...realEnvironment } }, supervisor.argv),
+    clock: new TestClock(0),
+    onStatus(status) {
+      if (status.state === "open") {
+        markOpen();
+      }
+    },
+    onEvent() {
+      dependencyEvents += 1;
+    },
+  });
+  link.onStateEvent(() => {
     applied += 1;
   });
   try {
-    const session = pair.supervisor.session();
-    if (session === undefined) {
-      throw new Error("the supervisor has no session");
-    }
-    session.notify("ports", {
-      instance: "b".repeat(32),
-      revision: 9,
-      changes: { set: { "8080": true }, removed: [] },
+    link.start();
+    await opened;
+    await supervisor.send({
+      event: "ports",
+      data: {
+        instance,
+        revision: 1,
+        changes: { set: { "8080": true }, removed: [] },
+      },
     });
-    const answer = await pair.link.request("ping", {});
+    await supervisor.send({
+      event: "ports",
+      data: {
+        instance: "b".repeat(32),
+        revision: 9,
+        changes: { set: { "8080": true }, removed: [] },
+      },
+    });
+    const answer = await link.request("ping", {});
     expect(answer).toEqual({ kind: "success", value: "pong" });
     expect(applied).toBe(0);
-    expect(pair.link.status().state).toBe("open");
+    expect(dependencyEvents).toBe(0);
+    expect(link.status().state).toBe("open");
   } finally {
-    await pair.stop();
+    link.close();
+    await supervisor.stop();
   }
 });
 
@@ -190,5 +239,32 @@ test("LNK-24: data that is not an event counts as a gap", async () => {
     expect(status.cause).toBe("missed_event");
   } finally {
     await pair.stop();
+  }
+
+  const zero = await makeLinkPair();
+  let markZeroDown: (value: LinkStatus) => void = () => {};
+  const zeroDown = new Promise<LinkStatus>((resolve) => {
+    markZeroDown = resolve;
+  });
+  zero.link.onStatusChange((value) => {
+    if (value.state === "down") {
+      markZeroDown(value);
+    }
+  });
+  try {
+    const session = zero.supervisor.session();
+    if (session === undefined) {
+      throw new Error("the supervisor has no session");
+    }
+    session.notify("ports", {
+      instance: zero.supervisor.instance,
+      revision: 0,
+      changes: { set: { "8080": true }, removed: [] },
+    });
+    const status = await zeroDown;
+    expect(status.state).toBe("down");
+    expect(status.cause).toBe("missed_event");
+  } finally {
+    await zero.stop();
   }
 });

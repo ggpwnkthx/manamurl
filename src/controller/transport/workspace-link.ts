@@ -511,18 +511,12 @@ export class WorkspaceLink {
     }
     const parsed = stateEventSchema.safeParse(data);
     if (!parsed.success) {
-      const legacy = legacyStateEventSchema.safeParse(data);
-      if (legacy.success && legacy.data.revision === 0) {
-        this.deps.onEvent?.(name, legacy.data);
-        return;
-      }
       this.goDown(session, process, MISSED_EVENT_CAUSE, true, attempt);
       return;
     }
     const verdict = this.stateEvents.read(parsed.data);
     switch (verdict) {
       case "ignore":
-        this.deps.onEvent?.(name, parsed.data);
         return;
       case "gap":
         this.goDown(session, process, MISSED_EVENT_CAUSE, true, attempt);
