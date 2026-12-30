@@ -681,10 +681,10 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. In `createWorkspaceObjects`, call `ensureWorkspaceAccess` after the volumes and before `createContainer`. A main container and a gate that run already, with the labels of this workspace, are still a `success` without a change. `targets` has the main container, and the gate if there is one.
-2. Let `mainContainerSpec` take `network` and `env` from its input. `WorkspaceObjectsInput.network` has no default: an absent mode is a compile error.
-3. In `makeTestWorkspace`, the default mode is `public`. With `remove`, `add` or `profile`, it makes no network and gives `{ kind: "none" }`, thus the earlier tests stay the same. `replace()` and `cleanup()` also remove the gate and the network.
-4. In `workspace-objects.test.ts` and `seccomp-support.test.ts`, give the new arguments with the mode `public`. In the first file, correct the counts of the earlier tests: 4 `volume create`, 2 `network create`, 2 `create`, 1 `network connect`, 2 `start`, and 8 objects.
+1. In `createWorkspaceObjects`, call `ensureWorkspaceAccess` after the volumes and before `createContainer`. When the main container already runs for this workspace, make no change and return `success` with `targets` for it and any running gate. A non-`success` result of `ensureWorkspaceAccess` goes back unchanged. Otherwise `targets` has the main container and the gate if there is one.
+2. Let `mainContainerSpec` take `network` and `env` from its input. `WorkspaceObjectsInput.network` has no default: an absent mode is a compile error. Under Q-44, give the new fields `network` and `env` to earlier test files that build `MainContainerInput`, with values that keep their meaning.
+3. In `makeTestWorkspace`, the default mode is `public`. With `remove`, `add` or `profile`, it makes no network and gives `{ kind: "none" }`; `targets` then has only the main container. `replace()` and `cleanup()` also remove the gate and the network when one was made, with `absent` already done; other failure or unknown throws an error with its message.
+4. In `workspace-objects.test.ts` and `seccomp-support.test.ts`, give the new `ids` and `network` arguments with the mode `public`. Under Q-44, give `network` and `env` to earlier test files that build `MainContainerInput`. In the first file, correct the counts: 4 `volume create`, 2 `network create`, 2 `create`, 1 `network connect`, 2 `start`, and 8 objects.
 
 **Tests**
 

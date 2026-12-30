@@ -112,3 +112,14 @@
 - Options: (a) one text for both: `"<name>: the object belongs to a different workspace"` (b) by kind, following `src/controller/containers/workspace-objects.ts`: `"<name>: a container with this name belongs to a different workspace"` for the gate and `"<name>: a network with this name belongs to a different workspace"` for the network
 - Proposal: b, because it keeps the exact wording that `workspace-objects.ts` already uses for a container.
 - Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-03.md --warnings` prints WARNING [failure-text] at M2-S3-T10 step 2; `workspace-objects.ts` line 73 has `the name: a container with this name belongs to a different workspace`
+
+
+## M2-S3-T10b: the Gives TestWorkspace omits the volumes member that an earlier test uses
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T10b line Gives and line Files
+- Quote: "`TestWorkspace` in `src/testing/workspace-target.ts`: `type TestWorkspace = { engine: HostEngine; id: string; name: string; images: { workspace: string; helper: string }; targets: AuditTarget[]; exec(argv: string[], user?: string): Promise<ProgramResult>; replace(): Promise<void>; cleanup(): Promise<void> }`"
+- Problem: The source `TestWorkspace` has `volumes: { code: string; home: string }`, and `tests/e2e/labels.test.ts` uses `workspace.volumes.code` and `workspace.volumes.home`. If T10b changes the type to the Gives signature, it removes `volumes` and breaks that earlier test file, which is not in the line Files. This is not a new necessary field, so Q-44 does not cover it. Keeping `volumes` contradicts the Gives signature.
+- Options: (a) keep `volumes: { code: string; home: string }` in `TestWorkspace` and change the line Gives to include it plus `targets` (b) add `tests/e2e/labels.test.ts` to the line Files and change its uses of `workspace.volumes` to the volume names another way
+- Proposal: a, because `volumes` is already part of the source type and other tests use it; T10b only adds `targets`.
+- Evidence: `src/testing/workspace-target.ts` line 50 has `volumes: { code: string; home: string }`; `tests/e2e/labels.test.ts` line 55 loops over `[workspace.volumes.code, workspace.volumes.home]`
