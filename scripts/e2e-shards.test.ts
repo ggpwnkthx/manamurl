@@ -2,9 +2,11 @@ import { expect, test } from "bun:test";
 import {
   chooseRealPodman,
   createFileQueue,
+  EXCLUSIVE_FILES,
   parseShardArguments,
   resetCommands,
   runnerCommandTexts,
+  splitExclusive,
   takeNextFile,
   testCommand,
   wrapperScript,
@@ -172,6 +174,29 @@ test("the real podman is the first one in PATH outside the store", () => {
   expect(
     chooseRealPodman(`${store}/w1/bin`, store, (path) => path === `${store}/w1/bin/podman`),
   ).toBeUndefined();
+});
+
+test("the files that need the machine alone are split from the parallel files", () => {
+  expect(EXCLUSIVE_FILES).toEqual(["tests/e2e/engine-input.test.ts"]);
+  const files = [
+    "tests/e2e/settings.test.ts",
+    "tests/e2e/engine-input.test.ts",
+    "tests/e2e/forwards.test.ts",
+  ];
+  const original = [...files];
+  expect(splitExclusive(files)).toEqual({
+    parallel: ["tests/e2e/settings.test.ts", "tests/e2e/forwards.test.ts"],
+    exclusive: ["tests/e2e/engine-input.test.ts"],
+  });
+  expect(files).toEqual(original);
+  expect(splitExclusive(["tests/e2e/settings.test.ts"])).toEqual({
+    parallel: ["tests/e2e/settings.test.ts"],
+    exclusive: [],
+  });
+  expect(splitExclusive(["tests/e2e/engine-input.test.ts"])).toEqual({
+    parallel: [],
+    exclusive: ["tests/e2e/engine-input.test.ts"],
+  });
 });
 
 test("the queue gives each file to exactly one worker", () => {

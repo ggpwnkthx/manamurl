@@ -22,6 +22,9 @@ const MINIMUM_JOBS = 1;
 const MAXIMUM_JOBS = 16;
 const SIGNAL_EXIT_CODE = 130;
 
+// TRN-2 compares the whole temporary directory before and after its work.
+export const EXCLUSIVE_FILES: readonly string[] = ["tests/e2e/engine-input.test.ts"];
+
 export type ShardOptions = {
   readonly jobs: number;
   readonly store: string;
@@ -190,6 +193,23 @@ export function createFileQueue(files: readonly string[]): FileQueue {
   return { files: [...files], next: 0 };
 }
 
+export function splitExclusive(files: readonly string[]): {
+  readonly parallel: readonly string[];
+  readonly exclusive: readonly string[];
+} {
+  const exclusiveFiles = new Set(EXCLUSIVE_FILES);
+  const parallel: string[] = [];
+  const exclusive: string[] = [];
+  for (const file of files) {
+    if (exclusiveFiles.has(file)) {
+      exclusive.push(file);
+    } else {
+      parallel.push(file);
+    }
+  }
+  return { parallel, exclusive };
+}
+
 export function takeNextFile(queue: FileQueue): {
   readonly file: string | undefined;
   readonly queue: FileQueue;
@@ -325,6 +345,7 @@ async function main(): Promise<number> {
   }
   const options = parsed.value;
   const files = options.files === undefined ? defaultTestFiles() : [...options.files];
+  const { parallel, exclusive } = splitExclusive(files);
   const realPodman = chooseRealPodman(process.env.PATH ?? "", options.store, canRunFile);
   if (realPodman === undefined) {
     console.error(`e2e-shards: no podman in PATH outside ${options.store}`);
@@ -364,7 +385,7 @@ async function main(): Promise<number> {
   process.once("SIGINT", handleSignal);
   process.once("SIGTERM", handleSignal);
 
-  let queue = createFileQueue(files);
+  let queue = createFileQueue(parallel);
   let passedCount = 0;
   const started = performance.now();
   const runWorker = async (worker: number): Promise<void> => {
@@ -381,6 +402,12 @@ async function main(): Promise<number> {
     }
   };
   await Promise.all(Array.from({ length: options.jobs }, (_, index) => runWorker(index + 1)));
+  for (const file of exclusive) {
+    const result = await runTestFile(file, 1, options, children);
+    if (result.passed) {
+      passedCount++;
+    }
+  }
   process.off("SIGINT", handleSignal);
   process.off("SIGTERM", handleSignal);
 
