@@ -19,7 +19,7 @@
 ## M2-S4-T05: The three no_answer messages of probeGate are not given
 
 - Kind: card cannot be done as written
-- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T05 step 5
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T05 step 6
 - Quote: "If the gate is absent, does not run or has a different address on the network, give `failure(\"no_answer\", <which one>)`"
 - Problem: Step 5 names three conditions but no exact message text for each, and fact 9 requires the exact message text in the card. No requirement text or source file decides these messages; T10 step 1 does give three cause texts for the same conditions (`the gate is absent`, `the gate does not run`, `the gate does not have its address`), but T10 is a later card and its fourth cause differs.
 - Options: (a) use the three texts of T10 step 1 in T05 step 5: `the gate is absent`, `the gate does not run`, `the gate does not have its address` (b) another three exact texts from the source owner
@@ -74,7 +74,7 @@
 
 - Kind: card cannot be done as written
 - Where: docs/build/m2-workspace/sprint-04.md M2-S4-T09b steps 2, 3, 4, 6
-- Quote: "After a `rollBack`, call `deps.notify` with ...; the handling of the rollBack result and the record is in the open question on this card." (original step 6: "After a `success`, delete the record. After a `rollBack`, call `deps.notify` with the cause `the controller ended during the replacement`.")
+- Quote: "After a `rollBack`, call `deps.notify` with `{ workspaceId, cause: \"the controller ended during the replacement\", rulesInEffect: oldRules after success else undefined }`; result/record handling is in the question."
 - Problem: Fact 10 asks each step that calls a function of the source to say what happens for each result kind. The card does not say: (1) what `resumeReplacement` returns after `rollBack` gives `success`, `failure("no_gate")` or `unknown`; (2) whether the record is deleted or kept after a failed or unknown `rollBack`; (3) whether the `notify` result changes the return; (4) the exact `rulesInEffect` of that notice when rollBack does not give success.
 - Options: (a) after `rollBack` gives `success`, delete the record, call `notify` with `rulesInEffect: record.oldRules` and return `success(true)`; after `rollBack` gives `failure("no_gate")`, call `notify` with `rulesInEffect: undefined`, keep the record and return that failure; after `unknown`, call no notify, keep the record and return `unknown`; `notify`'s result does not change the return (b) another exact table for these results
 - Proposal: (a), because it matches T08 step 7 (`rulesInEffect` is `oldRules` only after a successful rollBack, and notify's result does not change the result) and keeps the record when the replacement is still unfinished for the next controller.
@@ -82,7 +82,7 @@
 ## M2-S4-T10: The message text of the absent failure is not given
 
 - Kind: card cannot be done as written
-- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T10 step 3
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T10 step 4
 - Quote: "A record that is absent gives `failure(\"absent\", ...)`."
 - Problem: The card uses `...` for the message of the absent workspace record. Fact 9 requires the exact message text and asks for a proposed text in a question. No requirement or source file in Uses decides this message; other data-model functions use the pattern `` `there is no workspace ${id}` `` (src/controller/data-model/create.ts and remove.ts), but those files are not in this card's Uses.
 - Options: (a) `failure("absent", "there is no workspace <workspaceId>")` (b) another exact text from the source owner
