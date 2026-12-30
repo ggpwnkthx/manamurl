@@ -200,17 +200,20 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `gateRules` in `src/controller/network-access/rule-sources.ts`: `gateRules(mode: "public" | "allowlist", sources: RuleSources): Outcome<GateRules, "bad_rule">` (M2-S3-T09)
   - `WorkspaceNetworkInput` in `src/controller/network-access/workspace-access.ts`: `type WorkspaceNetworkInput = { mode: "open" } | { mode: "public" | "allowlist"; rules: GateRules }` (M2-S3-T10)
+  - `workspaceSchema` in `src/shared/records/projects.ts`: `const workspaceSchema: z.ZodType<WorkspaceRecord> // z.strictObject of the workspace fields` (M0-S3-T02b, source)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** The first three steps of a start use the parts of the earlier sprints.
 
 **Steps**
-1. In `start-images.ts`, export `StartImages` and `productImages`. For the kind `other_start` of a project that does not permit newer images, with `lifecycle.images`, use only `selectImage` with `workspace` (the name of the record), `start: context.kind`, `newerImages: false`, the stored workspace image as `currentName` and `lastName`, and `lastImage` from `inspect` of it.
-2. A read without an answer is `not_known`. A `success` of `selectImage` gives the two stored names without a build.
-3. In each other case, call `ensureWorkspaceImages(builder, { hostId, engine: context.host.access, ...values(), signal: context.signal, onProgress })`, and use `workspace` and `helper` of its value. `onProgress` writes each line to the logger with the level `debug`. In each case, store the two names in `lifecycle.images` before the result.
-4. In `start-steps.ts`, export `makeStartSteps` with the steps `images`, `containers` and `audit`. It is the only file of the lifecycle that calls these parts of earlier sprints. `images` calls the function of the parameter.
-5. In `start.ts`, export `networkInputOf`: `open` gives `{ mode }`, and each other mode gives also the `rules` of `gateRules` with `allow` of `startSettings` as `workspace` and three empty lists.
-6. `containers` calls `createWorkspaceObjects` with the labels, the limits of `startSettings` and the network of `networkInputOf`, puts the audit targets into the context, and then calls `links.connect`. Its `HelloAnswer` goes into `context.hello`. Do not store its instance here: the step `agent` does it.
-7. `audit` calls the audit of `createAudit` with `linkKernelReport(link)` and `auditRecorder(store, workspaceId)` for the targets of the context.
+1. In `start-images.ts`, export `StartImages` and `productImages`. For the kind `other_start` of a project that does not permit newer images, with `lifecycle.images`, use only `selectImage` with `workspace` (the name of the record), `start: context.kind`, `newerImages: false`, the stored workspace image as `currentName` and `lastName`, and `lastImage` from `inspect` of it: a `success` with `found` gives `present`, a `success` without `found` gives `absent`, and a `failure` or an `unknown` gives `not_known`. A `failure` of `selectImage` goes back unchanged, and its `success` gives the stored workspace name of its value and the stored helper name without a build.
+2. In each other case, call `ensureWorkspaceImages(builder, { hostId, engine: context.host.access, ...values(), signal: context.signal, onProgress })`. Its `success` gives `workspace` and `helper`; its `failure` and its `unknown` go back unchanged. `onProgress` writes each line to the logger with the level `debug`. Before the function gives its result, it stores the two names in `lifecycle.images` in the store.
+3. In `start-steps.ts`, export `makeStartSteps` with the steps `images`, `containers` and `audit`. It is the only file of the lifecycle that calls these parts of earlier sprints. `images` calls the function of the parameter.
+4. In `start.ts`, export `networkInputOf`: `open` gives `{ mode }`, and each other mode gives also the `rules` of `gateRules` with `allow` of `startSettings` as `workspace` and three empty lists. A `failure` of `gateRules` goes back as its `failure("bad_rule", <its message>)`.
+5. `containers` calls `createWorkspaceObjects` with the labels, the limits of `startSettings` and the network of `networkInputOf`. Its `failure` and its `unknown` go back unchanged. On `success` it puts the audit targets into the context and calls `links.connect`; a `failure` or `unknown` of `connect` goes back unchanged, and on `success` its `HelloAnswer` goes into `context.hello` and the step gives `success(true)`. Do not store its instance here: the step `agent` does it.
+6. `audit` calls the audit of `createAudit` with `linkKernelReport(link)` and `auditRecorder(store, workspaceId)` for the targets of the context; the result of the audit goes back unchanged.
 8. Let the bench and its child use `makeStartSteps` if no steps are given, with the images `w1` and `h1` from a stand-in. The bench replaces the steps with the names `audit` and `repository` by steps that give `success`, because `BenchEngine` runs no container. `repository` comes in M2-S7-T06.
 
 **Tests**
