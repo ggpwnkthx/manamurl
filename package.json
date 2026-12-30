@@ -9,6 +9,7 @@
     "format": "biome check --write .",
     "test": "bun test --timeout 30000 src scripts",
     "test:e2e": "bun test tests/e2e",
+    "test:e2e:shards": "bun scripts/e2e-shards.ts",
     "test:browser": "bun test tests/browser",
     "build": "bun scripts/build.ts",
     "trace": "bun scripts/trace.ts",
