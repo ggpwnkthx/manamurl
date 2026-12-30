@@ -1,28 +1,29 @@
 import { assertNever, Bug } from "../../shared/bug";
-import { failure, type Outcome, success } from "../../shared/outcome";
+import { failure, type Outcome, success, unknown } from "../../shared/outcome";
+import type { StartedImages } from "../../shared/records/lifecycle-data";
 import { workspaceKind } from "../../shared/records/projects";
 import type { BuildSettings } from "../images/base-image";
+import { ensureEngineImage } from "../images/engine-image-set";
 import type { ImageBuilder } from "../images/image-builder";
 import { ensureWorkspaceImages, type ImageProgress } from "../images/image-set";
 import { selectImage } from "../images/select-image";
 import type { ManamurlFiles } from "../images/workspace-image";
 import type { StartContext } from "./start";
 
-export type StartImages = (
-  context: StartContext,
-) => Promise<Outcome<{ workspace: string; helper: string }>>;
+export type StartImages = (context: StartContext) => Promise<Outcome<StartedImages>>;
 
 export function productImages(
   builder: ImageBuilder,
   values: () => { settings: BuildSettings; programs: ManamurlFiles },
 ): StartImages {
-  return async (context: StartContext): Promise<Outcome<{ workspace: string; helper: string }>> => {
+  return async (context: StartContext): Promise<Outcome<StartedImages>> => {
     const stored = context.deps.store.get(workspaceKind, [context.workspaceId]);
     if (!stored.found) {
       return failure("absent", `There is no workspace ${context.workspaceId}.`);
     }
     const record = stored.item;
     const storedImages = record.lifecycle?.images;
+    const nested = record.startSettings.nested === true;
 
     let newerImages = true;
     if (context.kind === "other_start") {
@@ -34,19 +35,32 @@ export function productImages(
     }
 
     if (context.kind === "other_start" && !newerImages) {
+      const names =
+        storedImages === undefined
+          ? undefined
+          : nested
+            ? storedImages.engine === undefined
+              ? undefined
+              : [storedImages.workspace, storedImages.helper, storedImages.engine]
+            : [storedImages.workspace, storedImages.helper];
       let lastImage: "present" | "absent" | "not_known" = "absent";
-      if (storedImages !== undefined) {
-        const inspected = await context.host.engine.inspect("image", storedImages.workspace);
-        switch (inspected.kind) {
-          case "success":
-            lastImage = inspected.value.found ? "present" : "absent";
-            break;
-          case "failure":
-          case "unknown":
-            lastImage = "not_known";
-            break;
-          default:
-            return assertNever(inspected);
+      if (names !== undefined) {
+        lastImage = "present";
+        for (const name of names) {
+          const inspected = await context.host.engine.inspect("image", name);
+          switch (inspected.kind) {
+            case "success":
+              if (!inspected.value.found && lastImage !== "not_known") {
+                lastImage = "absent";
+              }
+              break;
+            case "failure":
+            case "unknown":
+              lastImage = "not_known";
+              break;
+            default:
+              return assertNever(inspected);
+          }
         }
       }
       const selected = selectImage({
@@ -66,9 +80,15 @@ export function productImages(
           if (storedImages === undefined) {
             throw new Bug("the image selection chose an image without an image of the last start");
           }
+          if (nested && storedImages.engine === undefined) {
+            throw new Bug(
+              "the image selection chose an engine image without an engine image of the last start",
+            );
+          }
           return success({
             workspace: selected.value.name,
             helper: storedImages.helper,
+            ...(nested && storedImages.engine !== undefined ? { engine: storedImages.engine } : {}),
           });
         }
         default:
@@ -87,15 +107,40 @@ export function productImages(
       });
     };
 
+    const product = values();
     const built = await ensureWorkspaceImages(builder, {
       hostId: context.host.host.id,
       engine: context.host.access,
-      ...values(),
+      ...product,
       signal: context.signal,
       onProgress,
     });
     switch (built.kind) {
       case "success": {
+        let engineName: string | undefined;
+        if (nested) {
+          const status = context.host.status();
+          if (status.facts === undefined) {
+            return unknown("no_answer", "The host was not examined.");
+          }
+          const engineImage = await ensureEngineImage(builder, {
+            hostId: context.host.host.id,
+            engine: context.host.access,
+            settings: product.settings,
+            facts: status.facts,
+            signal: context.signal,
+          });
+          switch (engineImage.kind) {
+            case "success":
+              engineName = engineImage.value;
+              break;
+            case "failure":
+            case "unknown":
+              return engineImage;
+            default:
+              return assertNever(engineImage);
+          }
+        }
         const selected = selectImage({
           workspace: record.name,
           start: context.kind,
@@ -113,6 +158,7 @@ export function productImages(
             return success({
               workspace: selected.value.name,
               helper: built.value.helper,
+              ...(engineName === undefined ? {} : { engine: engineName }),
             });
           default:
             return assertNever(selected);
