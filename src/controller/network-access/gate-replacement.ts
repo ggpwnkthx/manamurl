@@ -198,6 +198,39 @@ export async function switchGates(
   const names = workspaceNames(input.workspaceId);
   const address = addressAt(input.subnet, GATE_OFFSET);
 
+  const oldLabel = await readGateLabel(deps, names.gate, input.network);
+  switch (oldLabel.kind) {
+    case "failure":
+    case "unknown":
+      return oldLabel;
+    case "success":
+      if (oldLabel.value !== input.workspaceId) {
+        return failure(
+          "name_in_use",
+          `${names.gate}: a container with this name belongs to a different workspace`,
+        );
+      }
+      break;
+    default:
+      return assertNever(oldLabel);
+  }
+  const newLabel = await readGateLabel(deps, names.newGate, input.network);
+  switch (newLabel.kind) {
+    case "failure":
+    case "unknown":
+      return newLabel;
+    case "success":
+      if (newLabel.value !== input.workspaceId) {
+        return failure(
+          "name_in_use",
+          `${names.newGate}: a container with this name belongs to a different workspace`,
+        );
+      }
+      break;
+    default:
+      return assertNever(newLabel);
+  }
+
   const commands: string[][] = [
     ["network", "disconnect", input.network, names.gate],
     ["network", "disconnect", input.network, names.newGate],
@@ -237,33 +270,6 @@ export async function switchGates(
     }
   }
 
-  const oldLabel = await readGateLabel(deps, names.gate, input.network);
-  switch (oldLabel.kind) {
-    case "failure":
-    case "unknown":
-      return oldLabel;
-    case "success":
-      if (oldLabel.value !== input.workspaceId) {
-        return failure(
-          "name_in_use",
-          `${names.gate}: a container with this name belongs to a different workspace`,
-        );
-      }
-      break;
-    default:
-      return assertNever(oldLabel);
-  }
-  const newLabel = await readGateLabel(deps, names.newGate, input.network);
-  switch (newLabel.kind) {
-    case "failure":
-    case "unknown":
-      return newLabel;
-    case "success":
-      break;
-    default:
-      return assertNever(newLabel);
-  }
-
   const stopped = await requireChange(deps, ["stop", "--time", "2", names.gate]);
   switch (stopped.kind) {
     case "success":
@@ -283,13 +289,6 @@ export async function switchGates(
       return removed;
     default:
       return assertNever(removed);
-  }
-
-  if (newLabel.value !== input.workspaceId) {
-    return failure(
-      "name_in_use",
-      `${names.newGate}: a container with this name belongs to a different workspace`,
-    );
   }
 
   const renamed = await requireChange(deps, ["rename", names.newGate, names.gate]);
