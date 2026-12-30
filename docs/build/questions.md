@@ -2675,3 +2675,33 @@ Answer: a. The task gate-announce changed `renderCreateArgs`: the role `egress` 
 - Status: open
 
 Answer:
+
+## Q-177 the owner gate needs session.ts and the T04 tests depend on T04b
+
+- Task: M2-S9-T04
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-09.md M2-S9-T04 Files, steps 1 to 4 and the tests; M2-S9-T04b step 1
+- Quote: "Put `check` into the one function that gives a request to its handler, before the search for the handler." / "`connectAs` opens one more link with this identifier." / "a link of `connectAs(\"b\")` gets an error that starts with `not_owner: `"
+- Problem: The check must refuse methods whose catalog row is still a stand-in (`rename` has `params: notReady`) or that have no handler, but `LinkSession.handleRequest` rejects those with `not permitted: <method>` before any handler, so the check needs a change of `src/shared/link/session.ts`, which is not in Files. The tests also need `WorkspaceLink` to send `controllerId` and handle `HelloRefused`, but both are in T04b (later card); and after T04b a link in the `refused` state cannot send the requests that T04's first test expects.
+- Options: (a) add `src/shared/link/session.ts` and `src/controller/transport/workspace-link.ts` to T04 Files, move the `controllerId` in `hello` and `HelloRefused`/`refused` handling into T04, and let T04's request test use a link accepted before the ownership record changes to another controller (with the separate `hello` test using a new link of `b` that gets `HelloRefused`) (b) another split and order of T04 and T04b
+- Proposal: (a), because a gate before the handler search must be in `LinkSession`, and a refused link cannot carry requests; request refusal can be shown on an open link whose controller is no longer the owner.
+- Evidence: `src/shared/link/session.ts` lines 286-301 reject an undefined entry, a `notReady` schema or an absent handler; `src/controller/transport/workspace-link.ts` parses `helloAnswerSchema` as `HelloAnswer` only and has no `refused` field in `LinkStatus`; T04b `Depends on: M2-S9-T04`.
+- Status: open
+
+Answer:
+
+## Q-178 makeLinkedWorkspace cannot write the owner before the main container starts
+
+- Task: M2-S9-T04b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-09.md M2-S9-T04b Files and step 5
+- Quote: "Let `makeLinkedWorkspace` write an ownership record for its own identifier before the main container starts, and use this identifier on its link."
+- Problem: `makeLinkedWorkspace` calls `startTestWorkspace`, whose `makeTestWorkspace` creates the workspace and calls `startContainer` for the main container before `afterCreate` or the link exists, so `src/testing/linked-workspace.ts` alone cannot write the ownership record before the main container starts. It also needs the engine and helper image that `workspace-target.ts` opens, and that file is not in Files.
+- Options: (a) add `src/testing/workspace-target.ts` to T04b Files and give `startTestWorkspace`/`makeTestWorkspace` a before-start step (or let them write the ownership record with the chosen controller identifier and helper image before `startContainer`), then pass the same controller identifier to the link (b) relax step 5 to write the record after the main container starts
+- Proposal: (a), because STO-31 and STO-32 require the record on the host before the agent's container exists, and the engine/helper image of the real workspace are private to `workspace-target.ts`.
+- Evidence: `src/testing/workspace-target.ts` `makeTestWorkspace` calls `startContainer(engine, name)` inside `create`, before `startTestWorkspace` calls `afterCreate`; `openEngine` is not exported; T04b Files names only `src/testing/linked-workspace.ts` among test helpers.
+- Status: open
+
+Answer:
