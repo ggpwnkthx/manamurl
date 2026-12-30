@@ -11,6 +11,7 @@ import {
 import { type HelloAnswer, helloAnswerSchema } from "../../shared/link/schemas";
 import { type LinkHandlers, LinkSession, type RequestReason } from "../../shared/link/session";
 import { failure, type Outcome, unknown } from "../../shared/outcome";
+import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import type { HostEngine } from "../containers/host-engine";
 import type { ByteProcess } from "./host-command";
 
@@ -199,10 +200,14 @@ export class WorkspaceLink {
           (name) => !functions.supports.includes(name),
         );
         if (neededBySupervisor !== undefined) {
+          const shown = stripControlCharacters(outsideText(neededBySupervisor, "service")).slice(
+            0,
+            64,
+          );
           this.refuse(
             session,
             process,
-            `The supervisor needs the function ${neededBySupervisor}. Install the newest version of Manamurl.`,
+            `The supervisor needs the function ${shown}. Install the newest version of Manamurl.`,
           );
           return;
         }

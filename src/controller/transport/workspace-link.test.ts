@@ -449,4 +449,37 @@ test("LNK-37: a function that one end needs and the other lacks refuses the link
     controllerLink.close();
     await controllerNeeds.stop();
   }
+
+  const dirtyName = `\u001b[31m${"a".repeat(70)}`;
+  const dirtySupervisor = await startTestSupervisor(defaultScript({ needs: [dirtyName] }));
+  let resolveDirtyRefused!: (status: LinkStatus) => void;
+  const dirtyRefused = new Promise<LinkStatus>((resolve) => {
+    resolveDirtyRefused = resolve;
+  });
+  const dirtyLink = new WorkspaceLink({
+    open: () => openHostStream({ kind: "local", env: realEnvironment }, dirtySupervisor.argv),
+    clock: new TestClock(0),
+    onStatus(status) {
+      if (status.state === "refused") {
+        resolveDirtyRefused(status);
+      }
+    },
+  });
+  try {
+    dirtyLink.start();
+    const status = await withTimeout(dirtyRefused, 5000, "the refused link of the dirty name");
+    expect(status.state).toBe("refused");
+    const cause = status.cause ?? "";
+    expect([...cause].every((character) => character.charCodeAt(0) >= 0x20)).toBe(true);
+    const prefix = "The supervisor needs the function ";
+    const suffix = ". Install the newest version of Manamurl.";
+    expect(cause.startsWith(prefix)).toBe(true);
+    expect(cause.endsWith(suffix)).toBe(true);
+    const shown = cause.slice(prefix.length, cause.length - suffix.length);
+    expect(shown.length).toBeLessThanOrEqual(64);
+    expect(shown).toBe(`[31m${"a".repeat(60)}`);
+  } finally {
+    dirtyLink.close();
+    await dirtySupervisor.stop();
+  }
 });
