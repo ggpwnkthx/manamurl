@@ -1,10 +1,13 @@
+import * as dns from "node:dns";
+import { connect as netConnect, type Socket } from "node:net";
 import { z } from "zod";
 import type { Clock } from "../../shared/clock";
+import type { GateRules } from "../../shared/gate-rules";
+import { type Outcome, success, unknown } from "../../shared/outcome";
+import { type GateLogLine, type ProxyServer, startProxy } from "./proxy";
 
 const GATE_PORT = 3128; // EGR-8
 const ADDRESS_POLL_INTERVAL_MS = 200;
-const FORBIDDEN_RESPONSE =
-  "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
 
 export type GateDeps = {
   clock: Clock;
@@ -77,15 +80,19 @@ function isAddressInSubnet(addressText: string, subnet: Subnet): boolean {
   return (address & subnet.mask) >>> 0 === subnet.network;
 }
 
-function rulesAreValid(text: string | undefined): boolean {
+function parseRules(text: string | undefined): GateRules | undefined {
   if (text === undefined || text.length === 0) {
-    return false;
+    return undefined;
   }
   try {
     const parsed: unknown = JSON.parse(text);
-    return rulesSchema.safeParse(parsed).success;
+    const result = rulesSchema.safeParse(parsed);
+    if (!result.success) {
+      return undefined;
+    }
+    return result.data;
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -94,23 +101,50 @@ function refuseStart(name: string): number {
   return 1;
 }
 
-function startListener(address: string) {
-  return Bun.listen({
-    hostname: address,
-    port: GATE_PORT,
-    socket: {
-      data(socket) {
-        socket.end(FORBIDDEN_RESPONSE);
-      },
-    },
+async function resolveName(name: string): Promise<Outcome<string[]>> {
+  try {
+    const answers = await dns.promises.lookup(name, { all: true });
+    return success(answers.map((answer) => answer.address));
+  } catch (error) {
+    return unknown("bad_answer", "the name could not be resolved", String(error));
+  }
+}
+
+function connectToAddress(address: string, port: number): Promise<Outcome<Socket>> {
+  return new Promise((resolveConnect) => {
+    const socket = netConnect({ host: address, port });
+    let settled = false;
+    socket.once("connect", () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      resolveConnect(success(socket));
+    });
+    socket.once("error", (error) => {
+      if (settled) {
+        socket.destroy();
+        return;
+      }
+      settled = true;
+      socket.destroy();
+      resolveConnect(
+        unknown("connection_lost", "the gate could not connect to the destination", String(error)),
+      );
+    });
   });
+}
+
+function writeLog(line: GateLogLine): void {
+  process.stdout.write(`${JSON.stringify(line)}\n`);
 }
 
 export async function runGate(
   env: Record<string, string | undefined>,
   deps: GateDeps,
 ): Promise<number> {
-  if (!rulesAreValid(env.MANAMURL_GATE_RULES)) {
+  const rules = parseRules(env.MANAMURL_GATE_RULES);
+  if (rules === undefined) {
     return refuseStart("MANAMURL_GATE_RULES");
   }
   const subnet = parseSubnet(env.MANAMURL_GATE_SUBNET);
@@ -119,17 +153,52 @@ export async function runGate(
   }
 
   return await new Promise<number>((resolveGate) => {
-    let listener: ReturnType<typeof startListener> | undefined;
+    let proxy: ProxyServer | undefined;
     let currentAddress: string | undefined;
+    let pendingAddress: string | undefined;
+    let generation = 0;
     let cancelTimer: (() => void) | undefined;
     let finished = false;
 
     const stopListener = () => {
-      if (listener !== undefined) {
-        listener.stop(true);
-        listener = undefined;
-      }
+      generation += 1;
+      pendingAddress = undefined;
       currentAddress = undefined;
+      const old = proxy;
+      proxy = undefined;
+      if (old !== undefined) {
+        void old.close();
+      }
+    };
+
+    const startListener = (address: string) => {
+      generation += 1;
+      const listenerGeneration = generation;
+      pendingAddress = address;
+      const server = startProxy({
+        rules,
+        resolve: resolveName,
+        connect: connectToAddress,
+        log: writeLog,
+        clock: deps.clock,
+      });
+      proxy = server;
+      void server.listen(address, GATE_PORT).then((result) => {
+        if (listenerGeneration !== generation) {
+          void server.close();
+          return;
+        }
+        pendingAddress = undefined;
+        if (result.kind !== "success") {
+          if (proxy === server) {
+            proxy = undefined;
+          }
+          currentAddress = undefined;
+          void server.close();
+          return;
+        }
+        currentAddress = address;
+      });
     };
 
     const finish = () => {
@@ -149,11 +218,10 @@ export async function runGate(
         return;
       }
       const nextAddress = deps.addresses().find((address) => isAddressInSubnet(address, subnet));
-      if (nextAddress !== currentAddress) {
+      if (nextAddress !== currentAddress && nextAddress !== pendingAddress) {
         stopListener();
         if (nextAddress !== undefined) {
-          listener = startListener(nextAddress);
-          currentAddress = nextAddress;
+          startListener(nextAddress);
         }
       }
       cancelTimer = deps.clock.after(ADDRESS_POLL_INTERVAL_MS, readAddresses);
