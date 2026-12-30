@@ -1,13 +1,27 @@
 import { assertNever } from "../../shared/bug";
+import { failure } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
 import type { ReconcileHost } from "../hosts/host-check";
 import { continueInterruptedStarts } from "./interrupted-start";
 import { readMain } from "./read-before-start";
-import { planReconciliation, reconcileHost, reconcileWorkspace, seenFromMain } from "./reconcile";
+import {
+  type ContinueRemoval,
+  planReconciliation,
+  reconcileHost,
+  reconcileWorkspace,
+  seenFromMain,
+} from "./reconcile";
 import { checkWorkspaceRoutes } from "./route-check";
 import type { LifecycleDeps } from "./start";
 
-async function reconcileEndedWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<void> {
+const defaultContinueRemoval: ContinueRemoval = async () =>
+  failure("not_available", "The removal comes in a later version.");
+
+async function reconcileEndedWorkspace(
+  deps: LifecycleDeps,
+  workspaceId: string,
+  continueRemoval: ContinueRemoval,
+): Promise<void> {
   const stored = deps.store.get(workspaceKind, [workspaceId]);
   if (!stored.found) {
     return;
@@ -31,10 +45,13 @@ async function reconcileEndedWorkspace(deps: LifecycleDeps, workspaceId: string)
   if (planReconciliation(record, seen).kind === "none") {
     return;
   }
-  await reconcileWorkspace(deps, workspaceId, seen);
+  await reconcileWorkspace(deps, workspaceId, seen, continueRemoval);
 }
 
-export function connectLifecycle(deps: LifecycleDeps): {
+export function connectLifecycle(
+  deps: LifecycleDeps,
+  continueRemoval: ContinueRemoval = defaultContinueRemoval,
+): {
   reconcile: ReconcileHost;
   settled(): Promise<void>;
   stop(): void;
@@ -56,7 +73,7 @@ export function connectLifecycle(deps: LifecycleDeps): {
     if (stopped) {
       return;
     }
-    track(reconcileEndedWorkspace(deps, workspaceId));
+    track(reconcileEndedWorkspace(deps, workspaceId, continueRemoval));
   });
 
   const reconcile: ReconcileHost = (hostId, containers) => {
@@ -65,7 +82,7 @@ export function connectLifecycle(deps: LifecycleDeps): {
     }
     track(
       (async () => {
-        await reconcileHost(deps, hostId, containers);
+        await reconcileHost(deps, hostId, containers, continueRemoval);
         await checkWorkspaceRoutes(deps, hostId);
       })(),
     );

@@ -1,12 +1,20 @@
 import { expect, test } from "bun:test";
-import { unknown } from "../../shared/outcome";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { failure, type Outcome, unknown } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
-import { makeLifecycleBench } from "../../testing/lifecycle-bench";
+import { makeLifecycleBench, runControllerChild } from "../../testing/lifecycle-bench";
 import { workspaceNames } from "../data-model/object-names";
 import type { ContainerData } from "../engine-results/container-list";
 import { connectLifecycle } from "./host-events";
+import { archiveWorkspace } from "./marks";
 import { reconcileHost } from "./reconcile";
+import { stopWorkspace } from "./stop";
 import { changeState } from "./transitions";
+
+const noRemoval = async (): Promise<Outcome<true, string>> =>
+  failure("not_available", "The removal comes in a later version.");
 
 function mainContainer(
   workspaceId: string,
@@ -89,9 +97,12 @@ test("LFC-31: a main container that ended gives stopped with its exit code", asy
     const workspaceId = await bench.addWorkspace({ state: "running" });
     const names = workspaceNames(workspaceId);
     bench.engine.setContainer(names.main, { running: false, exitCode: 137, outOfMemory: true });
-    await reconcileHost(bench.deps, bench.hostId, [
-      mainContainer(workspaceId, { running: false, exitCode: 137, outOfMemory: true }),
-    ]);
+    await reconcileHost(
+      bench.deps,
+      bench.hostId,
+      [mainContainer(workspaceId, { running: false, exitCode: 137, outOfMemory: true })],
+      noRemoval,
+    );
     const record = bench.read(workspaceId);
     expect(record.state).toBe("stopped");
     expect(record.lifecycle?.mainEnd?.exitCode).toBe(137);
@@ -137,6 +148,161 @@ test("LFC-31: T4 and T9 remove the stored end of the main container", async () =
     expect(afterT4.lifecycle).not.toHaveProperty("mainEnd");
     expect(afterT9.lifecycle).not.toHaveProperty("mainEnd");
   } finally {
+    await bench.stop();
+  }
+});
+
+test("LFC-27: a stop continues when the engine accepts it", async () => {
+  const bench = await makeLifecycleBench();
+  const lifecycle = connectLifecycle(bench.deps);
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "running" });
+    const names = workspaceNames(workspaceId);
+    await bench.engine.change([
+      "create",
+      "--name",
+      names.main,
+      "--label",
+      `manamurl.workspace=${workspaceId}`,
+      "w1",
+    ]);
+    await bench.engine.change(["start", names.main]);
+    bench.engine.answer(["stop"], failure("refused", "cannot stop"), 1);
+    const first = await stopWorkspace(bench.deps, workspaceId);
+    expect(first.kind).toBe("failure");
+    expect(bench.read(workspaceId).state).toBe("stopping");
+
+    await lifecycle.reconcile(bench.hostId, [mainContainer(workspaceId, { running: true })]);
+    await lifecycle.settled();
+    expect(bench.read(workspaceId).state).toBe("stopped");
+  } finally {
+    lifecycle.stop();
+    await bench.stop();
+  }
+});
+
+test("LFC-27: a new controller continues a stop", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "manamurl-reconcile-"));
+  try {
+    const setup = await makeLifecycleBench({ directory });
+    let workspaceId: string;
+    try {
+      workspaceId = await setup.addWorkspace({ state: "running" });
+      const names = workspaceNames(workspaceId);
+      await setup.engine.change([
+        "create",
+        "--name",
+        names.main,
+        "--label",
+        `manamurl.workspace=${workspaceId}`,
+        "w1",
+      ]);
+      await setup.engine.change(["start", names.main]);
+    } finally {
+      await setup.stop();
+    }
+    const child = runControllerChild(directory, ["--hold", "stop", "stop", workspaceId]);
+    try {
+      await child.waitFor("held");
+      await child.kill();
+    } finally {
+      await child.kill();
+    }
+    const verify = await makeLifecycleBench({ directory });
+    const lifecycle = connectLifecycle(verify.deps);
+    try {
+      await lifecycle.reconcile(verify.hostId, [mainContainer(workspaceId, { running: true })]);
+      await lifecycle.settled();
+      expect(verify.read(workspaceId).state).toBe("stopped");
+    } finally {
+      lifecycle.stop();
+      await verify.stop();
+    }
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("LFC-32: a container of a workspace in error is stopped", async () => {
+  const bench = await makeLifecycleBench();
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "error", explanation: "x" });
+    const names = workspaceNames(workspaceId);
+    await bench.engine.change([
+      "create",
+      "--name",
+      names.main,
+      "--label",
+      `manamurl.workspace=${workspaceId}`,
+      "w1",
+    ]);
+    await bench.engine.change(["start", names.main]);
+    const changes: string[] = [];
+    const originalLog = bench.deps.logger.log.bind(bench.deps.logger);
+    bench.deps.logger.log = (input) => {
+      const match = /changed from \S+ to (\S+)\./.exec(input.message);
+      if (input.event === "workspace.state" && match !== null) {
+        const to = match[1];
+        if (to !== undefined) {
+          changes.push(to);
+        }
+      }
+      originalLog(input);
+    };
+
+    await reconcileHost(
+      bench.deps,
+      bench.hostId,
+      [mainContainer(workspaceId, { running: true })],
+      noRemoval,
+    );
+    const record = bench.read(workspaceId);
+    expect(changes).toEqual(["stopping", "error"]);
+    const inspected = await bench.engine.inspect("container", names.main);
+    expect(inspected.kind).toBe("success");
+    if (inspected.kind === "success" && inspected.value.found) {
+      const item = inspected.value.item as { State?: { Running?: boolean } };
+      expect(item.State?.Running).toBe(false);
+    }
+    expect(record.explanation).toBe("x");
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("LFC-33: an archived workspace is stopped when its host answers", async () => {
+  const bench = await makeLifecycleBench();
+  const lifecycle = connectLifecycle(bench.deps);
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "running" });
+    const names = workspaceNames(workspaceId);
+    await bench.engine.change([
+      "create",
+      "--name",
+      names.main,
+      "--label",
+      `manamurl.workspace=${workspaceId}`,
+      "w1",
+    ]);
+    await bench.engine.change(["start", names.main]);
+    const online = bench.deps.hostOf;
+    bench.deps.hostOf = () => failure("host_not_online", "The host is not online.");
+    const archived = await archiveWorkspace(bench.deps, workspaceId);
+    expect(archived.kind).toBe("success");
+    expect(bench.read(workspaceId).archived).toBe(true);
+    bench.deps.hostOf = online;
+
+    await lifecycle.reconcile(bench.hostId, [mainContainer(workspaceId, { running: true })]);
+    await lifecycle.settled();
+    const inspected = await bench.engine.inspect("container", names.main);
+    expect(inspected.kind).toBe("success");
+    if (inspected.kind === "success" && inspected.value.found) {
+      const item = inspected.value.item as { State?: { Running?: boolean } };
+      expect(item.State?.Running).toBe(false);
+    }
+    expect(bench.read(workspaceId).state).toBe("stopped");
+  } finally {
+    lifecycle.stop();
     await bench.stop();
   }
 });
