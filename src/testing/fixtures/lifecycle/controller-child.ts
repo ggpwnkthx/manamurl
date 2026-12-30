@@ -1,11 +1,14 @@
 import { startWorkspace } from "../../../controller/lifecycle/start";
+import { stopWorkspace } from "../../../controller/lifecycle/stop";
 import { makeLifecycleBench } from "../../lifecycle-bench";
 import { defaultScript, type ScriptedAnswer } from "../../test-supervisor";
 
 const argv = process.argv.slice(2);
 const directory = argv[0];
 if (directory === undefined) {
-  process.stderr.write("usage: controller-child.ts <directory> [--hold <word>] start <id>\n");
+  process.stderr.write(
+    "usage: controller-child.ts <directory> [--hold <word>] start|stop <id>\n",
+  );
   process.exit(1);
 }
 
@@ -17,8 +20,10 @@ if (argv[index] === "--hold") {
 }
 const command = argv[index];
 const workspaceId = argv[index + 1];
-if (command !== "start" || workspaceId === undefined) {
-  process.stderr.write("usage: controller-child.ts <directory> [--hold <word>] start <id>\n");
+if ((command !== "start" && command !== "stop") || workspaceId === undefined) {
+  process.stderr.write(
+    "usage: controller-child.ts <directory> [--hold <word>] start|stop <id>\n",
+  );
   process.exit(1);
 }
 
@@ -87,7 +92,11 @@ setInterval(() => {
 }, 5);
 
 printState();
-void startWorkspace(bench.deps, workspaceId, "first_start").then(() => {
+const running =
+  command === "start"
+    ? startWorkspace(bench.deps, workspaceId, "first_start")
+    : stopWorkspace(bench.deps, workspaceId);
+void running.then(() => {
   printState();
 });
 
