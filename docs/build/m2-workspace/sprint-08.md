@@ -753,7 +753,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 3. A start, a stop, a restart and an archive of an adopted workspace give this failure before each engine command that changes an object. Read `adopted` in the lock before the first command; the archive reads it before it sets the mark.
 4. In `after-takeover.ts`, export `firstContact`. The takeover of M2-S9 calls it in the lock, after it changed the owner. It sets `adopted: false`. With the terminal `agent` in the state `running`, it stores the instance of `hello` and the mark `started`.
 5. Without such a terminal, it stores no instance and starts nothing. A `running` record without an instance gives the plan `none` (M2-S8-T06). Let `startWorkspace` accept this one case of `running`: it does T6 and then the start. The mark `asked` without an instance first tells the harness to continue (LFC-21).
-6. If `name` obeys the form of `readLabelData` and no other workspace has it, store it (CMP-35). Else keep the name. Never use the `supervisorInstance` of the label data (LFC-41).
+6. If `name` obeys the form of `readLabelData` and no other workspace has it, store it (CMP-35). Else keep the name. Never use the `supervisorInstance` of the label data (LFC-41). A start of the running record ends the old terminals; `/home/agent/.manamurl/operations.db` stays in the home volume.
 
 **Tests**
 
