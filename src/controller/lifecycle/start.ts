@@ -9,6 +9,7 @@ import type { HostEngine } from "../containers/host-engine";
 import type { AuditTarget } from "../containers/startup-sequence";
 import type { Logger } from "../diagnostics/logger";
 import type { Problems } from "../diagnostics/problems";
+import type { SecretRegistry } from "../diagnostics/redact";
 import type { EngineAccess } from "../engine-results/engine";
 import type { Refresher } from "../git-flow/refresh";
 import type { HostStatus } from "../hosts/host-state";
@@ -65,6 +66,7 @@ export type LifecycleDeps = {
   steps: StartStep[];
   links: WorkspaceLinks;
   locks: WorkspaceLocks;
+  registry: SecretRegistry;
 };
 
 export function networkInputOf(
