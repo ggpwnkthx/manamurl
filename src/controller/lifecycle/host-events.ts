@@ -27,6 +27,7 @@ import {
 } from "./reconcile";
 import { checkWorkspaceRoutes } from "./route-check";
 import type { LifecycleDeps } from "./start";
+import { ownerReadingsOf } from "./workspace-view";
 
 const defaultContinueRemoval: ContinueRemoval = async () =>
   failure("not_available", "The removal comes in a later version.");
@@ -310,6 +311,14 @@ export function connectLifecycle(
         }
         await reconcileHost(deps, hostId, containers, continueRemoval);
         await adoptWorkspaces(deps, hostId, containers);
+        const owners = ownerReadingsOf(deps);
+        const adopted = deps.store
+          .list(workspaceKind)
+          .map((stored) => stored.value)
+          .filter((record) => record.hostId === hostId && record.lifecycle?.adopted === true);
+        for (const record of adopted) {
+          await owners.read(deps, record.id);
+        }
         const candidates = await linkCandidates(hostId, containers);
         track(openCandidateLinks(candidates));
         await checkWorkspaceRoutes(deps, hostId);

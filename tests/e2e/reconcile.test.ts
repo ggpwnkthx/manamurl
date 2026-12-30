@@ -21,7 +21,7 @@ import { createWorkspace } from "../../src/controller/lifecycle/create-workspace
 import { connectLifecycle } from "../../src/controller/lifecycle/host-events";
 import { startWorkspace } from "../../src/controller/lifecycle/start";
 import { stopWorkspace } from "../../src/controller/lifecycle/stop";
-import { readWorkspaceViews } from "../../src/controller/lifecycle/workspace-view";
+import { ownerReadingsOf, readWorkspaceViews } from "../../src/controller/lifecycle/workspace-view";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
 import { systemIdSource } from "../../src/shared/id-source";
@@ -313,6 +313,7 @@ forEachTarget("reconcile", (target) => {
       new Map([
         ["local", { containers: status.containers, lastAnswerAt: status.lastGoodCheck ?? null }],
       ]),
+      ownerReadingsOf(current.lifecycle),
     );
     const view = views.find((entry) => entry.workspaceId === id);
     expect(view).toBeDefined();
