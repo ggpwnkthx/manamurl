@@ -458,9 +458,9 @@ Expected: `1 pass`, `0 fail`; exit code 0.
 1. In `read-before-start.ts`, export `readMain`. It calls `inspect` for the main container. `State.Running` gives `running` or `stopped`, with `State.ExitCode`, `State.OOMKilled` and `State.FinishedAt` in `end`. A report without `State.Running` gives `unknown("bad_answer", ...)`.
 2. Export `readBeforeStart`. For `running`, call `links.connect`. The terminal `AGENT_TERMINAL` with the state `running` in its answer gives `agent: "running"`. A read or a `connect` without a success gives `unknown`. No part of the answer was checked before: `terminals` that is not a list gives `unknown`, too.
 3. In `startWorkspace`, call `readBeforeStart` before the first transition. An `unknown` ends the start with this result: the stored state and each object stay (LFC-11).
-4. For `agent: "running"`, do T11 or T12 and then T4, and give `success`. Run no step and send no engine command that changes an object (LFC-12).
+4. For `agent: "running"`, do T11 from `stopped`, T12 from `error`, or no transition from `creating`, and then T4, and give `success`. Run no step and send no engine command that changes an object (LFC-12).
 5. Else put the value into `context.before`. The step `containers` calls `replaceContainers` first, and then makes the containers. The volumes and the network stay.
-6. Export `replaceContainers`. It calls `removeWorkspaceContainers`. For the reason `start` with `agent: "running"`, it throws a `Bug`. No other function of the lifecycle removes a container (LFC-13).
+6. Export `replaceContainers`. It calls `removeWorkspaceContainers`. `removeWorkspaceContainers` reads the label `manamurl.workspace` of each container it finds before its first `stop` or `rm`; a container whose label is absent or different gives `failure("labels_differ", <the labelDifference message>)` and sends no command. Its `failure` and `unknown` go back unchanged; a `success` gives `success(true)`. For the reason `start` with `agent: "running"`, it throws a `Bug`. No other function of the lifecycle removes a container (LFC-13).
 
 **Tests**
 

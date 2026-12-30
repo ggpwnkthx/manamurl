@@ -49,3 +49,23 @@
 - Options: (a) check with `runGit(deps.clock, { directory: mirror, args: ["cat-file", "-e", `<base>^{commit}`] })` or the same through the mirror; an absent commit gives `failure("no_base_commit", "The base commit <base> is not in the mirror.")` and no record; on a keepBase failure delete the record and give the keepBase result unless the delete itself fails, then give the delete failure (b) another command, reason and message
 - Proposal: a, because `no_base_commit` is the reason baseForStart already uses, and keeping the cause of the failed reference write is more useful than the delete result.
 - Evidence: step 2 names only "a commit that the mirror has already"; line Gives has no reason for an absent explicit base; step 6 has an ambiguous "its result".
+
+## M2-S7-T03: readMain gives no bad_answer text and does not say how State.FinishedAt becomes MainEnd.endedAt
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T03 step 1 and Gives MainEnd
+- Quote: "`State.Running` gives `running` or `stopped`, with `State.ExitCode`, `State.OOMKilled` and `State.FinishedAt` in `end`. A report without `State.Running` gives `unknown(\"bad_answer\", ...)`."
+- Problem: The card gives no exact message for bad_answer, does not say how the time text `State.FinishedAt` becomes the number `MainEnd.endedAt`, and does not say what happens when `State.ExitCode` or `State.OOMKilled` has the wrong type or `State.FinishedAt` is absent or unparseable.
+- Options: (a) use `unknown("bad_answer", "The inspect report of the main container is not correct.")`, read `State.ExitCode` as an integer or null, `State.OOMKilled` as a boolean and `State.FinishedAt` as an ISO time through `Date.parse` with 0 for an absent or zero time; a bad field gives that unknown (b) another message and parsing rules
+- Proposal: a, because the engine returns an ISO string in `State.FinishedAt` and `MainEnd` uses milliseconds of the controller clock, and one fixed report message matches existing inspect texts.
+- Evidence: `MainEnd` has `endedAt: number`; step 1 names `State.FinishedAt` and has `...` for bad_answer; no source file reads `State.FinishedAt` yet.
+
+## M2-S7-T03: readBeforeStart gives no cause or message for its unknown results and no handling of an invalid terminals value
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T03 step 2
+- Quote: "For `running`, call `links.connect`. The terminal `AGENT_TERMINAL` with the state `running` in its answer gives `agent: \"running\"`. A read or a `connect` without a success gives `unknown`. No part of the answer was checked before: `terminals` that is not a list gives `unknown`, too."
+- Problem: The card does not give the cause or message when inspect gives failure or unknown, when connect gives unknown or failure, or when `hello.terminals` is not a list or has a malformed entry; it also does not say whether a terminal that is ended or absent gives `agent: "none"`.
+- Options: (a) pass an unknown of readMain and of connect back unchanged; map a failure of inspect or connect to `unknown("no_answer", "The supervisor did not answer.")`; an absent, non-list or malformed `terminals` gives `unknown("bad_answer", "The hello answer of the supervisor has no list of terminals.")`; a list without the terminal `agent` in state `running` gives `agent: "none"` and every other entry is ignored (b) another exact mapping and messages
+- Proposal: a, because an engine refusal of a read is no answer, and the list is read with `terminalDetailsSchema` so a malformed entry is a bad answer.
+- Evidence: step 2 names only the kind `unknown`; `HelloAnswer.terminals` is `unknown`; `terminalDetailsSchema` exists in `src/shared/link/schemas.ts`.
