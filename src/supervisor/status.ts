@@ -1,7 +1,8 @@
 import { assertNever } from "../shared/bug";
 import type { Clock } from "../shared/clock";
-import type { HelloAnswer, StateEvent, TerminalDetails } from "../shared/link/schemas";
+import type { HelloAnswer, TerminalDetails } from "../shared/link/schemas";
 import { failure, type Outcome, success } from "../shared/outcome";
+import type { StateEvents } from "./state-events";
 import type { SupervisorPart } from "./supervisor";
 
 const POLL_INTERVAL_MS = 2000; // addition to the specification
@@ -53,17 +54,6 @@ export function parseListeners(tcp: string, tcp6: string): Outcome<number[], "ba
   return success([...ports].sort((left, right) => left - right));
 }
 
-function sameTerminal(left: TerminalDetails, right: TerminalDetails): boolean {
-  return (
-    left.terminal === right.terminal &&
-    left.generation === right.generation &&
-    left.cols === right.cols &&
-    left.rows === right.rows &&
-    left.state === right.state &&
-    left.exitCode === right.exitCode
-  );
-}
-
 function copyTerminal(details: TerminalDetails): TerminalDetails {
   return {
     terminal: details.terminal,
@@ -79,11 +69,8 @@ export class SupervisorStatus implements SupervisorPart {
   private readonly clock: Clock;
   private readonly terminals: () => TerminalDetails[];
   private readonly readPorts: () => Promise<Outcome<number[], string>>;
-  private readonly notify: (event: string, data: StateEvent) => void;
-  private readonly instance: () => string;
-  private revision = 0;
+  private events: StateEvents | undefined;
   private lastPorts: number[] | undefined;
-  private lastTerminals = new Map<string, TerminalDetails>();
   private cancelTimer: (() => void) | undefined;
   private started = false;
   private stopped = false;
@@ -92,49 +79,31 @@ export class SupervisorStatus implements SupervisorPart {
     clock: Clock;
     terminals(): TerminalDetails[];
     readPorts(): Promise<Outcome<number[], string>>;
-    notify(event: string, data: StateEvent): void;
-    instance(): string;
   }) {
     this.clock = deps.clock;
     this.terminals = deps.terminals;
     this.readPorts = deps.readPorts;
-    this.notify = deps.notify;
-    this.instance = deps.instance;
+  }
+
+  onStart(events: StateEvents): void {
+    this.events = events;
   }
 
   hello(): Partial<HelloAnswer> {
     return {
-      revision: this.revision,
+      revision: this.events?.revision() ?? 0,
       terminals: this.terminals(),
       ports: this.lastPorts === undefined ? NOT_KNOWN : [...this.lastPorts],
     };
   }
 
   terminalsChanged(): void {
-    const current = this.terminals();
-    const currentById = new Map<string, TerminalDetails>();
-    const set: Record<string, unknown> = {};
-    const removed: string[] = [];
-
-    for (const details of current) {
+    const current = new Map<string, TerminalDetails>();
+    for (const details of this.terminals()) {
       const snapshot = copyTerminal(details);
-      currentById.set(snapshot.terminal, snapshot);
-      const previous = this.lastTerminals.get(snapshot.terminal);
-      if (previous === undefined || !sameTerminal(previous, snapshot)) {
-        set[snapshot.terminal] = snapshot;
-      }
+      current.set(snapshot.terminal, snapshot);
     }
-    for (const identifier of this.lastTerminals.keys()) {
-      if (!currentById.has(identifier)) {
-        removed.push(identifier);
-      }
-    }
-    this.lastTerminals = currentById;
-
-    if (Object.keys(set).length === 0 && removed.length === 0) {
-      return;
-    }
-    this.emit("terminals", set, removed);
+    this.events?.publish("terminals", current);
   }
 
   start(): void {
@@ -185,36 +154,11 @@ export class SupervisorStatus implements SupervisorPart {
   }
 
   private applyPorts(ports: number[]): void {
-    const previous = this.lastPorts ?? [];
-    const previousSet = new Set(previous);
-    const currentSet = new Set(ports);
-    const set: Record<string, unknown> = {};
-    const removed: string[] = [];
-
-    for (const port of ports) {
-      if (!previousSet.has(port)) {
-        set[String(port)] = true;
-      }
-    }
-    for (const port of previous) {
-      if (!currentSet.has(port)) {
-        removed.push(String(port));
-      }
-    }
     this.lastPorts = [...ports];
-
-    if (Object.keys(set).length === 0 && removed.length === 0) {
-      return;
+    const values = new Map<string, unknown>();
+    for (const port of ports) {
+      values.set(String(port), true);
     }
-    this.emit("ports", set, removed);
-  }
-
-  private emit(event: string, set: Record<string, unknown>, removed: string[]): void {
-    this.revision += 1;
-    this.notify(event, {
-      instance: this.instance(),
-      revision: this.revision,
-      changes: { set, removed },
-    });
+    this.events?.publish("ports", values);
   }
 }

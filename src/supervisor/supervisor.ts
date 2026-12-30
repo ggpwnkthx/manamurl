@@ -15,6 +15,7 @@ import { tcpOpenHandler } from "./forward";
 import { startGuestSocket } from "./guest-socket";
 import { type OperationRecord, openOperationRecord } from "./operation-record";
 import { SessionGuard } from "./session-guard";
+import { StateEvents } from "./state-events";
 import { typeInput } from "./terminal-input";
 import { Terminals } from "./terminals";
 
@@ -27,6 +28,7 @@ export type SupervisorPart = {
   hello?(): Partial<HelloAnswer>;
   onData?(session: LinkSession, frame: Frame): void;
   onLinkClosed?(session: LinkSession): void;
+  onStart?(events: StateEvents): void;
 };
 
 export type SupervisorDeps = {
@@ -154,6 +156,16 @@ export async function startSupervisor(
   const connections = new Set<Connection>();
   const terminalsPart = deps.parts.find((part): part is Terminals => part instanceof Terminals);
   let stopped = false;
+  const stateEvents = new StateEvents(instance, (name, data) => {
+    for (const connection of [...connections]) {
+      if (!connection.closed) {
+        connection.session.notify(name, data);
+      }
+    }
+  });
+  for (const part of deps.parts) {
+    part.onStart?.(stateEvents);
+  }
 
   const closeConnection = (connection: Connection, destroy: boolean): void => {
     if (connection.closed) {
@@ -192,7 +204,7 @@ export async function startSupervisor(
     const functions = deps.functions ?? SUPERVISOR_FUNCTIONS;
     answer.protocol = PROTOCOL.newest.version;
     answer.instance = instance;
-    answer.revision = 0;
+    answer.revision = stateEvents.revision();
     answer.supports = [...functions.supports];
     answer.needs = [...functions.needs];
     return answer;

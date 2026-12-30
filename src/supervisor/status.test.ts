@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import type { StateEvent, TerminalDetails } from "../shared/link/schemas";
 import { type Outcome, success, unknown } from "../shared/outcome";
 import { TestClock } from "../testing/test-clock";
+import { StateEvents } from "./state-events";
 import { parseListeners, SupervisorStatus } from "./status";
 
 const INSTANCE = "0123456789abcdef0123456789abcdef";
@@ -39,11 +40,12 @@ test("CMP-7: only a change gives an event", async () => {
       readIndex += 1;
       return next ?? success([]);
     },
-    notify: (event, data) => {
-      notifications.push({ event, data });
-    },
-    instance: () => INSTANCE,
   });
+  status.onStart(
+    new StateEvents(INSTANCE, (event, data) => {
+      notifications.push({ event, data });
+    }),
+  );
 
   try {
     status.start();
@@ -102,11 +104,12 @@ test("CMP-7: a terminal gives an event at its start and its end", () => {
     clock,
     terminals: () => current,
     readPorts: async () => success([]),
-    notify: (event, data) => {
-      notifications.push({ event, data });
-    },
-    instance: () => INSTANCE,
   });
+  status.onStart(
+    new StateEvents(INSTANCE, (event, data) => {
+      notifications.push({ event, data });
+    }),
+  );
 
   current = [
     { terminal: "t", generation: 1, cols: 80, rows: 24, state: "running", exitCode: null },
