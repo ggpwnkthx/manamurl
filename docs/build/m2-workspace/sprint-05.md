@@ -488,10 +488,10 @@ Expected: `2 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; e
 **Steps**
 
 1. In `host-command.ts`, export `openHostStream`. It starts the program in the same way as `runHostCommand`: the same words for the route and the same environment. It has no time limit and no output limit.
-2. Keep bytes and an end that come before `onBytes` or `onEnd` is set, and give them to the function when it is set. `onEnd` gets one call: `exit code <n>: <last 500 characters of standard error>`, or the text of the error if the program did not start.
+2. Keep bytes and an end that come before `onBytes` or `onEnd` is set, and give them to the function when it is set. `onEnd` gets one call: `exit code <n>: <the last 500 characters of standard error, trimmed at its two ends>`, or the text of the error if the program did not start.
 3. `kill()` sends `SIGTERM`, and `SIGKILL` after 1.5 seconds. `write` after the end does nothing.
 4. In `host-engine.ts`, add `openStream` to the interface and to `openHostEngine`. It calls `openHostStream` with the route and the program of its `EngineAccess`.
-5. In `recording-engine.ts`, record the call `openStream`. A `success` of the answer function has the `ByteProcess` as its value. Each other result gives a process that ends at once with the message.
+5. In `recording-engine.ts`, record the call `openStream`. A `success` of the answer function has the `ByteProcess` as its value. Each other result gives a process that ends at once with the message. A test removes its fake engine and stops its child processes in a `finally` part.
 
 **Tests**
 

@@ -67,3 +67,13 @@
 - Options: (a) use the same text as T05: `failure("cannot_listen", "the supervisor cannot listen on its socket")` (b) another exact text from the source owner
 - Proposal: a, because both listeners belong to the same supervisor start and should give the same failure.
 - Evidence: `startGuestSocket` Gives returns `Outcome<{ stop(): Promise<void> }, "cannot_listen">`; `startSupervisor` Gives returns `Outcome<Supervisor, "cannot_listen">`; step 2 names `cannot_listen` twice without a text.
+
+## M2-S5-T06b: Adding openStream to HostEngine breaks the earlier resume-replacement test
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T06b line Files and Gives; src/controller/network-access/resume-replacement.test.ts
+- Quote: "`HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { ... openStream(args: string[]): ByteProcess }`"
+- Problem: `src/controller/network-access/resume-replacement.test.ts` of M2-S4-T09b builds a `HostEngine` object literal in `withThrowAfter` with only `facts`, `read`, `change`, `run`, `inspect` and `readHostFile`. Adding the necessary member `openStream` to the interface makes that earlier test file fail the type check. T06b Files does not name `src/controller/network-access/resume-replacement.test.ts`, and fact 1 says a card that breaks an earlier test file must name it in Files; Q-44 covers only the input types of M2-S1.
+- Options: (a) add `src/controller/network-access/resume-replacement.test.ts` to Files of T06b and add `openStream: (args) => next(() => inner.openStream(args))` to `withThrowAfter` (b) make `openStream` optional on `HostEngine` (not permitted by Gives)
+- Proposal: a, because the wrapper forwards each engine method and the new method belongs there; no assertion or test name changes.
+- Evidence: `grep -rn "readHostFile:" src tests scripts` finds only `src/controller/network-access/resume-replacement.test.ts:122`; `src/testing/recording-engine.ts` is already in T06b Files.
