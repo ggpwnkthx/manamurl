@@ -81,6 +81,13 @@ test("R4 permits all imports in a test file", () => {
   expect(findings).toEqual([]);
 });
 
+test("R4 knows the program for containers", () => {
+  expect(checkSource("src/container/a.ts", 'import { b } from "../supervisor/b";\n')).toEqual([]);
+  const forbidden = checkSource("src/container/a.ts", 'import { b } from "../controller/b";\n');
+  expect(forbidden).toHaveLength(1);
+  expect(forbidden[0]?.rule).toBe("R4");
+});
+
 test("R5 refuses a switch on kind without assertNever", () => {
   const missing = `switch (r.kind) {
   case "success":
