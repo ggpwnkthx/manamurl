@@ -2645,3 +2645,18 @@ Answer: a. M2-S8-T01c can change `src/testing/lifecycle-bench.ts` and `src/testi
 - Status: answered
 
 Answer: a. A new task (m2-s8-fix-first-check) changes `src/controller/hosts/host-service.ts` and its test: the function `reconcile` that the host service gives to `checkHost` only keeps the list; after the status of this check is stored with `setStatus`, the host service calls the `reconcile` of its dependencies with this list and waits for it as before. A check without a known list calls nothing. The test `HST-45: the first check of a controller reconciles with the host online` shows that `status(hostId).state` is `online` at the moment of the call.
+
+## Q-175 after a gate replacement the workspace cannot reach the new gate on an older Podman
+
+- Task: M2-S4-T07
+- Date: 2026-12-30
+- Kind: fault in a card that is done
+- Where: src/controller/network-access/gate-replacement.ts (`switchGates`), src/controller/containers/container-spec.ts (`renderCreateArgs`); tests/e2e/gate-replacement.test.ts
+- Quote: "EGR-51 EGR-52: the new rules apply at the same address" (name of the test)
+- Problem: `switchGates` connects the new gate at the address of the old gate. The new container has another hardware address, and the workspace keeps the old one in its neighbour table until that entry ends. netavark 1.10 and newer set `arp_notify` for the interfaces of a container, so the new gate announces its address; netavark 1.4.0 (Podman 4.9.3 of Ubuntu 24.04, the machine of the workflow `e2e`) does not. There the request of the workspace after the switch gets no answer in 20 s.
+- Options: (a) each gate container is created with `--sysctl net.ipv4.conf.all.arp_notify=1`, so the announcement does not depend on the network backend (b) require a newer Podman and change the machine of the workflow
+- Proposal: a, because a host with an older Podman is permitted and the workspace must not lose its network access after a replacement.
+- Evidence: workflow `e2e`, run 52807776797 (before): `(fail) gate replacement on podman@local > EGR-51 EGR-52`, `Expected to contain: "destination 80"`, `Received: ""`; the same on main, run 52754880921. Run 52819549807 (after): `e2e shards: 45 of 45 files passed in 977 s with 1 workers` with `podman version 4.9.3`.
+- Status: answered
+
+Answer: a. The task gate-announce changed `renderCreateArgs`: the role `egress` gets `--sysctl net.ipv4.conf.all.arp_notify=1`, no other role gets a kernel setting. The first gate and the gate of a replacement both use this function. The audit does not read kernel settings and did not change. No text of `docs/specs/` names this setting: it is an assumption of the orchestrator from EGR-51 and EGR-52, and the person asked for the fix on 2026-12-30.
