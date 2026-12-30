@@ -227,7 +227,7 @@ Expected: `4 pass`, `0 fail`; `10 pass`, `0 fail`; exit code 0.
 2. In `container-programs.ts`, export `containerPrograms`. It reads `programFile` and gives two files: "/opt/manamurl/bin/manamurl" with the mode `0o755`, and "/opt/manamurl/version" with the mode `0o644`, `PRODUCT_VERSION` and a line end. A file that is absent gives `failure("not_built", "<path> is absent: run bun run build")`. The test removes its temporary directory in a `finally` part.
 3. Export `CONTAINER_PROGRAM_FILE`. The caller joins it with the directory of the program file of the product. A later sprint starts the controller from there; the tests use the directory `dist`.
 4. In `workspace-target.ts`, let `testImages` call `buildContainerProgram(process.arch)` one time for each test process, and give the result of `containerPrograms("dist/manamurl-container")` as `programs`. The program is a build input, thus a changed program gives a new image name (IMG-20).
-5. In `tests/e2e/container-program.test.ts`, run each image with `run --rm --entrypoint /opt/manamurl/bin/manamurl <image> nothing` with `runProgram` and the program of `target.engine`.
+5. In `tests/e2e/container-program.test.ts`, run each image with `run --rm --entrypoint /opt/manamurl/bin/manamurl <image> nothing` with `runProgram` and the program of `target.engine`. A result of `runProgram` that is not `success` fails the test with its message.
 
 **Tests**
 
