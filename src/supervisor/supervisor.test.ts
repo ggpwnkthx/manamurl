@@ -4,12 +4,19 @@ import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import { systemIdSource } from "../shared/id-source";
+import { LINK_CATALOG, type LinkCatalogEntry } from "../shared/link/catalog";
 import type { HelloAnswer } from "../shared/link/schemas";
-import { LinkSession } from "../shared/link/session";
+import { type LinkHandlers, LinkSession } from "../shared/link/session";
 import { success } from "../shared/outcome";
 import { TestClock } from "../testing/test-clock";
-import { type Supervisor, type SupervisorPart, startSupervisor } from "./supervisor";
+import {
+  requestController,
+  type Supervisor,
+  type SupervisorPart,
+  startSupervisor,
+} from "./supervisor";
 
 const HELLO_PARAMS = { protocols: [1], supports: [], needs: [] };
 
@@ -31,7 +38,12 @@ type Client = {
   readonly socket: Socket;
 };
 
-function connectClient(socketPath: string): Promise<Client> {
+type ClientOptions = {
+  handlers?: LinkHandlers;
+  catalog?: Record<string, LinkCatalogEntry>;
+};
+
+function connectClient(socketPath: string, options: ClientOptions = {}): Promise<Client> {
   const socket = connect({ path: socketPath });
   return new Promise<Client>((resolve, reject) => {
     socket.once("error", reject);
@@ -45,9 +57,10 @@ function connectClient(socketPath: string): Promise<Client> {
           socket.destroy();
         },
         clock: new TestClock(0),
-        handlers: {},
+        handlers: options.handlers ?? {},
         onEvent() {},
         onData() {},
+        ...(options.catalog === undefined ? {} : { catalog: options.catalog }),
       });
       socket.on("data", (chunk: Buffer) => {
         session.receive(new Uint8Array(chunk));
@@ -256,6 +269,87 @@ test("LNK-2: a part adds its operations and its data", async () => {
     await supervisor.stop();
     supervisor = undefined;
     expect(closedCalls).toBe(1);
+  } finally {
+    client?.socket.destroy();
+    if (supervisor !== undefined) {
+      await supervisor.stop();
+    }
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test("LNK-37: the supervisor does not use an absent function of the controller", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "manamurl-supervisor-"));
+  const runDirectory = join(parent, "run");
+  const socketPath = join(runDirectory, "control.sock");
+  let supervisor: Supervisor | undefined;
+  let client: Client | undefined;
+  let controllerRequests = 0;
+
+  const catalog: Record<string, LinkCatalogEntry> = {
+    ...LINK_CATALOG,
+    "device.open": {
+      sender: "supervisor",
+      seconds: 15,
+      repeat: "session",
+      params: z.unknown(),
+      answer: z.unknown(),
+    },
+  };
+
+  try {
+    const started = await startSupervisor({
+      runDirectory,
+      clock: new TestClock(0),
+      ids: systemIdSource,
+      parts: [],
+      catalog,
+    });
+    expect(started.kind).toBe("success");
+    if (started.kind !== "success") {
+      return;
+    }
+    supervisor = started.value;
+
+    const clientOptions = {
+      handlers: {
+        "device.open": async () => {
+          controllerRequests += 1;
+          return success({});
+        },
+      },
+      catalog,
+    };
+
+    client = await connectClient(socketPath, clientOptions);
+    const hello = await client.session.request("hello", {
+      protocols: [1],
+      supports: [],
+      needs: [],
+    });
+    expect(hello.kind).toBe("success");
+
+    const result = await requestController(supervisor, "device.open", {});
+    expect(result.kind).toBe("failure");
+    if (result.kind === "failure") {
+      expect(result.reason).toBe("function_absent");
+    }
+    expect(controllerRequests).toBe(0);
+
+    client.socket.destroy();
+    client = undefined;
+    const second = await connectClient(socketPath, clientOptions);
+    client = second;
+    const secondHello = await second.session.request("hello", {
+      protocols: [1],
+      supports: ["devices"],
+      needs: [],
+    });
+    expect(secondHello.kind).toBe("success");
+
+    const present = await requestController(supervisor, "device.open", {});
+    expect(present).toEqual({ kind: "success", value: {} });
+    expect(controllerRequests).toBe(1);
   } finally {
     client?.socket.destroy();
     if (supervisor !== undefined) {

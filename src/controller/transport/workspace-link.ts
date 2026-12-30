@@ -2,10 +2,16 @@ import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import type { LinkCatalogEntry } from "../../shared/link/catalog";
 import type { Frame } from "../../shared/link/frames";
-import { PROTOCOL, type ProtocolSupport, selectProtocol } from "../../shared/link/protocol";
+import {
+  LINK_REFUSED_TEXT,
+  PROTOCOL,
+  type ProtocolSupport,
+  selectProtocol,
+} from "../../shared/link/protocol";
 import { type HelloAnswer, helloAnswerSchema } from "../../shared/link/schemas";
 import { type LinkHandlers, LinkSession, type RequestReason } from "../../shared/link/session";
 import { failure, type Outcome, unknown } from "../../shared/outcome";
+import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import type { HostEngine } from "../containers/host-engine";
 import type { ByteProcess } from "./host-command";
 
@@ -13,6 +19,16 @@ export type LinkStatus = {
   state: "opening" | "open" | "down" | "closed" | "refused";
   cause?: string;
   hello?: HelloAnswer;
+};
+
+export type FunctionLists = {
+  supports: readonly string[];
+  needs: readonly string[];
+};
+
+export const CONTROLLER_FUNCTIONS: FunctionLists = {
+  supports: [],
+  needs: [],
 };
 
 export type LinkDeps = {
@@ -24,6 +40,7 @@ export type LinkDeps = {
   handlers?: LinkHandlers;
   catalog?: Record<string, LinkCatalogEntry>;
   protocol?: ProtocolSupport;
+  functions?: FunctionLists;
 };
 
 type Waiter = {
@@ -89,7 +106,12 @@ export class WorkspaceLink {
       support.newest.version,
       ...(support.previous === undefined ? [] : [support.previous.version]),
     ];
-    const helloParams = { protocols, supports: [], needs: [] };
+    const functions = this.deps.functions ?? CONTROLLER_FUNCTIONS;
+    const helloParams = {
+      protocols,
+      supports: [...functions.supports],
+      needs: [...functions.needs],
+    };
     void created.request("hello", helloParams, HELLO_LIMIT_MS).then((result) => {
       this.handleHello(result, created, process, support);
     });
@@ -173,6 +195,30 @@ export class WorkspaceLink {
             assertNever(selected);
             return;
         }
+        const functions = this.deps.functions ?? CONTROLLER_FUNCTIONS;
+        const neededBySupervisor = parsed.data.needs.find(
+          (name) => !functions.supports.includes(name),
+        );
+        if (neededBySupervisor !== undefined) {
+          const shown = stripControlCharacters(outsideText(neededBySupervisor, "service")).slice(
+            0,
+            64,
+          );
+          this.refuse(
+            session,
+            process,
+            `The supervisor needs the function ${shown}. Install the newest version of Manamurl.`,
+          );
+          return;
+        }
+        const neededByController = functions.needs.find(
+          (name) => !parsed.data.supports.includes(name),
+        );
+        if (neededByController !== undefined) {
+          this.refuse(session, process, LINK_REFUSED_TEXT);
+          return;
+        }
+        session.setPeerFunctions(parsed.data.supports);
         this.updateStatus({ state: "open", hello: parsed.data });
         const waiters = this.waiters;
         this.waiters = [];
