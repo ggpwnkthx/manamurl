@@ -1205,6 +1205,9 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `makeLinkPair` in `src/testing/link-pair.ts`: `makeLinkPair(options?: { cutAt?: number }): Promise<LinkPair>` (M2-S6-T01b)
   - `makeLinkedWorkspace` in `src/testing/linked-workspace.ts`: `makeLinkedWorkspace(target: E2eTarget): Promise<LinkedWorkspace>` (M2-S6-T02)
   - `LinkedWorkspace` in `src/testing/linked-workspace.ts`: `type LinkedWorkspace = { workspaceId: string; main: string; engine: HostEngine; link: WorkspaceLink; exec(argv: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }>; cleanup(): Promise<void> }` (M2-S6-T02)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `requestChange` in `src/controller/transport/workspace-link.ts`: `requestChange(link: WorkspaceLink, method: string, params: unknown, op: string): Promise<Outcome<unknown>>` (M2-S6-T05)
   - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01)
@@ -1218,7 +1221,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 3. Add `onTerminalEnded` to `TerminalClient`. If the answer of `hello` does not have the terminal with the generation of the client, call `onTerminalEnded()` one time and remove the client.
 4. In `supervisor.ts`, the end of a link removes its session, its guard and its attachments, and nothing of a different link. No process of a terminal gets a signal.
 5. `link-child.ts` takes the name of an engine program and of a main container as arguments. It opens a `WorkspaceLink` through `exec -i`, prints `open` after the state `open`, and waits.
-6. In `link-loss.test.ts`, open a terminal with `sleep 1000` over `makeLinkedWorkspace`. Read its process identifier with `exec(["pgrep", "-f", "sleep 1000"])` before and after each loss.
+6. In `link-loss.test.ts`, make one `LinkedWorkspace` for the whole file in `beforeAll` and call its `cleanup()` in `afterAll` (Q-73, fact 19). Open a terminal with `sleep 1000` over `makeLinkedWorkspace`. Read its process identifier with `exec(["pgrep", "-f", "sleep 1000"])` before and after each loss. Start `link-child.ts` with `Bun.spawn([process.execPath, childPath, target.engine.program, workspace.main], { env: { ...process.env, ...realEnvironment }, stdout: "pipe", stderr: "pipe" })` with `realEnvironment` from `src/testing/isolation.ts`; read its standard output until the line `open`. If it ends before that line, include its standard error in the test error. In `finally`, kill it with `SIGKILL` and wait for its end. `link-child.ts` imports no file that imports `src/testing/isolation.ts`.
 
 **Tests**
 
