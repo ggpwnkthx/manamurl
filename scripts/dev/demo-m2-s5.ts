@@ -3,10 +3,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openHostStream } from "../../src/controller/transport/host-command";
 import type { TerminalClient } from "../../src/controller/transport/terminal-clients";
-import { WorkspaceLink } from "../../src/controller/transport/workspace-link";
+import { requestChange, WorkspaceLink } from "../../src/controller/transport/workspace-link";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
+import { systemIdSource } from "../../src/shared/id-source";
+import type { TerminalDetails } from "../../src/shared/link/schemas";
 import type { Outcome } from "../../src/shared/outcome";
+import { newOperationId } from "../../src/shared/records/identifiers";
 import type { E2eTarget } from "../../src/testing/e2e-target";
 import {
   defaultScript,
@@ -244,19 +247,29 @@ async function main(): Promise<void> {
 
     const link = started.link;
     const terminal = "demo-bash";
-    const opened = await link.request("term.open", {
-      terminal,
-      argv: ["bash"],
-      env: {},
-      cwd: "/workspace",
-      cols: 120,
-      rows: 40,
-    });
+    const opened = await requestChange(
+      link,
+      "term.open",
+      {
+        terminal,
+        argv: ["bash"],
+        env: {},
+        cwd: "/workspace",
+        cols: 120,
+        rows: 40,
+      },
+      newOperationId(systemIdSource, systemClock),
+    );
     if (opened.kind !== "success") {
       fail(3, `term.open failed: ${outcomeMessage(opened)}`);
     }
+    const details = opened.value as TerminalDetails;
     const first = screenClient();
-    const attached = await link.terminals.attach(link, terminal, first.client);
+    const attached = await link.terminals.attach(
+      link,
+      { id: terminal, generation: details.generation },
+      first.client,
+    );
     if (attached.kind !== "success") {
       fail(3, `term.attach failed: ${outcomeMessage(attached)}`);
     }
@@ -317,7 +330,11 @@ async function main(): Promise<void> {
       fail(4, `the link states are ${states.join(", ")} and not down, opening, open`);
     }
     const second = screenClient();
-    const reattached = await link.terminals.attach(link, terminal, second.client);
+    const reattached = await link.terminals.attach(
+      link,
+      { id: terminal, generation: details.generation },
+      second.client,
+    );
     if (reattached.kind !== "success") {
       fail(4, `the second term.attach failed: ${outcomeMessage(reattached)}`);
     }

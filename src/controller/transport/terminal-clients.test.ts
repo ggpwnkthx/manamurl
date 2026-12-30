@@ -1,11 +1,15 @@
 import { expect, test } from "bun:test";
 import { type Clock, systemClock } from "../../shared/clock";
 import { encodeFrame, type Frame, FrameReader } from "../../shared/link/frames";
+import type { TerminalDetails } from "../../shared/link/schemas";
+import { newOperationId } from "../../shared/records/identifiers";
 import { realEnvironment } from "../../testing/isolation";
+import { makeLinkPair } from "../../testing/link-pair";
+import { SequenceIdSource } from "../../testing/test-clock";
 import { defaultScript, startTestSupervisor } from "../../testing/test-supervisor";
 import type { ByteProcess } from "./host-command";
 import type { TerminalClient } from "./terminal-clients";
-import { WorkspaceLink } from "./workspace-link";
+import { requestChange, WorkspaceLink } from "./workspace-link";
 
 class ManualClock implements Clock {
   private time = 0;
@@ -354,7 +358,7 @@ test("CMP-6: the screen comes before the output", async () => {
       },
     };
 
-    const attaching = link.terminals.attach(link, "term-1", client);
+    const attaching = link.terminals.attach(link, { id: "term-1", generation: 1 }, client);
     await waitFor(
       async () => (await supervisor.received()).some((request) => request.method === "term.attach"),
       "the attach request",
@@ -369,13 +373,13 @@ test("CMP-6: the screen comes before the output", async () => {
     expect(calls).toEqual(["screen:S", "output:x"]);
     await result.value.detach();
 
-    const refused = await link.terminals.attach(link, "term-1", client);
+    const refused = await link.terminals.attach(link, { id: "term-1", generation: 1 }, client);
     expect(refused.kind).toBe("failure");
     if (refused.kind === "failure") {
       expect(refused.reason).toBe("refused");
     }
 
-    const again = await link.terminals.attach(link, "term-1", client);
+    const again = await link.terminals.attach(link, { id: "term-1", generation: 1 }, client);
     expect(again.kind).toBe("success");
     const requests = (await supervisor.received()).filter(
       (request) => request.method === "term.attach",
@@ -388,5 +392,158 @@ test("CMP-6: the screen comes before the output", async () => {
   } finally {
     link.close();
     await supervisor.stop();
+  }
+});
+
+test("LNK-20: a client of an old terminal gets no screen of the new one", async () => {
+  const pair = await makeLinkPair();
+  try {
+    const ids = new SequenceIdSource();
+    const nextOp = (): string => {
+      pair.clock.advance(1);
+      return newOperationId(ids, pair.clock);
+    };
+    const opened = await requestChange(
+      pair.link,
+      "term.open",
+      {
+        terminal: "shell-1",
+        argv: ["sh"],
+        env: {},
+        cwd: pair.runDirectory,
+        cols: 80,
+        rows: 24,
+      },
+      nextOp(),
+    );
+    expect(opened.kind).toBe("success");
+    if (opened.kind !== "success") {
+      return;
+    }
+    const first = opened.value as TerminalDetails;
+    expect(first.generation).toBe(1);
+    const closed = await requestChange(pair.link, "term.close", { terminal: "shell-1" }, nextOp());
+    expect(closed.kind).toBe("success");
+    const reopened = await requestChange(
+      pair.link,
+      "term.open",
+      {
+        terminal: "shell-1",
+        argv: ["sh"],
+        env: {},
+        cwd: pair.runDirectory,
+        cols: 80,
+        rows: 24,
+      },
+      nextOp(),
+    );
+    expect(reopened.kind).toBe("success");
+    if (reopened.kind !== "success") {
+      return;
+    }
+    const second = reopened.value as TerminalDetails;
+    expect(second.generation).toBe(2);
+    let screens = 0;
+    const client: TerminalClient = {
+      onScreen(): void {
+        screens += 1;
+      },
+      onOutput(): void {},
+      onLinkClosed(): void {},
+    };
+    const old = await pair.link.terminals.attach(
+      pair.link,
+      { id: "shell-1", generation: 1 },
+      client,
+    );
+    expect(old.kind).toBe("failure");
+    if (old.kind === "failure") {
+      expect(old.message).toContain("old_generation");
+    }
+    expect(screens).toBe(0);
+    const current = await pair.link.terminals.attach(
+      pair.link,
+      { id: "shell-1", generation: 2 },
+      client,
+    );
+    expect(current.kind).toBe("success");
+    expect(screens).toBe(1);
+    if (current.kind === "success") {
+      await current.value.detach();
+    }
+  } finally {
+    await pair.stop();
+  }
+});
+
+test("LNK-20: a client that goes away detaches its own terminal", async () => {
+  const pair = await makeLinkPair();
+  try {
+    const ids = new SequenceIdSource();
+    const nextOp = (): string => {
+      pair.clock.advance(1);
+      return newOperationId(ids, pair.clock);
+    };
+    const opened = await requestChange(
+      pair.link,
+      "term.open",
+      {
+        terminal: "shell-1",
+        argv: ["sh"],
+        env: {},
+        cwd: pair.runDirectory,
+        cols: 80,
+        rows: 24,
+      },
+      nextOp(),
+    );
+    expect(opened.kind).toBe("success");
+    if (opened.kind !== "success") {
+      return;
+    }
+    const details = opened.value as TerminalDetails;
+    const generations = new Map<string, number[]>();
+    const decoder = new TextDecoder();
+    pair.filter((frame, to) => {
+      if (to === "supervisor" && frame.kind === 0) {
+        const message = JSON.parse(decoder.decode(frame.payload)) as {
+          t?: string;
+          m?: string;
+          p?: { generation?: number };
+        };
+        if (
+          message.t === "req" &&
+          (message.m === "term.attach" || message.m === "term.detach") &&
+          message.p?.generation !== undefined
+        ) {
+          const list = generations.get(message.m) ?? [];
+          list.push(message.p.generation);
+          generations.set(message.m, list);
+        }
+      }
+      return frame;
+    });
+    const client: TerminalClient = {
+      onScreen(): void {},
+      onOutput(): void {},
+      onLinkClosed(): void {},
+    };
+    const attached = await pair.link.terminals.attach(
+      pair.link,
+      { id: "shell-1", generation: details.generation },
+      client,
+    );
+    expect(attached.kind).toBe("success");
+    if (attached.kind !== "success") {
+      return;
+    }
+    await attached.value.detach();
+    const attachGenerations = generations.get("term.attach") ?? [];
+    const detachGenerations = generations.get("term.detach") ?? [];
+    expect(attachGenerations).toEqual([details.generation]);
+    expect(detachGenerations).toEqual([details.generation]);
+    expect(detachGenerations[0]).toBe(attachGenerations[0]);
+  } finally {
+    await pair.stop();
   }
 });
