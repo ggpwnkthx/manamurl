@@ -37,3 +37,14 @@
 - Options: (a) keep the fields and the assertions; rootless Podman reports them in the network inspect JSON (b) read another engine output for these checks
 - Proposal: a, because step 8 already names these Podman fields, and the person can confirm them on podman@local.
 - Evidence: `grep -rn "dns_enabled\|subnets" src tests scripts` finds no reader of a network inspect report before this card; `src/testing/object-model.ts` has no network inspect before this card
+
+
+## M2-S3-T02b: what testImages does when the container program does not build is not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T02b step 4
+- Quote: "In `workspace-target.ts`, let `testImages` call `buildContainerProgram(process.arch)` one time for each test process, and give the result of `containerPrograms(\"dist/manamurl-container\")` as `programs`."
+- Problem: `buildContainerProgram` returns an exit code and `containerPrograms` returns an `Outcome` with `failure("not_built", ...)`. The card does not say what `testImages`, which returns a promise of images, does for a nonzero exit code or for the `not_built` failure. It also does not say what happens if a stale `dist/manamurl-container` is present when the build fails.
+- Options: (a) if `buildContainerProgram` returns a number that is not 0, throw `new Error("the container program did not build")`; if `containerPrograms` gives `failure`, throw `new Error(result.message)` (b) ignore a nonzero build code and only throw on the `not_built` failure
+- Proposal: a, because a stale program file must not become an image input after a failed build, and the existing `testImages` already throws `new Error(result.message)` when an image build is not `success`.
+- Evidence: `src/testing/workspace-target.ts` lines 67-91 throw `new Error(result.message)` for a failed `ensureWorkspaceImages`; T02b step 4 names no result handling for the build or the `Outcome`
