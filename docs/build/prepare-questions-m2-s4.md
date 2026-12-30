@@ -79,3 +79,21 @@
 - Options: (a) after `rollBack` gives `success`, delete the record, call `notify` with `rulesInEffect: record.oldRules` and return `success(true)`; after `rollBack` gives `failure("no_gate")`, call `notify` with `rulesInEffect: undefined`, keep the record and return that failure; after `unknown`, call no notify, keep the record and return `unknown`; `notify`'s result does not change the return (b) another exact table for these results
 - Proposal: (a), because it matches T08 step 7 (`rulesInEffect` is `oldRules` only after a successful rollBack, and notify's result does not change the result) and keeps the record when the replacement is still unfinished for the next controller.
 - Evidence: T08 step 7 already defines the notice fields for a rollback; M2-S4-T09 step 6 keeps both gates when rollBack's first read is unknown; M2-S4-T09b Gives returns `Outcome<true,string>`.
+## M2-S4-T10: The message text of the absent failure is not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T10 step 3
+- Quote: "A record that is absent gives `failure(\"absent\", ...)`."
+- Problem: The card uses `...` for the message of the absent workspace record. Fact 9 requires the exact message text and asks for a proposed text in a question. No requirement or source file in Uses decides this message; other data-model functions use the pattern `` `there is no workspace ${id}` `` (src/controller/data-model/create.ts and remove.ts), but those files are not in this card's Uses.
+- Options: (a) `failure("absent", "there is no workspace <workspaceId>")` (b) another exact text from the source owner
+- Proposal: (a), because it matches the existing source texts `` `there is no workspace ${id}` `` in src/controller/data-model/create.ts:178 and src/controller/data-model/remove.ts:124.
+- Evidence: M2-S4-T10 step 3 has `failure("absent", ...)`; grep src shows `there is no workspace ${id}` as the existing text for a missing workspace record.
+## M2-S4-T10: Failure results of readGateState and the unknown return of updateNetworkFault are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T10 steps 1, 2 and 4
+- Quote: "An `unknown` read or probe gives `unknown`" and "For `unknown` it changes nothing."
+- Problem: Fact 10 requires each step that calls a function of the source to say what happens for each result kind the function can give. `readGateState` returns `Outcome<Found<GateState>, string>` and can give `failure`; `checkRoute` must return `Outcome<RouteState, never>`, which has no failure kind; `repairGate` returns `Outcome<true, GateReason>`, whose failure reasons do not include an arbitrary string from the read; and `updateNetworkFault` returns `Outcome<true, string>` but step 2 only says that for `unknown` it changes nothing, not what it returns.
+- Options: (a) in `checkRoute`, a `failure` of `readGateState` becomes `unknown("no_answer", result.message)`; in `repairGate`, a `failure` of the read becomes `failure("refused", result.message)` if its reason is not a `GateReason` (or return its reason when it is `refused`/`absent`/`name_in_use`/`object_in_use`); in `updateNetworkFault`, `unknown` returns `success(true)` after changing nothing (b) another exact mapping from the source owner
+- Proposal: (a), because it keeps the "not known is not a fault" rule of step 1, avoids inventing new reason strings in `GateReason`, and reports that the store transaction completed without changing the record.
+- Evidence: src/shared/outcome.ts defines `Outcome<T,R>` with `success`, `failure`, `unknown`; M2-S4-T05 Gives `readGateState(...): Promise<Outcome<Found<GateState>, string>>`; M2-S4-T10 Gives `checkRoute(...): Promise<Outcome<RouteState, never>>` and `repairGate(...): Promise<Outcome<true, GateReason>>`.
