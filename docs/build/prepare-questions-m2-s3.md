@@ -79,3 +79,14 @@
 - Options: (a) a found network gives `success(true)`; `found: false` returns the original `failure("name_in_use", ...)`; a read `failure` or `unknown` goes back unchanged (b) every result that is not a found network returns the original `name_in_use`
 - Proposal: a, because a read that failed cannot confirm the network and an absent network did not appear, while a found network is the case the card calls success.
 - Evidence: step 3 names only the found case; `src/controller/containers/volumes.ts` returns the after-read `failure` or `unknown` in its unknown path
+
+
+## M2-S3-T04: the message of bad_rule is not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T04 step 1
+- Quote: "An empty name, `*` alone, `*` at a different place, a port outside 1 to 65535, a white space and a second colon give `failure(\"bad_rule\", ...)`."
+- Problem: The card gives the reason `bad_rule` but leaves the message text open. No specification or source file decides it.
+- Options: (a) `failure("bad_rule", "<text> is not a rule")` for any damaged rule text (b) one text `failure("bad_rule", "the rule is not valid")`
+- Proposal: a, because T09 uses the form `<source>: <rule> is not a rule` and this message gives the same wording for one rule.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-03.md --warnings` prints WARNING [failure-text] at M2-S3-T04 step 1

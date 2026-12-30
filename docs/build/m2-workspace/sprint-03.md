@@ -341,9 +341,9 @@ Expected: `2 pass`, `0 fail`; `8 pass`, `0 fail`; `3 pass`, `0 fail` on the targ
 
 1. In `gate-rules.ts`, export `parseRule`. The form is `<name>` or `*.<name>`, with `:<port>` or without it. An empty name, `*` alone, `*` at a different place, a port outside 1 to 65535, a white space and a second colon give `failure("bad_rule", ...)`.
 2. Export `normalizeName`: small letters, and without one final dot. `example.org..` keeps one dot and thus matches nothing. `parseRule` uses it for the name of the rule.
-3. Export `matchesRule(rule: AllowRule, name: string, port: number): boolean`. Without a wildcard, the full name must be equal. With `*.example.org`, the name must end with `.example.org` and have at least one character before it.
+3. Write the helper `matchesRule(rule: AllowRule, name: string, port: number): boolean`. Without a wildcard, the full name must be equal. With `*.example.org`, the name must end with `.example.org` and have at least one character before it.
 4. Without a port in the rule, only 80 and 443 match. With a port, only that port matches.
-5. Export `permitsAllowlist`. It is `true` if one rule matches. A rule that does not parse permits nothing.
+5. Export `permitsAllowlist`. It normalizes the requested name with `normalizeName` (EGR-16) and is `true` if one rule matches. A rule that does not parse permits nothing.
 
 **Tests**
 
