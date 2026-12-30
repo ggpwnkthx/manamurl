@@ -1,5 +1,6 @@
 import { assertNever, Bug } from "../../shared/bug";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
+import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import type { KnownValues } from "../../shared/project-settings";
 import { type WorkspaceRecord, workspaceKind } from "../../shared/records/projects";
 import { controllerFiles } from "../data-model/controller-files";
@@ -110,6 +111,11 @@ export async function makeWorkspaceRecord(
   let baseCommit: string;
   let stale: { cause: string; at: number } | undefined;
   if (input.base !== undefined) {
+    if (!/^[0-9a-f]{40}$/.test(input.base)) {
+      const cleaned = stripControlCharacters(outsideText(input.base, "agent"));
+      const shown = [...cleaned].slice(0, 64).join("");
+      return failure("no_base_commit", `The base commit ${shown} is not in the mirror.`);
+    }
     const check = await runGit(deps.clock, {
       directory: mirror,
       args: ["cat-file", "-e", `${input.base}^{commit}`],

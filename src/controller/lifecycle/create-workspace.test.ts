@@ -269,6 +269,18 @@ test("GIT-5: a given commit is the base", async () => {
       expect(absent.reason).toBe("no_base_commit");
     }
     expect(bench.deps.store.list(workspaceKind).length).toBe(before);
+
+    const option = await createWorkspace(depsWithHostFacts(bench), {
+      projectId: bench.projectId,
+      hostId: bench.hostId,
+      taskPrompt: "Another",
+      base: "--batch-all-objects",
+    });
+    expect(option.kind).toBe("failure");
+    if (option.kind === "failure") {
+      expect(option.reason).toBe("no_base_commit");
+    }
+    expect(bench.deps.store.list(workspaceKind).length).toBe(before);
   } finally {
     await bench.stop();
   }
