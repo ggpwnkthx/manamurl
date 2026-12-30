@@ -733,7 +733,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">>`
 - Uses:
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `updateWorkspace` in `src/controller/lifecycle/transitions.ts`: `updateWorkspace(store: Store, workspaceId: string, change: (old: WorkspaceRecord) => Omit<WorkspaceRecord, "state">): Promise<Outcome<true, "absent" | "not_saved">>` (M2-S7-T02)
   - `planReconciliation` in `src/controller/lifecycle/reconcile.ts`: `planReconciliation(record: WorkspaceRecord, seen: SeenWorkspace): ReconcileAction` (M2-S8-T04)
   - `reconcileHost` in `src/controller/lifecycle/reconcile.ts`: `reconcileHost(deps: LifecycleDeps, hostId: string, containers: readonly ContainerData[], continueRemoval: ContinueRemoval): Promise<void>` (M2-S8-T05)
@@ -748,8 +748,8 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 **Goal.** An adopted workspace only follows its container in the store, and the first contact after a takeover starts no agent.
 
 **Steps**
-1. In `changeState`, an adopted workspace permits only T8 and T17. Each other transition gives `failure("adopted", "A different controller can control this workspace. Take over the workspace first.")`. T18 deletes the record and is no call of `changeState`.
-2. In `planReconciliation`, an adopted workspace gives `main_ended` for T8, and the new kind `main_runs` for T17 from `stopped`. Each other case gives `none`. `reconcileHost` opens no link for it.
+1. In `changeState`, after finding the record and before the `from` check, an adopted record (`record.lifecycle?.adopted === true`) permits only T8 and T17. Each other transition gives `failure("adopted", "A different controller can control this workspace. Take over the workspace first.")`. T18 deletes the record and is no call of `changeState`.
+2. In `planReconciliation`, for an adopted workspace before the other rules: state `running` with main `stopped` or `absent` gives `main_ended` for T8, and state `stopped` with main `running` gives the new kind `main_runs` for T17; each other case gives `none`. In `reconcileHost`, `main_runs` does T17, and no adopted workspace gets a link.
 3. A start, a stop, a restart and an archive of an adopted workspace give this failure before each engine command that changes an object. Read `adopted` in the lock before the first command; the archive reads it before it sets the mark.
 4. In `after-takeover.ts`, export `firstContact`. The takeover of M2-S9 calls it in the lock, after it changed the owner. It sets `adopted: false`. With the terminal `agent` in the state `running`, it stores the instance of `hello` and the mark `started`.
 5. Without such a terminal, it stores no instance and starts nothing. A `running` record without an instance gives the plan `none` (M2-S8-T06). Let `startWorkspace` accept this one case of `running`: it does T6 and then the start. The mark `asked` without an instance first tells the harness to continue (LFC-21).
