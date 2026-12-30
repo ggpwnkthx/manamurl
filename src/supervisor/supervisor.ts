@@ -27,6 +27,7 @@ import { Terminals } from "./terminals";
 const LISTEN_FAILURE_TEXT = "the supervisor cannot listen on its socket";
 const CONNECTION_LOST_TEXT = "the controller is not connected";
 const UNKNOWN_FIELD_TEXT = "not_known";
+const OWNERSHIP_CHECK_MS = 10000; // STO-50 (addition to the specification)
 
 export type SupervisorPart = {
   handlers?(session: LinkSession): LinkHandlers;
@@ -181,6 +182,7 @@ export async function startSupervisor(
   const connections = new Set<Connection>();
   const terminalsPart = deps.parts.find((part): part is Terminals => part instanceof Terminals);
   let stopped = false;
+  let cancelOwnershipCheck: (() => void) | undefined;
   const stateEvents = new StateEvents(instance, (name, data) => {
     for (const connection of [...connections]) {
       if (!connection.closed && connection.access.mode === "owner") {
@@ -216,6 +218,61 @@ export async function startSupervisor(
     } else if (!connection.socket.destroyed) {
       connection.socket.end();
     }
+  };
+
+  const closeLostOwnership = (
+    owner: { controllerId: string; controllerName: string } | null,
+  ): void => {
+    for (const connection of [...connections]) {
+      if (connection.closed || !connection.hasHello || connection.access.mode !== "owner") {
+        continue;
+      }
+      if (owner !== null && connection.access.controllerId === owner.controllerId) {
+        continue;
+      }
+      connection.session.notify("ownership", { owner });
+      closeConnection(connection, false);
+    }
+  };
+
+  const checkOwnership = async (): Promise<void> => {
+    if (ownerGate === undefined || stopped) {
+      return;
+    }
+    const record = await ownerGate.owner();
+    if (stopped) {
+      return;
+    }
+    switch (record.kind) {
+      case "failure":
+      case "unknown":
+        return;
+      case "success": {
+        const owner = record.value.found
+          ? {
+              controllerId: record.value.item.controllerId,
+              controllerName: record.value.item.controllerName,
+            }
+          : null;
+        closeLostOwnership(owner);
+        return;
+      }
+      default:
+        return assertNever(record);
+    }
+  };
+
+  const scheduleOwnershipCheck = (): void => {
+    if (stopped || ownerGate === undefined) {
+      return;
+    }
+    cancelOwnershipCheck = deps.clock.after(OWNERSHIP_CHECK_MS, () => {
+      cancelOwnershipCheck = undefined;
+      void checkOwnership().catch((error) => {
+        reportError(error);
+      });
+      scheduleOwnershipCheck();
+    });
   };
 
   const repositoryField = async (): Promise<"complete" | "not_complete"> => {
@@ -404,6 +461,13 @@ export async function startSupervisor(
       const answer = await buildHello();
       if (ownerGate !== undefined) {
         answer.access = "owner";
+        const readOwner = await ownerGate.owner();
+        if (readOwner.kind === "success" && readOwner.value.found) {
+          closeLostOwnership({
+            controllerId: readOwner.value.item.controllerId,
+            controllerName: readOwner.value.item.controllerName,
+          });
+        }
       }
       return success(answer);
     };
@@ -571,6 +635,7 @@ export async function startSupervisor(
     return failure("cannot_listen", LISTEN_FAILURE_TEXT);
   }
   const guest = guestStarted.value;
+  scheduleOwnershipCheck();
 
   const currentSession = (): LinkSession | undefined => {
     if (stopped) {
@@ -589,6 +654,8 @@ export async function startSupervisor(
       return;
     }
     stopped = true;
+    cancelOwnershipCheck?.();
+    cancelOwnershipCheck = undefined;
     const closed = new Promise<void>((resolve) => {
       if (!server.listening) {
         resolve();
