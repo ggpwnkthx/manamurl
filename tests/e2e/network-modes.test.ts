@@ -65,6 +65,7 @@ forEachTarget("network-modes", (target) => {
     });
     await destination.attach(workspaceNames(publicWorkspace.id).gate);
     openWorkspace = await makeTestWorkspace(target, { network: { mode: "open" } });
+    await destination.attach(openWorkspace.name);
     publicSubnet = await subnetOf(publicWorkspace);
     openSubnet = await subnetOf(openWorkspace);
   });
@@ -147,6 +148,13 @@ forEachTarget("network-modes", (target) => {
 
     const printed = await openWorkspace.exec(["printenv", "HTTP_PROXY"]);
     expect(printed.exitCode).toBe(1);
+
+    const routes = await openWorkspace.exec(["cat", "/proc/net/route"]);
+    expect(routes.exitCode).toBe(0);
+    const hasDefaultRoute = routes.stdout
+      .split(/\r?\n/)
+      .some((line) => line.split(/\s+/)[1] === "00000000");
+    expect(hasDefaultRoute).toBe(true);
 
     const direct = await openWorkspace.exec([
       "curl",
