@@ -1,11 +1,11 @@
-import { chmod, mkdir, unlink } from "node:fs/promises";
+import { chmod, lstat, mkdir, unlink } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
 import { assertNever, Bug } from "../shared/bug";
 import type { Clock } from "../shared/clock";
 import { ForwardTable } from "../shared/forward-channel";
 import type { IdSource } from "../shared/id-source";
-import type { LinkCatalogEntry } from "../shared/link/catalog";
+import type { LinkCatalogEntry, RepositoryInit } from "../shared/link/catalog";
 import type { Frame } from "../shared/link/frames";
 import { PROTOCOL } from "../shared/link/protocol";
 import type { HelloAnswer } from "../shared/link/schemas";
@@ -15,6 +15,8 @@ import { fileHandlers } from "./files";
 import { tcpOpenHandler } from "./forward";
 import { startGuestSocket } from "./guest-socket";
 import { type OperationRecord, openOperationRecord } from "./operation-record";
+import { examineRepositoryInit, initRepository } from "./repository-init";
+import { runRecordedChange } from "./run-recorded-change";
 import { SessionGuard } from "./session-guard";
 import { StateEvents } from "./state-events";
 import { typeInput } from "./terminal-input";
@@ -43,6 +45,7 @@ export type SupervisorDeps = {
     needs: readonly string[];
   };
   recordPath?: string;
+  workspaceRoot?: string;
 };
 
 export const SUPERVISOR_FUNCTIONS: {
@@ -124,6 +127,8 @@ export async function startSupervisor(
   deps: SupervisorDeps,
 ): Promise<Outcome<Supervisor, "cannot_listen" | "not_readable">> {
   const socketPath = join(deps.runDirectory, "control.sock");
+  const workspaceRoot = deps.workspaceRoot ?? "/workspace";
+  const repositorySource = "/manamurl/repo";
 
   try {
     await mkdir(deps.runDirectory, { recursive: true, mode: 0o700 });
@@ -194,7 +199,30 @@ export async function startSupervisor(
     }
   };
 
-  const buildHello = (): HelloAnswer => {
+  const repositoryField = async (): Promise<"complete" | "not_complete"> => {
+    const gitPath = join(workspaceRoot, ".git");
+    let gitEntry: Awaited<ReturnType<typeof lstat>>;
+    try {
+      gitEntry = await lstat(gitPath);
+    } catch {
+      return "not_complete";
+    }
+    if (!gitEntry.isDirectory()) {
+      return "not_complete";
+    }
+    try {
+      await lstat(join(gitPath, "manamurl-checkout-open"));
+      return "not_complete";
+    } catch (error) {
+      const code = errorCode(error);
+      if (code === "ENOENT" || code === "ENOTDIR") {
+        return "complete";
+      }
+      return "not_complete";
+    }
+  };
+
+  const buildHello = async (): Promise<HelloAnswer> => {
     const answer = baseHello(instance);
     for (const part of deps.parts) {
       const extra = part.hello?.();
@@ -208,6 +236,7 @@ export async function startSupervisor(
     answer.revision = stateEvents.revision();
     answer.supports = [...functions.supports];
     answer.needs = [...functions.needs];
+    answer.repository = await repositoryField();
     return answer;
   };
 
@@ -287,7 +316,7 @@ export async function startSupervisor(
       session.setPeerFunctions(supports);
       forwardTable.setConfirms(supports.includes("tcp.confirm"));
       connection.hasHello = true;
-      return success(buildHello());
+      return success(await buildHello());
     };
     handlers.ping = async () => success("pong");
     for (const part of deps.parts) {
@@ -329,6 +358,23 @@ export async function startSupervisor(
       return success(result);
     };
     handlers["tcp.open"] = tcpOpenHandler(forwardTable);
+    handlers["repo.init"] = async (rawParams) => {
+      const params = rawParams as RepositoryInit & { op: string };
+      const places = { root: workspaceRoot, source: repositorySource };
+      const input: RepositoryInit = {
+        branch: params.branch,
+        base: params.base,
+        mainBranch: params.mainBranch,
+        ...(params.authorName === undefined ? {} : { authorName: params.authorName }),
+        ...(params.authorEmail === undefined ? {} : { authorEmail: params.authorEmail }),
+      };
+      return await runRecordedChange(
+        record,
+        { op: params.op, method: "repo.init", params },
+        async () => await examineRepositoryInit(places),
+        async () => await initRepository(places, input),
+      );
+    };
 
     connections.add(connection);
     socket.on("data", (chunk: Buffer) => {
