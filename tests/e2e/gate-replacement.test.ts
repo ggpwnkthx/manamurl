@@ -5,6 +5,7 @@ import type { EngineAccess } from "../../src/controller/engine-results/engine";
 import {
   prepareNewGate,
   type ReplacementInput,
+  replaceGate,
   switchGates,
 } from "../../src/controller/network-access/gate-replacement";
 import { readGateState } from "../../src/controller/network-access/probe-gate";
@@ -232,6 +233,7 @@ forEachTarget("gate replacement", (target) => {
             }
             return await realAudit(targets);
           },
+          notify: async () => success<true>(true),
         },
         input,
       );
@@ -316,6 +318,7 @@ forEachTarget("gate replacement", (target) => {
         }
         return await realAudit(targets);
       },
+      notify: async () => success<true>(true),
     };
 
     const idBefore = await containerIdOf(readyWorkspace);
@@ -407,6 +410,7 @@ forEachTarget("gate replacement", (target) => {
         }
         return await realAudit(targets);
       },
+      notify: async () => success<true>(true),
     };
 
     const logPath = "/tmp/manamurl-m2-s4-t07-open.log";
@@ -469,5 +473,75 @@ forEachTarget("gate replacement", (target) => {
     );
     expect(gateState.address).toBe(addressAt(workspaceSubnet, 2));
     expect(gateState.rules).toBe(JSON.stringify(newRules));
+  });
+
+  test("EGR-54 EGR-57: a new gate that fails its audit goes away", async () => {
+    if (
+      destination === undefined ||
+      workspace === undefined ||
+      targetEngine === undefined ||
+      workspaceSubnet === ""
+    ) {
+      throw new Error("the shared destination and workspace are not ready");
+    }
+    const readyWorkspace: TestWorkspace = workspace;
+    const names = workspaceNames(readyWorkspace.id);
+    const oldRules: GateRules = { mode: "allowlist", allow: ["listed.test"] };
+    const newRules: GateRules = { mode: "allowlist", allow: ["unlisted.test"] };
+    const input: ReplacementInput = {
+      workspaceId: readyWorkspace.id,
+      projectId: workspaceProjectId,
+      network: names.network,
+      subnet: workspaceSubnet,
+      image: readyWorkspace.images.workspace,
+      newRules,
+      oldRules,
+    };
+    const notices: string[] = [];
+    try {
+      const result = await replaceGate(
+        {
+          engine: readyWorkspace.engine,
+          clock: systemClock,
+          audit: async () => failure("audit_failed", "x"),
+          notify: async (notice) => {
+            notices.push(notice.cause);
+            return success(true);
+          },
+        },
+        input,
+      );
+      expect(result).toEqual(failure("audit_failed", "x"));
+      expect(notices).toEqual(["x"]);
+      const newState = await readGateState(readyWorkspace.engine, names.newGate, names.network);
+      expect(newState.kind).toBe("success");
+      if (newState.kind === "success") {
+        expect(newState.value.found).toBe(false);
+      }
+      const listed = await readyWorkspace.exec([
+        "curl",
+        "--silent",
+        "--show-error",
+        "--max-time",
+        "20",
+        "http://listed.test/",
+      ]);
+      expect(listed.stdout).toContain("destination 80");
+      const refused = await readyWorkspace.exec([
+        "curl",
+        "--silent",
+        "--show-error",
+        "--max-time",
+        "20",
+        "--output",
+        "/dev/null",
+        "--write-out",
+        "%{http_code}",
+        "http://unlisted.test/",
+      ]);
+      expect(refused.stdout.trim()).toBe("403");
+    } finally {
+      await removeNewGate(readyWorkspace, names.newGate);
+    }
   });
 });
