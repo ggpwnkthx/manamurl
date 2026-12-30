@@ -1,10 +1,13 @@
+import { readFile } from "node:fs/promises";
 import { networkInterfaces } from "node:os";
 import { systemClock } from "../shared/clock";
 import { systemIdSource } from "../shared/id-source";
+import { failure, type Outcome, success } from "../shared/outcome";
 import { runConnect } from "./connect";
 import { runGateCheck } from "./gate/gate-check";
 import { runGate } from "./gate/gate-main";
-import { startSupervisor } from "./supervisor";
+import { parseListeners, SupervisorStatus } from "./status";
+import { type Supervisor, startSupervisor } from "./supervisor";
 import { Terminals } from "./terminals";
 
 function ipv4Addresses(): string[] {
@@ -20,6 +23,25 @@ function ipv4Addresses(): string[] {
     }
   }
   return addresses;
+}
+
+async function readPorts(): Promise<Outcome<number[], string>> {
+  let tcp: string;
+  let tcp6: string;
+  try {
+    [tcp, tcp6] = await Promise.all([
+      readFile("/proc/net/tcp", "utf8"),
+      readFile("/proc/net/tcp6", "utf8"),
+    ]);
+  } catch (error) {
+    const text = error instanceof Error ? error.message : String(error);
+    return failure("read_failed", "the port table could not be read", text);
+  }
+  const parsed = parseListeners(tcp, tcp6);
+  if (parsed.kind === "success") {
+    return success(parsed.value);
+  }
+  return parsed;
 }
 
 export async function runSupervisorProgram(
@@ -77,21 +99,39 @@ export async function runSupervisorProgram(
       });
     }
     case "supervisor": {
-      const terminals = new Terminals({ clock: systemClock });
+      let supervisor: Supervisor | undefined;
+      let status: SupervisorStatus | undefined;
+      const terminals = new Terminals({
+        clock: systemClock,
+        onChange: () => {
+          status?.terminalsChanged();
+        },
+      });
+      status = new SupervisorStatus({
+        clock: systemClock,
+        terminals: () => terminals.list(),
+        readPorts: readPorts,
+        notify: (event, data) => {
+          supervisor?.session()?.notify(event, data);
+        },
+        instance: () => supervisor?.instance ?? "",
+      });
       const started = await startSupervisor({
         runDirectory: "/run/manamurl",
         clock: systemClock,
         ids: systemIdSource,
-        parts: [terminals],
+        parts: [terminals, status],
       });
       if (started.kind !== "success") {
         process.stderr.write(`${started.message}\n`);
         return 1;
       }
-      const supervisor = started.value;
+      supervisor = started.value;
+      status.start();
       await new Promise<void>((resolve) => {
         process.once("SIGTERM", () => resolve());
       });
+      status.stop();
       await supervisor.stop();
       await terminals.stop();
       return 0;
