@@ -139,3 +139,13 @@
 - Options: (a) orchestratorId is the id of the single workspace of the project with role `orchestrator` if there is one and undefined otherwise; different projects always give `no_relation` including a person; an absent workspace gives `no_relation`; the result reference is `refs/remotes/manamurl/<sender name>` and commit is the commit (b) another exact set
 - Proposal: a, because git-flow.md defines a handover inside one project and the git reference of table 1 has the bare name.
 - Evidence: `WorkspaceRecord` has `role` and no project-level orchestrator field; step 4 shows both `<commit>:refs/...` with `+` and calls it "this reference".
+
+## M2-S7-T09: the missing-main-branch and rev-list unknown results have no exact result or message
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T09 steps 1, 3 and 4
+- Quote: "`commit` is the commit of the main branch, which `readRef` reads in the mirror" / "A command that fails, and an output that is not a number, give `unknown`, never the number 0."
+- Problem: The card does not say what syncWorkspace returns when `readRef` gives absent, failure or unknown, when the project record is absent or has no `mainBranch`, or what cause and message the `unknown` for a failing git command or a non-number output has. Fact 9 and fact 10 require these.
+- Options: (a) an absent project gives `failure("not_found", "There is no project <projectId>.")`; an absent main ref gives `unknown("no_answer", "The main branch is not in the mirror.")`; a failure of readRef gives its failure, an unknown gives its unknown; the rev-list command gives `unknown("bad_answer", "The number of missing commits is not known.")` for a non-number and `unknown("no_answer", "The number of missing commits is not known.")` for a failed command (b) another exact set
+- Proposal: a, because it keeps the cause from readRef and never turns a missing count into zero.
+- Evidence: step 4 names `unknown` without cause or message; step 3 names readRef but no non-success result; step 1 does not name an absent project.

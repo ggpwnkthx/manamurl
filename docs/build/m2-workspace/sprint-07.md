@@ -900,7 +900,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `sync.ts`, export `syncWorkspace`. Call `refresher.refresh(projectId)`. After a `failure` or an `unknown`, continue, and put its message and the age into `refreshed`. The age is `clock.now()` minus `refreshedAt` of the project record, or `not_known` without this field.
-2. Call `updateRepositoryVolume` with the helper image of `lifecycle.images`. Then call `enginePush` with the mirror `controllerFiles(deps.dirs).mirror(projectId)` for the main container, `/workspace` and the one reference `+refs/heads/<main branch>:refs/remotes/origin/<main branch>`, without `prune`. A result other than `success` of one of the two ends the function.
+2. Call `updateRepositoryVolume` with the helper image of `lifecycle.images`. Then call `enginePush` with mirror `controllerFiles(deps.dirs).mirror(projectId)` for the main container, `/workspace` and reference `+refs/heads/<main branch>:refs/remotes/origin/<main branch>`, without `prune`; `<main branch>` is the project's `mainBranch` setting. A non-success of either goes back unchanged.
 3. `commit` is the commit of the main branch, which `readRef` reads in the mirror, and `reference` is `refs/remotes/origin/<main branch>`.
 4. Calculate `missing` with `exec <main container> git -C /workspace rev-list --count HEAD..<reference>`. A command that fails, and an output that is not a number, give `unknown`, never the number 0.
 5. A second call for the same workspace during a sync waits for the first one and gives its result.
@@ -909,7 +909,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-23: only the git reference of the main branch changes` | `src/controller/git-flow/sync.test.ts` | The origin gets a commit on `main` and one on `other`, and the workspace has a changed file. After the sync, `git for-each-ref` of the workspace differs only in `refs/remotes/origin/main`, `git status --porcelain` is equal, and `missing` is 1. |
+| `GIT-23: only the git reference of the main branch changes` | `src/controller/git-flow/sync.test.ts` | The origin gets a commit on `main` and one on `other`, and the workspace has a changed file. After the sync, `git for-each-ref` of the workspace differs only in `refs/remotes/origin/main`, `git status --porcelain` is equal, and `missing` is 1. The file removes its temporary repositories and engine directories. |
 | `GIT-24: a failed refresh gives the cause and the age` | same | The origin directory is moved away, and `refreshedAt` is 600000 ms before `clock.now()`. `refreshed` has `ok: false`, a `cause` that is the `message` of the result of `refresh`, and `ageMs: 600000`. |
 | `GIT-24: a count that git cannot make is not known` | same | The workspace has no `HEAD` commit. `missing` has the kind `unknown`. |
 
