@@ -6,6 +6,7 @@ import type { Controller } from "../components/start-controller";
 import { ownIdentity } from "../store/controller-identity";
 import { readOwnership } from "../store/ownership-record";
 import type { LinkStatus, WorkspaceLink } from "../transport/workspace-link";
+import { ownershipLost } from "./lost-ownership";
 import { ownerPlace } from "./owner-place";
 import type { LifecycleDeps } from "./start";
 import { ADOPTED_MESSAGE } from "./transitions";
@@ -50,9 +51,14 @@ export async function checkControl(
       if (ownership.value.item.controllerId === identity.controllerId) {
         return success(true);
       }
+      const owner = {
+        controllerId: ownership.value.item.controllerId,
+        controllerName: ownership.value.item.controllerName,
+      };
+      await ownershipLost(deps, workspaceId, owner);
       return failure(
         "not_owner",
-        `The controller ${ownership.value.item.controllerName} controls this workspace.`,
+        `The controller ${owner.controllerName} controls this workspace.`,
       );
     }
     default:

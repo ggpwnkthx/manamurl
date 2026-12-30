@@ -42,6 +42,27 @@ type Entry = {
 type EndListener = (workspaceId: string, cause: string) => void;
 type StatusListener = (workspaceId: string, status: LinkStatus) => void;
 type StateEventListener = (workspaceId: string, name: string, changes: StateChanges) => void;
+type RefusalListener = (
+  workspaceId: string,
+  owner: { controllerId: string; controllerName: string } | null,
+) => void;
+
+function ownershipEventOwner(
+  data: unknown,
+): { controllerId: string; controllerName: string } | null {
+  if (typeof data !== "object" || data === null || !("owner" in data)) {
+    return null;
+  }
+  const owner = (data as { owner?: unknown }).owner;
+  if (typeof owner !== "object" || owner === null) {
+    return null;
+  }
+  const record = owner as { controllerId?: unknown; controllerName?: unknown };
+  if (typeof record.controllerId !== "string" || typeof record.controllerName !== "string") {
+    return null;
+  }
+  return { controllerId: record.controllerId, controllerName: record.controllerName };
+}
 
 function cleanCause(cause: string): string {
   return stripControlCharacters(outsideText(cause, "service")).slice(0, SERVICE_TEXT_LIMIT);
@@ -78,6 +99,7 @@ export class WorkspaceLinks {
   private readonly endListeners = new Set<EndListener>();
   private readonly statusListeners = new Set<StatusListener>();
   private readonly stateEventListeners = new Set<StateEventListener>();
+  private readonly refusalListeners = new Set<RefusalListener>();
   private readonly refusals = new Map<string, HelloRefused>();
 
   constructor(deps: WorkspaceLinksDeps) {
@@ -113,6 +135,11 @@ export class WorkspaceLinks {
       const link = new WorkspaceLink({
         clock: this.deps.clock,
         handlers,
+        onEvent: (name, data) => {
+          if (name === "ownership") {
+            this.notifyRefusal(workspaceId, ownershipEventOwner(data));
+          }
+        },
         ...(this.deps.controllerId === undefined ? {} : { controllerId: this.deps.controllerId }),
         open: () => {
           if (firstOpen) {
@@ -142,6 +169,9 @@ export class WorkspaceLinks {
       });
       link.onStatusChange((status) => {
         this.trackRefusal(workspaceId, status);
+        if (status.state === "refused" && status.refused !== undefined) {
+          this.notifyRefusal(workspaceId, status.refused.owner);
+        }
         this.handleStatus(workspaceId, created, status);
         this.notifyStatus(workspaceId, status);
       });
@@ -240,6 +270,13 @@ export class WorkspaceLinks {
     };
   }
 
+  onRefusal(run: RefusalListener): () => void {
+    this.refusalListeners.add(run);
+    return () => {
+      this.refusalListeners.delete(run);
+    };
+  }
+
   private trackRefusal(workspaceId: string, status: LinkStatus): void {
     if (status.state === "refused" && status.refused !== undefined) {
       this.refusals.set(workspaceId, status.refused);
@@ -254,6 +291,19 @@ export class WorkspaceLinks {
     for (const listener of [...this.statusListeners]) {
       try {
         listener(workspaceId, status);
+      } catch (error) {
+        void error;
+      }
+    }
+  }
+
+  private notifyRefusal(
+    workspaceId: string,
+    owner: { controllerId: string; controllerName: string } | null,
+  ): void {
+    for (const listener of [...this.refusalListeners]) {
+      try {
+        listener(workspaceId, owner);
       } catch (error) {
         void error;
       }
