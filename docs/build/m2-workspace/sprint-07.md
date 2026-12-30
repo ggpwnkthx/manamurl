@@ -391,14 +391,19 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `HostService` in `src/controller/hosts/host-service.ts`: `interface HostService // add, change, status, access, startChecks, stopChecks, view and remove have their own member signatures` (M1-S4-T11)
   - `readLastAudit` in `src/controller/containers/audit-record.ts`: `readLastAudit(store: Store, workspaceId: string): Found<StoredAudit>` (M2-S2-T08)
   - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `workspaceSchema` in `src/shared/records/projects.ts`: `const workspaceSchema: z.ZodType<WorkspaceRecord> // z.strictObject of the workspace fields` (M0-S3-T02b, source)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** The controller has the lifecycle, and a workspace of a project reaches `running` on a real engine.
 
 **Steps**
-1. In `open-lifecycle.ts`, export `openLifecycle`. `hostOf` gives the host only in the state `online`, with the engine of the host record in `programs` of `accessOf(host)` as `access`, and one `HostEngine` for each host. The open function of `WorkspaceLinks` runs `exec -i <main container> /opt/manamurl/bin/manamurl connect` through `openStream`.
+1. In `open-lifecycle.ts`, export `openLifecycle`. `hostOf` gives the host only in the state `online`, with the engine of the host record in `programs` of `accessOf(host)` as `access`, and one `HostEngine` for each host from the facts of its status. A missing host, an offline host, a failed `accessOf` or a host status without facts gives `failure("host_not_online", "The host is not online.")`. The open function of `WorkspaceLinks` runs `exec -i <main container> /opt/manamurl/bin/manamurl connect` through `openStream`.
 2. In `start-controller.ts`, add the field `lifecycle: LifecycleDeps` to `Controller`, made by `openLifecycle` after the host service and the project service. Its part `projects` is the `ProjectRecords` that `startController` made there, not the project service. `stop` closes each link before it closes the store, and stops no container.
 3. In `start.ts`, add the field `registry` to `LifecycleDeps`: `openLifecycle` gives that of the controller, and the bench makes a new one with the create function of "src/controller/diagnostics/redact.ts".
-4. In `start-controller.ts`, `images()` gives `DEFAULT_OS_IMAGE`, the registry of `DEFAULT_GLOBAL_SETTINGS`, no certificates and the processor type of `process.arch` as `settings`. `programs` has one file: `dist/manamurl-container` at `/opt/manamurl/bin/manamurl` with the mode `0o755` and the bytes of the file, read at the call. M2-S11-T01 takes the values from the settings file of the person.
+4. In `start-controller.ts`, `images()` gives `DEFAULT_OS_IMAGE`, the registry of `DEFAULT_GLOBAL_SETTINGS`, no certificates and the processor type as `settings`: `x86_64` for `process.arch` `x64`, `arm64` for `arm64`, and a `Bug` for each other value. `programs` has one file: `dist/manamurl-container` at `/opt/manamurl/bin/manamurl` with the mode `0o755` and the bytes of the file, read at the call. M2-S11-T01 takes the values from the settings file of the person.
+5. In `tests/e2e/start.test.ts`, use `forEachTarget` and one shared workspace named `demo`, made in `beforeAll` and removed with each object of its workspace in `afterAll` (the workspace first; `forEachTarget` removes the target objects after `afterAll`). The file uses this workspace also for the tests of M2-S7-T07b, M2-S7-T11 and M2-S7-T13, and removes its temporary repository and controller home in `afterAll`.
 
 **Tests**
 
