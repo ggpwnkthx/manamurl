@@ -6,8 +6,9 @@ COPY certificates/ /usr/local/share/ca-certificates/
 RUN update-ca-certificates
 RUN groupadd --gid 59000 engine && \
     useradd --uid 59000 --gid 59000 --home-dir /storage/home --shell /bin/sh engine && \
-    mkdir -p /storage /workspace && \
-    chown 59000:59000 /storage /workspace
+    mkdir -p /storage /workspace /run/engine && \
+    chown 59000:59000 /storage /workspace /run/engine && \
+    chmod 0700 /run/engine
 RUN mkdir -p /etc/containers && \
     printf '%s\n' \
       '[storage]' \
