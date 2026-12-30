@@ -57,3 +57,33 @@
 - Options: (a) add `src/controller/lifecycle/setup-command.ts` and `src/controller/lifecycle/agent-start.ts` to Files so each wait and each link request reads `context.signal` and ends the step when it is aborted (b) make the abort wait for the step promise to end (but setup can wait 15 minutes) (c) another owner decision
 - Proposal: (a), because both steps already receive `StartContext` with `signal`, and this is the first example in fact 46; it lets `runSteps` keep its bounded `settled()` wait.
 - Evidence: `src/controller/lifecycle/setup-command.ts` lines 155-204 loop without `context.signal`; `src/controller/lifecycle/agent-start.ts` `waitForAgentEnd` loops without `context.signal`; `runStepWithSignal` in `src/controller/lifecycle/start.ts` resolves on abort without awaiting the step; `abortableEngine` only wraps `HostEngine`.
+
+## M2-S8-T04: step 4 clears mainEnd on T4 and T9, but transitions.ts is not in Files
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T04 line Files and step 4
+- Quote: "Let T4 and T9 remove `mainEnd` from `lifecycle`. Thus a `stopped` workspace has `mainEnd` only if its container ended by itself."
+- Problem: `changeState` in `src/controller/lifecycle/transitions.ts` merges `more.lifecycle` into the old lifecycle and does not remove `mainEnd` for T4 or T9. T04's Files line names neither `transitions.ts` nor a caller that can pass `mainEnd: undefined` because `Partial<LifecycleData>` treats `undefined` as absent in the merge. No other card before T04 changes this.
+- Options: (a) add `src/controller/lifecycle/transitions.ts` to T04 Files so T4 and T9 delete `mainEnd` from the stored lifecycle (b) do it in a later card and remove step 4 from T04 (c) another owner decision
+- Proposal: (a), because T8 stores `mainEnd` in T04 and step 4 says when it goes away, and no existing function clears an optional lifecycle field.
+- Evidence: `src/controller/lifecycle/transitions.ts` lines 116-121 merge `{ ...lifecycleOf(existingLifecycle), ...more.lifecycle }`; `mainEnd` is optional in `LifecycleData`; `transitions.ts` is absent from T04 Files.
+
+## M2-S8-T04: SeenWorkspace.end has no values for an absent or stopped main container from the list
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T04 step 1, step 2 and Gives SeenWorkspace
+- Quote: "`type SeenWorkspace = { main: \"running\" | \"stopped\" | \"absent\"; end: MainEnd; othersRun: boolean; hello: HelloAnswer | null }`" / "an absent one has `exitCode: null`."
+- Problem: `MainEnd` requires `exitCode`, `outOfMemory` and `endedAt`, and `SeenWorkspace.end` is always a `MainEnd`. The card gives only `exitCode: null` for an absent main container, and step 2 makes `SeenWorkspace` from the `ContainerData` list, whose `ContainerData` has no `end` field (only `raw`, `state`, `running`). It does not say how to obtain `outOfMemory` and `endedAt` for an absent main, or how to read a stopped main's `end` from `raw.State`, or what to do when those fields are absent or malformed. `readMain` has this parsing for a single inspect (Q-130), but step 2 works from the list.
+- Options: (a) absent has `{ exitCode: null, outOfMemory: false, endedAt: 0 }`, and a stopped main reads `raw.State.ExitCode`, `raw.State.OOMKilled` and `raw.State.FinishedAt` with the same rules as `readMain` (Q-130); a malformed `raw.State` gives the same end as absent or makes the workspace not compared (b) call `readMain` for each workspace in step 2 instead of reading `raw` (c) another mapping
+- Proposal: (a), because it keeps step 2 free of extra engine commands and matches the `MainEnd` values `readMain` gives for a missing container.
+- Evidence: `src/shared/records/lifecycle-data.ts` `MainEnd` has three required fields; `ContainerData` in `src/controller/engine-results/container-list.ts` has `raw`, `state` and `running` but no `end`; `readMain` in `src/controller/lifecycle/read-before-start.ts` returns `{ state: "absent" }` without an `end` and parses `State.ExitCode`, `OOMKilled`, `FinishedAt` (Q-130).
+
+## M2-S8-T04: connectLifecycle does not say what stop() does or how onEnd reconciles one workspace from readMain
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T04 steps 5 and 6 and Gives connectLifecycle
+- Quote: "`connectLifecycle(deps: LifecycleDeps): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }`" / "With `links.onEnd`, read the main container with `readMain` at once and reconcile this one workspace, without a wait for the next host check (LFC-29)."
+- Problem: The card gives `stop()` in the returned type but no behavior for it. It also says `onEnd` reads the main container with `readMain` and reconciles one workspace, while `reconcileHost` takes a `ContainerData[]` list, and `readMain` gives only `{ state, end? }`. It does not say how the single workspace is passed to `planReconciliation`/`reconcileHost`, what happens when `hostOf` or `readMain` gives failure or unknown, or whether link end actions are included in `settled()` and stopped by `stop()`.
+- Options: (a) `stop()` removes the `links.onEnd` listener and marks the object stopped; `settled()` waits for the promises started by `reconcile` and by `onEnd`; the `onEnd` action gets the engine with `deps.hostOf(record.hostId)` and on success uses `readMain` result to build a `SeenWorkspace` for that workspace and runs the same locked action as `reconcileHost`; a failure or unknown of `hostOf` or `readMain` does nothing (b) another exact behavior
+- Proposal: (a), because it uses LFC-29's read of the main container and keeps `reconcileHost`'s one action path, and a stopped event source must not start new work.
+- Evidence: `WorkspaceLinks.onEnd` exists in `src/controller/lifecycle/workspace-links.ts`; `reconcileHost` signature in the card takes `containers: readonly ContainerData[]`; `readMain` returns `Outcome<{ state: "running" | "stopped" | "absent"; end?: MainEnd }>`; the card says nothing for `stop()`.

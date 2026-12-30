@@ -390,7 +390,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `MainEnd` in `src/shared/records/lifecycle-data.ts`: `type MainEnd = { exitCode: number | null; outOfMemory: boolean; endedAt: number }` (M2-S7-T01)
   - `HelloAnswer` in `src/shared/link/schemas.ts`: `type HelloAnswer = { protocol: unknown; instance: string; revision: number; supports: string[]; needs: string[]; name?: unknown; kernel?: unknown; limits?: unknown; agent?: unknown; terminals?: unknown; ports?: unknown; engine?: unknown; tests?: unknown; repository?: unknown; prompted?: unknown }` (M2-S5-T02b)
   - `ContainerData` in `src/controller/engine-results/container-list.ts`: `type ContainerData = ObjectData & { running: boolean; image: string; state: string; mounts: { volume?: string; target: string }[]; addresses: string[] }` (M1-S1-T09)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `readMain` in `src/controller/lifecycle/read-before-start.ts`: `readMain(engine: HostEngine, workspaceId: string): Promise<Outcome<{ state: "running" | "stopped" | "absent"; end?: MainEnd }>>` (M2-S7-T03)
   - `continueInterruptedStarts` in `src/controller/lifecycle/interrupted-start.ts`: `continueInterruptedStarts(deps: LifecycleDeps, hostId: string): Promise<void>` (M2-S7-T12)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
@@ -401,11 +401,12 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `reconcile.ts`, export the pure function `planReconciliation`. A `running` workspace whose main container is `stopped` or `absent` gives `main_ended` with its end; an absent one has `exitCode: null`. Each other case gives `none` for now (LFC-30).
-2. Export `reconcileHost`. Group the containers by the label `manamurl.workspace`. For each workspace record of the host without a sequence in `locks.busy`, make `SeenWorkspace` from its containers. `hello` is that of an open link, else `null`. Work on all workspaces at the same time, so that one without an answer does not hold the others.
-3. If the plan is not `none`, take the lock with the sequence name `reconcile`, read the record and `readMain` again, and plan again. An `unknown` does nothing. Then do the action. `main_ended` does T8 with `lifecycle: { mainEnd }` in the same transaction (LFC-31), and closes the link.
-4. Let T4 and T9 remove `mainEnd` from `lifecycle`. Thus a `stopped` workspace has `mainEnd` only if its container ended by itself.
-5. In `host-events.ts`, export `connectLifecycle`. `reconcile` starts `reconcileHost`, then `checkWorkspaceRoutes`, and at the same time `continueInterruptedStarts` for the host, and returns without a wait for the actions: a host check must not wait for a start. `settled` resolves when all of them ended.
-6. With `links.onEnd`, read the main container with `readMain` at once and reconcile this one workspace, without a wait for the next host check (LFC-29). In `start-controller.ts`, give `reconcile` to the host service in the place of the function of M2-S7-T12.
+2. Export `reconcileHost`. Group the containers by the label `manamurl.workspace`; ignore a container without that label. Work on all workspaces of the host without a sequence in `locks.busy` at the same time, so that one without an answer does not hold the others.
+3. For each such workspace make `SeenWorkspace` from its containers: `othersRun` is true when a container of the group other than the main container runs; `hello` is that of an open link, else `null`. Use `planReconciliation` to decide the action.
+4. If the plan is not `none`, take the lock with sequence `reconcile`, read the record and `readMain` again, and plan again. A `failure` or `unknown` of `readMain` does nothing. Then do the action. `main_ended` does T8 with `lifecycle: { mainEnd }` in one transaction (LFC-31), and closes the link; a `failure` of T8 is ignored.
+5. Let T4 and T9 remove `mainEnd` from `lifecycle`. Thus a `stopped` workspace has `mainEnd` only if its container ended by itself.
+6. In `host-events.ts`, export `connectLifecycle`. `reconcile` starts `reconcileHost`, then `checkWorkspaceRoutes`, and at the same time `continueInterruptedStarts` for the host, and returns without a wait for the actions: a host check must not wait for a start. `settled` resolves when all of them ended.
+7. With `links.onEnd`, read the main container with `readMain` at once and reconcile this one workspace, without a wait for the next host check (LFC-29). In `start-controller.ts`, give `reconcile` to the host service in the place of the function of M2-S7-T12.
 
 **Tests**
 
