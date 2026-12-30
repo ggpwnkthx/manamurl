@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { makeLifecycleBench } from "../../testing/lifecycle-bench";
 import type { HostEngine } from "../containers/host-engine";
+import { workspaceNames } from "../data-model/object-names";
 import { startWorkspace } from "./start";
 
 test("LFC-3: the images of a start are in the record", async () => {
@@ -9,6 +10,8 @@ test("LFC-3: the images of a start are in the record", async () => {
     const workspaceId = await bench.addWorkspace();
     let imagesAtFirstCommand: { workspace: string; helper: string } | undefined;
     let commandsSeen = 0;
+    const mainName = workspaceNames(workspaceId).main;
+    let skippedRead = false;
     const originalHostOf = bench.deps.hostOf;
     bench.deps.hostOf = (hostId) => {
       const host = originalHostOf(hostId);
@@ -37,6 +40,10 @@ test("LFC-3: the images of a start are in the record", async () => {
           return await engine.run(args, stdin);
         },
         inspect: async (kind, name) => {
+          if (!skippedRead && kind === "container" && name === mainName) {
+            skippedRead = true;
+            return await engine.inspect(kind, name);
+          }
           beforeCommand();
           return await engine.inspect(kind, name);
         },
