@@ -6,6 +6,7 @@ import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import { checkAddress } from "./addresses";
 import { forwardHead } from "./forward-request";
 import { parseRequestHead, type RequestHead } from "./request-head";
+import { openTunnel } from "./tunnel";
 
 const HEAD_LIMIT_BYTES = 65536;
 const HEAD_LIMIT_MS = 30_000;
@@ -295,35 +296,30 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
       remote.once("close", () => {
         sockets.delete(remote);
       });
-      remote.once("error", () => {
-        if (!client.destroyed) {
-          client.destroy();
-        }
-      });
-      remote.on("data", (chunk: Buffer) => {
-        if (!client.destroyed) {
-          client.write(chunk);
-        }
-      });
-      remote.once("end", () => {
-        if (!client.destroyed) {
-          client.end();
-        }
-      });
-
       clearHeadTimer();
       activeDestination = remote;
       if (request.tunnel) {
-        forwardBody = (chunk: Buffer) => {
-          if (!remote.destroyed) {
-            remote.write(chunk);
-          }
-        };
+        const first = pending.length === 0 ? new Uint8Array(0) : Buffer.concat(pending);
+        pending = [];
+        finished = true;
         client.write(ESTABLISHED_RESPONSE);
-        for (const chunk of pending) {
-          remote.write(chunk);
-        }
+        openTunnel(client, remote, first);
       } else {
+        remote.once("error", () => {
+          if (!client.destroyed) {
+            client.destroy();
+          }
+        });
+        remote.on("data", (chunk: Buffer) => {
+          if (!client.destroyed) {
+            client.write(chunk);
+          }
+        });
+        remote.once("end", () => {
+          if (!client.destroyed) {
+            client.end();
+          }
+        });
         const writer = makeRequestBodyWriter(request, (data) => {
           if (!remote.destroyed) {
             remote.write(data);
@@ -334,8 +330,8 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
         for (const chunk of pending) {
           writer.push(chunk);
         }
+        pending = [];
       }
-      pending = [];
     };
 
     client.on("data", (chunk: Buffer) => {
@@ -375,7 +371,7 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
   return {
     listen(address: string, port: number) {
       return new Promise<Outcome<{ port: number }, "address_in_use">>((resolveListen) => {
-        const server = createServer((client) => {
+        const server = createServer({ allowHalfOpen: true }, (client) => {
           sockets.add(client);
           client.once("close", () => sockets.delete(client));
           handleClient(client);
