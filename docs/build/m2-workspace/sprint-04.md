@@ -96,6 +96,10 @@ Expected: `6 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `startProxy` in `src/supervisor/gate/proxy.ts`: `startProxy(deps: { rules: GateRules; resolve: (name: string) => Promise<Outcome<string[]>>; connect: (address: string, port: number) => Promise<Outcome<Socket>>; log: (line: GateLogLine) => void; clock: Clock }): ProxyServer` (M2-S3-T08)
   - `startTestDestination` in `src/testing/test-destination.ts`: `startTestDestination(target: E2eTarget): Promise<TestDestination>` (M2-S3-T01)
   - `makeTestWorkspace` in `src/testing/workspace-target.ts`: `makeTestWorkspace(target: E2eTarget, change?: TestChange): Promise<TestWorkspace>` (M2-S1-T02)
+  - `TestDestination` in `src/testing/test-destination.ts`: `type TestDestination = { address: string; network: string; attach(container: string): Promise<void>; log(): Promise<string[]>; cleanup(): Promise<void> }` (M2-S3-T01)
+  - `TestWorkspace` in `src/testing/workspace-target.ts`: `type TestWorkspace = { engine: HostEngine; id: string; name: string; images: { workspace: string; helper: string }; targets: AuditTarget[]; exec(argv: string[], user?: string): Promise<ProgramResult>; replace(): Promise<void>; cleanup(): Promise<void> }` (M2-S3-T10b)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** A permitted HTTP request goes to the checked address with safe headers.
 
@@ -103,9 +107,11 @@ Expected: `6 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 
 1. Create `forward-request.ts` with `forwardHead`. It writes `<method> <path> HTTP/1.1`, `Host` from the target (with the port if it is not 80), the other headers, and `Connection: close`.
 2. Leave out the headers `Host`, `Proxy-Authorization`, `Proxy-Connection`, `Connection`, `Keep-Alive`, `TE` and `Upgrade` of the client, in capital or small letters. Also leave out each header that the `Connection` header of the client names.
-3. In `proxy.ts`, for a method other than `CONNECT`, use the same decision, lookup and address check as for `CONNECT`. Then send the new head, and copy the body and the response. Remove the answer `501`.
+3. In `proxy.ts`, use the same decision, lookup and address check for methods other than `CONNECT`: refusal gives `403` and the same log, failed or unknown lookup/connect gives `502`, bad request gives `400`. Send the new head, copy body and response, and remove `501`.
 4. Forward one request for each client connection. Copy the body by `Content-Length` or by chunks and ignore each later byte, so that a second request does not go to the first destination. Close the client connection when the destination closes.
 5. In `parseRequestHead`, a request with `Content-Length` and `Transfer-Encoding` together, with two different lengths, or with a length that is not a decimal number gives `bad_request`.
+6. In `tests/e2e/network-modes.test.ts`, keep the one shared destination and the two shared workspaces made in `beforeAll`; the destination is attached to the public gate and to the open main container there.
+7. In `afterAll`, remove each workspace first and then the destination, keeping the target engine in a variable set in `beforeAll` for direct cleanup. `forEachTarget` closes the target after `afterAll` (Q-73); each test removes only objects it makes itself.
 
 **Tests**
 
@@ -141,6 +147,7 @@ Expected: `3 pass`, `0 fail`; `4 pass`, `0 fail` on the target `podman@local`; e
   - `startProxy` in `src/supervisor/gate/proxy.ts`: `startProxy(deps: { rules: GateRules; resolve: (name: string) => Promise<Outcome<string[]>>; connect: (address: string, port: number) => Promise<Outcome<Socket>>; log: (line: GateLogLine) => void; clock: Clock }): ProxyServer` (M2-S3-T08)
   - `makeTestAuthority` in `src/testing/certificates.ts`: `makeTestAuthority(): Promise<TestAuthority>` (M1-S3-T06)
   - `makeTestCertificate` in `src/testing/certificates.ts`: `makeTestCertificate(authority: TestAuthority, host?: "127.0.0.1" | "localhost"): Promise<TestCertificate>` (M1-S3-T06)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** A tunnel tells the truth about its connection and carries each byte unchanged.
 
@@ -189,18 +196,24 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `makeObjectModel` in `src/testing/object-model.ts`: `makeObjectModel(): ObjectModel` (M2-S1-T10)
   - `makeTestWorkspace` in `src/testing/workspace-target.ts`: `makeTestWorkspace(target: E2eTarget, change?: TestChange): Promise<TestWorkspace>` (M2-S1-T02)
   - `TestWorkspace` in `src/testing/workspace-target.ts`: `type TestWorkspace = { engine: HostEngine; id: string; name: string; images: { workspace: string; helper: string }; targets: AuditTarget[]; exec(argv: string[], user?: string): Promise<ProgramResult>; replace(): Promise<void>; cleanup(): Promise<void> }` (M2-S3-T10b)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
+  - `workspaceLabels` in `src/controller/data-model/object-labels.ts`: `workspaceLabels(input: { workspaceId: string; projectId: string; role?: "workspace" | "engine" | "egress" | "helper" }): Record<string, string>` (M2-S1-T08)
+  - `networkLabels` in `src/controller/data-model/object-labels.ts`: `networkLabels(input: { workspaceId: string; projectId: string; subnet: string }): Record<string, string>` (M2-S3-T01b)
+  - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08)
 
 **Goal.** A network with the correct name and a wrong property is not used again.
 
 **Steps**
 
-1. In `network-reuse.ts`, export `checkNetwork`. Read `driver`, `subnets[].subnet`, `internal`, `dns_enabled`, `labels` (Podman) or `Driver`, `IPAM.Config[].Subnet`, `Internal`, `Options`, `Labels` (Docker), with one `zod` schema for each engine.
-2. Check these properties, with the names in brackets: the driver is `bridge` (`driver`); there is one subnet, it is a `/28` in `10.213.0.0/16` and equals the label `manamurl.subnet` (`subnet`); each label of `expected.labels` agrees (`label <key>`); the internal mode agrees (`internal`).
-3. For an internal network, also check: on Podman, `dns_enabled` is `false` (`dns`); on Docker from version 27.1, the option `com.docker.network.bridge.gateway_mode_ipv4` is `isolated` (`gateway mode`).
-4. A different or absent property gives `failure("property_differs", "<network>: the property <property> is <found or 'absent'> and not <expected>")` for the first one in this sequence.
-5. In `ensureWorkspaceAccess`, call `checkNetwork` if the network is there, in the place of `network rm`. After `success`, use its subnet again. For `property_differs`, stop with this failure. Do not delete or repair the network. An `unknown` read ends the function with `unknown`.
-6. In `ensureOutNetwork` of `gate-container.ts`, call it for `manamurl-out` with `internal: false`, and with the labels `manamurl.managed` and `manamurl.role`.
+1. In `network-reuse.ts`, export `checkNetwork`. Read `driver`, `subnets[].subnet`, `internal`, `dns_enabled`, `labels` (Podman) or `Driver`, `IPAM.Config[].Subnet`, `Internal`, `Options`, `Labels` (Docker), with one `zod` schema per engine. The checked fields are optional, so a missing field becomes `absent` in step 3.
+2. Check in sequence, names in brackets: driver `bridge` (`driver`); one subnet `/28` in `10.213.0.0/16` equals label `manamurl.subnet` (`subnet`); each value of `expected.labels` (`label <key>`); `internal` mode; for internal Podman `dns_enabled` `false` (`dns`) and Docker from 27.1 option `com.docker.network.bridge.gateway_mode_ipv4` `isolated` (`gateway mode`).
+3. A different or absent property gives `failure("property_differs", "<network>: the property <property> is <found or 'absent'> and not <expected>")` for the first one.
+4. In `ensureWorkspaceAccess`, keep the owner check: an absent or different `manamurl.workspace` label gives `failure("name_in_use", "<name>: a network with this name belongs to a different workspace")` or the container text of the source, and removes nothing (fact 21).
+5. If the network is there, call `checkNetwork` with `workspaceLabels({ workspaceId: input.workspaceId, projectId: input.projectId })` and the mode's `internal` instead of `network rm`. `success` uses its subnet with no `network create`; `property_differs` stops with that failure and no delete/repair; `unknown` gives `unknown`.
+6. In `ensureOutNetwork`, when inspection finds `manamurl-out`, call `checkNetwork(engine.facts, report, { name: "manamurl-out", labels: { "manamurl.managed": "1", "manamurl.role": "egress" }, internal: false })`: `success` gives `success(true)`, `failure` or `unknown` goes back. After `name_in_use`, check the network of the second inspection in the same way.
 7. In `workspace-target.ts`, let `replace()` keep the network. Only `cleanup()` removes it.
+8. In `tests/e2e/network-reuse.test.ts`, make the prepared network with `createNetwork` with `name: names.network`, `internal: false`, labels from `networkLabels` for id/projectId/subnet, so its subnet avoids all networks in `10.213.0.0/16` (fact 22). In `finally` remove workspace first, then prepared network if present; leave `manamurl-out` and `manamurl-host` (fact 20).
 
 **Tests**
 
@@ -241,6 +254,7 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail` on the target `podman@local`; e
   - `runSupervisorProgram` in `src/supervisor/main.ts`: `runSupervisorProgram(argv: string[], env: Record<string, string | undefined>): Promise<number>` (M2-S3-T02)
   - `startProxy` in `src/supervisor/gate/proxy.ts`: `startProxy(deps: { rules: GateRules; resolve: (name: string) => Promise<Outcome<string[]>>; connect: (address: string, port: number) => Promise<Outcome<Socket>>; log: (line: GateLogLine) => void; clock: Clock }): ProxyServer` (M2-S3-T08)
   - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** The controller can learn if the proxy of a gate answers at one exact address.
 
@@ -249,9 +263,10 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail` on the target `podman@local`; e
 1. Create `gate-check.ts` with `runGateCheck(address: string, deps: { clock: Clock; print: (line: string) => void }): Promise<number>`. It connects to `<address>:3128`, sends `GET / HTTP/1.1` with an empty line, and expects a first line `HTTP/1.1 400`. It prints `answers` and returns 0, or prints the cause and returns 1.
 2. Set `GATE_CHECK_LIMIT_MS = 2000` for the whole check (addition to the specification). At the limit, print `no answer in 2 seconds` and return 1.
 3. Add the word `gate-check` to `SUPERVISOR_WORDS` in `src/container/main.ts`, and to `runSupervisorProgram` in `src/supervisor/main.ts`: `gate-check <address>`.
-4. In `probe-gate.ts`, export `readGateState`. `address` is `NetworkSettings.Networks[<network>].IPAddress`; an empty text and an absent network give `undefined`. `rules` is the value of `MANAMURL_GATE_RULES` in `Config.Env`.
-5. Export `probeGate`. It first calls `readGateState`. If the gate is absent, does not run or has a different address on the network, give `failure("no_answer", <which one>)`. `unknown` stays `unknown`.
-6. Then `probeGate` calls `engine.run(["exec", gate, "/opt/manamurl/bin/manamurl", "gate-check", address])`. Exit code 0 is a `success`, 1 gives `failure("no_answer", <output>)`, and each other code gives `unknown("no_answer", <stderr>)`. The check runs in the gate, because an agent can change what a program in the main container sees.
+4. In `probe-gate.ts`, export `readGateState`. `address` is `NetworkSettings.Networks[<network>].IPAddress`; an empty text and an absent network give `undefined`. `rules` is `MANAMURL_GATE_RULES` in `Config.Env`; `labels` is `Config.Labels` else `{}`.
+5. `running` is true only when `State.Running` is true; `State.Running` false, including `State.Status` `stopped` or `exited`, is not running (Q-46). A found report is `success(found(...))`, an absent container is `success(ABSENT)`, and a `failure` or `unknown` of `inspect` goes back unchanged.
+6. Export `probeGate`. It first calls `readGateState`. If the gate is absent, does not run or has a different address on the network, give `failure("no_answer", <which one>)`. `unknown` stays `unknown`. A `failure` of `readGateState` goes back with the same reason and message.
+7. Then `probeGate` calls `engine.run(["exec", gate, "/opt/manamurl/bin/manamurl", "gate-check", address])`. Exit code 0 is `success`, 1 gives `failure("no_answer", <output>)`, and each other code gives `unknown("no_answer", <stderr>)`. A `failure` or `unknown` of `engine.run` goes back unchanged. The check runs in the gate, because an agent can change what a program in the main container sees.
 
 **Tests**
 
@@ -300,19 +315,20 @@ Expected: `1 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `makeObjectModel` in `src/testing/object-model.ts`: `makeObjectModel(): ObjectModel` (M2-S1-T10)
   - `startTestDestination` in `src/testing/test-destination.ts`: `startTestDestination(target: E2eTarget): Promise<TestDestination>` (M2-S3-T01)
   - `readGateState` in `src/controller/network-access/probe-gate.ts`: `readGateState(engine: HostEngine, gate: string, network: string): Promise<Outcome<Found<GateState>, string>>` (M2-S4-T05)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** A new gate with the new rules runs at offset 4, and the old gate does its work without a change.
 
 **Steps**
 
-1. In `audit.ts`, add `requireWorkspace` to the dependencies of `createAudit`. With `false`, a list without the role `workspace` can pass; an empty list still fails. Only the audit of a new gate has this value, and its `record` writes nothing to the store: the stored result stays that of the start.
-2. In `object-model.ts`, handle `network connect --ip`, `network disconnect`, `rename` and `run exec <gate> ... gate-check <address>` (exit code 0 if the gate runs and has the address, else 1). `inspect` of a container also has `NetworkSettings.Networks` and `Config.Env`.
-3. In `gate-replacement.ts`, export `prepareNewGate`. If a container with the name `newGate` of `workspaceNames` is there, it is a rest of an earlier try: with the label of this workspace, remove it with `stop --time 2` and `rm`. With a different label, give `name_in_use`.
-4. Call `createGate` with the name `newGate`, `NEW_GATE_OFFSET`, `newRules`, the image and `workspaceLabels` with the role `egress`.
-5. Call `deps.audit([{ name: newGate, role: "egress" }])`.
-6. Call `probeGate` for the new gate at offset 4 each 500 ms of `deps.clock` until it gives `success`. `no_answer` leads to the next try; `unknown` ends the function. The caller sets the time limit (M2-S4-T08).
-7. `prepareNewGate` sends no command that names the old gate. Each result other than `success` goes to the caller.
-8. In the end-to-end test, the `audit` of the dependencies first calls `attach` of the test destination for the target and then the real audit, so that the new gate has a route to `listed.test`. Its `kernelReport` gives `failure("refused", "not used")`, because a gate has no kernel report.
+1. In `audit.ts`, add `requireWorkspace` to the dependencies of `createAudit`. With `false`, a list without role `workspace` can pass; an empty list still fails. A list with role `workspace` is unchanged. Only the new-gate audit uses `false`, and its `record` writes nothing to the store.
+2. In `object-model.ts`, handle `network connect --ip` (given `--ip`, else a network address), `network disconnect`, `rename`, and `run exec <gate> ... gate-check <address>` (exit 0 if that container runs and has that address, else 1). Container `inspect` adds `NetworkSettings.Networks[name].IPAddress` and `Config.Env` from `--env`.
+3. In `gate-replacement.ts`, export `prepareNewGate`. Inspect `newGate`: `failure` or `unknown` goes back unchanged. If found with `manamurl.workspace` equal to `input.workspaceId`, remove it with `stop --time 2 <newGate>` and `rm <newGate>`; else give `failure("name_in_use", "<newGate>: a container with this name belongs to a different workspace")` and remove nothing (fact 21).
+4. Call `createGate` with the name `newGate`, `NEW_GATE_OFFSET`, `newRules`, the image and `workspaceLabels` with role `egress`. Then call `deps.audit([{ name: newGate, role: "egress" }])`. Each result other than `success` goes to the caller.
+5. Call `probeGate` for the new gate at offset 4 each 500 ms of `deps.clock` until `success`. `no_answer` tries again; `unknown` ends and goes back unchanged. The caller sets the time limit (M2-S4-T08). In the unit test await each probe before advancing the `TestClock` 500 ms; do not advance on `calls` alone while a `fault` with `times` is pending.
+6. `prepareNewGate` sends no command that names the old gate. Each result other than `success` goes to the caller.
+7. In the end-to-end test, the `audit` of the dependencies first calls `attach` of the test destination for the target and then the real audit, so the new gate reaches `listed.test`. Its `kernelReport` gives `failure("refused", "not used")`. The target closes after the file's `afterAll` (Q-73).
+8. In `tests/e2e/gate-replacement.test.ts`, `beforeAll` makes one destination and one allowlist workspace (`listed.test`), attaches the destination to the old gate, and keeps `target.engine` in a variable. `afterAll` removes `newGate` if its label matches, then workspace and destination; leave `manamurl-out` and `manamurl-host`. T06 removes its `newGate` in `finally`; later tests share these objects.
 
 **Tests**
 
@@ -365,9 +381,11 @@ Expected: `2 pass`, `0 fail`; `5 pass`, `0 fail`; `1 pass`, `0 fail` on the targ
 
 1. In `gate-replacement.ts`, export `switchGates`. It sends the commands of the next steps in this exact sequence, because an engine cannot give one address to two containers. Each result other than `success` goes to the caller.
 2. Send `network disconnect <network> <gate>`, then `network disconnect <network> <newGate>`, then `network connect --ip <address at GATE_OFFSET> <network> <newGate>`. The proxy of the new gate follows its address by itself: `runGate` reads the addresses each 200 ms.
-3. Call `probeGate` for the new gate at offset 2 each 500 ms of `deps.clock` until it gives `success`.
-4. Then remove the old gate with `stop --time 2 <gate>` and `rm <gate>`. Then send `rename <newGate> <gate>`, so that the name agrees with table 12 of Data model.
-5. Between the first `disconnect` and the `connect`, the workspace has no route. Do not connect the main container to a different network.
+3. Call `probeGate` for the new gate at offset 2 each 500 ms of `deps.clock` until `success`. `failure` `no_answer` tries again; another `failure` or an `unknown` goes back unchanged. The caller sets the time limit (M2-S4-T08).
+4. Read old and new gates with `readGateState`. Remove the old gate only if its label `manamurl.workspace` is `input.workspaceId`; else give `failure("name_in_use", "<gate>: a container with this name belongs to a different workspace")` and remove nothing (fact 21). Then `stop --time 2 <gate>` and `rm <gate>`.
+5. Check the new gate label the same way; with absent or different label give `failure("name_in_use", "<newGate>: a container with this name belongs to a different workspace")` and send no rename. Then send `rename <newGate> <gate>` (table 12 of Data model).
+6. Between the first `disconnect` and the `connect`, the workspace has no route. Do not connect the main container to a different network.
+7. The e2e tests share the one destination and workspace of the file (`beforeAll`/`afterAll`; engine saved from `target.engine`; workspaces removed first, target closes after `afterAll`, Q-73). Test 1 goes `listed.test` to `unlisted.test`; test 2 uses new rules `listed.test` and leaves that complete rule set for M2-S4-T08.
 
 **Tests**
 
@@ -375,7 +393,7 @@ Expected: `2 pass`, `0 fail`; `5 pass`, `0 fail`; `1 pass`, `0 fail` on the targ
 | --- | --- | --- |
 | `EGR-51 EGR-52: the old gate goes only after the answer at offset 2` | `src/controller/network-access/gate-replacement.test.ts` | After `prepareNewGate`, the `change` calls of `switchGates` are the six commands of steps 2 and 4 in this sequence. While `gate-check` has the exit code 1, `calls` has no `rm`. In the end, the model has one gate with the name `gate`, offset 2 and the new rules. |
 | `EGR-51 EGR-52: the new rules apply at the same address` | `tests/e2e/gate-replacement.test.ts` | From `listed.test` to `unlisted.test`, in the main container: `http://unlisted.test/` prints `destination 80`, and `http://listed.test/` gets `403`. `readGateState` of the name `gate` has offset 2, `newGate` is absent, and `printenv` of the main container is the same as before. |
-| `EGR-51: there is no time with open access` | same | During `prepareNewGate` and `switchGates`, a loop in the main container each 200 ms runs `curl --noproxy '*' --connect-timeout 1` to the address of the destination, and a request to `169.254.169.254` through the gate. No direct request has the exit code 0, and no request through the gate prints a status other than `403` or `000`. |
+| `EGR-51: there is no time with open access` | same | During `prepareNewGate` and `switchGates` (new rules `listed.test`), a loop in the main container each 200 ms runs `curl --noproxy '*' --connect-timeout 1` to the address of the destination, and a request to `169.254.169.254` through the gate. No direct request has the exit code 0, and no request through the gate prints a status other than `403` or `000`. |
 
 **Acceptance**
 
@@ -414,18 +432,23 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; e
   - `GATE_OFFSET` in `src/controller/network-access/gate-container.ts`: `const GATE_OFFSET = 2` (M2-S3-T03)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `makeObjectModel` in `src/testing/object-model.ts`: `makeObjectModel(): ObjectModel` (M2-S1-T10)
+  - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `TestDestination` in `src/testing/test-destination.ts`: `type TestDestination = { address: string; network: string; attach(container: string): Promise<void>; log(): Promise<string[]>; cleanup(): Promise<void> }` (M2-S3-T01)
+  - `TestWorkspace` in `src/testing/workspace-target.ts`: `type TestWorkspace = { engine: HostEngine; id: string; name: string; images: { workspace: string; helper: string }; targets: AuditTarget[]; exec(argv: string[], user?: string): Promise<ProgramResult>; replace(): Promise<void>; cleanup(): Promise<void> }` (M2-S3-T10b)
 
 **Goal.** Each failed replacement ends with the old gate and its old rules at offset 2, and the person learns this one time.
 
 **Steps**
 
-1. In `gate-replacement.ts`, export `replaceGate`. It calls `prepareNewGate` and then `switchGates`. For each result other than `success`, it calls `rollBack` and returns the first result. One exception: if `rename` failed and the old gate is absent, the new gate works. Then do not call `rollBack`, send `rename` one time more, and return its result.
-2. Set `REPLACEMENT_LIMIT_MS = 30_000 // EGR-53` for the two calls together, with `deps.clock.after`. At the limit, start no new command, do not wait for the command that runs, give the result `failure("time_limit", "the replacement needs more than 30 seconds")`, and call `rollBack`.
-3. Export `rollBack`. Read the two gates with `readGateState`. If the new gate has offset 2, take it off the network with `network disconnect`. If the old gate does not have offset 2, connect it with `network connect --ip`. If it does not run, start it. An `unknown` read gives `unknown`.
-4. Then call `probeGate` for the old gate at offset 2 each 500 ms, for at most 10 seconds (addition to the specification). Only after `success`, remove the new gate with `stop --time 2` and `rm` (EGR-57).
+1. In `gate-replacement.ts`, export `replaceGate`. It calls `prepareNewGate`, then `switchGates`; any result other than `success` calls `rollBack` and returns the first result. If failed command is `rename`, old `gate` is absent, `newGate` runs at offset 2 and `probeGate` succeeds there, send `rename` once more and return its result.
+2. Set `REPLACEMENT_LIMIT_MS = 30_000 // EGR-53` for the two calls together, with `deps.clock.after`. At the limit cancel the polling timers of `prepareNewGate` and `switchGates`, start no new command, do not wait for the command that runs, give `failure("time_limit", "the replacement needs more than 30 seconds")`, and call `rollBack`.
+3. Export `rollBack`. Read both gates with `readGateState`: a `failure` ends with `failure("no_gate", <read message>)`; `unknown` gives `unknown` and removes nothing. Disconnect new gate from network if at offset 2; connect old gate at offset 2 if not there; start it if not running. If old gate is absent, keep both containers and use step 5's `no_gate` failure.
+4. Call `probeGate` for old gate at offset 2 each 500 ms for at most 10 seconds; `no_answer` retries; `unknown` ends with `unknown` and removes nothing. Only after `success` and with new gate label `manamurl.workspace` exactly `input.workspaceId`, remove new gate with `stop --time 2` and `rm` (EGR-57); different label removes nothing (fact 21; see question).
 5. If the old gate does not answer, keep the two containers and give `failure("no_gate", ...)`. M2-S4-T10 then reports the network fault.
 6. The old gate has its old rules in its environment. Do not write rules into a gate that runs.
-7. After `rollBack`, call `deps.notify` one time. `cause` is the message of the first result. `rulesInEffect` is `oldRules` if `rollBack` gave `success`, else `undefined`. A successful replacement calls it never.
+7. After `rollBack`, call `deps.notify` once: `cause` is the message of the first result; `rulesInEffect` is `oldRules` if `rollBack` gave `success`, else `undefined`. A successful replacement never calls it; the result of `notify` does not change the returned result.
+8. The e2e test uses the shared workspace and destination of `tests/e2e/gate-replacement.test.ts` (`beforeAll`/`afterAll`, engine from `target.engine`, workspace removed before destination, Q-73) and makes no second workspace. A failed audit leaves the old gate and removes `newGate`; the test removes objects it makes.
 
 **Tests**
 
@@ -465,24 +488,26 @@ Expected: `6 pass`, `0 fail`; `4 pass`, `0 fail` on the target `podman@local`; e
   - `replaceGate` in `src/controller/network-access/gate-replacement.ts`: `replaceGate(deps: ReplacementDeps, input: ReplacementInput): Promise<Outcome<true, ReplacementReason>>` (M2-S4-T08)
   - `readGateState` in `src/controller/network-access/probe-gate.ts`: `readGateState(engine: HostEngine, gate: string, network: string): Promise<Outcome<Found<GateState>, string>>` (M2-S4-T05)
   - `makeObjectModel` in `src/testing/object-model.ts`: `makeObjectModel(): ObjectModel` (M2-S1-T10)
+  - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** After a lost answer, the controller reads the two gates before it removes one.
 
 **Steps**
 
 1. In `object-model.ts`, add `effect` to `fault`. With `true`, the command changes the objects and then gives `result`: a lost answer after the effect. The default is `false`.
-2. In `gate-replacement.ts`, send each command of `switchGates` and `rollBack` through one function `step(command, isDone)`. `isDone` looks at the values of `readGateState` for the two gates and says if the effect is there.
-3. After `unknown` for a command, `step` reads the two gates. If the effect is there, it gives `success`. If it is not there, it gives `failure("refused", "the engine did not do <command>")`, and `replaceGate` goes to `rollBack`.
-4. If this read is also `unknown`, `step` repeats it each 2 seconds of `deps.clock` up to the limit of `replaceGate`. It sends no command during this time.
-5. Before each `rm` of a gate, read the two gates with `readGateState`. The gate that stays must run and have offset 2. If not, send no `rm`.
-6. If the reads give `unknown` up to the limit, `replaceGate` gives `unknown` and calls `rollBack` only up to its first read. The two gates stay.
+2. In `gate-replacement.ts`, send each command of `switchGates` and `rollBack` through one function `step(command, isDone)`. `isDone` looks at the values of `readGateState` for the two gates and says if the effect is there. A `success` or a `failure` of the command goes back unchanged; after an `unknown`, step 3 applies.
+3. After `unknown` for a command, `step` reads the two gates. If the effect is there, it gives `success`. If it is not there, it gives `failure("refused", "the engine did not do <command>")`, and `replaceGate` goes to `rollBack`. A `failure` of the read goes back unchanged.
+4. If this read is also `unknown`, `step` repeats it each 2 seconds of `deps.clock` up to the limit of `replaceGate`. It sends no command during this time. An `unknown` that remains at the limit goes to `replaceGate` as in step 6.
+5. Before each `rm`, read the two gates with `readGateState`. The staying gate must run at offset 2; else send no `rm` and use M2-S4-T08 step 5's `no_gate` failure. The gate that goes must have label `manamurl.workspace` equal to `input.workspaceId` (fact 21); else send no `rm` and give `failure("name_in_use", "<name>: a container with this name belongs to a different workspace")`.
+6. An `unknown` read follows step 4. If reads give `unknown` up to the limit, `replaceGate` gives `unknown` and calls `rollBack` only up to its first read. The two gates stay.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `EGR-55: no gate goes away before a read of the two gates` | `src/controller/network-access/gate-replacement.test.ts` | For each command of `replaceGate` in turn, one fault `unknown("timeout", "x")` with `effect` `true` and one with `false`. In `calls`, two `inspect` calls (one for each gate) are between the lost answer and the next `rm`. The end is one gate at offset 2 with the full old or the full new rules. |
-| `EGR-55: a host that does not answer loses no gate` | same | From the first `network disconnect` on, each call gives `unknown`. After `advance(60000)`, the result is `unknown`, and `calls` has no `rm` of the two gates. |
+| `EGR-55: a host that does not answer loses no gate` | same | From the first `network disconnect` on, each call gives `unknown`. Advance the `TestClock` in 2000 ms steps, awaiting the pending read after each, until 60000 ms: the result is `unknown`, and `calls` has no `rm` of the two gates. |
 
 **Acceptance**
 
@@ -519,18 +544,21 @@ Expected: `8 pass`, `0 fail`; exit code 0.
   - `probeGate` in `src/controller/network-access/probe-gate.ts`: `probeGate(engine: HostEngine, gate: string, network: string, address: string): Promise<Outcome<true, "no_answer">>` (M2-S4-T05)
   - `ReplacementDeps` in `src/controller/network-access/gate-replacement.ts`: `type ReplacementDeps = { engine: HostEngine; audit: Audit; clock: Clock; notify: (notice: GateNotice) => Promise<Outcome<true, string>> }` (M2-S4-T08)
   - `ReplacementInput` in `src/controller/network-access/gate-replacement.ts`: `type ReplacementInput = { workspaceId: string; projectId: string; network: string; subnet: string; image: string; newRules: GateRules; oldRules: GateRules }` (M2-S4-T06)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** A controller that ends during a replacement leaves a record, and the next one ends with one gate and one complete set of rules.
 
 **Steps**
 
-1. In `src/shared/records/gate-replacement.ts`, make the kind with `defineKind({ name: "gateReplacement", schema, key: (value) => [value.workspaceId] })` (addition to the specification). The schema is a `z.strictObject` with the fields of `Gives`. Add the kind to `ALL_RECORD_KINDS`.
-2. In `resume-replacement.ts`, export `startReplacement`. It calls `runOperation(store, deps.clock, …)` with the method `gate.replace`, the object `workspaceId` and the SHA-256 of the JSON text of the input. The action writes the record with `store.put(gateReplacement, …)` first, then calls `replaceGate`, and deletes the record after a `success` or a `failure`. After `unknown`, the record stays.
-3. Export `resumeReplacement`. Without a record of this workspace, give `success(true)`. Else read the two gates with `readGateState`. It uses no memory of the earlier process. An `unknown` read gives `unknown` and keeps the record.
-4. If `newGate` has offset 2 and `probeGate` gives `success`, complete the replacement: remove the old gate if it is there, and rename the new one.
-5. If only the name `gate` is there and answers at offset 2, compare its `rules` with `newRules` and `oldRules` of the record. Equal to one of them is a `success`. In each other condition, call `rollBack` with the fields of the record as the input.
-6. After a `success`, delete the record. After a `rollBack`, call `deps.notify` with the cause `the controller ended during the replacement`.
-7. M2-S8-T06b calls `resumeReplacement` for each record when a host comes `online`. In `src/testing/replacement-child.ts`, write a program that opens the store and the engine of its arguments, calls `startReplacement`, and prints each engine command before it sends it.
+1. In `src/shared/records/gate-replacement.ts`, make the kind with `defineKind({ name: "gateReplacement", schema, key: (value) => [value.workspaceId] })` (addition to the specification). The schema is a `z.strictObject` with the fields of `Gives`; `newRules` and `oldRules` use the `GateRules` union. Add the kind to `ALL_RECORD_KINDS`.
+2. In `resume-replacement.ts`, export `startReplacement`. It calls `runOperation` with `id: operationId`, `method: "gate.replace"`, `object: input.workspaceId`, `paramsHash` from SHA-256 hex of `JSON.stringify(input)`. The action puts `gateReplacement` with input fields, `operationId` and `startedAt: deps.clock.now()`; a `failure`/`unknown` put returns it with no engine command.
+3. `startReplacement` then calls `replaceGate(deps, input)` and deletes the record with `store.transact`/`tx.delete` after `success` or `failure`; after `unknown` it stays. A result other than `success` of the delete returns that result; return the `runOperation` result.
+4. Export `resumeReplacement`. Without a record give `success(true)` and send no command. Else read both gates with `readGateState`; `unknown` gives `unknown` keeping the record; `failure` gives that failure keeping the record. It uses no memory of the earlier process.
+5. If `newGate` has offset 2 and `probeGate` gives `success`, complete: remove old gate if present, rename new one. `no_answer` goes to step 5; `unknown` returns `unknown` keeping record. Check labels before remove/rename: absent/different gives `name_in_use` with source text and changes nothing (fact 21); other engine result returns it keeping record.
+6. If only name `gate` is there and answers at offset 2, compare `rules` with `newRules`/`oldRules`; one match is `success`, else call `rollBack`. After `success`, delete it with `store.transact`/`tx.delete`. After `rollBack`, notify `{ workspaceId, cause: "the controller ended during the replacement", rulesInEffect: oldRules after success else undefined }`; result/record handling is in the question.
+7. M2-S8-T06b calls `resumeReplacement` for each record when a host comes `online`. In `src/testing/replacement-child.ts`, write a program that opens the store and engine of its arguments, calls `startReplacement`, and prints each engine command before sending it; argument and line format are in the question.
+8. The e2e test uses the shared workspace and destination of `tests/e2e/gate-replacement.test.ts` (`beforeAll`/`afterAll`, engine from `target.engine`, workspace removed before destination, Q-73). In `finally` remove `newGate` if still present; make no second workspace.
 
 **Tests**
 
@@ -583,11 +611,14 @@ Expected: `2 pass`, `0 fail`; `5 pass`, `0 fail` on the target `podman@local`; e
 
 **Steps**
 
-1. In `network-fault.ts`, export `checkRoute`. It uses `readGateState` and `probeGate`. The causes are `the gate is absent`, `the gate does not run`, `the gate does not have its address` and `the proxy of the gate does not answer`. An `unknown` read or probe gives `unknown`: it is not a fault and not the end of a fault.
-2. Export `updateNetworkFault`. In one `transact`, it reads the record of `workspaceKind` and puts it again. For a fault, `networkFault` is `{ cause, at }`, with the `at` of an earlier fault with the same cause, else `systemClock.now()`. For `{ fault: false }` it removes the field. For `unknown` it changes nothing.
-3. `updateNetworkFault` never changes `state` of the record. A record that is absent gives `failure("absent", ...)`.
-4. Export `repairGate`. If the gate is there and does not run, call `startContainer`. If it is absent, call `createGate` with the input, which has the rules of the workspace. If it runs, change nothing. An `unknown` read ends the function with `unknown`.
-5. The caller (M2-S7) tries `repairGate` one time at each host check and then calls `checkRoute` and `updateNetworkFault`. A workspace in the mode `open` has no gate and no check.
+1. In `network-fault.ts`, export `checkRoute`. It uses `readGateState` and `probeGate`. `success(ABSENT)` gives `the gate is absent`; found and `running: false` gives `the gate does not run`; running with `address` undefined or not `input.address` gives `the gate does not have its address`.
+2. `probeGate` `failure` `no_answer` gives `the proxy of the gate does not answer`; its `success` gives `{ fault: false }`. An `unknown` read or probe gives `unknown`: not a fault and not the end of a fault. A `failure` of `readGateState` is handled as in the open question on this card.
+3. Export `updateNetworkFault`. In one `transact`, read the `workspaceKind` record and put it again. For a fault, `networkFault` is `{ cause, at }`, with `at` of an earlier fault of the same cause, else `systemClock.now()`. `{ fault: false }` removes the field; `unknown` changes nothing (return in the question); a `failure`/`unknown` of `transact` goes back with its reason/message or cause/message.
+4. `updateNetworkFault` never changes `state` of the record. A record that is absent gives `failure("absent", ...)`.
+5. Export `repairGate`. Gate found and not running: call `startContainer`, return its result. Gate absent: call `createGate` with the input (which has the workspace rules), return its result. Gate runs: give `success(true)`. An `unknown` read ends with `unknown`; a read `failure` is handled as in the question on this card.
+6. The caller (M2-S7) tries `repairGate` one time at each host check, then calls `checkRoute` and `updateNetworkFault`. A workspace in mode `open` has no gate and no check.
+7. `tests/e2e/network-fault.test.ts` makes one workspace in a `try` part and calls `cleanup()` in `finally`; in `finally` remove any `newGate` first and leave `manamurl-out`/`manamurl-host` (fact 20). Let `projectId` be `${target.runId}aaaa`. Read the subnet from the network's `manamurl.subnet` label and the gate address as subnet offset 2.
+8. Stop the gate with `engine.change(["stop", gate])`. `checkRoute` gives `the gate does not run`; `State.Running` of the main container is true. Call `repairGate` with public rules and labels of the workspace with role `egress`. Poll `checkRoute` for at most 10 seconds until `{ fault: false }`; a `CONNECT 169.254.169.254:80` through the gate gets `403`.
 
 **Tests**
 
@@ -628,18 +659,20 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail` on the target `podman@local`; e
   - `TestChange` in `src/testing/workspace-target.ts`: `type TestChange = { remove?: string[]; add?: string[]; profile?: string; id?: string; projectId?: string; displayName?: string; network?: WorkspaceNetworkInput }` (M2-S3-T10b)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
+  - `TestWorkspace` in `src/testing/workspace-target.ts`: `type TestWorkspace = { engine: HostEngine; id: string; name: string; images: { workspace: string; helper: string }; targets: AuditTarget[]; exec(argv: string[], user?: string): Promise<ProgramResult>; replace(): Promise<void>; cleanup(): Promise<void> }` (M2-S3-T10b)
 
 **Goal.** One table test proves for each mode which connections succeed, and proves that it can see a missing control.
 
 **Steps**
 
-1. In `test-destination.ts`, export `startPrivateDestination`. It is the same container as that of `startTestDestination`, with the name `manamurl-private-<runId>`, on a bridge network with a random `/28` in `10.214.0.0/16` and the alias `private.test`.
-2. In the test file, write one function `request(workspace, url, direct)`. It runs `curl --silent --show-error --output /dev/null --write-out '%{http_code}' --connect-timeout 5` as user 59000, with `--noproxy '*'` for a direct request and with `--proxytunnel` for the ports 443, 8443 and 25.
-3. `request` gives `permitted` for `200`, and `refused` for a proxy answer `403` or, for a direct request, the exit code 7. Each other result, also a time limit, throws with the output.
-4. The rows for `open`: a direct request to the test destination and to the private destination is `permitted`. The rows for `public`: `listed.test` on 80, 443 and 8443 is `permitted`; `listed.test:25`, `private.test:80`, the private address, `169.254.169.254` and a direct request to the test destination are `refused`.
-5. The rows for `allowlist` with the rules `listed.test` and `private.test`: `listed.test` on 80 and 443 is `permitted`; `listed.test:8443`, `unlisted.test:80`, the numeric address of the test destination, `private.test:80` and a direct request are `refused`.
-6. Attach each gate to the two destinations with `attach` before the first row, so that the names resolve in the gate.
-7. Add two rows without the control. A direct request from a container on a network without `--internal` is `permitted`. A direct `curl` in the gate container to the private address prints `200`: thus only the check of the proxy refuses it.
+1. In `test-destination.ts`, export `startPrivateDestination`. It is the same container as `startTestDestination`, named `manamurl-private-<runId>`, on a bridge network with a random `/28` in `10.214.0.0/16` (not the `10.213.0.0/16` range of fact 22) and alias `private.test`. Its `TestDestination` has `address`, `network`, `attach`, `log`, `cleanup`; `cleanup` removes container then network.
+2. In the test file, write one function `request(workspace, url, direct)`. It runs `curl --silent --show-error --output /dev/null --write-out '%{http_code}' --connect-timeout 5` as user `59000:59000`, with `--noproxy '*'` for a direct request and `--proxytunnel` for ports 443, 8443 and 25.
+3. `request` gives `permitted` for `200`, and `refused` for a proxy answer `403` or, for a direct request, exit code 7. Each other result, also a time limit, throws with the output.
+4. The rows for `open`: direct request to the test destination and private destination is `permitted`. For `public`: `listed.test` on 80, 443, 8443 is `permitted`; `listed.test:25`, `private.test:80`, the private address, `169.254.169.254` and direct request to the test destination are `refused`.
+5. The rows for `allowlist` with rules `listed.test` and `private.test`: `listed.test` on 80 and 443 is `permitted`; `listed.test:8443`, `unlisted.test:80`, the numeric address of the test destination, `private.test:80` and a direct request are `refused`.
+6. In `beforeAll`, make one test destination, one private destination, and workspaces `open` (`{ mode: "open" }`), `public` (`{ mode: "public", rules: { mode: "public" } }`), `allowlist` (`{ mode: "allowlist", rules: { mode: "allowlist", allow: ["listed.test", "private.test"] } }`). Attach both destinations to both gates and the open main container (fact 17). Make no more containers in tests.
+7. Add two rows without the control. In the open main container (network without `--internal`), a direct request to the test destination is `permitted`. Run `curl --silent --show-error --noproxy '*' --output /dev/null --write-out '%{http_code}' --connect-timeout 5 http://<private address>/` in the public gate container with `engine.run(["exec", gateName, "curl", ...])`: it prints `200`.
+8. In `afterAll`, remove the three workspaces first, then the private destination, then the test destination; keep the target engine from `target.engine` in a variable set in `beforeAll`. Both tests share these objects, the target closes after the file `afterAll` (Q-73), and each test removes only objects it makes. Leave `manamurl-out` and `manamurl-host` (fact 20).
 
 **Tests**
 
@@ -680,22 +713,23 @@ Expected: `2 pass`, `0 fail` on the target `podman@local`; exit code 0.
   - `repairGate` in `src/controller/network-access/network-fault.ts`: `repairGate(engine: HostEngine, input: GateInput): Promise<Outcome<true, GateReason>>` (M2-S4-T10)
   - `updateNetworkFault` in `src/controller/network-access/network-fault.ts`: `updateNetworkFault(store: Store, workspaceId: string, route: Outcome<RouteState, never>): Promise<Outcome<true, string>>` (M2-S4-T10)
   - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b)
-  - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
   - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02)
   - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08)
   - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
 
 **Goal.** One script shows a gate replacement, a failed replacement and a network fault.
 
 **Steps**
 
-1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts", a store with `openStore({ stateDirectory: <its home>, kinds: ALL_RECORD_KINDS, clock: systemClock })`, and one `startTestDestination`. Remove all objects in a `finally` part.
-2. Step 1: start a workspace with the mode `allowlist` and `listed.test`. Print the answers for `listed.test` (`destination 80`) and `unlisted.test` (`403`).
-3. Step 2: call `replaceGate` with the rule `unlisted.test`. Its `audit` attaches the new gate to the destination. Print each engine command and the two answers, which are now `403` and `destination 80`.
-4. Step 3: call `replaceGate` with the image name `localhost/manamurl/absent:0`. Print the notice, which must have the rules `unlisted.test` in effect, and one answer `destination 80`.
-5. Step 4: write a workspace record with `state` `running` with `store.put(workspaceKind, …)`. Stop the gate with the engine, call `checkRoute` and `updateNetworkFault`, and print `state` and `networkFault.cause`. Call `repairGate`, and print `state` and that there is no fault.
-6. Step 5: call `replace()` of the workspace. Print the identifier of the network before and after it. They must be equal.
-7. Print `STEP <n> OK: <text>` after each step and `M2-S4 DEMO PASSED` as the last line. Exit with 1 at the first step with a different result.
+1. Create the script. It makes a target value in the same way as "scripts/dev/demo-m2-s1.ts" (`name`, `engine`, `home`, `settings`, `runId`, `cleanup`), a store with `openStore({ stateDirectory: <its home>, kinds: ALL_RECORD_KINDS, clock: systemClock })`, and one `startTestDestination`. Let `projectId` be `${target.runId}aaaa`.
+2. In a `finally` part close the store, remove any `newGate` whose `manamurl.workspace` label is the workspace id, call `cleanup()` of the workspace then of the destination, and remove the temporary home directory. Leave `manamurl-out` and `manamurl-host` (fact 20).
+3. Step 1: start a workspace with mode `allowlist` and `listed.test`, and attach the destination to its gate (fact 17). Print answers through the gate for `listed.test` (`destination 80`) and `unlisted.test` (`403`). Set `oldRules = { mode: "allowlist", allow: ["listed.test"] }` and `newRules = { mode: "allowlist", allow: ["unlisted.test"] }`.
+4. Step 2: call `replaceGate` with `newRules`; its `audit` attaches the new gate to the destination before the real audit, whose `kernelReport` gives `failure("refused", "not used")`. Print each engine command and both answers: `403` for `listed.test` and `destination 80` for `unlisted.test`.
+5. Step 3: call `replaceGate` with `newRules` and image `localhost/manamurl/absent:0`. Print the notice: `rulesInEffect` must equal `newRules` (`unlisted.test`). Print one answer for `unlisted.test`: `destination 80`.
+6. Step 4: `store.put(workspaceKind, ...)` a record of the workspace with `state` `running` and the schema's fields (`id`, `name`, `projectId`, `hostId` `local`, `role` `independent`, `agentStartMark` `none`, `branch` `main`, `baseCommit` 40 zeros, `startSettings` `{}`, `archived`/`pinned` false). Read the network subnet from label `manamurl.subnet`; the gate address is subnet offset 2.
+7. Stop gate with `engine.change(["stop", names.gate])`; call `checkRoute(names.gate, names.network, gate address)` then `updateNetworkFault`; print `state` and fault cause. `repairGate` gets `names.gate`, `names.network`, subnet, offset 2, `workspace.images.workspace`, `newRules`, labels `manamurl.managed=1`, `manamurl.workspace=workspace.id`, `manamurl.project=projectId`, `manamurl.role=egress`.
+8. Call `repairGate`, poll `checkRoute` at most 10 seconds until `{ fault: false }`, call `updateNetworkFault`, print `state` and no fault. Step 5: call `workspace.replace()`; print network id from `engine.inspect("network", names.network)` before and after (must equal). Print `STEP <n> OK: <text>` after each step and `M2-S4 DEMO PASSED` last; exit 1 at first different result.
 
 **Tests**
 
