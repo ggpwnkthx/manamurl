@@ -102,7 +102,7 @@ export async function ensureWorkspaceAccess(
 
   if (networkInspected.value.found) {
     const owner = labelOf(networkInspected.value.item, "manamurl.workspace");
-    if (owner !== undefined && owner !== input.workspaceId) {
+    if (owner !== input.workspaceId) {
       return failure(
         "name_in_use",
         `${names.network}: a network with this name belongs to a different workspace`,
@@ -111,7 +111,7 @@ export async function ensureWorkspaceAccess(
   }
   if (gateInspected.value.found) {
     const owner = labelOf(gateInspected.value.item, "manamurl.workspace");
-    if (owner !== undefined && owner !== input.workspaceId) {
+    if (owner !== input.workspaceId) {
       return failure(
         "name_in_use",
         `${names.gate}: a container with this name belongs to a different workspace`,

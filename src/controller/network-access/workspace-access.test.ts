@@ -157,4 +157,76 @@ test("EGR-7: a step without success ends the function", async () => {
     expect(result.reason).toBe("name_in_use");
   }
   expect(engine.calls.some((call) => call.args.includes("rm"))).toBe(false);
+
+  const unlabeledGateModel = makeObjectModel();
+  unlabeledGateModel.objects.push({
+    kind: "container",
+    name: names.gate,
+    id: "container-2",
+    labels: {},
+    args: [],
+    running: true,
+  });
+  const unlabeledGateEngine = new RecordingEngine(unlabeledGateModel.answer);
+  const unlabeledGateResult = await ensureWorkspaceAccess(unlabeledGateEngine, systemIdSource, {
+    workspaceId: id,
+    projectId: "prjabc123",
+    helperImage: "manamurl-helper",
+    network: { mode: "public", rules: { mode: "public" } },
+  });
+  expect(unlabeledGateResult.kind).toBe("failure");
+  if (unlabeledGateResult.kind === "failure") {
+    expect(unlabeledGateResult.reason).toBe("name_in_use");
+  }
+  expect(unlabeledGateEngine.calls.some((call) => call.args.includes("stop"))).toBe(false);
+  expect(unlabeledGateEngine.calls.some((call) => call.args.includes("rm"))).toBe(false);
+
+  const unlabeledNetworkModel = makeObjectModel();
+  unlabeledNetworkModel.objects.push({
+    kind: "network",
+    name: names.network,
+    id: "network-1",
+    labels: {},
+    args: [],
+  });
+  const unlabeledNetworkEngine = new RecordingEngine(unlabeledNetworkModel.answer);
+  const unlabeledNetworkResult = await ensureWorkspaceAccess(
+    unlabeledNetworkEngine,
+    systemIdSource,
+    {
+      workspaceId: id,
+      projectId: "prjabc123",
+      helperImage: "manamurl-helper",
+      network: { mode: "public", rules: { mode: "public" } },
+    },
+  );
+  expect(unlabeledNetworkResult.kind).toBe("failure");
+  if (unlabeledNetworkResult.kind === "failure") {
+    expect(unlabeledNetworkResult.reason).toBe("name_in_use");
+  }
+  expect(
+    unlabeledNetworkEngine.calls.some(
+      (call) => call.args[0] === "network" && call.args[1] === "rm",
+    ),
+  ).toBe(false);
+
+  const otherNetworkModel = makeObjectModel();
+  otherNetworkModel.objects.push({
+    kind: "network",
+    name: names.network,
+    id: "network-2",
+    labels: { "manamurl.workspace": "otherws123" },
+    args: [],
+  });
+  const otherNetworkEngine = new RecordingEngine(otherNetworkModel.answer);
+  const otherNetworkResult = await ensureWorkspaceAccess(otherNetworkEngine, systemIdSource, {
+    workspaceId: id,
+    projectId: "prjabc123",
+    helperImage: "manamurl-helper",
+    network: { mode: "public", rules: { mode: "public" } },
+  });
+  expect(otherNetworkResult.kind).toBe("failure");
+  if (otherNetworkResult.kind === "failure") {
+    expect(otherNetworkResult.reason).toBe("name_in_use");
+  }
 });
