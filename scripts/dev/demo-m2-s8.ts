@@ -23,7 +23,7 @@ import { connectLifecycle } from "../../src/controller/lifecycle/host-events";
 import { restartWorkspace } from "../../src/controller/lifecycle/restart";
 import { startWorkspace } from "../../src/controller/lifecycle/start";
 import { stopWorkspace } from "../../src/controller/lifecycle/stop";
-import { readWorkspaceViews } from "../../src/controller/lifecycle/workspace-view";
+import { ownerReadingsOf, readWorkspaceViews } from "../../src/controller/lifecycle/workspace-view";
 import { systemClock } from "../../src/shared/clock";
 import { known } from "../../src/shared/known";
 import type { Outcome } from "../../src/shared/outcome";
@@ -613,6 +613,7 @@ async function step6(state: DemoState, workspaceId: string): Promise<void> {
           },
         ],
       ]),
+      ownerReadingsOf(second.lifecycle),
     );
     const view = views.find((entry) => entry.workspaceId === workspaceId);
     if (view === undefined) {
