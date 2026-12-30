@@ -9,12 +9,14 @@ import { systemClock } from "../shared/clock";
 import { systemIdSource } from "../shared/id-source";
 import type { Frame } from "../shared/link/frames";
 import { LinkSession } from "../shared/link/session";
+import { newOperationId } from "../shared/records/identifiers";
 import { type Supervisor, startSupervisor } from "./supervisor";
 import { Terminals } from "./terminals";
 
 const HELLO_PARAMS = { protocols: [1], supports: [], needs: [] };
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+const nextOp = (): string => newOperationId(systemIdSource, systemClock);
 
 type Client = {
   readonly session: LinkSession;
@@ -123,6 +125,7 @@ test("CMP-6: a client gets the screen before new output", async () => {
 
     const opened = await call(sessionOf(client), "term.open", {
       terminal: "shell",
+      op: nextOp(),
       argv: ["sh", "-c", "printf '\\033[31mred\\033[0m'; cat"],
       env: {},
       cwd: parent,
@@ -130,11 +133,14 @@ test("CMP-6: a client gets the screen before new output", async () => {
       rows: 24,
     });
     expect(opened).toEqual({
-      terminal: "shell",
-      cols: 80,
-      rows: 24,
-      state: "running",
-      exitCode: null,
+      state: "done",
+      result: {
+        terminal: "shell",
+        cols: 80,
+        rows: 24,
+        state: "running",
+        exitCode: null,
+      },
     });
 
     await waitFor(async () => {
@@ -212,6 +218,7 @@ test("CMP-6: output during an attach comes one time", async () => {
 
     await call(sessionOf(client), "term.open", {
       terminal: "many",
+      op: nextOp(),
       argv: ["sh", "-c", "for i in $(seq 1 5000); do echo L$i.; done; cat"],
       env: {},
       cwd: parent,
@@ -293,6 +300,7 @@ test("CMP-5: the terminal and its process belong to the supervisor", async () =>
 
     await call(sessionOf(client), "term.open", {
       terminal: "owner",
+      op: nextOp(),
       argv: ["sh", "-c", "echo $PPID; cat"],
       env: {},
       cwd: parent,
@@ -327,6 +335,7 @@ test("CMP-5: the terminal and its process belong to the supervisor", async () =>
 
     await call(sessionOf(client), "term.open", {
       terminal: "sized",
+      op: nextOp(),
       argv: ["sh"],
       env: {},
       cwd: parent,
@@ -356,6 +365,7 @@ test("CMP-5: the terminal and its process belong to the supervisor", async () =>
 
     await call(sessionOf(client), "term.open", {
       terminal: "ended",
+      op: nextOp(),
       argv: ["sh", "-c", "exit 3"],
       env: {},
       cwd: parent,

@@ -8,6 +8,7 @@ const validParams: Record<string, Record<string, unknown>> = {
   "supervisor.report": {},
   "term.open": {
     terminal: "shell-1",
+    op: "a".repeat(32),
     argv: ["/bin/sh"],
     env: {},
     cwd: "/workspace",
@@ -17,7 +18,7 @@ const validParams: Record<string, Record<string, unknown>> = {
   "term.attach": { terminal: "shell-1", channel: 1 },
   "term.detach": { terminal: "shell-1", channel: 1 },
   "term.resize": { terminal: "shell-1", cols: 80, rows: 24 },
-  "term.close": { terminal: "shell-1" },
+  "term.close": { terminal: "shell-1", op: "a".repeat(32) },
   "term.read": { terminal: "shell-1", lines: 100 },
   "term.state": { terminal: "shell-1" },
   "engine.wait": {},

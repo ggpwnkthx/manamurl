@@ -5,7 +5,9 @@ import type { Clock } from "../shared/clock";
 import type { Frame } from "../shared/link/frames";
 import type { TerminalDetails } from "../shared/link/schemas";
 import type { LinkHandlers, LinkSession } from "../shared/link/session";
-import { failure, type Outcome, success } from "../shared/outcome";
+import { ABSENT, type Found, failure, found, type Outcome, success } from "../shared/outcome";
+import type { OperationRecord } from "./operation-record";
+import { runRecordedChange } from "./run-recorded-change";
 import type { SupervisorPart } from "./supervisor";
 
 const SCROLLBACK_LINES = 2000;
@@ -17,6 +19,7 @@ const CHANNEL_IN_USE_TEXT = "this channel is already in use";
 
 type OpenParams = {
   terminal: string;
+  op: string;
   argv: string[];
   env: Record<string, string>;
   cwd: string;
@@ -42,6 +45,7 @@ type ResizeParams = {
 
 type CloseParams = {
   terminal: string;
+  op: string;
 };
 
 type ReadParams = {
@@ -67,6 +71,7 @@ type Subscription = {
 
 type TerminalRecord = {
   readonly terminal: string;
+  readonly op: string;
   cols: number;
   rows: number;
   state: "running" | "ended";
@@ -93,20 +98,26 @@ export class Terminals implements SupervisorPart {
   private readonly clock: Clock;
   private readonly onChange: (() => void) | undefined;
   private readonly terminals = new Map<string, TerminalRecord>();
+  private readonly exits = new Map<string, number>();
   private readonly subscriptionsBySession = new Map<LinkSession, Map<number, Subscription>>();
+  private record: OperationRecord | undefined;
 
   constructor(deps: { clock: Clock; onChange?: () => void }) {
     this.clock = deps.clock;
     this.onChange = deps.onChange;
   }
 
+  useRecord(record: OperationRecord): void {
+    this.record = record;
+  }
+
   handlers(session: LinkSession): LinkHandlers {
     return {
-      "term.open": async (params) => this.open(params as OpenParams),
+      "term.open": async (params) => this.openChanged(params as OpenParams),
       "term.attach": (params) => this.attach(session, params as AttachParams),
       "term.detach": async (params) => this.detach(session, params as DetachParams),
       "term.resize": async (params) => this.resize(params as ResizeParams),
-      "term.close": async (params) => this.close(params as CloseParams),
+      "term.close": async (params) => this.closeChanged(params as CloseParams),
       "term.read": async (params) => this.read(params as ReadParams),
       "term.state": async (params) => this.state(params as StateParams),
     };
@@ -164,10 +175,62 @@ export class Terminals implements SupervisorPart {
     this.onChange?.();
   }
 
+  private requireRecord(): OperationRecord {
+    if (this.record === undefined) {
+      throw new Bug("the terminals have no operation record");
+    }
+    return this.record;
+  }
+
+  private async openChanged(params: OpenParams): Promise<Outcome<unknown, string>> {
+    const record = this.requireRecord();
+    return await runRecordedChange(
+      record,
+      { op: params.op, method: "term.open", params },
+      async () => this.examineOpen(params.op),
+      async () => await this.open(params),
+    );
+  }
+
+  private async examineOpen(op: string): Promise<Outcome<Found<unknown>>> {
+    for (const terminal of this.terminals.values()) {
+      if (terminal.op === op) {
+        return success(found(this.details(terminal)));
+      }
+    }
+    return success(ABSENT);
+  }
+
+  private async closeChanged(params: CloseParams): Promise<Outcome<unknown, string>> {
+    const record = this.requireRecord();
+    return await runRecordedChange(
+      record,
+      { op: params.op, method: "term.close", params },
+      async () => this.examineClose(params.terminal),
+      async () => await this.close(params),
+    );
+  }
+
+  private async examineClose(terminal: string): Promise<Outcome<Found<unknown>>> {
+    const live = this.terminals.get(terminal);
+    if (live !== undefined) {
+      if (live.state === "ended" && live.exitCode !== null) {
+        return success(found(live.exitCode));
+      }
+      return success(ABSENT);
+    }
+    const exitCode = this.exits.get(terminal);
+    if (exitCode === undefined) {
+      return success(ABSENT);
+    }
+    return success(found(exitCode));
+  }
+
   private async open(params: OpenParams): Promise<Outcome<TerminalDetails, string>> {
     if (this.terminals.has(params.terminal)) {
       return failure("in_use", OPEN_IN_USE_TEXT);
     }
+    this.exits.delete(params.terminal);
 
     const headless = new HeadlessTerminal({
       cols: params.cols,
@@ -209,6 +272,7 @@ export class Terminals implements SupervisorPart {
     const exited = child.exited;
     const terminal: TerminalRecord = {
       terminal: params.terminal,
+      op: params.op,
       cols: params.cols,
       rows: params.rows,
       state: "running",
@@ -232,6 +296,7 @@ export class Terminals implements SupervisorPart {
         }
         terminal.state = "ended";
         terminal.exitCode = exitCode;
+        this.exits.set(terminal.terminal, exitCode);
         if (terminal.killTimer !== undefined) {
           terminal.killTimer();
           terminal.killTimer = undefined;
@@ -374,13 +439,17 @@ export class Terminals implements SupervisorPart {
     return success(true);
   }
 
-  private async close(params: CloseParams): Promise<Outcome<true, string>> {
+  private async close(params: CloseParams): Promise<Outcome<number, string>> {
     const record = this.terminals.get(params.terminal);
     if (record === undefined) {
       return absent(params.terminal);
     }
     await this.closeRecord(record);
-    return success(true);
+    const exitCode = record.exitCode;
+    if (exitCode === null) {
+      throw new Bug("the closed terminal has no exit code");
+    }
+    return success(exitCode);
   }
 
   private closeRecord(record: TerminalRecord): Promise<void> {
@@ -422,6 +491,9 @@ export class Terminals implements SupervisorPart {
         record.state = "ended";
         record.exitCode = exitCode;
         this.changed();
+      }
+      if (record.exitCode !== null) {
+        this.exits.set(record.terminal, record.exitCode);
       }
     }
 

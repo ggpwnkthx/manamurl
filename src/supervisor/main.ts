@@ -119,6 +119,7 @@ export async function runSupervisorProgram(
       });
       const started = await startSupervisor({
         runDirectory: "/run/manamurl",
+        recordPath: "/home/agent/.manamurl/operations.db",
         clock: systemClock,
         ids: systemIdSource,
         parts: [
