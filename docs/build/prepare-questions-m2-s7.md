@@ -149,3 +149,13 @@
 - Options: (a) an absent project gives `failure("not_found", "There is no project <projectId>.")`; an absent main ref gives `unknown("no_answer", "The main branch is not in the mirror.")`; a failure of readRef gives its failure, an unknown gives its unknown; the rev-list command gives `unknown("bad_answer", "The number of missing commits is not known.")` for a non-number and `unknown("no_answer", "The number of missing commits is not known.")` for a failed command (b) another exact set
 - Proposal: a, because it keeps the cause from readRef and never turns a missing count into zero.
 - Evidence: step 4 names `unknown` without cause or message; step 3 names readRef but no non-success result; step 1 does not name an absent project.
+
+## M2-S7-T10: the setup mark states, term.state reading and makeError fields are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T10 steps 1 to 4
+- Quote: "Read `term.state` each 1000 ms of the `Clock` until it has an exit code." / "Raise the problem `setup:<workspaceId>` with `makeError`: the code `internal-error`, the outcome `failure`, the text `person` as the known cause, and the next step `Correct the setup command of the project.`"
+- Problem: The card does not say which `requestRead` tries value or what a failed or unknown `term.state` read does before the 900000 ms limit, what happens when `lifecycle.setup` is `started` and `hello` has no setup terminal, how an ended terminal with `exitCode: null` is handled, and `makeError` also requires the fields `what` and `request`.
+- Options: (a) one try per read; failure or unknown of a read waits until the next 1000 ms tick and at the limit stores `still_running` and gives success; a `started` mark without the terminal opens a new terminal and sends `term.open`; an ended terminal with null exit code counts as not ended; `what: "The setup command failed."`, `request: newRequestId(deps.ids)` (b) another exact set
+- Proposal: a, because a read problem is not a finished setup command, a lost setup terminal is started again, and the problem text follows the makeError example.
+- Evidence: uses requestRead which has a `tries` parameter; `ErrorBody` requires `what` and `request`; step 2 mentions only the terminal present case.

@@ -957,10 +957,10 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Goal.** The setup command of a project prepares a new workspace before its agent starts, and a failure of it reaches a person.
 
 **Steps**
-1. Add `setup` and `setupNotice` to `LifecycleData` with `SetupMark` and its schema. In `setup-command.ts`, export `runSetupCommand`. Without a setup command in the project, or with `lifecycle.setup` in the state `ended` or `still_running`, give `success(true)` and do nothing. Store `{ state: "started" }` before the first request.
-2. Send `term.open` with `requestChange`: the terminal, the arguments and the directory of `setupCommandStart`, 80 columns and 24 rows. If `lifecycle.setup` was already `started` and `hello` has the terminal `setup`, open no second one. A `failure` and an `unknown` of `term.open` end the start.
-3. Read `term.state` each 1000 ms of the `Clock` until it has an exit code. Define `SETUP_LIMIT_MS = 900000` (Lifecycle section 4.5). At this limit, store `still_running` and give `success(true)`: the command continues to run.
-4. At the end, store `{ state: "ended", exitCode }`. If `setupResultText(exitCode)` is found, store its text `agent` in `lifecycle.setupNotice`. Raise the problem `setup:<workspaceId>` with `makeError`: the code `internal-error`, the outcome `failure`, the text `person` as the known cause, and the next step `Correct the setup command of the project.` The start continues.
+1. Add `setup` and `setupNotice` to `LifecycleData` with `SetupMark` and its schema. In `setup-command.ts`, export `runSetupCommand`. Without a setup command in the project, or with `lifecycle.setup` in the state `ended` or `still_running`, give `success(true)` and do nothing. Store `{ state: "started" }` before the first request; its `failure` and `unknown` end the step unchanged.
+2. Send `term.open` with `requestChange`: the terminal, arguments and directory of `setupCommandStart`, `env: {}`, 80 columns and 24 rows. If `lifecycle.setup` was already `started` and `hello` has the terminal `setup`, open no second one. A `failure` and an `unknown` of `term.open` go back and end the start.
+3. Read `term.state` each 1000 ms of the `Clock` until it has an exit code. Define `SETUP_LIMIT_MS = 900000` (Lifecycle section 4.5). At this limit, store `still_running` and give `success(true)`; the command continues in its terminal. Stopping the main container ends the terminal, and `/home/agent/.manamurl/operations.db` in the home volume keeps its recorded operation.
+4. At the end, store `{ state: "ended", exitCode }`. If `setupResultText(exitCode)` is found, store its text `agent` in `lifecycle.setupNotice`. Raise the problem `setup:<workspaceId>` with `makeError`: code `internal-error`, outcome `failure`, text `person` as known cause, next step `Correct the setup command of the project.` The start continues.
 5. In `makeStartSteps`, add the step `setup` after `checkout`.
 
 **Tests**
