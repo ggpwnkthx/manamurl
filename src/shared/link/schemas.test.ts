@@ -88,7 +88,7 @@ describe("link schemas", () => {
       false,
     );
     expect(
-      entryFor("term.read").params.safeParse({ terminal: "shell-1", lines: 2001 }).success,
+      entryFor("term.read").params.safeParse({ terminal: "shell-1", lines: 2002 }).success,
     ).toBe(false);
     expect(
       entryFor("term.attach").params.safeParse({ terminal: "shell-1", generation: 1, channel: 0 })

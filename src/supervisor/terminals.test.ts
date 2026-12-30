@@ -148,8 +148,8 @@ test("CMP-6: a client gets the screen before new output", async () => {
       const read = (await call(sessionOf(client), "term.read", {
         terminal: "shell",
         lines: 10,
-      })) as { text: string };
-      return read.text.includes("red") ? true : undefined;
+      })) as { lines: string[] };
+      return read.lines.join("\n").includes("red") ? true : undefined;
     }, "the red output of the shell");
 
     const first = (await call(sessionOf(client), "term.attach", {
@@ -239,8 +239,8 @@ test("CMP-6: output during an attach comes one time", async () => {
       const read = (await call(sessionOf(client), "term.read", {
         terminal: "many",
         lines: 5,
-      })) as { text: string };
-      return read.text.includes("L5000.") ? true : undefined;
+      })) as { lines: string[] };
+      return read.lines.join("\n").includes("L5000.") ? true : undefined;
     }, "the end of the terminal output");
 
     const channelFrames = framesOn(client.frames, 1);
@@ -318,8 +318,8 @@ test("CMP-5: the terminal and its process belong to the supervisor", async () =>
       const read = (await call(sessionOf(client), "term.read", {
         terminal: "owner",
         lines: 10,
-      })) as { text: string };
-      const lines = read.text.split("\n").map((line) => line.trim());
+      })) as { lines: string[] };
+      const lines = read.lines.map((line) => line.trim());
       return lines.includes(parentNumber) ? lines : undefined;
     }, "the parent process number in the terminal");
     expect(printed).toContain(parentNumber);
@@ -373,8 +373,8 @@ test("CMP-5: the terminal and its process belong to the supervisor", async () =>
       const read = (await call(sessionOf(client), "term.read", {
         terminal: "sized",
         lines: 10,
-      })) as { text: string };
-      return read.text.includes("30 100") ? true : undefined;
+      })) as { lines: string[] };
+      return read.lines.join("\n").includes("30 100") ? true : undefined;
     }, "the size of the resized terminal");
 
     await call(sessionOf(client), "term.open", {

@@ -89,7 +89,7 @@ test("LNK-17: the controller maps the answers of a change", async () => {
 
 test("LNK-15: each try of a read has a new request number", async () => {
   const running = await openLink({
-    "term.read": [{ silent: true }, { ok: { text: "hello", cut: false } }],
+    "term.read": [{ silent: true }, { ok: { lines: ["hello"], cut: false } }],
     "term.state": [{ ok: { state: "running", exitCode: null } }],
   });
   try {
@@ -100,7 +100,7 @@ test("LNK-15: each try of a read has a new request number", async () => {
     expect(probe.kind).toBe("success");
     running.clock.advance(30000);
     const result = await pending;
-    expect(result).toEqual(success({ text: "hello", cut: false }));
+    expect(result).toEqual(success({ lines: ["hello"], cut: false }));
     const reads = (await running.supervisor.received()).filter(
       (record) => record.method === "term.read",
     );

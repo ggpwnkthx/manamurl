@@ -133,7 +133,9 @@ test("LNK-20: a second identical attach is refused", async () => {
       if (read.kind !== "success") {
         return undefined;
       }
-      return (read.value as { text: string }).text.includes("ready") ? true : undefined;
+      return (read.value as { lines: string[] }).lines.join("\n").includes("ready")
+        ? true
+        : undefined;
     }, "the ready line of the terminal");
 
     const sent = pair.link.sendData({
@@ -234,7 +236,7 @@ test("LNK-20: a request for an old generation is refused", async () => {
       if (read.kind !== "success") {
         return undefined;
       }
-      const current = (read.value as { text: string }).text;
+      const current = (read.value as { lines: string[] }).lines.join("\n");
       return current.includes("27 91") ? current : undefined;
     }, "the size of the new terminal");
     expect(text).toContain("27 91");

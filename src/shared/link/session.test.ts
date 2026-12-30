@@ -199,7 +199,7 @@ describe("the link session", () => {
             waiting.push({ terminal, resolve });
             if (waiting.length === 3) {
               for (const item of [...waiting].reverse()) {
-                item.resolve(success({ text: item.terminal, cut: false }));
+                item.resolve(success({ lines: [item.terminal], cut: false }));
               }
             }
           }),
@@ -214,7 +214,7 @@ describe("the link session", () => {
     const texts = results.map((result) => {
       expect(result.kind).toBe("success");
       if (result.kind === "success") {
-        return (result.value as { text: string }).text;
+        return (result.value as { lines: string[] }).lines[0] ?? "";
       }
       return "not success";
     });
@@ -341,7 +341,7 @@ describe("the link session", () => {
         t: "res",
         id: 1,
         ok: true,
-        r: { text: "late answer", cut: false },
+        r: { lines: ["late answer"], cut: false },
       }),
     );
     await Promise.resolve();
@@ -352,13 +352,13 @@ describe("the link session", () => {
         t: "res",
         id: 1,
         ok: true,
-        r: { text: "right answer", cut: false },
+        r: { lines: ["right answer"], cut: false },
       }),
     );
     const answer = await newRequest;
     expect(answer).toEqual({
       kind: "success",
-      value: { text: "right answer", cut: false },
+      value: { lines: ["right answer"], cut: false },
     });
     expect(firstSent).toHaveLength(1);
     expect(secondSent).toHaveLength(1);

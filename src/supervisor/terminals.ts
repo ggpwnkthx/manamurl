@@ -9,10 +9,13 @@ import { ABSENT, type Found, failure, found, type Outcome, success } from "../sh
 import type { OperationRecord } from "./operation-record";
 import { runRecordedChange } from "./run-recorded-change";
 import { SessionGuard, type SessionRefusal } from "./session-guard";
+import type { StateEvents } from "./state-events";
 import type { SupervisorPart } from "./supervisor";
 import type { InputTarget } from "./terminal-input";
+import { TerminalOutput } from "./terminal-output";
 
 const SCROLLBACK_LINES = 2000;
+const MAX_READ_LINES = 2000;
 const DEFAULT_READ_LINES = 60;
 const CLOSE_KILL_DELAY_MS = 1500; // addition to the specification
 const TERMINAL_NAME = "xterm-256color";
@@ -67,10 +70,17 @@ type PendingAttach = {
   readonly resolve: (result: Outcome<unknown, string>) => void;
 };
 
+type TerminalLinkOutput = {
+  write(channel: number, bytes: Uint8Array): boolean;
+  onDrain(run: () => void): () => void;
+};
+
 type Subscription = {
   readonly session: LinkSession;
   readonly channel: number;
   readonly terminal: TerminalRecord;
+  readonly output: TerminalOutput;
+  stopDrain: (() => void) | undefined;
   pending: PendingAttach | undefined;
 };
 
@@ -108,6 +118,8 @@ export class Terminals implements SupervisorPart {
   private readonly generations = new Map<string, number>();
   private readonly guards = new Map<LinkSession, SessionGuard>();
   private readonly subscriptionsBySession = new Map<LinkSession, Map<number, Subscription>>();
+  private readonly linkOutputs = new Map<LinkSession, TerminalLinkOutput>();
+  private events: StateEvents | undefined;
   private record: OperationRecord | undefined;
 
   constructor(deps: { clock: Clock; onChange?: () => void }) {
@@ -117,6 +129,14 @@ export class Terminals implements SupervisorPart {
 
   useRecord(record: OperationRecord): void {
     this.record = record;
+  }
+
+  onStart(events: StateEvents): void {
+    this.events = events;
+  }
+
+  useLinkOutput(session: LinkSession, output: TerminalLinkOutput): void {
+    this.linkOutputs.set(session, output);
   }
 
   handlers(session: LinkSession): LinkHandlers {
@@ -152,6 +172,7 @@ export class Terminals implements SupervisorPart {
 
   onLinkClosed(session: LinkSession): void {
     this.guards.delete(session);
+    this.linkOutputs.delete(session);
     const channels = this.subscriptionsBySession.get(session);
     if (channels === undefined) {
       return;
@@ -399,13 +420,36 @@ export class Terminals implements SupervisorPart {
       this.subscriptionsBySession.set(session, channels);
     }
 
+    const linkOutput = this.linkOutputs.get(session);
     return new Promise<Outcome<unknown, string>>((resolve) => {
+      const output = new TerminalOutput({
+        write: (bytes) => {
+          if (linkOutput !== undefined) {
+            return linkOutput.write(params.channel, bytes);
+          }
+          const sent = session.sendData({
+            kind: 1,
+            channel: params.channel,
+            payload: bytes,
+          });
+          if (sent.kind === "failure") {
+            reportError(sent.message);
+          }
+          return true;
+        },
+        lagged: () => {
+          this.lagged(session, params.channel);
+        },
+      });
       const subscription: Subscription = {
         session,
         channel: params.channel,
         terminal: record,
+        output,
+        stopDrain: undefined,
         pending: { chunks: [], resolve },
       };
+      subscription.stopDrain = linkOutput?.onDrain(() => output.drained());
       channels.set(params.channel, subscription);
       record.subscriptions.add(subscription);
 
@@ -429,19 +473,16 @@ export class Terminals implements SupervisorPart {
         pending.resolve(success({ cols: record.cols, rows: record.rows, screen }));
 
         if (pending.chunks.length > 0) {
+          const chunks = pending.chunks;
           queueMicrotask(() => {
-            if (
-              this.terminals.get(record.terminal) !== record ||
-              channels.get(params.channel) !== subscription
-            ) {
-              return;
-            }
-            for (const chunk of pending.chunks) {
-              subscription.session.sendData({
-                kind: 1,
-                channel: subscription.channel,
-                payload: chunk,
-              });
+            for (const chunk of chunks) {
+              if (
+                this.terminals.get(record.terminal) !== record ||
+                channels.get(params.channel) !== subscription
+              ) {
+                return;
+              }
+              subscription.output.push(chunk);
             }
           });
         }
@@ -467,6 +508,8 @@ export class Terminals implements SupervisorPart {
   }
 
   private removeSubscription(subscription: Subscription): void {
+    subscription.stopDrain?.();
+    subscription.stopDrain = undefined;
     subscription.terminal.subscriptions.delete(subscription);
     const channels = this.subscriptionsBySession.get(subscription.session);
     if (channels !== undefined) {
@@ -484,20 +527,29 @@ export class Terminals implements SupervisorPart {
     }
   }
 
+  private lagged(session: LinkSession, channel: number): void {
+    const subscription = this.subscriptionsBySession.get(session)?.get(channel);
+    if (subscription === undefined) {
+      return;
+    }
+    this.events?.announce("terminal.lagged", {
+      terminal: subscription.terminal.terminal,
+      channel: subscription.channel,
+    });
+    this.removeSubscription(subscription);
+    this.guardFor(session).detach(subscription.terminal.terminal, subscription.terminal.generation);
+  }
+
   private output(record: TerminalRecord, data: Uint8Array): void {
     if (this.terminals.get(record.terminal) !== record) {
       return;
     }
     record.headless.write(data);
-    for (const subscription of record.subscriptions) {
+    for (const subscription of [...record.subscriptions]) {
       if (subscription.pending !== undefined) {
         subscription.pending.chunks.push(data.slice());
       } else {
-        subscription.session.sendData({
-          kind: 1,
-          channel: subscription.channel,
-          payload: data,
-        });
+        subscription.output.push(data.slice());
       }
     }
   }
@@ -591,7 +643,9 @@ export class Terminals implements SupervisorPart {
     }
   }
 
-  private async read(params: ReadParams): Promise<Outcome<{ text: string; cut: boolean }, string>> {
+  private async read(
+    params: ReadParams,
+  ): Promise<Outcome<{ lines: string[]; cut: boolean }, string>> {
     const record = this.terminals.get(params.terminal);
     if (record === undefined) {
       return absent(params.terminal);
@@ -600,10 +654,11 @@ export class Terminals implements SupervisorPart {
       record.headless.write("", () => resolve());
     });
     const lines = this.textLines(record);
-    const count = params.lines ?? DEFAULT_READ_LINES;
-    const cut = lines.length > count;
-    const selected = cut ? lines.slice(lines.length - count) : lines;
-    return success({ text: selected.join("\n"), cut });
+    const requested = params.lines ?? DEFAULT_READ_LINES;
+    const count = Math.min(requested, MAX_READ_LINES);
+    const cut = requested > MAX_READ_LINES;
+    const selected = lines.slice(Math.max(0, lines.length - count));
+    return success({ lines: selected, cut });
   }
 
   private textLines(record: TerminalRecord): string[] {
