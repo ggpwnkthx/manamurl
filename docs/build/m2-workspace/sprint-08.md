@@ -62,13 +62,13 @@ Expected: exit code 0; `true`; `0 requirements without a test`.
 
 **Steps**
 1. In `stop.ts`, export `stopWorkspace`. It runs in `deps.locks.run` with sequence `stop` and reads the record again inside the lock. From `running`, do T7 with `lifecycle: { stopCause: "stop_command" }` before the first engine command; a `failure` of `changeState` goes back unchanged. Then call `deps.links.close(workspaceId)`.
-2. Get the host with `deps.hostOf(record.hostId)`: a `failure` or `unknown` goes back unchanged and the state stays `stopping`. With the host, call `stopContainers(host.engine, workspaceId)`.
+2. Get the host with `deps.hostOf(record.hostId)`: a `failure` or `unknown` goes back unchanged and the state stays `stopping`. The home volume keeps `/home/agent/.manamurl/operations.db`; the stopped container ends its terminals. With the host, call `stopContainers(host.engine, workspaceId)`.
 3. After a `success` of `stopContainers`, do T9 and give `success({ state: "stopped" })`; a `failure` or `unknown` of T9 goes back unchanged. After a `failure` (`still_running` with the engine text as its message) or an `unknown` of `stopContainers`, keep `stopping` and give that result unchanged (LFC-26).
 4. From `stopped`, give `success({ state: "stopped" })` and send no command. From `stopping`, call `continueStopping`: a `failure` or `unknown` goes back unchanged, and a `success` with state `stopped` gives `success({ state: "stopped" })`. From `error` and `removing`, give `failure("not_permitted", "A workspace in the state ${record.state} cannot be stopped.")`.
 5. From `creating`, the lock waits until the start leaves it; read the record again inside the lock and apply these rules to the new state; M2-S8-T03 changes this. In `archiveWorkspace`, set the mark in the lock as now; its `failure` or `unknown` goes back as now.
 6. In `archiveWorkspace`, `deps.hostOf` `failure` or `unknown` gives `success({ archived: true, stopped: unknown("no_answer", "The host does not answer.") })` with no state change (LFC-57); another state than `running` gives `success({ archived: true, stopped: success(true) })`.
 7. Else `archiveWorkspace` leaves the lock, calls `stopWorkspace`, and puts its result as `stopped` in `success({ archived: true, stopped })`: `success` becomes `success(true)`, and `failure` or `unknown` keeps its fields. Remove its `links.close`, T7 and T9. Add `stop <id>` to `controller-child.ts`, calling `stopWorkspace` and keeping `--hold` for both commands.
-8. In `tests/e2e/stop.test.ts`, use the target wrapper with one controller and one workspace `demo` in `beforeAll`; write a file in `/workspace` and one in `/home/agent`, stop and leave `stopped`. `afterAll` stops the controller and removes the workspace containers, network, volumes, repository volume and temporary directory.
+8. In `tests/e2e/stop.test.ts`, use the target wrapper with one controller and one workspace `demo` in `beforeAll`; write a file in `/workspace` and one in `/home/agent`, stop and leave `stopped`. `afterAll` stops the controller and removes the workspace containers, network, volumes, repository volume, images it made and temporary directory.
 
 **Tests**
 
