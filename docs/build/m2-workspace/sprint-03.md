@@ -825,7 +825,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts", and one `startTestDestination`. Remove all objects in a `finally` part.
+1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts", and one `startTestDestination`. Remove all objects and the temporary home directory in a `finally` part, with `cleanup()` of each workspace and of the destination.
 2. Step 1: call `startTestWorkspace` with the mode `public`. Print its subnet, the address of the gate, and one line for each of the two audited containers. Attach the gate to the destination.
 3. Step 2: print the results of `curl --proxytunnel` to `listed.test:443`, `listed.test:25` and `169.254.169.254:80`. They must be `destination 443`, `403` and `403`.
 4. Step 3: print the exit code of `curl --noproxy '*' --connect-timeout 5` to the address of the destination. It must be 7.
