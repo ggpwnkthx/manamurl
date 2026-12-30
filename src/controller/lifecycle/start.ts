@@ -18,7 +18,9 @@ import { gateRules } from "../network-access/rule-sources";
 import type { WorkspaceNetworkInput } from "../network-access/workspace-access";
 import type { ProjectRecords } from "../projects/project-records";
 import type { Store } from "../store/store";
+import { changeState, type TransitionId } from "./transitions";
 import type { WorkspaceLinks } from "./workspace-links";
+import type { WorkspaceLocks } from "./workspace-lock";
 
 export type StartStep = {
   name:
@@ -62,6 +64,7 @@ export type LifecycleDeps = {
   hostOf(hostId: string): Outcome<LifecycleHost, string>;
   steps: StartStep[];
   links: WorkspaceLinks;
+  locks: WorkspaceLocks;
 };
 
 export function networkInputOf(
@@ -95,28 +98,21 @@ export function networkInputOf(
   }
 }
 
-async function writeState(
-  deps: LifecycleDeps,
-  workspaceId: string,
-  state: WorkspaceRecord["state"],
-): Promise<Outcome<true, string>> {
-  const result = await deps.store.transact<string>((tx) => {
-    const existing = tx.get(workspaceKind, [workspaceId]);
-    if (!existing.found) {
-      return failure("absent", `There is no workspace ${workspaceId}.`);
-    }
-    tx.put(workspaceKind, { ...existing.item, state });
-    return success(true);
-  });
-  switch (result.kind) {
-    case "success":
-      return success(true);
-    case "failure":
-      return failure(result.reason, result.message, result.externalText);
-    case "unknown":
-      return unknown(result.cause, result.message, result.externalText);
+function startingTransition(state: WorkspaceRecord["state"]): TransitionId | undefined {
+  switch (state) {
+    case "stopped":
+      return "T11";
+    case "error":
+      return "T12";
+    case "running":
+      return "T6";
+    case "creating":
+      return undefined;
+    case "stopping":
+    case "removing":
+      return undefined;
     default:
-      return assertNever(result);
+      return assertNever(state);
   }
 }
 
@@ -125,65 +121,80 @@ export async function startWorkspace(
   workspaceId: string,
   kind: StartKind,
 ): Promise<Outcome<{ state: "running" }, string>> {
-  const stored = deps.store.get(workspaceKind, [workspaceId]);
-  if (!stored.found) {
-    return failure("absent", `There is no workspace ${workspaceId}.`);
-  }
-  const hostResult = deps.hostOf(stored.item.hostId);
-  switch (hostResult.kind) {
-    case "failure":
-      return failure(hostResult.reason, hostResult.message, hostResult.externalText);
-    case "unknown":
-      return unknown(hostResult.cause, hostResult.message, hostResult.externalText);
-    case "success":
-      break;
-    default:
-      return assertNever(hostResult);
-  }
-
-  const creating = await writeState(deps, workspaceId, "creating");
-  switch (creating.kind) {
-    case "failure":
-      return failure(creating.reason, creating.message, creating.externalText);
-    case "unknown":
-      return unknown(creating.cause, creating.message, creating.externalText);
-    case "success":
-      break;
-    default:
-      return assertNever(creating);
-  }
-
-  const context: StartContext = {
-    workspaceId,
-    kind,
-    signal: new AbortController().signal,
-    deps,
-    host: hostResult.value,
-    targets: [],
-  };
-  for (const step of deps.steps) {
-    const result = await step.run(context);
-    switch (result.kind) {
+  return await deps.locks.run(workspaceId, "start", async (signal) => {
+    const stored = deps.store.get(workspaceKind, [workspaceId]);
+    if (!stored.found) {
+      return failure("absent", `There is no workspace ${workspaceId}.`);
+    }
+    const record = stored.item;
+    if (record.archived) {
+      return failure("archived", "The workspace is archived. Remove the archived mark first.");
+    }
+    if (record.state === "removing") {
+      return failure("removing", "The workspace is in removal.");
+    }
+    const hostResult = deps.hostOf(record.hostId);
+    switch (hostResult.kind) {
+      case "failure":
+        return failure(hostResult.reason, hostResult.message, hostResult.externalText);
+      case "unknown":
+        return unknown(hostResult.cause, hostResult.message, hostResult.externalText);
       case "success":
         break;
-      case "failure":
-        return failure(result.reason, `${step.name}: ${result.message}`, result.externalText);
-      case "unknown":
-        return unknown(result.cause, `${step.name}: ${result.message}`, result.externalText);
       default:
-        return assertNever(result);
+        return assertNever(hostResult);
     }
-  }
 
-  const running = await writeState(deps, workspaceId, "running");
-  switch (running.kind) {
-    case "failure":
-      return failure(running.reason, running.message, running.externalText);
-    case "unknown":
-      return unknown(running.cause, running.message, running.externalText);
-    case "success":
-      return success({ state: "running" });
-    default:
-      return assertNever(running);
-  }
+    const transition = startingTransition(record.state);
+    if (transition === undefined && record.state !== "creating") {
+      return failure("not_permitted", `A start is not permitted from ${record.state}.`);
+    }
+    if (transition !== undefined) {
+      const changed = await changeState(deps, workspaceId, transition);
+      switch (changed.kind) {
+        case "success":
+          break;
+        case "failure":
+          return failure(changed.reason, changed.message, changed.externalText);
+        case "unknown":
+          return unknown(changed.cause, changed.message, changed.externalText);
+        default:
+          return assertNever(changed);
+      }
+    }
+
+    const context: StartContext = {
+      workspaceId,
+      kind,
+      signal,
+      deps,
+      host: hostResult.value,
+      targets: [],
+    };
+    for (const step of deps.steps) {
+      const result = await step.run(context);
+      switch (result.kind) {
+        case "success":
+          break;
+        case "failure":
+          return failure(result.reason, `${step.name}: ${result.message}`, result.externalText);
+        case "unknown":
+          return unknown(result.cause, `${step.name}: ${result.message}`, result.externalText);
+        default:
+          return assertNever(result);
+      }
+    }
+
+    const running = await changeState(deps, workspaceId, "T4");
+    switch (running.kind) {
+      case "success":
+        return success({ state: "running" });
+      case "failure":
+        return failure(running.reason, running.message, running.externalText);
+      case "unknown":
+        return unknown(running.cause, running.message, running.externalText);
+      default:
+        return assertNever(running);
+    }
+  });
 }

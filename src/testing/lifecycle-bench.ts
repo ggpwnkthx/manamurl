@@ -22,6 +22,7 @@ import type { LifecycleDeps, LifecycleHost, StartStep } from "../controller/life
 import type { StartImages } from "../controller/lifecycle/start-images";
 import { makeStartSteps } from "../controller/lifecycle/start-steps";
 import { WorkspaceLinks } from "../controller/lifecycle/workspace-links";
+import { WorkspaceLocks } from "../controller/lifecycle/workspace-lock";
 import { openProjectRecords } from "../controller/projects/project-records";
 import type { StoreFaults } from "../controller/store/faults";
 import { openStore, type Store } from "../controller/store/store";
@@ -952,6 +953,8 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       ),
   });
 
+  const locks = new WorkspaceLocks();
+
   const steps: readonly StartStep[] =
     options?.steps === undefined ? defaultStartSteps() : [...options.steps];
 
@@ -1020,6 +1023,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       hostOf,
       steps: [...steps],
       links,
+      locks,
     };
   }
 
