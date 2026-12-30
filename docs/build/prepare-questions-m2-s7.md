@@ -69,3 +69,13 @@
 - Options: (a) pass an unknown of readMain and of connect back unchanged; map a failure of inspect or connect to `unknown("no_answer", "The supervisor did not answer.")`; an absent, non-list or malformed `terminals` gives `unknown("bad_answer", "The hello answer of the supervisor has no list of terminals.")`; a list without the terminal `agent` in state `running` gives `agent: "none"` and every other entry is ignored (b) another exact mapping and messages
 - Proposal: a, because an engine refusal of a read is no answer, and the list is read with `terminalDetailsSchema` so a malformed entry is a bad answer.
 - Evidence: step 2 names only the kind `unknown`; `HelloAnswer.terminals` is `unknown`; `terminalDetailsSchema` exists in `src/shared/link/schemas.ts`.
+
+## M2-S7-T04: stopContainers gives no result on a wrong label and no still_running text
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T04 steps 1 and 2
+- Quote: "a container whose label is absent or is not exactly `<id>` gets no command" / "A container that runs gives `failure(\"still_running\", <text of the stop command>)`."
+- Problem: The signature of stopContainers has only the reason `still_running`, so the card does not say what it returns when a present container has an absent or different workspace label, and it gives a placeholder for the message when a container still runs after a `stop` that was a success or an unknown. Fact 9 and fact 10 require both.
+- Options: (a) a wrong or absent label gives `failure("still_running", "<name>: the label manamurl.workspace is <value> and not <id>. Examine the object and remove it with the engine if you do not need it.")` with the text of labelDifference; a still-running container gives the stop failure message, its external text or the empty text `the container still runs after stop`, and the label check returns before any stop command (b) add a new reason to the signature and another exact text pair
+- Proposal: a, because the Gives signature cannot change in preparation and the reason still_running says correctly that not all containers stopped.
+- Evidence: line Gives has `Outcome<{ allStopped: true }, "still_running">`; step 2 has `<text of the stop command>`; labelDifference in remove-object.ts returns the longer label message.

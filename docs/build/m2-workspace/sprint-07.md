@@ -128,18 +128,12 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `BenchEngine` in `src/testing/lifecycle-bench.ts`: `class BenchEngine implements HostEngine { calls(): string[][]; hold(words: string[]): () => void; answer(words: string[], outcome: Outcome<unknown>, times?: number): void; setContainer(name: string, state: { running: boolean; exitCode?: number; outOfMemory?: boolean } | "absent"): void }` (M2-S7-T01)
   - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
   - `WorkspaceLink` in `src/controller/transport/workspace-link.ts`: `class WorkspaceLink { start(): void; close(): void; status(): LinkStatus; request(method: string, params: unknown, limitMs?: number): Promise<Outcome<unknown, RequestReason>>; readonly terminals: TerminalClients } // also constructor, sendData of M2-S5-T07` (M2-S5-T10b)
-  - `HelloAnswer` in `src/shared/link/schemas.ts`: `type HelloAnswer = { protocol: unknown; instance: string; revision: number; supports: string[]; needs: string[]; name?: unknown; kernel?: unknown; limits?: unknown; agent?: unknown; terminals?: unknown; ports?: unknown; engine?: unknown; tests?: unknown; repository?: unknown; prompted?: unknown }` (M2-S5-T02b)
   - `ByteProcess` in `src/controller/transport/host-command.ts`: `type ByteProcess = { write(bytes: Uint8Array): void; onBytes(run: (bytes: Uint8Array) => void): void; onEnd(run: (cause: string) => void): void; kill(): void }` (M2-S5-T06b)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `SupervisorScript` in `src/testing/test-supervisor.ts`: `type SupervisorScript = { protocol: number; instance: string; supports: string[]; needs: string[]; answers: Record<string, ScriptedAnswer[]>; onStart?: ScriptedStep[] }` (M2-S5-T04)
   - `TestSupervisor` in `src/testing/test-supervisor.ts`: `type TestSupervisor = { argv: string[]; received(): Promise<{ method: string; id: number; params: unknown }[]>; answers(): Promise<unknown[]>; send(step: ScriptedStep): Promise<void>; stop(): Promise<void> }` (M2-S5-T04)
   - `StoreFaults` in `src/controller/store/faults.ts`: `type StoreFaults = { failAtWrite?: number; killAtWrite?: number; refuseCommit?: boolean; delayMs?: number; pause?: SharedArrayBuffer }` (M0-S2-T05)
-  - `outsideText` in `src/shared/outside-text.ts`: `outsideText(raw: string, source: OutsideSource): OutsideText` (M0-S1-T07)
   - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
-  - `workspaceSchema` in `src/shared/records/projects.ts`: `const workspaceSchema: z.ZodType<WorkspaceRecord> // z.strictObject of the workspace fields` (M0-S3-T02b, source)
-  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
-  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
-  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** The lifecycle has one link for each workspace, and a test can end a controller process at each moment.
 
@@ -147,9 +141,9 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 1. In `workspace-links.ts`, export `WorkspaceLinks`. Its constructor gets `{ clock: Clock; open: (workspaceId: string) => Outcome<ByteProcess> }`. It keeps one `WorkspaceLink` for each workspace. `get` gives it if it is there.
 2. `connect` starts the link, or uses the one that is there, and resolves with the answer to `hello` at the state `open`. Without this state in 60000 ms (addition to the specification), or at the state `refused`, it gives `unknown("no_answer", <cause>)` and closes the link.
 3. `close` ends the link and forgets it. `onEnd` gets a link that went from `open` to `down`, with the cause cleaned through `stripControlCharacters(outsideText(cause, "service"))` and cut at 64 characters. A link that `close` ended calls no `onEnd`.
-4. Add `links` to `LifecycleDeps`. In the bench, each link gets the streams of `startTestSupervisor` with the script of `setSupervisor`: the bench starts the `TestSupervisor.argv` program and gives its standard input and output as `ByteProcess`, with `env: { ...process.env, ...realEnvironment }` and its standard error in the error if it ends before the link opens. The default script answers each request of a start with a success, and `hello` has no terminal. `received` has all requests of all links in sequence.
+4. Add `links` to `LifecycleDeps`. In the bench, each link starts `TestSupervisor.argv` and gives its standard input and output as `ByteProcess`, with the real environment from before test isolation and its standard error in an error if it ends early. The default script answers each start request with success, and `hello` has no terminal. `received` has all requests in sequence.
 5. `controller-child.ts` gets a directory, then optionally `--hold <word>`, then `start <id>`. It opens this bench with one step `containers` that calls `change(["create", "x"])`. `--hold` holds the first engine command or link request with this first word.
-6. The child prints `ready`, `state <state>` at each change of a stored state, and `held` at a held command. `runControllerChild` starts it, and `kill` sends `SIGKILL`. `lifecycle-bench.ts` is imported by `controller-child.ts`, so neither imports `src/testing/isolation.ts` or a file that imports it: the bench reads the real environment names from `process.env` when it loads, gives each child `env: { ...process.env, ...realEnvironment }`, and puts the standard error of the child into the error when the child ends before the line `waitFor` waits for.
+6. The child prints `ready`, `state <state>` at each change of a stored state, and `held` at a held command. `runControllerChild` starts it; `kill` sends `SIGKILL`. Neither `controller-child.ts` nor `lifecycle-bench.ts` imports the test isolation module: the bench reads the real environment at load, gives it to each child with `process.env`, and puts its standard error into an error if it ends early.
 7. Export `BenchOptions`: `hosts` online hosts and `workspaces` records in the state `running` (default 1 and 0), `supervisor` for `setSupervisor`, and `faults` for the store. `hostId` and `projectId` are the first ones. `commands` has the calls of `engine` with their time of `clock`. `supervisor` gives the test supervisor of an open link and throws without one.
 8. `restartController` closes each link and the store, opens the store of the directory again, and puts a new `LifecycleDeps` into `deps`. The objects of the engine and its call list stay.
 
@@ -208,13 +202,13 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** The first three steps of a start use the parts of the earlier sprints.
 
 **Steps**
-1. In `start-images.ts`, export `StartImages` and `productImages`. For the kind `other_start` of a project that does not permit newer images, with `lifecycle.images`, use only `selectImage` with `workspace` (the name of the record), `start: context.kind`, `newerImages: false`, the stored workspace image as `currentName` and `lastName`, and `lastImage` from `inspect` of it: a `success` with `found` gives `present`, a `success` without `found` gives `absent`, and a `failure` or an `unknown` gives `not_known`. A `failure` of `selectImage` goes back unchanged, and its `success` gives the stored workspace name of its value and the stored helper name without a build.
-2. In each other case, call `ensureWorkspaceImages(builder, { hostId, engine: context.host.access, ...values(), signal: context.signal, onProgress })`. Its `success` gives `workspace` and `helper`; its `failure` and its `unknown` go back unchanged. `onProgress` writes each line to the logger with the level `debug`. Before the function gives its result, it stores the two names in `lifecycle.images` in the store.
+1. In `start-images.ts`, export `StartImages` and `productImages`. For `other_start` when the project does not permit newer images and `lifecycle.images` is set, call only `selectImage` with the record's `workspace`, `start: context.kind`, `newerImages: false`, the stored workspace image as `currentName` and `lastName`, and `lastImage`: found gives `present`, absent gives `absent`, else `not_known`.
+2. A `failure` of `selectImage` goes back unchanged; `success` gives both stored names without a build. Otherwise call `ensureWorkspaceImages(builder, { hostId, engine: context.host.access, ...values(), signal: context.signal, onProgress })`; `failure`/`unknown` go back, `success` gives `workspace` and `helper`, `onProgress` logs at `debug`. Store both names in `lifecycle.images` before the result.
 3. In `start-steps.ts`, export `makeStartSteps` with the steps `images`, `containers` and `audit`. It is the only file of the lifecycle that calls these parts of earlier sprints. `images` calls the function of the parameter.
-4. In `start.ts`, export `networkInputOf`: `open` gives `{ mode }`, and each other mode gives also the `rules` of `gateRules` with `allow` of `startSettings` as `workspace` and three empty lists. A `failure` of `gateRules` goes back as its `failure("bad_rule", <its message>)`.
-5. `containers` calls `createWorkspaceObjects` with the labels, the limits of `startSettings` and the network of `networkInputOf`. Its `failure` and its `unknown` go back unchanged. On `success` it puts the audit targets into the context and calls `links.connect`; a `failure` or `unknown` of `connect` goes back unchanged, and on `success` its `HelloAnswer` goes into `context.hello` and the step gives `success(true)`. Do not store its instance here: the step `agent` does it.
+4. In `start.ts`, export `networkInputOf`: `open` gives `{ mode }`; each other mode gives `rules` of `gateRules` with `allow` of `startSettings` as `workspace` and three empty lists, and a `failure` goes back as `failure("bad_rule", <its message>)`.
+5. `containers` calls `createWorkspaceObjects` with the labels, limits of `startSettings` and network of `networkInputOf`; its `failure` and `unknown` go back. On `success` it puts targets into the context and calls `links.connect`; its `failure` or `unknown` goes back, and `success` puts `HelloAnswer` into `context.hello` and gives `success(true)`. Do not store the instance here: `agent` does it.
 6. `audit` calls the audit of `createAudit` with `linkKernelReport(link)` and `auditRecorder(store, workspaceId)` for the targets of the context; the result of the audit goes back unchanged.
-8. Let the bench and its child use `makeStartSteps` if no steps are given, with the images `w1` and `h1` from a stand-in. The bench replaces the steps with the names `audit` and `repository` by steps that give `success`, because `BenchEngine` runs no container. `repository` comes in M2-S7-T06.
+7. Let the bench and its child use `makeStartSteps` if no steps are given, with the images `w1` and `h1` from a stand-in. The bench replaces the steps with the names `audit` and `repository` by steps that give `success`, because `BenchEngine` runs no container. `repository` comes in M2-S7-T06.
 
 **Tests**
 
@@ -390,20 +384,16 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b)
   - `HostService` in `src/controller/hosts/host-service.ts`: `interface HostService // add, change, status, access, startChecks, stopChecks, view and remove have their own member signatures` (M1-S4-T11)
   - `readLastAudit` in `src/controller/containers/audit-record.ts`: `readLastAudit(store: Store, workspaceId: string): Found<StoredAudit>` (M2-S2-T08)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
-  - `workspaceSchema` in `src/shared/records/projects.ts`: `const workspaceSchema: z.ZodType<WorkspaceRecord> // z.strictObject of the workspace fields` (M0-S3-T02b, source)
-  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
-  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
-  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** The controller has the lifecycle, and a workspace of a project reaches `running` on a real engine.
 
 **Steps**
-1. In `open-lifecycle.ts`, export `openLifecycle`. `hostOf` gives the host only in the state `online`, with the engine of the host record in `programs` of `accessOf(host)` as `access`, and one `HostEngine` for each host from the facts of its status. A missing host, an offline host, a failed `accessOf` or a host status without facts gives `failure("host_not_online", "The host is not online.")`. The open function of `WorkspaceLinks` runs `exec -i <main container> /opt/manamurl/bin/manamurl connect` through `openStream`.
+1. In `open-lifecycle.ts`, export `openLifecycle`. `hostOf` gives the host only in state `online`, with the host record's engine in `programs` of `accessOf(host)` as `access`, and one `HostEngine` per host from its status facts; else `failure("host_not_online", "The host is not online.")`. `WorkspaceLinks` open runs `exec -i <main container> /opt/manamurl/bin/manamurl connect` through `openStream`.
 2. In `start-controller.ts`, add the field `lifecycle: LifecycleDeps` to `Controller`, made by `openLifecycle` after the host service and the project service. Its part `projects` is the `ProjectRecords` that `startController` made there, not the project service. `stop` closes each link before it closes the store, and stops no container.
 3. In `start.ts`, add the field `registry` to `LifecycleDeps`: `openLifecycle` gives that of the controller, and the bench makes a new one with the create function of "src/controller/diagnostics/redact.ts".
-4. In `start-controller.ts`, `images()` gives `DEFAULT_OS_IMAGE`, the registry of `DEFAULT_GLOBAL_SETTINGS`, no certificates and the processor type as `settings`: `x86_64` for `process.arch` `x64`, `arm64` for `arm64`, and a `Bug` for each other value. `programs` has one file: `dist/manamurl-container` at `/opt/manamurl/bin/manamurl` with the mode `0o755` and the bytes of the file, read at the call. M2-S11-T01 takes the values from the settings file of the person.
-5. In `tests/e2e/start.test.ts`, use `forEachTarget` and one shared workspace named `demo`, made in `beforeAll` and removed with each object of its workspace in `afterAll` (the workspace first; `forEachTarget` removes the target objects after `afterAll`). The file uses this workspace also for the tests of M2-S7-T07b, M2-S7-T11 and M2-S7-T13, and removes its temporary repository and controller home in `afterAll`.
+4. In `start-controller.ts`, `images()` gives `DEFAULT_OS_IMAGE`, the registry of `DEFAULT_GLOBAL_SETTINGS`, no certificates and the processor type in `settings`: `x86_64` for `process.arch` `x64`, `arm64` for `arm64`, else a `Bug`. `programs` has one file: `dist/manamurl-container` at `/opt/manamurl/bin/manamurl`, mode `0o755`, bytes read at the call. M2-S11-T01 uses the settings file.
+5. In `tests/e2e/start.test.ts`, use `forEachTarget` and one shared workspace named `demo`, made in `beforeAll` and removed with its objects in `afterAll` before target cleanup. The file uses it also for the tests of M2-S7-T07b, M2-S7-T11 and M2-S7-T13, and removes its temporary repository and home in `afterAll`.
 
 **Tests**
 
@@ -460,7 +450,7 @@ Expected: `1 pass`, `0 fail`; exit code 0.
 3. In `startWorkspace`, call `readBeforeStart` before the first transition. An `unknown` ends the start with this result: the stored state and each object stay (LFC-11).
 4. For `agent: "running"`, do T11 from `stopped`, T12 from `error`, or no transition from `creating`, and then T4, and give `success`. Run no step and send no engine command that changes an object (LFC-12).
 5. Else put the value into `context.before`. The step `containers` calls `replaceContainers` first, and then makes the containers. The volumes and the network stay.
-6. Export `replaceContainers`. It calls `removeWorkspaceContainers`. `removeWorkspaceContainers` reads the label `manamurl.workspace` of each container it finds before its first `stop` or `rm`; a container whose label is absent or different gives `failure("labels_differ", <the labelDifference message>)` and sends no command. Its `failure` and `unknown` go back unchanged; a `success` gives `success(true)`. For the reason `start` with `agent: "running"`, it throws a `Bug`. No other function of the lifecycle removes a container (LFC-13).
+6. Export `replaceContainers`. It calls `removeWorkspaceContainers`, which reads `manamurl.workspace` before its first `stop` or `rm`; an absent or different label gives `failure("labels_differ", <its message>)` and no command. Its `failure` and `unknown` go back unchanged, and `success` gives `success(true)`. For `start` with `agent: "running"` it throws a `Bug`.
 
 **Tests**
 
@@ -511,11 +501,11 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** A start whose step failed or gave no answer stops its containers, and the store gets `error` only after the engine showed that none runs.
 
 **Steps**
-1. In `stop-containers.ts`, export `stopContainers`. List the containers of the workspace with `ps --all --filter label=manamurl.workspace=<id> --format {{.Names}}`. Send `stop --time 10` to the engine container, the main container, the gate and each other name, in this sequence.
-2. Read each container after its `stop`, with each result of the `stop`. Only a read that shows that it does not run, or that it is absent, counts. A container that runs gives `failure("still_running", <text of the stop command>)`. A list or a read without an answer gives its `unknown`.
-3. In `failed-start.ts`, export `endFailedStart`: T5 with `lifecycle: { stopCause: "failed_start" }`, then `links.close`, then `stopContainers`. Only after its `success`, do T10. Else the state stays `stopping`.
-4. Export `continueStopping`. It calls `stopContainers` again. After its `success`, it does T10 for the stored cause `failed_start`, and T9 for `stop_command` and `removal_command`. Its caller has the lock of the workspace.
-5. Let `startWorkspace` call `endFailedStart` for a `failure` and for an `unknown` of each step, before it gives the result of the step to its caller (LFC-44).
+1. In `stop-containers.ts`, export `stopContainers`. List containers with `ps --all --filter label=manamurl.workspace=<id> --format {{.Names}}`. Before its first `stop`, inspect the engine container, main container, gate and each listed name, and read `manamurl.workspace`; an absent or different label gets no command (fact 21, fact 23).
+2. Send `stop --time 10` to the engine container, main container, gate and each other name of the list, in this sequence. Then read each container after its `stop`, also when `stop` gave failure or unknown. Only `State.Running` false or `success` absent counts. A running container gives `failure("still_running", <text of the stop command>)`; a list or read without answer gives its `unknown`.
+3. In `failed-start.ts`, export `endFailedStart`: T5 with `lifecycle: { stopCause: "failed_start" }`, then `links.close`, then `stopContainers`. Only after its `success`, do T10; else the state stays `stopping` and the `stopContainers` result goes back. Stopping ends the supervisor and its terminals; the home volume with `/home/agent/.manamurl/operations.db` stays.
+4. Export `continueStopping`. It calls `stopContainers` again; its `failure` and `unknown` go back unchanged. After its `success`, it does T10 for `failed_start`, and T9 for `stop_command` and `removal_command`. Its caller has the lock of the workspace.
+5. Let `startWorkspace` call `endFailedStart` for a `failure` and for an `unknown` of each step, before it gives the result of the step to its caller (LFC-44); it gives the result of the step regardless of the result of `endFailedStart`.
 
 **Tests**
 
@@ -523,7 +513,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `LFC-44: a create without an answer ends the start` | `src/controller/lifecycle/failed-start.test.ts` | `create`, `stop` and `inspect` give `unknown`. The start ends, and the state is `stopping`. Then `inspect` gives an absent container, and `continueStopping` gives the state `error`. |
 | `LFC-4: a stop without an answer does not give error or stopped` | same | `stop` and all reads give `unknown`. After three calls of `continueStopping`, the state is `stopping`. |
-| `LFC-4: a container that still runs keeps stopping` | same | `stop` gives a failure with the text `cannot stop`, and the read shows that it runs. The result is `failure` with `still_running` and this text, and the state is `stopping`. |
+| `LFC-4: a container that still runs keeps stopping` | same | `stop` gives a failure with the text `cannot stop`, and the read has `State.Running` true. The result is `failure` with `still_running` and this text, and the state is `stopping`. |
 | `LFC-4: running comes only after the last step` | same | The test holds the last step: the state is `creating`. After its success, the state is `running`. |
 
 **Acceptance**
