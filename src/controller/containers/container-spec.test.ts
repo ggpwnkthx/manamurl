@@ -342,3 +342,23 @@ test("EGR-51 EGR-52: a gate announces its address in its own network namespace",
     expect(result.value).not.toContain("--sysctl");
   }
 });
+
+test("NST-2: only the engine container can join a container", () => {
+  const result = renderCreateArgs({
+    name: "test-workspace",
+    role: "workspace",
+    image: "localhost/manamurl-test:workspace",
+    command: ["tini", "--", "sleep", "1"],
+    network: { kind: "container", name: "manamurl-aaaaaa" },
+    volumes: [],
+    tmpfs: [],
+    limits: { processes: 1 },
+    labels: {},
+    env: {},
+  });
+  expect(result.kind).toBe("failure");
+  if (result.kind === "failure") {
+    expect(result.reason).toBe("bad_name");
+    expect(result.message).toBe("the network container belongs only to the engine container");
+  }
+});
