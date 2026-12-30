@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { profileFor } from "../../src/controller/containers/seccomp-profile";
 import { changeEngine, type EngineAccess } from "../../src/controller/engine-results/engine";
 import { readEngineFacts } from "../../src/controller/hosts/engine-facts";
 import { readSystemFacts } from "../../src/controller/hosts/system-facts";
@@ -22,7 +23,7 @@ const TRIAL_OPTIONS = [
   "--device",
   "/dev/net/tun",
   "--security-opt",
-  "seccomp=unconfined",
+  "seccomp=/dev/stdin",
   "--security-opt",
   "label=disable",
   "--security-opt",
@@ -43,6 +44,7 @@ const SUBORDINATE_RANGES = [
 const HIGH_SUBORDINATE_RANGE = [{ first: 2000000000, count: 65536 }] as const;
 
 const decoder = new TextDecoder();
+const encoder = new TextEncoder();
 const imageBuilder = createImageBuilder();
 
 function trialOptions(volumeName: string): string[] {
@@ -151,6 +153,13 @@ forEachTarget("nested engine image", (target) => {
     if (systemFacts.kind !== "success") {
       throw new Error(`${systemFacts.kind}: ${systemFacts.message}`);
     }
+    if (!systemFacts.value.processor.known) {
+      throw new Error("the processor type of the host is not known");
+    }
+    const engineProfile = profileFor("engine", systemFacts.value.processor.value);
+    if (engineProfile.kind !== "success") {
+      throw new Error(engineProfile.message);
+    }
     const ranges = subordinateRanges({
       engine: engineFacts.value,
       system: systemFacts.value,
@@ -170,6 +179,7 @@ forEachTarget("nested engine image", (target) => {
     expect(volume.kind).toBe("success");
     const created = await changeEngine(target.engine, {
       args: ["create", "--name", containerName, ...trialOptions(containerName), image],
+      stdin: encoder.encode(JSON.stringify(engineProfile.value)),
     });
     expect(created.kind).toBe("success");
     const started = await changeEngine(target.engine, {
@@ -204,6 +214,15 @@ forEachTarget("nested engine image", (target) => {
       .map((line) => line.trim())
       .filter((line) => line.length > 0);
     expect(listed).toEqual(["0100007F:0947"]);
+    const response = await execIn(target.engine, containerName, PING_SCRIPT, "bash");
+    expect(response.exitCode).toBe(0);
+    expect(response.stdout).toContain("OK");
+  });
+
+  test("NST-29: the service starts with the engine profile", async () => {
+    const status = await execIn(target.engine, containerName, "cat /proc/1/status");
+    expect(status.exitCode).toBe(0);
+    expect(status.stdout).toMatch(/^Seccomp:\s*2$/m);
     const response = await execIn(target.engine, containerName, PING_SCRIPT, "bash");
     expect(response.exitCode).toBe(0);
     expect(response.stdout).toContain("OK");
