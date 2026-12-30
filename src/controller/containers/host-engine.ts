@@ -18,7 +18,7 @@ import {
 import { inspectObject } from "../engine-results/objects";
 import type { EngineFacts } from "../hosts/engine-facts";
 import type { SystemFacts } from "../hosts/system-facts";
-import { runHostCommand } from "../transport/host-command";
+import { type ByteProcess, openHostStream, runHostCommand } from "../transport/host-command";
 
 export type HostEngineFacts = {
   engine: "podman" | "docker";
@@ -49,6 +49,7 @@ export interface HostEngine {
   run(args: string[], stdin?: string): ProgramReply;
   inspect(kind: ObjectKind, name: string): InspectReply;
   readHostFile(path: string): FileReply;
+  openStream(args: string[]): ByteProcess;
 }
 
 function yesNoNotKnown(
@@ -171,6 +172,9 @@ export function openHostEngine(access: EngineAccess, facts: HostEngineFacts): Ho
         default:
           return assertNever(result);
       }
+    },
+    openStream(args: string[]): ByteProcess {
+      return openHostStream(access.route, [access.program, ...args]);
     },
   };
 }

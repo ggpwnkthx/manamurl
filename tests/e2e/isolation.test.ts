@@ -1,7 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
+import type { KernelStatus } from "../../src/shared/kernel-status";
+import { parseKernelStatus } from "../../src/shared/kernel-status";
+import { success } from "../../src/shared/outcome";
 import { forEachTarget } from "../../src/testing/e2e-target";
 import {
   makeTestWorkspace,
+  type StartedWorkspace,
   startTestWorkspace,
   type TestChange,
   type TestWorkspace,
@@ -86,6 +90,54 @@ forEachTarget("isolation", (target) => {
         expect(started.stages).toEqual([]);
       } finally {
         await started.workspace.cleanup();
+      }
+    }
+  });
+
+  test("ISO-35 LNK-2 LNK-3: a weaker supervisor process fails the audit", async () => {
+    let weaker: StartedWorkspace | undefined;
+    let good: StartedWorkspace | undefined;
+    try {
+      weaker = await startTestWorkspace(target, { remove: ["--cap-drop"] });
+      expect(weaker.result.kind).toBe("failure");
+      if (weaker.result.kind === "failure") {
+        expect(weaker.result.reason).toBe("audit_failed");
+        expect(weaker.result.message).toContain("kernel-capabilities");
+      }
+      const weakerReport = await weaker.link.request("supervisor.report", {});
+      if (weakerReport.kind !== "success") {
+        throw new Error(weakerReport.message);
+      }
+      const weakerStatus = weakerReport.value as KernelStatus;
+      expect(weakerStatus.capBnd).not.toBe("0000000000000000");
+
+      good = await startTestWorkspace(target);
+      expect(good.result).toEqual(success(true));
+      const report = await good.link.request("supervisor.report", {});
+      if (report.kind !== "success") {
+        throw new Error(report.message);
+      }
+      const reported = report.value as KernelStatus;
+
+      const ps = await good.workspace.exec(["ps", "-o", "pid=", "-C", "manamurl"]);
+      expect(ps.exitCode).toBe(0);
+      const pid = ps.stdout.trim().split(/\s+/)[0];
+      if (pid === undefined || pid === "") {
+        throw new Error("the supervisor has no process identifier");
+      }
+      const status = await good.workspace.exec(["cat", `/proc/${pid}/status`]);
+      expect(status.exitCode).toBe(0);
+      const parsed = parseKernelStatus(status.stdout);
+      if (parsed.kind !== "success") {
+        throw new Error(parsed.message);
+      }
+      expect(reported).toEqual(parsed.value);
+    } finally {
+      if (weaker !== undefined) {
+        await weaker.workspace.cleanup();
+      }
+      if (good !== undefined) {
+        await good.workspace.cleanup();
       }
     }
   });

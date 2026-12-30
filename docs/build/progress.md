@@ -37,9 +37,9 @@ Write what is done, what is left, and the command that fails now. The session th
 - [x] M2-S1 Workspace containers
 - [x] M2-S2 Audit
 - [x] M2-S3 Network gate
-- [ ] M2-S4 Gate HTTP rules and gate replacement
-- [ ] M2-S5 Supervisor and link
-- [ ] M2-S6 Link reliability and forwards
+- [x] M2-S4 Gate HTTP rules and gate replacement
+- [x] M2-S5 Supervisor and link
+- [x] M2-S6 Link reliability and forwards
 - [ ] M2-S7 Workspace start
 - [ ] M2-S8 Stop, restart and reconciliation
 - [ ] M2-S9 Ownership and takeover
@@ -510,3 +510,124 @@ One line for each event, oldest first: `<date> <task> started|done|blocked <Q-n>
 2026-12-30 M2-S3-T12 started
 2026-12-30 M2-S3-T12 done
 2026-12-30 M2-S4 prepared
+2026-12-30 M2-S4-T01 started
+2026-12-30 M2-S4-T01 done
+2026-12-30 M2-S4-T02 started
+2026-12-30 M2-S4-T02 done
+2026-12-30 M2-S4-T04 started
+2026-12-30 M2-S4-T04 done
+2026-12-30 M2-S4-T03 started
+2026-12-30 M2-S4-T03 done
+2026-12-30 M2-S4-T05 started
+2026-12-30 M2-S4-T05 done
+2026-12-30 M2-S4-T06 started
+2026-12-30 M2-S4-T06 done
+2026-12-30 M2-S4-T07 started
+2026-12-30 M2-S4-T07 done
+2026-12-30 M2-S4-T08 started
+2026-12-30 M2-S4-T08 done
+2026-12-30 M2-S4-T09 started
+2026-12-30 M2-S4-T09 done
+2026-12-30 M2-S4-T09b started
+2026-12-30 M2-S4-T09b done
+2026-12-30 M2-S4-T10 started
+2026-12-30 M2-S4-T10 done
+2026-12-30 M2-S4-T11 started
+2026-12-30 M2-S4-T11 done
+2026-12-30 M2-S4-T12 started
+2026-12-30 M2-S4-T12 done
+2026-12-30 M2-S5 prepared
+2026-12-30 M2-S5-T01 started
+2026-12-30 M2-S5-T01 done
+2026-12-30 M2-S5-T02 started
+2026-12-30 M2-S5-T02 done
+2026-12-30 M2-S5-T02b started
+2026-12-30 M2-S5-T02b done
+2026-12-30 M2-S5-T03 started
+2026-12-30 M2-S5-T03 done
+2026-12-30 M2-S5-T04 started
+2026-12-30 M2-S5-T04 done
+2026-12-30 M2-S5-T05 started
+2026-12-30 M2-S5-T05 done
+2026-12-30 M2-S5-T05b started
+2026-12-30 M2-S5-T05b done
+2026-12-30 M2-S5-T06 started
+2026-12-30 M2-S5-T06 done
+2026-12-30 M2-S5-T06b started
+2026-12-30 M2-S5-T06b done
+2026-12-30 M2-S5-T07 started
+2026-12-30 M2-S5-T07 done
+2026-12-30 M2-S5-T08 started
+2026-12-30 M2-S5-T08 done
+2026-12-30 M2-S5-T09 started
+2026-12-30 M2-S5-T09 done
+2026-12-30 M2-S5-T09b started
+2026-12-30 M2-S5-T09b done
+2026-12-30 M2-S5-T10 started
+2026-12-30 M2-S5-T10 done
+2026-12-30 M2-S5-T10b started
+2026-12-30 M2-S5-T10b done
+2026-12-30 M2-S5-T11 started
+2026-12-30 M2-S5-T11 done
+2026-12-30 M2-S5-T12 started
+2026-12-30 M2-S5-T12 done
+2026-12-30 M2-S5-T12b started
+2026-12-30 M2-S5-T12b done
+2026-12-30 M2-S5-T13 started
+2026-12-30 M2-S5-T13 done
+2026-12-30 M2-S5-T13b started
+2026-12-30 M2-S5-T13b done
+2026-12-30 M2-S5-T14 started
+2026-12-30 M2-S5-T14 done
+2026-12-30 M2-S5-T15 started
+2026-12-30 M2-S5-T15 done
+2026-12-30 M2-S6 prepared
+2026-12-30 M2-S6-T01 started
+2026-12-30 M2-S6-T01 done
+2026-12-30 M2-S6-T04 started
+2026-12-30 M2-S6-T04 done
+2026-12-30 M2-S6-T03 started
+2026-12-30 M2-S6-T03 done
+2026-12-30 M2-S6-T01b started
+2026-12-30 M2-S6-T01b done
+2026-12-30 M2-S6-T01c started
+2026-12-30 M2-S6-T01c done
+2026-12-30 M2-S6-T02 started
+2026-12-30 M2-S6-T02 done
+2026-12-30 M2-S6-T03b started
+2026-12-30 M2-S6-T03b done
+2026-12-30 M2-S6-T05 started
+2026-12-30 M2-S6-T05 done
+2026-12-30 M2-S6-T05b started
+2026-12-30 M2-S6-T05b done
+2026-12-30 M2-S6-T06 started
+2026-12-30 M2-S6-T06 done
+2026-12-30 M2-S6-T06b started
+2026-12-30 M2-S6-T06b done
+2026-12-30 M2-S6-T07 started
+2026-12-30 M2-S6-T07 done
+2026-12-30 M2-S6-T07b started
+2026-12-30 M2-S6-T07b done
+2026-12-30 M2-S6-T08 started
+2026-12-30 M2-S6-T08 done
+2026-12-30 M2-S6-T13 started
+2026-12-30 M2-S6-T13 done
+2026-12-30 M2-S6-T08b started
+2026-12-30 M2-S6-T08b done
+2026-12-30 M2-S6-T13b started
+2026-12-30 M2-S6-T13b done
+2026-12-30 M2-S6-T12 started
+2026-12-30 M2-S6-T12 done
+2026-12-30 M2-S6-T09 started
+2026-12-30 M2-S6-T09 done
+2026-12-30 M2-S6-T10 started
+2026-12-30 M2-S6-T10 done
+2026-12-30 M2-S6-T11 started
+2026-12-30 M2-S6-T11 done
+2026-12-30 M2-S6-T09b started
+2026-12-30 M2-S6-T09b done
+2026-12-30 M2-S6-T14 started
+2026-12-30 M2-S6-T14 done
+2026-12-30 M2-S6-T15 started
+2026-12-30 M2-S6-T15 done
+2026-12-30 M2-S7 prepared

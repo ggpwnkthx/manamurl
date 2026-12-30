@@ -21,6 +21,7 @@ export type AuditDeps = {
   kernelReport: KernelReportSource;
   clock: Clock;
   record: (result: AuditResult) => Promise<Outcome<true, string>>;
+  requireWorkspace?: false;
 };
 
 const KERNEL_REPORT_LIMIT_MS = 10_000; // ISO-42
@@ -69,9 +70,12 @@ function missingCheck(
   };
 }
 
-function failureMessage(containers: AuditResult["containers"], hasWorkspace: boolean): string {
-  if (!hasWorkspace) {
+function failureMessage(containers: AuditResult["containers"], requiresWorkspace: boolean): string {
+  if (requiresWorkspace && !containers.some((container) => container.role === "workspace")) {
     return "the list of containers has no main container";
+  }
+  if (containers.length === 0) {
+    return "the list of containers is empty";
   }
   const parts: string[] = [];
   for (const container of containers) {
@@ -180,9 +184,10 @@ export function createAudit(deps: AuditDeps): Audit {
       containers.push({ name: target.name, role: target.role, checks });
     }
 
+    const requiresWorkspace = deps.requireWorkspace !== false;
     const hasWorkspace = targets.some((target) => target.role === "workspace");
     const passed =
-      hasWorkspace &&
+      (!requiresWorkspace || hasWorkspace) &&
       containers.length > 0 &&
       containers.every(
         (container) =>
@@ -199,7 +204,7 @@ export function createAudit(deps: AuditDeps): Audit {
         if (passed) {
           return success(true);
         }
-        return failure("audit_failed", failureMessage(containers, hasWorkspace));
+        return failure("audit_failed", failureMessage(containers, requiresWorkspace));
       default:
         return assertNever(recorded);
     }

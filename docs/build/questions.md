@@ -1295,3 +1295,933 @@ Answer: Option a: `failure("absent", "there is no workspace <workspaceId>")`.
 - Status: answered
 
 Answer: Option a. In `checkRoute`, a `failure` of `readGateState` gives `unknown("no_answer", result.message)`. In `repairGate`, a `failure` of the read with one of the reasons `refused`, `absent`, `name_in_use` or `object_in_use` goes back unchanged, each other reason gives `failure("refused", result.message)`. `updateNetworkFault` returns `success(true)` for an `unknown` route state and changes nothing.
+
+## Q-85 The message texts of the frame failures are not given
+
+- Task: M2-S5-T01
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T01 steps 2, 4 and 5; table Tests
+- Quote: "A length above the limit gives `too_large`." / "Below 5 or above the limit gives `bad_length`. A kind above 5 gives `bad_kind`." / "If not, give `bad_json`."
+- Problem: Each failure result of `encodeFrame` and `FrameReader` has a reason but the card gives no message text for it. Fact 9 requires the exact message text in the card, and no specification or source file decides these four messages.
+- Options: (a) `failure("too_large", "the frame is larger than 32 MiB")`, `failure("bad_length", "the frame length is not valid")`, `failure("bad_kind", "the frame kind is not valid")` and `failure("bad_json", "the frame message is not valid JSON")` (b) another exact set of four texts from the source owner
+- Proposal: a, because each text names the frame fault and the limit from TRN-38 and TRN-39.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-05.md --warnings` does not flag these because the steps do not write `failure("reason", ...)`, but `src/shared/outcome.ts` requires a message on every failure.
+- Status: answered
+
+Answer: a. The four texts of option a, exactly.
+
+## Q-86 The message text of bad_message is not given
+
+- Task: M2-S5-T02
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T02 step 1; table Tests `TRN-59: each message has the fields of table 3`
+- Quote: "A field of the form that is absent gives `bad_message`."
+- Problem: `parseMessage` returns `Outcome<LinkMessage, "bad_message">` and a failure needs a message text. The card gives the reason but not the exact message, and no requirement or source file decides it.
+- Options: (a) one text for each refused form: `failure("bad_message", "the link message does not have the form of table 3")` (b) another exact text from the source owner
+- Proposal: a, because the one text covers every absent or wrong field of the four forms and names table 3 of Transport.
+- Evidence: `src/shared/outcome.ts` requires `message` on each failure; no link message source exists before M2-S5-T02.
+- Status: answered
+
+Answer: a. `failure("bad_message", "the link message does not have the form of table 3")`.
+
+## Q-87 The message texts of LinkSession results are not given
+
+- Task: M2-S5-T03
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T03 steps 1, 2 and 3
+- Quote: "`encodeFrame` with `too_large` gives this failure" / "At the limit, give `unknown(\"timeout\", ...)`. `close()` gives `unknown(\"connection_lost\", ...)`" / "give `unknown(\"bad_answer\", ...)`"
+- Problem: The card gives the failure reasons and unknown causes but no exact message texts for `too_large`, `timeout`, `connection_lost` and `bad_answer`. Fact 9 requires the exact message text in the card, and no specification or source file decides them for the link session.
+- Options: (a) `failure("too_large", "the frame is larger than 32 MiB")`, `unknown("timeout", "the request has no answer before its time limit")`, `unknown("connection_lost", "the link is closed before the answer")` and `unknown("bad_answer", "the answer does not have the fields of its operation")` (b) another exact set of texts from the source owner
+- Proposal: a, because each text names the condition and distinguishes no answer from a wrong answer; the `too_large` text agrees with M2-S5-T01.
+- Evidence: `src/shared/outcome.ts` has `CAUSE_TEXT` for engine commands, but no link-session text; the card writes `...` in each of the three steps.
+- Status: answered
+
+Answer: a. The four texts of option a, exactly; `too_large` has the same text as in M2-S5-T01.
+
+## Q-88 The message texts of cannot_listen and connection_lost are not given
+
+- Task: M2-S5-T05
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T05 steps 1, 5 and 7
+- Quote: "A listener that fails gives `cannot_listen`." / "`requestController` sends through it, and gives `unknown(\"connection_lost\", ...)` if there is none." / "`cannot_listen` prints the message to standard error and gives 1."
+- Problem: The failure of `startSupervisor` and the unknown result of `requestController` need exact message texts. The card gives neither; no requirement or source file decides them.
+- Options: (a) `failure("cannot_listen", "the supervisor cannot listen on its socket")` and `unknown("connection_lost", "the controller is not connected")` (b) another exact pair from the source owner
+- Proposal: a, because each text names the side and the condition; the `cannot_listen` text is also the text that `runSupervisorProgram` writes to standard error in step 7.
+- Evidence: `src/shared/outcome.ts` requires a message on each failure and unknown; the card writes `...` only for `connection_lost` and omits the message of `cannot_listen`.
+- Status: answered
+
+Answer: a. `failure("cannot_listen", "the supervisor cannot listen on its socket")` and `unknown("connection_lost", "the controller is not connected")`.
+
+## Q-89 Done when asks for no sleep infinity in src, but earlier tests contain it and Files does not name them
+
+- Task: M2-S5-T05b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T05b line Files and Done when; src/controller/containers/container-spec.test.ts; src/controller/containers/create-container.test.ts
+- Quote: "`grep -rn \"sleep.*infinity\" src` prints nothing."
+- Problem: After step 3 changes `SUPERVISOR_COMMAND`, `src/controller/containers/container-spec.test.ts` has seven literal `command: ["tini", "--", "sleep", "infinity"]` values and `src/controller/containers/create-container.test.ts` has `command: ["sleep", "infinity"]`. The command in Done when still matches both files, and the line Files of T05b does not name either test file, so the card cannot make Done when true.
+- Options: (a) add `src/controller/containers/container-spec.test.ts` and `src/controller/containers/create-container.test.ts` to Files and replace their literal test command with a neutral command such as `["sleep", "1"]` (the tests do not assert the command) (b) narrow the Done when command to the production file `src/controller/containers/main-container.ts` and `src/testing/workspace-target.ts`
+- Proposal: a, because the card replaces the main container command and the Done when condition is about the production source; the two tests only use a command string as test data and their assertions stay.
+- Evidence: `grep -rn 'sleep.*infinity' src` lists container-spec.test.ts lines 20, 51, 77, 105, 151, 260, 278; create-container.test.ts line 13; main-container.ts lines 17-18.
+- Status: answered
+
+Answer: a. M2-S5-T05b can change `src/controller/containers/container-spec.test.ts` and `src/controller/containers/create-container.test.ts`: it replaces only the literal test command by `["sleep", "1"]` (with `tini`, `--` in front where it is there now). No assertion and no test name changes.
+
+## Q-90 Acceptance omits the isolation end-to-end test whose Done when requires it
+
+- Task: M2-S5-T05b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T05b line Acceptance and Done when; tests/e2e/isolation.test.ts
+- Quote: "`bun test tests/e2e/isolation.test.ts` passes with the new command."
+- Problem: Fact 27 says each end-to-end file whose assertions depend on the program inside the image must be in the card's Acceptance. T05b changes the main container command from `sleep infinity` to the supervisor program, and `tests/e2e/isolation.test.ts` runs its checks in that main container; its Done when names the file but its Acceptance does not run it. Acceptance cannot be changed in preparation.
+- Options: (a) add `bun test tests/e2e/isolation.test.ts` to Acceptance with expected `2 pass`, `0 fail` on `podman@local` (b) state that the file is checked by Done when only
+- Proposal: a, because fact 27 asks for the e2e file whose assertions depend on the changed program in Acceptance, and the file is already named in Done when.
+- Evidence: T05b Acceptance runs only `guest-socket.test.ts`, `tests/e2e/supervisor.test.ts`, `tests/e2e/containers.test.ts` and `bun run check`; `tests/e2e/isolation.test.ts` has 2 tests and creates the main container through `makeTestWorkspace`.
+- Status: answered
+
+Answer: a. The orchestrator runs `bun test tests/e2e/isolation.test.ts` on the test machine before it accepts M2-S5-T05b, with each other end-to-end file that uses the main container command. The agent does not need to run it (fact 26).
+
+## Q-91 The message text of cannot_listen is not given
+
+- Task: M2-S5-T05b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T05b step 2
+- Quote: "If one of the two listeners fails, stop the other and give `cannot_listen`."
+- Problem: The new guest listener failure path in `startSupervisor` and `startGuestSocket` returns `Outcome<..., "cannot_listen">` with a message. The card gives no message text, and the question on T05 for the same failure is on an earlier card.
+- Options: (a) use the same text as T05: `failure("cannot_listen", "the supervisor cannot listen on its socket")` (b) another exact text from the source owner
+- Proposal: a, because both listeners belong to the same supervisor start and should give the same failure.
+- Evidence: `startGuestSocket` Gives returns `Outcome<{ stop(): Promise<void> }, "cannot_listen">`; `startSupervisor` Gives returns `Outcome<Supervisor, "cannot_listen">`; step 2 names `cannot_listen` twice without a text.
+- Status: answered
+
+Answer: a. The same text as M2-S5-T05: `failure("cannot_listen", "the supervisor cannot listen on its socket")`.
+
+## Q-92 Adding openStream to HostEngine breaks the earlier resume-replacement test
+
+- Task: M2-S5-T06b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T06b line Files and Gives; src/controller/network-access/resume-replacement.test.ts
+- Quote: "`HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { ... openStream(args: string[]): ByteProcess }`"
+- Problem: `src/controller/network-access/resume-replacement.test.ts` of M2-S4-T09b builds a `HostEngine` object literal in `withThrowAfter` with only `facts`, `read`, `change`, `run`, `inspect` and `readHostFile`. Adding the necessary member `openStream` to the interface makes that earlier test file fail the type check. T06b Files does not name `src/controller/network-access/resume-replacement.test.ts`, and fact 1 says a card that breaks an earlier test file must name it in Files; Q-44 covers only the input types of M2-S1.
+- Options: (a) add `src/controller/network-access/resume-replacement.test.ts` to Files of T06b and add `openStream: (args) => next(() => inner.openStream(args))` to `withThrowAfter` (b) make `openStream` optional on `HostEngine` (not permitted by Gives)
+- Proposal: a, because the wrapper forwards each engine method and the new method belongs there; no assertion or test name changes.
+- Evidence: `grep -rn "readHostFile:" src tests scripts` finds only `src/controller/network-access/resume-replacement.test.ts:122`; `src/testing/recording-engine.ts` is already in T06b Files.
+- Status: answered
+
+Answer: a. M2-S5-T06b can change `src/controller/network-access/resume-replacement.test.ts`: it adds `openStream: (args) => next(() => inner.openStream(args))` to `withThrowAfter`, in the form of the other members. The same holds for each other earlier test file whose object of type `HostEngine` fails the type check: add only the member, change no assertion.
+
+## Q-93 The message texts of connection_lost and not_open are not given
+
+- Task: M2-S5-T07
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T07 step 4
+- Quote: "If the link goes down before that, and in each other state than `open`, give `unknown(\"connection_lost\", ...)` without a send. `sendData` gives `not_open` in each state other than `open`."
+- Problem: The request result and the `sendData` failure need exact message texts. The card gives neither; no requirement or source file decides them.
+- Options: (a) `unknown("connection_lost", "the link is not open")` and `failure("not_open", "the link is not open")` (b) another exact pair from the source owner
+- Proposal: a, because both paths refuse an operation when the link is not in the `open` state, and the message names the state.
+- Evidence: `src/shared/outcome.ts` requires a message on each failure and unknown; step 4 has `...` for `connection_lost` and no text for `not_open`.
+- Status: answered
+
+Answer: a. `unknown("connection_lost", "the link is not open")` and `failure("not_open", "the link is not open")`.
+
+## Q-94 The message text of bad_answer of engineWaitAnswer is not given
+
+- Task: M2-S5-T09
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T09 step 4; table Tests `LNK-14: an answer without details is true or false`
+- Quote: "Each other value gives `unknown(\"bad_answer\", ...)`."
+- Problem: `engineWaitAnswer` returns an unknown result with cause `bad_answer` for each refused answer but the card gives no message text. Fact 9 requires the exact message text; no requirement or source file decides it.
+- Options: (a) `unknown("bad_answer", "the answer of engine.wait is not correct")` (b) use `CAUSE_TEXT.bad_answer` (`"Answer not readable"`) from `src/shared/outcome.ts` (c) another exact text from the source owner
+- Proposal: a, because it names the operation whose answer is refused and does not reuse the generic engine text for a supervisor answer.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-05.md --warnings` does not flag step 4 because it writes `unknown("bad_answer", ...)` with an ellipsis; `src/shared/outcome.ts` defines `CAUSE_TEXT.bad_answer` for engine answers.
+- Status: answered
+
+Answer: a. `unknown("bad_answer", "the answer of engine.wait is not correct")`.
+
+## Q-95 The cause and message of the unknown result of an old request are not given
+
+- Task: M2-S5-T10
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T10 step 6; table Tests `TRN-32 TRN-33` and Done when
+- Quote: "All open requests of the old session give `unknown`. Do not send them again on the new link."
+- Problem: The card does not give the cause or exact message of that unknown result, and a timeout, a process end and a `close()` are different paths in the session. Fact 9 requires the exact message text and fact 10 requires the result of each path.
+- Options: (a) use `unknown("connection_lost", "the link is closed before the answer")` for every open request of the old session, the same text as M2-S5-T03, when the session closes on a process end or a ping failure (b) use another exact cause and text from the source owner
+- Proposal: a, because TRN-41 says the request is unanswered when the link closes, and M2-S5-T03 already defines the close result of `LinkSession`.
+- Evidence: `src/shared/outcome.ts` requires a cause and message on every unknown; step 6 names `unknown` without either; T10 step 3 closes the session only on the end of the process.
+- Status: answered
+
+Answer: a. `unknown("connection_lost", "the link is closed before the answer")` for each open request of the old session, on each path (process end, ping failure, `close()`). A request at its own time limit keeps `timeout` of M2-S5-T03.
+
+## Q-96 The message texts of in_use and not_started are not given
+
+- Task: M2-S5-T12
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T12 steps 3 and 4
+- Quote: "An identifier in use gives `failure(\"in_use\", ...)`, and a program that does not start gives `failure(\"not_started\", <text>)`." / "A channel in use on this session gives `failure(\"in_use\", ...)`."
+- Problem: Three failure results of `term.open` and `term.attach` need exact message texts. Steps 3 and 4 have `...` for two `in_use` messages and a `<text>` placeholder for `not_started`; no requirement or source file decides them.
+- Options: (a) `failure("in_use", "a terminal with this identifier already exists")` for `term.open`, `failure("in_use", "this channel is already in use")` for `term.attach`, and `failure("not_started", "the program did not start: <the error text>")` with its external text (b) another exact set from the source owner
+- Proposal: a, because the two `in_use` conditions name different resources and the `not_started` text puts the program error in the message after naming the failure.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-05.md --warnings` prints `failure-text` for steps 3 and 4; `src/shared/outcome.ts` requires a message on every failure.
+- Status: answered
+
+Answer: a. The three texts of option a, exactly; the error text of the program is also the external text.
+
+## Q-97 The terminal behavior of Bun and xterm has not been measured by the source
+
+- Task: M2-S5-T12
+- Date: 2026-12-30
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T12 steps 3, 4 and 7; table Tests `CMP-6: a client gets the screen before new output` and `CMP-6: output during an attach comes one time`
+- Quote: "`term.attach` calls `write(\"\", done)` of the headless terminal. In `done`, take the screen with the serialize add-on and add the subscription, without an `await` between them." / "The input `x` then gives frames of kind 1 with `x` on the two channels."
+- Problem: T12 depends on what a real terminal process and the new libraries do: that `Bun.spawn` with the `terminal` option gives a PTY with the given size and data callback; that `write(\"\", done)` runs `done` after prior output is parsed; that the serialize add-on returns text with the SGR code `[31m`; that `stty size` reports a resize; and that `SIGHUP` ends the process before the 1500 ms `SIGKILL`. No source file or earlier end-to-end test measures these, and fact 26 says such a step must state what was measured or ask.
+- Options: (a) confirm on the test machine that Bun 1.4.5 and the pinned `@xterm/headless` and `@xterm/addon-serialize` give these exact results, and keep the steps (b) name each behavior that differs and give the replacement check
+- Proposal: a, after a small live probe on the test machine (no image build needed for the xterm headless part; a real container terminal probe can be run by the orchestrator).
+- Evidence: `bun --version` is 1.4.5; `node_modules/bun-types/bun.d.ts` declares `SpawnOptions.terminal?: TerminalOptions | Terminal` with `cols`, `rows` and `data`; `@xterm/headless` and `@xterm/addon-serialize` are not installed before T12 and no source file uses a terminal.
+- Status: answered
+
+Answer: a. Measured by the orchestrator on 2026-12-30 with Bun 1.4.5, `@xterm/headless` 6.0.0 and `@xterm/addon-serialize` 0.14.0. `Bun.spawn` with `terminal: { cols: 100, rows: 30, data(terminal, bytes) }` gives `proc.terminal` with `write`, `resize(cols, rows)` and `close`; `stty size` prints `30 100`, and `40 120` after `resize(120, 40)`. `proc.kill("SIGHUP")` ends an idle bash in 1 ms with exit code 129 and `signalCode` `SIGHUP`. `write("", done)` of the headless terminal calls `done` after the callbacks of each earlier write, not synchronously. The serialize add-on gives `plain \x1b[31mred...` for red text: the text has `\x1b[31m`. The terminal needs `allowProposedApi: true` for the add-on. The steps stay as they are.
+
+## Q-98 The parent process name inside the terminal has not been measured
+
+- Task: M2-S5-T12b
+- Date: 2026-12-30
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T12b table Tests `CMP-5 CMP-6: a terminal works through the link`
+- Quote: "`term.open` with `[\"bash\"]` in `/workspace`, `attach`, and `input` with `id; ps -o comm= -p $PPID` and a line end: in at most 10 seconds, the output contains `uid=59000(agent)` and a line `manamurl`."
+- Problem: The test expects `ps -o comm= -p $PPID` in the bash started by the supervisor to print `manamurl`. No source file or earlier end-to-end test measures the `comm` of the child parent of a `Bun.spawn` terminal in the compiled container program; fact 26 asks for what was measured or a question. The `uid=59000(agent)` text is already asserted by `tests/e2e/workspace-image.test.ts` and `tests/e2e/custom-image-check.test.ts`.
+- Options: (a) confirm on the test machine that the parent `comm` in the main container is `manamurl` and keep the assertion (b) use another command and expected text that the container program shows, such as `ps -o args= -p $PPID` containing `/opt/manamurl/bin/manamurl supervisor` or `connect`
+- Proposal: a, after the orchestrator runs a real-container terminal probe.
+- Evidence: `tests/e2e/workspace-image.test.ts:169` and `tests/e2e/custom-image-check.test.ts:277` assert `uid=59000(agent)`; no source or e2e test yet starts a terminal through the supervisor or reads the parent `comm`.
+- Status: answered
+
+Answer: a. Measured on the test machine: the program `/opt/manamurl/bin/manamurl` in the workspace image has `comm` `manamurl` (`/proc/<pid>/comm` and `ps -o comm= -p <pid>`). The assertion stays.
+
+## Q-99 The message of bad_table and the failure result of readPorts are not given
+
+- Task: M2-S5-T13
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T13 steps 1, 2 and 6; table Tests `CMP-7: the port table gives the listeners`
+- Quote: "A text without its head line gives `bad_table`." / "A read without `success` sends nothing and changes nothing." / "`readPorts` reads the two files."
+- Problem: `parseListeners` returns `Outcome<number[], "bad_table">` and needs an exact failure message, and `readPorts` returns `Outcome<number[], string>` but the card does not say the reason and message when a file cannot be read or `parseListeners` fails. Fact 9 and fact 10 need both; no requirement or source file decides them.
+- Options: (a) `parseListeners` gives `failure("bad_table", "the port table has no head line")`; `readPorts` reads both files, gives `failure("read_failed", "the port table could not be read")` with the file error as external text when a read fails, and passes a `failure` of `parseListeners` back unchanged (b) another exact mapping from the source owner
+- Proposal: a, because the reason distinguishes a read fault from a malformed table and the message says which table failed; `SupervisorStatus` treats every failure and unknown as no change.
+- Evidence: `src/shared/outcome.ts` requires a message; T13 step 1 has only the reason `bad_table`; step 6 does not say how a failed read of `/proc/net/tcp` or `/proc/net/tcp6` is returned.
+- Status: answered
+
+Answer: a. `failure("bad_table", "the port table has no head line")`; `readPorts` gives `failure("read_failed", "the port table could not be read")` with the file error as external text, and gives a failure of `parseListeners` back unchanged.
+
+## Q-100 The failure reasons and message texts of kernelPart are not given
+
+- Task: M2-S5-T14
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T14 step 1
+- Quote: "A read that throws and a bad text give a `failure`, not zeros."
+- Problem: `kernelPart` returns a `SupervisorPart` handler whose failure is `Outcome<unknown, string>`; the card does not give the failure reason or message for a read that throws, and for `parseKernelStatus` it does not say whether the failure's reason and message go back unchanged. Fact 9 requires exact texts and fact 10 requires the result of each kind.
+- Options: (a) a `parseKernelStatus` failure goes back unchanged as `failure("bad_status", <its message>)`; a `read` that throws gives `failure("bad_status", "the kernel status could not be read")` (b) another exact mapping from the source owner
+- Proposal: a, because `parseKernelStatus` already gives two exact `bad_status` messages (Q-49) and a read fault can use the same reason with one sentence for a person.
+- Evidence: `parseKernelStatus` in `src/shared/kernel-status.ts` returns `failure("bad_status", ...)`; step 1 names only `failure` without a reason or message; `src/shared/outcome.ts` requires both.
+- Status: answered
+
+Answer: a. A failure of `parseKernelStatus` goes back unchanged; a read that throws gives `failure("bad_status", "the kernel status could not be read")`.
+
+## Q-101 Acceptance expects 10 passes but the two end-to-end files have 11 tests
+
+- Task: M2-S5-T14
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T14 line Acceptance
+- Quote: "Expected: `1 pass`, `0 fail`; `3 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; `0`; `10 pass`, `0 fail`; exit code 0."
+- Problem: The fifth Acceptance command is `bun test tests/e2e/audit.test.ts tests/e2e/startup-sequence.test.ts`. `tests/e2e/audit.test.ts` has 7 tests (6 in `audit` and 1 in `audit-capabilities`) and `tests/e2e/startup-sequence.test.ts` has 4 tests, so the two files have 11 tests. T14 changes both files to use `linkKernelReport` but adds no test and removes none, so the result cannot be `10 pass`. Acceptance cannot be changed in preparation.
+- Options: (a) change Expected to `11 pass`, `0 fail` for that command (b) remove or merge one test in one of the files before T14
+- Proposal: a, because all 11 existing tests still test their earlier assertions and T14 adds its new e2e assertion in `tests/e2e/isolation.test.ts`, not in these files.
+- Evidence: `grep -c '^\\s*test(' tests/e2e/audit.test.ts tests/e2e/startup-sequence.test.ts` prints 7 and 4; T14 Files changes these files only for `linkKernelReport`.
+- Status: answered
+
+Answer: a. Expected is `11 pass`, `0 fail` for that command (audit 7, startup-sequence 4). The orchestrator runs it on the test machine.
+
+## Q-102 The curl command of step 3 does not print curl: ( for a 403 answer
+
+- Task: M2-S5-T15
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T15 step 3; src/supervisor/gate/proxy.ts
+- Quote: "Send `id`, `touch /usr/x` and `curl --max-time 3 http://169.254.169.254/`. Print the screen. It must contain `uid=59000`, `Read-only file system` and `curl: (`."
+- Problem: The default workspace has the gate in public mode and sets the proxy variables. `curl` sends the request through the gate; `src/supervisor/gate/proxy.ts` checks the metadata address and answers `HTTP/1.1 403 Forbidden` with an empty body and closes. Without `--fail`, curl exits 0 and prints no `curl: (` line, so the screen does not contain the expected text. The card's step also does not say how the expected text should arise; no source or requirement makes curl print an error for a 403 response without an option.
+- Options: (a) use `curl --fail --max-time 3 http://169.254.169.254/` so curl exits 22 and prints `curl: (22) The requested URL returned error: 403` (the gate still refuses before a connection; destination is gate-refused metadata, not a public host) (b) replace the check with another command and exact expected text, for example the exit code of the proxied curl or a curl with `--noproxy '*'`
+- Proposal: a, because it keeps the gate refusal and the metadata destination, adds only the `--fail` option that turns the 403 into the expected `curl: (` text, and names no public host (Q-72).
+- Evidence: `src/supervisor/gate/proxy.ts` sends `FORBIDDEN_RESPONSE` with `Content-Length: 0` for `checkAddress("169.254.169.254")` returning `private`; `src/controller/network-access/workspace-access.ts` sets `HTTP_PROXY` and `http_proxy` to the gate; `tests/e2e/network-modes.test.ts` shows the same proxied request gets `403` and no body.
+- Status: answered
+
+Answer: a. Step 3 uses `curl --fail --max-time 3 http://169.254.169.254/`; the screen then has `curl: (22)`. The script names no other host.
+
+## Q-103 the message of bad_parameters in tcpOpenHandler is not given
+
+- Task: M2-S6-T01b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T01b step 1
+- Quote: "Other values give `failure(\"bad_parameters\", <message of the schema>)`."
+- Problem: The card gives a placeholder in angle brackets instead of an exact message text. Fact 9 requires the exact message of every failure result, and no requirement or source file fixes the text of a schema failure.
+- Options: (a) use one fixed message `failure("bad_parameters", "The parameters of tcp.open are not correct.")` for every schema failure (b) use another exact fixed text from the source owner
+- Proposal: a, because the parameter validation is the same for every bad parameter and the text does not expose library details.
+- Evidence: `src/shared/outcome.ts` requires a message on each failure; step 1 has only `<message of the schema>`.
+- Status: answered
+
+Answer: a. `failure("bad_parameters", "The parameters of tcp.open are not correct.")` for each schema failure.
+
+## Q-104 the messages of handleDeviceOpen and the reserve failure of openForward are not given
+
+- Task: M2-S6-T01c
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T01c steps 2 and 4
+- Quote: "Call `reserve` and `open` of the table, then send `tcp.open` with `{ channel, port }`." / "A channel below this value or above 4294967295 gives `failure(\"bad_parameters\", \"The channel is not permitted.\")`."
+- Problem: Step 2 does not say what `openForward` does when `reserve` gives its `failure` result. Step 4 gives an exact message only for a channel outside the range, not for a missing or non-integer channel or for a bad port or malformed parameters. Fact 10 requires the handling of each result kind, and fact 9 requires exact messages.
+- Options: (a) `openForward` throws a `Bug` when the fresh number cannot be reserved; `handleDeviceOpen` gives `failure("bad_parameters", "The channel is not permitted.")` for a channel outside the range and `failure("bad_parameters", "The parameters of device.open are not correct.")` for every other schema failure (b) another exact mapping from the source owner
+- Proposal: a, because the controller's own fresh channel cannot be in use, and the two bad-parameter cases are a bad channel range and malformed parameters.
+- Evidence: `ForwardTable.reserve` returns `Outcome<true, "in_use">`; step 4 gives only the channel-range text; `src/shared/outcome.ts` requires a message.
+- Status: answered
+
+Answer: a. `openForward` throws a `Bug` when `reserve` refuses its own new number. `handleDeviceOpen` gives `failure("bad_parameters", "The channel is not permitted.")` for a whole-number channel outside the range and `failure("bad_parameters", "The parameters of device.open are not correct.")` for each other schema failure.
+
+## Q-105 the definition of a busy connection disagrees with Transport
+
+- Task: M2-S6-T03
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T03 step 2
+- Quote: "A connection is busy if it has unconfirmed or queued bytes. Its share is the larger of `MINIMUM_SHARE_BYTES` and `TOTAL_SHARE_BYTES` divided by the number of busy connections, rounded down."
+- Problem: `docs/specs/hosts/transport.md` section 3 defines a busy connection as one with more than 16 KiB of unconfirmed data, while the card counts any unconfirmed or queued bytes and has no threshold. The two definitions give different shares and different totals for the 12-connection test.
+- Options: (a) keep the card's formula (unconfirmed or queued bytes counts as busy) and treat the term in Transport as imprecise (b) follow the Transport term (more than 16384 bytes of unconfirmed data) and state the share when no connection is busy, at least 32768 bytes
+- Proposal: a, because TRN-46's verification needs queued data to count while 12 connections send without a limit and the test table asserts the card's limit.
+- Evidence: `docs/specs/hosts/transport.md` terms table row "busy connection"; TRN-46 and the test `TRN-46: the unconfirmed data of 12 connections stays at 1 MiB or less`.
+- Status: answered
+
+Answer: b. The specification decides (Transport section 3, terms `busy connection` and `share`): a connection is busy if it has more than 16384 bytes of unconfirmed data. Its share is the larger of `MINIMUM_SHARE_BYTES` (32768) and `TOTAL_SHARE_BYTES` (1048576) divided by the number of busy connections, rounded down; with no busy connection the divisor is 1. Queued bytes are not unconfirmed data: they wait because of the share. Where an assertion of the table Tests was computed with the other definition, compute it again with this one and say so in the last message; the test of TRN-46 (12 connections that send without a limit: all 12 are busy, the total stays at 1 MiB or less) keeps its assertion.
+
+## Q-106 the messages of not_saved and not_readable of the operation record are not given
+
+- Task: M2-S6-T04
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T04 steps 2 and 5
+- Quote: "A write that the disk refuses gives `failure(\"not_saved\", <error text>)`, in `begin` and in `end`." / "`openOperationRecord(path: string, clock: Clock): Outcome<OperationRecord, \"not_readable\">`"
+- Problem: The card gives a placeholder `<error text>` for `not_saved` and no message text at all for the `not_readable` failure of `openOperationRecord`. Fact 9 requires exact messages.
+- Options: (a) `failure("not_saved", "The operation record could not be saved.", <error text>)` and `failure("not_readable", "The operation record could not be read.", <error text>)`, with the disk error as `externalText` (b) another exact pair from the source owner
+- Proposal: a, because it follows Q-99 (`the port table could not be read` with the file error as external text) and keeps the disk text in the external-text field.
+- Evidence: `src/shared/outcome.ts` has an optional `externalText`; step 5 has `<error text>`; step 2 names only the reason `not_readable`.
+- Status: answered
+
+Answer: a. `failure("not_saved", "The operation record could not be saved.", <error text>)` and `failure("not_readable", "The operation record could not be read.", <error text>)`, with the disk error as external text.
+
+## Q-107 the bad_answer text and the end failure of runRecordedChange are not given
+
+- Task: M2-S6-T05
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T05 steps 2 and 5
+- Quote: "If `record.end` fails, give `not_known` also." / "an answer that `changeAnswerSchema` refuses gives `unknown(\"bad_answer\", ...)`."
+- Problem: The card does not give the message of the `not_known` answer after a failed `record.end`, nor the message of the `bad_answer` unknown. Fact 9 requires exact texts.
+- Options: (a) after a failed `record.end`, give `{ state: "not_known", message: <the message of the end failure> }`; for a refused answer give `unknown("bad_answer", "The answer of the change does not have the fields of its operation.")` (b) another exact pair from the source owner
+- Proposal: a, because the end failure already has a message and the bad-answer text matches the existing link-session text style.
+- Evidence: step 2 has no message for the end failure; step 5 has `...` for bad_answer; `src/shared/outcome.ts` requires a message.
+- Status: answered
+
+Answer: a. After a failed `record.end`: `{ state: "not_known", message: <the message of the end failure> }`. A refused answer: `unknown("bad_answer", "The answer of the change does not have the fields of its operation.")`.
+
+## Q-108 startSupervisor cannot return not_readable, earlier tests and an end-to-end file are not named
+
+- Task: M2-S6-T05b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T05b step 2, line Files and line Acceptance
+- Quote: "A record that is not readable ends the start with the `failure` `not_readable`." / "Files: change `src/shared/link/catalog.ts`; change `src/supervisor/terminals.ts`; change `src/supervisor/supervisor.ts`; change `src/supervisor/main.ts`; create `src/supervisor/terminal-changes.test.ts`; change `src/testing/link-pair.ts`; change `tests/e2e/link.test.ts`"
+- Problem: The existing `startSupervisor` signature is `Outcome<Supervisor, "cannot_listen">` and the card's Gives does not change it, so it cannot return the reason `not_readable`. The mandatory `op` in `term.open` and `term.close` and the ChangeAnswer answer break earlier tests in `src/shared/link/schemas.test.ts` and `src/supervisor/terminals.test.ts` that the Files line does not name. The Acceptance line does not run `tests/e2e/link.test.ts`, although the card changes that file and its Done when says it must pass.
+- Options: (a) widen `startSupervisor` to `Outcome<Supervisor, "cannot_listen" | "not_readable">` and give the `openOperationRecord` failure back; put `src/shared/link/schemas.test.ts` and `src/supervisor/terminals.test.ts` in Files only for the new field and answer; add `bun test tests/e2e/link.test.ts` to Acceptance (b) another owner decision
+- Proposal: a, because the card must report the record failure, the earlier test files build the changed requests, and fact 27 requires the changed end-to-end file in Acceptance.
+- Evidence: `src/supervisor/supervisor.ts` line 99 has `Promise<Outcome<Supervisor, "cannot_listen">`; `src/shared/link/schemas.test.ts` parses `term.open` without `op`; `src/supervisor/terminals.test.ts` calls `term.open` and `term.close` over `LinkSession`.
+- Status: answered
+
+Answer: a. `startSupervisor` returns `Outcome<Supervisor, "cannot_listen" | "not_readable">` and gives the failure of `openOperationRecord` back; `runSupervisorProgram` prints its message to standard error and gives 1, as for `cannot_listen`. M2-S6-T05b can change `src/shared/link/schemas.test.ts` and `src/supervisor/terminals.test.ts`, only for the new field `op` and the new answer; no assertion of behavior becomes weaker. The orchestrator runs `bun test tests/e2e/link.test.ts` on the test machine before it accepts the card; the agent does not need to run it (fact 26).
+
+## Q-109 the generation change needs src/supervisor/status.ts and earlier test files that Files does not name
+
+- Task: M2-S6-T06
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T06 step 2, line Files and line Acceptance
+- Quote: "In `schemas.ts`, add `generation` to `TerminalDetails`: thus it is in the result of `term.open`, in the answer of `hello` and in the event `terminals`. Add it also as a mandatory parameter to `term.attach`, `term.detach` and `term.resize`."
+- Problem: Adding the mandatory field to `TerminalDetails` makes `copyTerminal` in `src/supervisor/status.ts` fail the type check, and adding the parameter to the three session requests breaks `src/supervisor/status.test.ts`, `src/supervisor/terminals.test.ts`, `src/shared/link/schemas.test.ts`, `src/controller/transport/workspace-status.test.ts` and `tests/e2e/link.test.ts`; none of these files is in Files. Acceptance also omits the changed end-to-end file.
+- Options: (a) allow changing `src/supervisor/status.ts` to copy `generation` and those earlier test files only for the new field and parameter, and add `bun test tests/e2e/link.test.ts` to Acceptance (b) another owner decision
+- Proposal: a, because the shared type and the three session schemas require the field and no other source change can make the earlier tests pass.
+- Evidence: `src/supervisor/status.ts` `copyTerminal` builds a `TerminalDetails` object with five fields; `src/shared/link/schemas.test.ts` has `term.attach` and `term.detach` without generation; `tests/e2e/link.test.ts` calls `term.attach` without generation.
+- Status: answered
+
+Answer: a. M2-S6-T06 can change `src/supervisor/status.ts` (copy `generation`) and the test files `src/supervisor/status.test.ts`, `src/supervisor/terminals.test.ts`, `src/shared/link/schemas.test.ts`, `src/controller/transport/workspace-status.test.ts` and `tests/e2e/link.test.ts`, only for the new field and parameter. The orchestrator runs `bun test tests/e2e/link.test.ts` on the test machine before it accepts the card; the agent does not need to run it (fact 26).
+
+## Q-110 Acceptance omits the end-to-end link test that the card changes
+
+- Task: M2-S6-T06b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T06b line Files and line Acceptance
+- Quote: "Files: change `src/controller/transport/terminal-clients.ts`; change `src/controller/transport/terminal-clients.test.ts`; change `tests/e2e/link.test.ts`; change `scripts/dev/demo-m2-s5.ts`" / "```sh\nbun test src/controller/transport/terminal-clients.test.ts\nbun run check\n```"
+- Problem: The card changes `tests/e2e/link.test.ts` and its Done when says that file still passes on the test target, but Acceptance does not run it. Fact 27 requires each end-to-end file whose assertions depend on the changed terminal path in Acceptance.
+- Options: (a) add `bun test tests/e2e/link.test.ts` to Acceptance with its expected pass count (b) another owner decision
+- Proposal: a, because the file is changed by this card and its link session uses the new generation.
+- Evidence: line Files names `tests/e2e/link.test.ts`; line Acceptance has only the unit command and `bun run check`; Done when says "`tests/e2e/link.test.ts` still passes on the test target."
+- Status: answered
+
+Answer: a. The orchestrator runs `bun test tests/e2e/link.test.ts` on the test machine before it accepts the card; the agent does not need to run it (fact 26).
+
+## Q-111 adding the term.type schema breaks the earlier schema test not in Files
+
+- Task: M2-S6-T07
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T07 step 1, line Files
+- Quote: "In `catalog.ts`, replace `notReady` of `term.type`: the parameters are `{ terminal, generation, text, submit }` with a text of at most 1048576 bytes (addition to the specification: the limit), and the answer is `InputResult`."
+- Problem: `src/shared/link/schemas.test.ts` asserts that exactly 15 catalog methods have a ready schema and loops over each with `validParams`; making `term.type` ready breaks that test, and the file is not in Files.
+- Options: (a) allow changing `src/shared/link/schemas.test.ts` to add a `term.type` sample and update the count to 16 (b) another owner decision
+- Proposal: a, because the schema test must cover each ready method of the catalog and no assertion of behavior is weakened.
+- Evidence: `src/shared/link/schemas.test.ts` line 60 expects `ready.length` to be 15 and `validParams` has no `term.type`.
+- Status: answered
+
+Answer: a. M2-S6-T07 can change `src/shared/link/schemas.test.ts`: it adds a correct `term.type` value and sets the count to the new number of ready entries (the number that the file has at that time plus 1).
+
+## Q-112 Acceptance omits the end-to-end link test whose event assertions depend on the supervisor change
+
+- Task: M2-S6-T08
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T08 line Files and line Acceptance
+- Quote: "Files: create `src/shared/link/state-event.ts`; create `src/supervisor/state-events.ts`; create `src/supervisor/state-events.test.ts`; change `src/supervisor/status.ts`; change `src/supervisor/status.test.ts`; change `src/supervisor/supervisor.ts`; change `src/supervisor/main.ts`"
+- Problem: This card changes the program inside the images (`src/supervisor/status.ts`, `supervisor.ts`, `main.ts`) and changes how state events and their revision are produced. `tests/e2e/link.test.ts` has the CMP-7 test whose assertions depend on those events, but Acceptance runs only the unit test and `bun run check`. Fact 27 requires the dependent end-to-end file in Acceptance.
+- Options: (a) add `bun test tests/e2e/link.test.ts` to Acceptance with its expected pass count (b) another owner decision
+- Proposal: a, because the end-to-end CMP-7 assertions exercise the changed status-event path.
+- Evidence: `tests/e2e/link.test.ts` lines 305-374 assert status events for ports and terminals; line Acceptance has no `bun test tests/e2e/link.test.ts`.
+- Status: answered
+
+Answer: a. The orchestrator runs `bun test tests/e2e/link.test.ts` on the test machine before it accepts the card; the agent does not need to run it (fact 26).
+
+## Q-113 the WorkspaceStatus.apply change breaks tests/e2e/link.test.ts not in Files or Acceptance
+
+- Task: M2-S6-T08b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T08b step 5, line Files and line Acceptance
+- Quote: "In `workspace-status.ts`, change `apply` to the form `{ set, removed }` of the items of M2-S6-T08, with the same checks of each value as before."
+- Problem: `tests/e2e/link.test.ts` calls `status.apply(name, data)` from `onEvent` with an unknown data value, which no longer matches the new `StateChanges` parameter, and its assertions use the event path in `WorkspaceStatus`. The card's Files does not name this end-to-end file and Acceptance does not run it.
+- Options: (a) allow changing `tests/e2e/link.test.ts` to call the new `apply` form and add it to Acceptance with its expected pass count (b) another owner decision
+- Proposal: a, because the test uses the changed method directly and fact 27 requires the end-to-end file in Acceptance.
+- Evidence: `tests/e2e/link.test.ts` lines 307-311 call `status.apply(name, data)`; line Files names only `workspace-status.ts` and `workspace-status.test.ts`.
+- Status: answered
+
+Answer: a. M2-S6-T08b can change `tests/e2e/link.test.ts` for the new form of `apply`. The orchestrator runs `bun test tests/e2e/link.test.ts` on the test machine before it accepts the card; the agent does not need to run it (fact 26).
+
+## Q-114 the new term.read answer and line limit break earlier tests not in Files
+
+- Task: M2-S6-T09
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T09 step 5, line Files
+- Quote: "In `catalog.ts`, change the parameters of `term.read` so that a line count of 2001 is permitted (LNK-27), and the answer is `{ lines: string[]; cut: boolean }`."
+- Problem: The answer change from `{ text, cut }` to `{ lines, cut }` breaks `src/supervisor/terminals.test.ts`, `src/controller/transport/workspace-link.test.ts` and `src/shared/link/session.test.ts`, which use the old field. The line limit change also contradicts `src/shared/link/schemas.test.ts`, which asserts that `lines: 2001` is refused. None of these files is in Files.
+- Options: (a) allow changing those earlier tests only for the new `lines` field and the new permitted limit (the schema test's `lines: 2001` expectation becomes accepted) (b) another owner decision
+- Proposal: a, because LNK-27 requires the 2001-line request to be answered with 2000 lines and a cut mark, and the old answer field is replaced by the card.
+- Evidence: `src/shared/link/schemas.test.ts` line 88 asserts `term.read` with 2001 lines is false; `src/shared/link/session.test.ts` uses `{ text, cut }`; `src/controller/transport/workspace-link.test.ts` uses `{ text: \"\", cut: false }`.
+- Status: answered
+
+Answer: a. M2-S6-T09 can change `src/supervisor/terminals.test.ts`, `src/controller/transport/workspace-link.test.ts`, `src/shared/link/session.test.ts` and `src/shared/link/schemas.test.ts`, only for the field `lines` in the place of `text` and for the new limit: in the schema test, the refused value becomes `lines: 2002` (2001 is now permitted, LNK-27). It also changes each other file that reads `text` of a `term.read` answer (`tests/e2e/link.test.ts`, `scripts/dev/demo-m2-s5.ts`) if the type check names it. The orchestrator runs `bun test tests/e2e/link.test.ts` on the test machine before it accepts the card; the agent does not need to run it (fact 26).
+
+## Q-115 openInside has no message texts for absent and not_readable, and the schema test is not named
+
+- Task: M2-S6-T10
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T10 steps 2 and 3, line Files
+- Quote: "`ENOENT` and `ENOTDIR` give `absent`. Each other error gives `not_readable` with the error text."
+- Problem: The card gives no exact message for the `absent` failure and no exact message text for `not_readable` (only "with the error text"). Making `fs.read` and `fs.list` ready also breaks `src/shared/link/schemas.test.ts` (ready count and missing samples), which Files does not name.
+- Options: (a) `failure("absent", "The path does not exist.")` and `failure("not_readable", "The path could not be read.", <error text>)`; allow changing `src/shared/link/schemas.test.ts` to add the two samples and update the ready count (b) another exact pair and owner decision
+- Proposal: a, because `outside` already has a fixed sentence and the file error belongs in `externalText`, and the schema test must cover each ready method.
+- Evidence: step 2 names only the reasons; `src/shared/link/schemas.test.ts` expects 15 ready entries and has no `fs.read` or `fs.list` sample.
+- Status: answered
+
+Answer: a. `failure("absent", "The path does not exist.")` and `failure("not_readable", "The path could not be read.", <error text>)`. M2-S6-T10 can change `src/shared/link/schemas.test.ts` for the two new values and the count.
+
+## Q-116 the no_undo_point message is not given, and the fs.write schema breaks earlier tests not in Files
+
+- Task: M2-S6-T11
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T11 step 5, line Files
+- Quote: "Its `failure` and its `unknown` give `failure(\"no_undo_point\", <their message>)`, and `change` does not run." / "In `catalog.ts`, `fs.write` has the parameters ... and the answer `changeAnswerSchema`"
+- Problem: The card uses a placeholder for the `no_undo_point` message. Making `fs.write` ready also breaks `src/shared/link/schemas.test.ts` (ready count and missing sample) and `src/shared/link/session.test.ts` (its LNK-6 test expects `fs.write` to be not permitted, now it gets bad parameters), and neither file is in Files.
+- Options: (a) `failure("no_undo_point", "no undo point could be made: <their message>")`; allow changing those two test files only for the fs.write sample, the ready count and the LNK-6 expected refusal text (b) another exact text and owner decision
+- Proposal: a, because a person must see that the missing undo point is the cause, and the tests need the new ready schema.
+- Evidence: step 5 has `<their message>`; `src/shared/link/schemas.test.ts` has no `fs.write` sample; `src/shared/link/session.test.ts` line 282 expects `not permitted: fs.write`.
+- Status: answered
+
+Answer: a. `failure("no_undo_point", "no undo point could be made: <their message>")`. M2-S6-T11 can change `src/shared/link/schemas.test.ts` (new value, count) and `src/shared/link/session.test.ts`: in the test of LNK-6, take a method that is still `notReady` in the place of `fs.write` (for example `fs.remove` if it is `notReady`; else the first `notReady` method of the catalog with the sender `controller`), so that the assertion `not permitted` stays; do not change the expected text to `bad parameters`.
+
+## Q-117 readStatusEvent has no exact message for the other bad_event failures
+
+- Task: M2-S6-T12
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T12 steps 1, 2 and 3
+- Quote: "Each other name gives `failure(\"bad_event\", \"The event has a name that is not known.\")`." / "A deeper value, or a `state` or `kind` that does not match, gives `bad_event`."
+- Problem: Only the unknown-name failure has an exact message. A bad `state` or `kind`, a deeper value, a text in a fixed-word place and any other invalid value all give `bad_event` without a message text. Fact 9 requires exact messages.
+- Options: (a) use `failure("bad_event", "The event has a value that is not correct.")` for every value or shape failure other than the unknown name (b) another exact message from the source owner
+- Proposal: a, because it keeps the existing unknown-name message and gives a fixed sentence for every malformed value.
+- Evidence: step 1 gives only the unknown-name text; steps 2 and 3 name `bad_event` without a text; `src/shared/outcome.ts` requires a message.
+- Status: answered
+
+Answer: a. `failure("bad_event", "The event has a value that is not correct.")` for each failure of a value or a form other than the unknown name.
+
+## Q-118 the connection_lost message for a closed link is not given
+
+- Task: M2-S6-T13b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T13b step 4
+- Quote: "A state `refused` or `closed` ends the watch with `unknown(\"connection_lost\", ...)`."
+- Problem: The card uses `...` for the unknown message. Fact 9 requires the exact text.
+- Options: (a) use `unknown("connection_lost", "the link is closed before the snapshot ended")` (b) use the existing text `unknown("connection_lost", "the link is closed before the answer")` (c) another exact text from the source owner
+- Proposal: a, because the watch is not a request and the message must say what was lost.
+- Evidence: step 4 has `...`; `src/shared/outcome.ts` requires a message; existing link texts use `the link is closed before the answer`.
+- Status: answered
+
+Answer: a. `unknown("connection_lost", "the link is closed before the snapshot ended")`.
+
+## Q-119 the new TerminalClient field breaks files not in Files and Acceptance omits the link end-to-end test
+
+- Task: M2-S6-T14
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T14 line Gives, line Files and line Acceptance
+- Quote: "`type TerminalClient = { onScreen(screen: string, cols: number, rows: number): void; onOutput(bytes: Uint8Array): void; onLinkClosed(): void; onTerminalEnded(): void }`"
+- Problem: Adding the required `onTerminalEnded` member to `TerminalClient` breaks `tests/e2e/link.test.ts` and `scripts/dev/demo-m2-s5.ts`, which build client objects with only the old three members. Neither file is in Files. The card also changes the supervisor program, and Acceptance does not run `tests/e2e/link.test.ts` even though that file depends on the link and terminal behavior.
+- Options: (a) allow changing `tests/e2e/link.test.ts` and `scripts/dev/demo-m2-s5.ts` to add the new member (only giving the new field), and add `bun test tests/e2e/link.test.ts` to Acceptance (b) another owner decision
+- Proposal: a, because the new member is a necessary field of the shared client type and the end-to-end link test relies on the changed supervisor program.
+- Evidence: `tests/e2e/link.test.ts` line 277 builds a client with `onScreen`, `onOutput` and `onLinkClosed`; `scripts/dev/demo-m2-s5.ts` line 27 defines a client object; line Acceptance has no `tests/e2e/link.test.ts`.
+- Status: answered
+
+Answer: a. M2-S6-T14 can change `tests/e2e/link.test.ts` and `scripts/dev/demo-m2-s5.ts`, only to add the member `onTerminalEnded`. The orchestrator runs `bun test tests/e2e/link.test.ts` on the test machine before it accepts the card; the agent does not need to run it (fact 26).
+
+## Q-120 the demonstration cannot drop a state event through LinkedWorkspace
+
+- Task: M2-S6-T15
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T15 step 5
+- Quote: "Step 5 drops one state event in the function that gives the bytes to the link, and prints that a new link opened and that the port list is complete."
+- Problem: `makeLinkedWorkspace` returns a `LinkedWorkspace` with only `link`, `exec`, `cleanup`, `engine`, `workspaceId` and `main`; the `WorkspaceLink` inside has no hook to drop one state event. The card's Files can create only the demonstration script, so it cannot add a filter to `LinkedWorkspace` or `WorkspaceLink`.
+- Options: (a) build the demonstration's link itself with a filter in the same way `makeLinkPair` does, after creating the workspace, without changing `LinkedWorkspace`'s Gives (b) add a filter option to `LinkedWorkspace` in M2-S6-T02 (a card of that task) and use it here (c) another owner solution
+- Proposal: a, because the demonstration can create its workspace through `makeLinkedWorkspace`'s workspace and wrap its byte process, or the owner can choose b if the helper is the intended seam.
+- Evidence: `LinkedWorkspace` in M2-S6-T02 has no filter field; `WorkspaceLink` takes `open` in its constructor but `makeLinkedWorkspace` creates it internally; step 5 requires dropping an event to force a revision gap.
+- Status: answered
+
+Answer: a. The demonstration makes its workspace with `makeLinkedWorkspace`, and for step 5 it makes a second `WorkspaceLink` itself with `new WorkspaceLink({ open, ... })`, where `open` wraps the `ByteProcess` of `engine.openStream(["exec", "-i", <main>, "/opt/manamurl/bin/manamurl", "connect"])` and its `onBytes` drops one state event frame in the way of `makeLinkPair`. It closes the first link before, and closes this link in its `finally` part. `LinkedWorkspace` does not change.
+
+## Q-121 the test of DAT-8 refuses the database of the operation record
+
+- Task: M2-S6-T04
+- Date: 2026-12-30
+- Kind: card fault
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T04 step 2 and line Files; src/controller/data-model/one-writer.test.ts
+- Quote: "In `operation-record.ts`, export `openOperationRecord`. Use `bun:sqlite` with `journal_mode=WAL` and `synchronous=FULL`"
+- Problem: The earlier test `DAT-8: only the controller store opens the database` refuses each import of `bun:sqlite` outside `src/controller/store/`, so `bun run check` fails with the file that the card requires. The card does not name that test file in Files.
+- Options: (a) permit the one file `src/supervisor/operation-record.ts` in the test, because the operation record is a database of the supervisor in the workspace and has no record of tables 2 to 6 (b) keep the operation record in a file format without SQLite
+- Proposal: a, because DAT-8 is about the records of the controller store, and the supervisor still cannot import the controller store.
+- Evidence: bun run check: DAT-8: only the controller store opens the database fails with src/supervisor/operation-record.ts: bun:sqlite
+- Status: answered
+
+Answer: a. The orchestrator changed `src/controller/data-model/one-writer.test.ts`: the one path `src/supervisor/operation-record.ts` can import `bun:sqlite`. Three new assertions: another file of the supervisor is still refused, this file is permitted, and this file still cannot import the controller store. No other file gets this permission; a later card that needs a database outside the controller store asks a question.
+
+## Q-122 tcp.open has no schemas in the catalog, so the session refuses it
+
+- Task: M2-S6-T01c
+- Date: 2026-12-30
+- Kind: card fault
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T01b step 4, M2-S6-T01c line Files; src/shared/link/catalog.ts
+- Quote: "Add `\"tcp.open\"` with `tcpOpenHandler(table)` to the handlers of its session"
+- Problem: The entry `tcp.open` of `LINK_CATALOG` has `notReady` for its parameters and its answer, so `LinkSession` answers `not permitted: tcp.open` before the handler runs. No card of M2-S6 names `src/shared/link/catalog.ts` for this entry.
+- Options: (a) M2-S6-T01c gives the entry its schemas and changes the schema test for the new ready entry (b) a new card before M2-S6-T01c
+- Proposal: a, because the change is three lines and M2-S6-T01c is the first card that sends the request through a real session.
+- Evidence: bun test src/supervisor/forward.test.ts with a link pair: failure refused 'not permitted: tcp.open'
+- Status: answered
+
+Answer: a. M2-S6-T01c can change `src/shared/link/schemas.ts`, `src/shared/link/catalog.ts` and `src/shared/link/schemas.test.ts`. The parameters of `tcp.open` are `z.object({ channel, port })` with `channel` a whole number from 1 to 4294967295 and `port` a whole number from 1 to 65535; the answer is `z.object({ channel })` with the same limits of `channel`. The handler of the supervisor keeps its own narrower check (channel at most 2147483647). In the schema test, add a correct value for `tcp.open` and raise the count of ready entries by 1; no other assertion changes.
+
+## Q-123 the earlier supervisor test expects an empty list of functions
+
+- Task: M2-S6-T03b
+- Date: 2026-12-30
+- Kind: card fault
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T03b line Files; src/supervisor/supervisor.test.ts line 106
+- Quote: "expect(answer.supports).toEqual([]);"
+- Problem: M2-S6-T03b adds `tcp.confirm` to `SUPERVISOR_FUNCTIONS`, so the answer to `hello` has this name. The earlier test `LNK-2: the supervisor answers hello and ping` compares the list with an empty list, and the card does not name that file.
+- Options: (a) the test expects `["tcp.confirm"]` (b) the test gives its own empty `functions` to `startSupervisor`
+- Proposal: a, because the test is about the default answer of the supervisor, and the default now has the function.
+- Evidence: bun run check: src/supervisor/supervisor.test.ts:106 expected [] received ["tcp.confirm"]
+- Status: answered
+
+Answer: a. The orchestrator changed the one assertion to `["tcp.confirm"]`. A later card that adds a function to `SUPERVISOR_FUNCTIONS` changes this assertion in the same way and names the file in its last message.
+
+## Q-124 openE2eTarget cannot be imported outside the test runner
+
+- Task: M2-S6-T15
+- Date: 2026-12-30
+- Kind: card fault
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T15 step 1 and Acceptance; src/testing/e2e-target.ts
+- Quote: "with a temporary MANAMURL_HOME and makeLinkedWorkspace on the target of openE2eTarget(\"podman@local\")"
+- Problem: `src/testing/e2e-target.ts` imports `src/testing/isolation.ts`, which calls `beforeAll` at module level. `bun scripts/dev/demo-m2-s6.ts` thus ends before its first step. The card can only create the script.
+- Options: (a) the script makes its `E2eTarget` value itself, as `scripts/dev/demo-m2-s5.ts` does, and imports only the type from `e2e-target.ts` (b) a card that makes `isolation.ts` importable outside the test runner
+- Proposal: a, because each earlier demonstration script does this.
+- Evidence: bun scripts/dev/demo-m2-s6.ts: error: Cannot use beforeAll() outside of the test runner (src/testing/isolation.ts:106:1)
+- Status: answered
+
+Answer: a. The script makes its `E2eTarget` value in the same way as `scripts/dev/demo-m2-s5.ts` and imports only types from `src/testing/e2e-target.ts`. It imports no file that imports `src/testing/isolation.ts` at run time. For each later demonstration card the same holds; the preparation of a sprint writes this into the card.
+
+## Q-125 the unknown result of WorkspaceLinks.connect has no exact message and a down link before open is not handled
+
+- Task: M2-S7-T01b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T01b step 2
+- Quote: "Without this state in 60000 ms (addition to the specification), or at the state `refused`, it gives `unknown(\"no_answer\", <cause>)` and closes the link."
+- Problem: The card gives a placeholder for the message of `no_answer` and does not say what `connect` does when the link goes to `down` before it reaches `open` (for example after the 30 second hello limit of `WorkspaceLink`). Fact 9 requires the exact message text and fact 10 the handling of each result.
+- Options: (a) use `unknown("no_answer", "The supervisor did not answer the hello request.")` for the 60000 ms limit, the cause of the link status for `refused` and for `down`, and close the link in each case (b) another exact text and mapping
+- Proposal: a, because the same sentence covers both the timeout and a refused link, and the link status already has a cause for a refused or down link.
+- Evidence: step 2 has `<cause>`; `src/controller/transport/workspace-link.ts` changes to `down` at its 30 second hello limit before the 60000 ms limit of this card.
+- Status: answered
+
+Answer: a. The 60000 ms limit gives `unknown("no_answer", "The supervisor did not answer the hello request.")`. The state `refused` and a state `down` before the first `open` give `unknown("no_answer", <cause of the link status, cleaned with stripControlCharacters(outsideText(cause, "service")) and cut at 64 characters>)`. `connect` closes the link in each of these cases.
+
+## Q-126 the cleaning and length limit of a link end cause are not given
+
+- Task: M2-S7-T01b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T01b step 3
+- Quote: "`onEnd` gets a link that went from `open` to `down`, with the cause cleaned through `stripControlCharacters(outsideText(cause, \"service\"))` and cut at 64 characters."
+- Problem: The card now cuts the cause, but the number 64 is taken from the transport helpers and not decided by a requirement or the source for lifecycle callbacks. An answer is needed for one exact limit.
+- Options: (a) keep 64 characters, as `workspace-link.ts`, `terminal-attachment.ts`, `terminal-input.ts` and `snapshot-watch.ts` use for service text (b) another exact limit
+- Proposal: a, because one service-text limit in the controller avoids different lengths for the same supervisor text.
+- Evidence: the four transport files use `SERVICE_TEXT_LIMIT = 64`; no specification gives a limit for this callback.
+- Status: answered
+
+Answer: a. 64 characters, the one limit for a text of the supervisor in the controller.
+
+## Q-127 the store failures, absent record and messages of changeState and updateWorkspace are not given
+
+- Task: M2-S7-T02
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T02 steps 2 and 4, signatures of changeState and updateWorkspace
+- Quote: "In one transaction, read the record and write the new state with `more`." / "Export `updateWorkspace` for each other field. It keeps the present state, whatever the function gives."
+- Problem: Both signatures have `not_saved`, and updateWorkspace has `absent`, but the card gives neither the exact message for these failures nor what each function does when the store transaction gives an `unknown` result or (for changeState) when the record is absent. Fact 9 and fact 10 require these.
+- Options: (a) a missing record gives `failure("absent", "There is no workspace <id>.")`, every `failure` or `unknown` of the store transaction gives `failure("not_saved", <result.message>)`, and changeState maps an absent record to `failure("not_permitted", "<transition> is not permitted from none.")` (b) another exact mapping and messages
+- Proposal: a, because it uses the store message like refresh.ts and host-service.ts do and names the absent state as the table does (`none`).
+- Evidence: steps 2 and 4 name only the reasons; `src/controller/store/store.ts` can return `unknown` for a timed-out write and `failure` for every StoreRefusal.
+- Status: answered
+
+Answer: a. A missing record gives `failure("absent", "There is no workspace <id>.")` in `updateWorkspace`, and `failure("not_permitted", "<transition> is not permitted from none.")` in `changeState`. Each `failure` and each `unknown` of the store transaction gives `failure("not_saved", <result.message>)`.
+
+## Q-128 WorkspaceLocks.abort with no running sequence has no given result or wait
+
+- Task: M2-S7-T02
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T02 step 5
+- Quote: "`abort` ends the signal of this sequence with `cause` as its reason, and resolves when it left the lock."
+- Problem: The card does not say what abort does when the workspace has no sequence in the lock or when a different sequence holds the lock, and whether it waits for that sequence. M2-S7-T12 calls abort for each busy workspace, but the signature is usable in other cases.
+- Options: (a) when no sequence holds the lock, abort resolves at once and does nothing; when a sequence holds it, abort aborts that signal and resolves when its work has finished and the lock is free (b) another exact behavior
+- Proposal: a, because it is the safe idempotent behavior for a stop path that runs after checking busy.
+- Evidence: step 5 names only the case with a sequence; WorkspaceLocks.abort returns Promise<void>.
+- Status: answered
+
+Answer: a. Without a sequence in the lock of this workspace, `abort` resolves at once and does nothing. With one, it ends the signal of that sequence and resolves when its work ended and the lock is free.
+
+## Q-129 the check and result for an explicit base commit are not given
+
+- Task: M2-S7-T02b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T02b steps 2 and 6 and the test `GIT-5: a given commit is the base`
+- Quote: "With `base` in the input, a commit that the mirror has already, do not call it: `base` is the base commit." / "With 40 zeros as `base`, the result is a `failure`, and the store has no new workspace."
+- Problem: The card does not give the command that checks whether the mirror has the commit, nor the failure reason and message when it does not, and step 6 says "give its result" without saying whether that is the result of keepBase or of the delete transaction.
+- Options: (a) check with `runGit(deps.clock, { directory: mirror, args: ["cat-file", "-e", `<base>^{commit}`] })` or the same through the mirror; an absent commit gives `failure("no_base_commit", "The base commit <base> is not in the mirror.")` and no record; on a keepBase failure delete the record and give the keepBase result unless the delete itself fails, then give the delete failure (b) another command, reason and message
+- Proposal: a, because `no_base_commit` is the reason baseForStart already uses, and keeping the cause of the failed reference write is more useful than the delete result.
+- Evidence: step 2 names only "a commit that the mirror has already"; line Gives has no reason for an absent explicit base; step 6 has an ambiguous "its result".
+- Status: answered
+
+Answer: a. The check is `runGit(deps.clock, { directory: mirror, args: ["cat-file", "-e", "<base>^{commit}"] })`. Without a success: `failure("no_base_commit", "The base commit <base> is not in the mirror.")`, and no record. If `keepBase` fails, delete the record and give the result of `keepBase`; if the delete fails too, give the result of the delete.
+
+## Q-130 readMain gives no bad_answer text and does not say how State.FinishedAt becomes MainEnd.endedAt
+
+- Task: M2-S7-T03
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T03 step 1 and Gives MainEnd
+- Quote: "`State.Running` gives `running` or `stopped`, with `State.ExitCode`, `State.OOMKilled` and `State.FinishedAt` in `end`. A report without `State.Running` gives `unknown(\"bad_answer\", ...)`."
+- Problem: The card gives no exact message for bad_answer, does not say how the time text `State.FinishedAt` becomes the number `MainEnd.endedAt`, and does not say what happens when `State.ExitCode` or `State.OOMKilled` has the wrong type or `State.FinishedAt` is absent or unparseable.
+- Options: (a) use `unknown("bad_answer", "The inspect report of the main container is not correct.")`, read `State.ExitCode` as an integer or null, `State.OOMKilled` as a boolean and `State.FinishedAt` as an ISO time through `Date.parse` with 0 for an absent or zero time; a bad field gives that unknown (b) another message and parsing rules
+- Proposal: a, because the engine returns an ISO string in `State.FinishedAt` and `MainEnd` uses milliseconds of the controller clock, and one fixed report message matches existing inspect texts.
+- Evidence: `MainEnd` has `endedAt: number`; step 1 names `State.FinishedAt` and has `...` for bad_answer; no source file reads `State.FinishedAt` yet.
+- Status: answered
+
+Answer: a. `unknown("bad_answer", "The inspect report of the main container is not correct.")` for a report without a Boolean `State.Running`, an `ExitCode` that is not an integer or absent, an `OOMKilled` that is not a Boolean, or a `FinishedAt` that is present and that `Date.parse` cannot read. An absent `ExitCode` is `null`. `endedAt` is `Date.parse(FinishedAt)`, and 0 for an absent text and for a time before 1970.
+
+## Q-131 readBeforeStart gives no cause or message for its unknown results and no handling of an invalid terminals value
+
+- Task: M2-S7-T03
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T03 step 2
+- Quote: "For `running`, call `links.connect`. The terminal `AGENT_TERMINAL` with the state `running` in its answer gives `agent: \"running\"`. A read or a `connect` without a success gives `unknown`. No part of the answer was checked before: `terminals` that is not a list gives `unknown`, too."
+- Problem: The card does not give the cause or message when inspect gives failure or unknown, when connect gives unknown or failure, or when `hello.terminals` is not a list or has a malformed entry; it also does not say whether a terminal that is ended or absent gives `agent: "none"`.
+- Options: (a) pass an unknown of readMain and of connect back unchanged; map a failure of inspect or connect to `unknown("no_answer", "The supervisor did not answer.")`; an absent, non-list or malformed `terminals` gives `unknown("bad_answer", "The hello answer of the supervisor has no list of terminals.")`; a list without the terminal `agent` in state `running` gives `agent: "none"` and every other entry is ignored (b) another exact mapping and messages
+- Proposal: a, because an engine refusal of a read is no answer, and the list is read with `terminalDetailsSchema` so a malformed entry is a bad answer.
+- Evidence: step 2 names only the kind `unknown`; `HelloAnswer.terminals` is `unknown`; `terminalDetailsSchema` exists in `src/shared/link/schemas.ts`.
+- Status: answered
+
+Answer: a. An `unknown` of `readMain` and of `connect` goes back unchanged. A `failure` of the inspect command or of `connect` gives `unknown("no_answer", "The supervisor did not answer.")`. `terminals` that is absent, not a list, or has an entry that `terminalDetailsSchema` refuses gives `unknown("bad_answer", "The hello answer of the supervisor has no list of terminals.")`. A list without the terminal `AGENT_TERMINAL` in the state `running` gives `agent: "none"`.
+
+## Q-132 stopContainers gives no result on a wrong label and no still_running text
+
+- Task: M2-S7-T04
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T04 steps 1 and 2
+- Quote: "a container whose label is absent or is not exactly `<id>` gets no command" / "A container that runs gives `failure(\"still_running\", <text of the stop command>)`."
+- Problem: The signature of stopContainers has only the reason `still_running`, so the card does not say what it returns when a present container has an absent or different workspace label, and it gives a placeholder for the message when a container still runs after a `stop` that was a success or an unknown. Fact 9 and fact 10 require both.
+- Options: (a) a wrong or absent label gives `failure("still_running", "<name>: the label manamurl.workspace is <value> and not <id>. Examine the object and remove it with the engine if you do not need it.")` with the text of labelDifference; a still-running container gives the stop failure message, its external text or the empty text `the container still runs after stop`, and the label check returns before any stop command (b) add a new reason to the signature and another exact text pair
+- Proposal: a, because the Gives signature cannot change in preparation and the reason still_running says correctly that not all containers stopped.
+- Evidence: line Gives has `Outcome<{ allStopped: true }, "still_running">`; step 2 has `<text of the stop command>`; labelDifference in remove-object.ts returns the longer label message.
+- Status: answered
+
+Answer: a. The labels of all containers are read before the first stop command (fact 23). A present container with an absent or different label gives `failure("still_running", <text of labelDifference>)` and no command is sent to any container. A container that still runs after its stop gives `failure("still_running", <message of the stop result>)`, or `The container still runs after stop.` if the stop was a success.
+
+## Q-133 the explanation formats, value cuts, link cause source and catch log entry are not given
+
+- Task: M2-S7-T05
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T05 steps 1 to 8
+- Quote: "`<n> seconds`" / "`load <x>, free memory <n> MiB, free space <n> MiB`" / "`Link: <cause>` if it is there" / "catch it at this one place, log it with the level `error`"
+- Problem: The card does not say how waitedMs becomes seconds (round, floor or ceil), how bytes become MiB and how numbers are shown, what `Container: stopped, exit code <n>` shows when `exitCode` is null or `end` is absent, where `linkCause` comes from and its cut length, which end of a long output or line is kept, whether `pendingExplanation` is cleared on T10, or the event, code and cause fields of the catch log entry. Fact 9 and step e need these exact values.
+- Options: (a) seconds `Math.round(waitedMs / 1000)`, MiB rounded down by `Math.floor(bytes / 1048576)`, `exit code none` when `exitCode` is null and `Container: stopped` without end, `linkCause` from `links.get(workspaceId)?.status().cause`, cleaned and cut at 64 characters, the newest 40 lines and for each line its last 300 characters with the last 6000 characters kept, clear `pendingExplanation` with T10, and catch log `level: "error", event: "workspace.explanation_failed", code: "internal-error", cause: errorText` (b) another exact set
+- Proposal: a, because the units become integer numbers without inventing an unknown value, the newest data is what explains a failure, and the log entry follows the existing error fields.
+- Evidence: steps 4 to 8 leave these values open; `src/shared/log/log-entry.ts` requires `event`; diagnostics table 1 requires `code` and `cause` for an error entry.
+- Status: answered
+
+Answer: a. Seconds are `Math.round(waitedMs / 1000)`. MiB are `Math.floor(bytes / 1048576)`. `exit code none` for a null exit code, and `Container: stopped` without an end. `linkCause` is `links.get(workspaceId)?.status().cause`, cleaned and cut at 64 characters. Of an output keep the newest 40 lines, of each line its last 300 characters, and of the whole the last 6000 characters; each such text is cleaned with `stripControlCharacters(outsideText(text, "service"))` before it is cut. M2-S7-T10 clears `pendingExplanation`. The log entry of the catch is `{ level: "error", event: "workspace.explanation_failed", code: "internal-error", cause: <error text> }`.
+
+## Q-134 the warning log entry and an absent project of updateRepositoryVolume are not given
+
+- Task: M2-S7-T06b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T06b steps 6 and 7
+- Quote: "If this gives no `success`, write its message to `deps.logger` with the level `warn`: the result of the update stays the same." / "with the project of the workspace record"
+- Problem: A log entry has required fields `event` and, at level warn, `code` and `cause`, which the card does not give. The card also does not say what the step returns when the workspace project is absent or the project record has no settings.
+- Options: (a) log `{ level: "warn", event: "repository.helper_remove_failed", code: "helper-remove-failed", cause: result.message }`; a missing project gives `failure("project_absent", "There is no project <projectId>.")` (b) another exact set
+- Proposal: a, because it uses the helper removal text as the cause and names the absent project like create.ts does.
+- Evidence: diagnostics table 1 requires `event` and for warn `code` and `cause`; step 7 does not mention an absent project result.
+- Status: answered
+
+Answer: a. The log entry is `{ level: "warn", event: "repository.helper_remove_failed", code: "helper-remove-failed", cause: <result.message> }`. A project that is absent gives `failure("project_absent", "There is no project <projectId>.")`.
+
+## Q-135 the card changes earlier tests that Files does not name
+
+- Task: M2-S7-T07
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T07 line Files and step 1 and step 8
+- Quote: "In `catalog.ts`, `repo.init` has the parameters of `RepositoryInit` with `op`, and the answer `changeAnswerSchema`." / "In the answer of `hello`, `repository` is `complete` for a `.git` without the mark file, else `not_complete`."
+- Problem: Making `repo.init` ready breaks `src/shared/link/schemas.test.ts`, which expects 20 ready methods and has no `repo.init` sample. Changing the `repository` field of `hello` from `not_known` to `complete` or `not_complete` breaks `src/supervisor/supervisor.test.ts` (its LNK-2 test expects `repository` to be `not_known`), and Files names neither file. Fact 40 asks for a question.
+- Options: (a) allow changing `src/shared/link/schemas.test.ts` to add a `repo.init` sample and change the count to 21, and `src/supervisor/supervisor.test.ts` to expect the new repository value of a supervisor without a repository (`not_complete` or a value the owner chooses); keep the test name and all other assertions (b) another owner decision
+- Proposal: a, because the schema test must cover each ready catalog method and the supervisor test must match the new hello field.
+- Evidence: `src/shared/link/schemas.test.ts` line 71 has `expect(ready.length).toBe(20)`; `src/supervisor/supervisor.test.ts` line 52 has `repository` in `NOT_KNOWN_FIELDS`.
+- Status: answered
+
+Answer: a. The card can change `src/shared/link/schemas.test.ts` (a sample for `repo.init`, the count 21) and `src/supervisor/supervisor.test.ts` (a supervisor without a repository reports `not_complete`). The test names and each other assertion stay.
+
+## Q-136 the initRepository failure messages, examine result and hello repository source are not given
+
+- Task: M2-S7-T07
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T07 steps 1, 3 and 5 to 8
+- Quote: "`examine` finds the effect if `initRepository` would change nothing." / "If `cat-file -e <base>^{commit}` fails, give `failure(\"base_absent\", ...)`."
+- Problem: The card gives exact messages only for the files-without-repository and absent-base cases. It gives no failure message or result for a failing `git init`, `for-each-ref`, `update-ref`, `checkout`, config or `rev-parse HEAD` command, nor the shape examine returns, nor where the supervisor reads `.git` and the mark file for the `hello` repository field (there is no repository part in `main.ts`'s parts).
+- Options: (a) every other failed git command gives `failure("git_failed", "The repository could not be prepared.", <stderr>)`; `examine` calls a read-only check that returns `found({ head, made: false })` only when `.git` exists without the mark, else `ABSENT`; `startSupervisor` reads `/workspace/.git` and `/workspace/.git/manamurl-checkout-open` for the hello field and reports `not_complete` when no git exists (b) another exact mapping and messages
+- Proposal: a, because the stderr stays in externalText, examine never runs a write, and the fixed workspace path is the only place the supervisor has.
+- Evidence: steps 5 to 7 name git commands without failure texts; `supervisor.ts` has no repository part and `main.ts` lists only terminals, status and kernel; step 8 has no root parameter.
+- Status: answered
+
+Answer: a. Each other git command that fails gives `failure("git_failed", "The repository could not be prepared.", <standard error>)`. `examine` only reads: `found({ head, made: false })` if `.git` is there without the mark file, else `ABSENT`. The supervisor reads `/workspace/.git` and `/workspace/.git/manamurl-checkout-open` for the field of `hello`, and reports `not_complete` without a `.git`; the root is a parameter with this default, so that tests use a temporary directory.
+
+## Q-137 the warn log entry for an absent author has no event, code or cause
+
+- Task: M2-S7-T07b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T07b step 3
+- Quote: "write a log entry with the level `warn` and the message `The git configuration has no name or no address. Commits of the workspace need one.`"
+- Problem: The log entry has required fields `event` and, at level warn, `code` and `cause`; the card gives none of them, and no file in Files can define a new logEvents member.
+- Options: (a) log `{ level: "warn", event: "workspace.git_author_absent", code: "git-author-absent", cause: "The git configuration has no name or no address.", message: "The git configuration has no name or no address. Commits of the workspace need one." }` (b) another exact set
+- Proposal: a, because diagnostics table 1 requires the three fields and the cause repeats the missing fact.
+- Evidence: `src/controller/diagnostics/events.ts` has no member for this warning; `src/shared/log/log-entry.ts` requires `event`; diagnostics table 1 requires `code` and `cause` at level warn.
+- Status: answered
+
+Answer: a. `{ level: "warn", event: "workspace.git_author_absent", code: "git-author-absent", cause: "The git configuration has no name or no address.", message: "The git configuration has no name or no address. Commits of the workspace need one." }`.
+
+## Q-138 the handover permission lookup, cross-project case and result reference are not given
+
+- Task: M2-S7-T08
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T08 steps 1 to 4
+- Quote: "An agent has it if its workspace is `orchestratorId`, the orchestrator of the project of the two workspaces." / "Each other case, also two workspaces of different projects, gives `failure(\"no_relation\", ...)`." / "The result has this reference and the commit."
+- Problem: The card does not say where `orchestratorId` comes from or what handOver does when there are zero or two orchestrators or when a workspace record is absent. It first says a person has permission and later says two workspaces of different projects are `no_relation`, which leaves the person across projects unclear. It also leaves whether the returned `reference` includes the leading `+` and `<commit>:` part.
+- Options: (a) orchestratorId is the id of the single workspace of the project with role `orchestrator` if there is one and undefined otherwise; different projects always give `no_relation` including a person; an absent workspace gives `no_relation`; the result reference is `refs/remotes/manamurl/<sender name>` and commit is the commit (b) another exact set
+- Proposal: a, because git-flow.md defines a handover inside one project and the git reference of table 1 has the bare name.
+- Evidence: `WorkspaceRecord` has `role` and no project-level orchestrator field; step 4 shows both `<commit>:refs/...` with `+` and calls it "this reference".
+- Status: answered
+
+Answer: a. `orchestratorId` is the identifier of the one workspace of the project with the role `orchestrator`, and undefined with none or with more than one. Two workspaces of different projects give `no_relation` for each caller, also for a person. An absent workspace record gives `no_relation`. The `reference` of the result is `refs/remotes/manamurl/<sender name>` without `+` and without the commit.
+
+## Q-139 the missing-main-branch and rev-list unknown results have no exact result or message
+
+- Task: M2-S7-T09
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T09 steps 1, 3 and 4
+- Quote: "`commit` is the commit of the main branch, which `readRef` reads in the mirror" / "A command that fails, and an output that is not a number, give `unknown`, never the number 0."
+- Problem: The card does not say what syncWorkspace returns when `readRef` gives absent, failure or unknown, when the project record is absent or has no `mainBranch`, or what cause and message the `unknown` for a failing git command or a non-number output has. Fact 9 and fact 10 require these.
+- Options: (a) an absent project gives `failure("not_found", "There is no project <projectId>.")`; an absent main ref gives `unknown("no_answer", "The main branch is not in the mirror.")`; a failure of readRef gives its failure, an unknown gives its unknown; the rev-list command gives `unknown("bad_answer", "The number of missing commits is not known.")` for a non-number and `unknown("no_answer", "The number of missing commits is not known.")` for a failed command (b) another exact set
+- Proposal: a, because it keeps the cause from readRef and never turns a missing count into zero.
+- Evidence: step 4 names `unknown` without cause or message; step 3 names readRef but no non-success result; step 1 does not name an absent project.
+- Status: answered
+
+Answer: a. An absent project gives `failure("not_found", "There is no project <projectId>.")`. An absent main reference gives `unknown("no_answer", "The main branch is not in the mirror.")`. A `failure` and an `unknown` of `readRef` go back as they are. A failed `rev-list` gives `unknown("no_answer", "The number of missing commits is not known.")`, and an output that is not a number gives `unknown("bad_answer", "The number of missing commits is not known.")`.
+
+## Q-140 the setup mark states, term.state reading and makeError fields are not given
+
+- Task: M2-S7-T10
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T10 steps 1 to 4
+- Quote: "Read `term.state` each 1000 ms of the `Clock` until it has an exit code." / "Raise the problem `setup:<workspaceId>` with `makeError`: the code `internal-error`, the outcome `failure`, the text `person` as the known cause, and the next step `Correct the setup command of the project.`"
+- Problem: The card does not say which `requestRead` tries value or what a failed or unknown `term.state` read does before the 900000 ms limit, what happens when `lifecycle.setup` is `started` and `hello` has no setup terminal, how an ended terminal with `exitCode: null` is handled, and `makeError` also requires the fields `what` and `request`.
+- Options: (a) one try per read; failure or unknown of a read waits until the next 1000 ms tick and at the limit stores `still_running` and gives success; a `started` mark without the terminal opens a new terminal and sends `term.open`; an ended terminal with null exit code counts as not ended; `what: "The setup command failed."`, `request: newRequestId(deps.ids)` (b) another exact set
+- Proposal: a, because a read problem is not a finished setup command, a lost setup terminal is started again, and the problem text follows the makeError example.
+- Evidence: uses requestRead which has a `tries` parameter; `ErrorBody` requires `what` and `request`; step 2 mentions only the terminal present case.
+- Status: answered
+
+Answer: a. One try for each read. A `failure` or an `unknown` of `term.state`, and an ended terminal with the exit code null, wait for the next 1000 ms; at the limit store `still_running` and give `success(true)`. A mark `started` without the terminal `setup` in `hello` sends `term.open` with a new operation identifier. `makeError` gets `what: "The setup command failed."` and `request: newRequestId(deps.ids)`.
+
+## Q-141 the change of makeStartSteps needs src/testing/lifecycle-bench.ts which Files does not name
+
+- Task: M2-S7-T11
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T11 line Files and Gives makeStartSteps
+- Quote: "`makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands): StartStep[]`"
+- Problem: M2-S7-T01c made `src/testing/lifecycle-bench.ts` call `makeStartSteps(images)` when no steps are given. The new mandatory `agent` parameter breaks that call and the tests of this card use the bench child to reach `term.open`; Files does not name lifecycle-bench.ts, so the type check and the tests cannot pass.
+- Options: (a) add `src/testing/lifecycle-bench.ts` to Files, only to call `makeStartSteps(images, defaultAgent)` and to keep the stand-in images/agent for tests (b) make `agent` optional in makeStartSteps
+- Proposal: a, because the Gives signature requires the parameter and the bench must supply the default commands that startController uses without an agent.
+- Evidence: M2-S7-T01c step 8 says the bench uses makeStartSteps if no steps are given; `src/testing/lifecycle-bench.ts` is absent from Files; the test LFC-14 needs the child to reach agent `term.open`.
+- Status: answered
+
+Answer: a. The card can change `src/testing/lifecycle-bench.ts`, only for the call `makeStartSteps(images, <agent commands of the bench>)`.
+
+## Q-142 setAgentStartMark has no failure messages and the result of a refused started write after term.open is not given
+
+- Task: M2-S7-T11
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T11 steps 3 to 5
+- Quote: "`asked` after `started` throws a `Bug`." / "After `success`, store `started` (LFC-15)."
+- Problem: setAgentStartMark returns `Outcome<true, string>` but the card gives no failure message for a refused store write or for an absent record, and no Bug message for the backwards mark. It also does not say what openAgentTerminal returns when the write of `started` fails after the supervisor answered success to `term.open`.
+- Options: (a) `Bug("The agent-start mark cannot go back to asked after started.")`; an absent record gives `failure("absent", "There is no workspace <id>.")`; store refusal or unknown gives `failure("not_saved", <result.message>)`; a failed write of `started` after term.open success returns that failure and ends the step as failed (b) another exact set
+- Proposal: a, because fact 4 of conventions says a state is stored only when the write succeeded, and the agent is already running so a failed start is visible to a person.
+- Evidence: step 3 names no messages; step 5 says only "store `started`"; `setAgentStartMark` output has reason string.
+- Status: answered
+
+Answer: a. `Bug("The agent-start mark cannot go back to asked after started.")`. An absent record gives `failure("absent", "There is no workspace <id>.")`. A refusal and an `unknown` of the store give `failure("not_saved", <result.message>)`. If the write of `started` fails after a success of `term.open`, `openAgentTerminal` gives that failure and the step fails.
+
+## Q-143 continueStart and continueInterruptedStarts leave messages, abort causes and log fields open
+
+- Task: M2-S7-T12
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T12 steps 2, 4 and 5
+- Quote: "`failure(\"not_permitted\", ...)`" / "The abort reason `controller_end` gives `unknown(\"interrupted\", \"controller_end\")`" / "A throw of one is logged and does not stop the others."
+- Problem: The card has a placeholder for the not_permitted message and does not say what continueStart does for an absent record or a stored state other than creating and running. It gives the result only for abort reason controller_end, not for another abort reason, and gives no event, code or cause for the log entry of a throw in continueInterruptedStarts.
+- Options: (a) `failure("not_permitted", "The workspace is not in a start that can continue.")`; an absent record gives `failure("not_permitted", "There is no workspace <id>.")`; each abort reason gives `unknown("interrupted", <reason>)` and calls no endFailedStart; the catch logs `{ level: "error", event: "start.continue_failed", code: "internal-error", cause: errorText }` (b) another exact set
+- Proposal: a, because every non-creating state is refused with one sentence, and an abort other than controller_end is still an interruption that must not record a failed start.
+- Evidence: step 2 has `...`; step 4 names only controller_end; diagnostics requires event and code/cause for an error entry.
+- Status: answered
+
+Answer: a. `failure("not_permitted", "The workspace is not in a start that can continue.")` for each state that is not a start, and `failure("not_permitted", "There is no workspace <id>.")` for an absent record. Each abort reason gives `unknown("interrupted", <reason>)` and no call of `endFailedStart`. The catch writes `{ level: "error", event: "start.continue_failed", code: "internal-error", cause: <error text> }`.
+
+## Q-144 the decision log entry and the term.state, term.close and operation handling are not given
+
+- Task: M2-S7-T13
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T13 steps 4 to 7
+- Quote: "write it into the log entry of the start" / "Read `term.state` each 500 ms up to this limit." / "Then send `term.close` for the ended terminal, and open it again"
+- Problem: The card does not give the event, code or cause of the decision log entry, the `requestRead` tries value and handling of failed or unknown `term.state` reads, whether a failed or unknown `term.close` stops the second start, or which operation identifiers the close and second open use. It also leaves an ended terminal with null exit code open.
+- Options: (a) log `{ level: "info", event: "workspace.agent_start_decision", message: "The agent-start decision is <decision>." }`; one try per term.state read, failure/unknown or ended-with-null waits for the next 500 ms tick and at the limit gives success; a failed or unknown term.close goes back and ends the step; close and second open each get a new operation identifier (b) another exact set
+- Proposal: a, because the decision is recorded once per step, the poll loop is not held by a read problem, and a close that did not happen cannot be followed by a second terminal of the same identifier.
+- Evidence: steps 4 to 6 name these calls without result texts; `requestRead` requires tries; `term.close` and `term.open` are catalog change methods with `op`.
+- Status: answered
+
+Answer: a. The log entry is `{ level: "info", event: "workspace.agent_start_decision", message: "The agent-start decision is <decision>." }`. One try for each read of `term.state`; a `failure`, an `unknown` and an ended terminal with the exit code null wait for the next 500 ms, and at the limit the result is a success. A `failure` or an `unknown` of `term.close` goes back and ends the step: no second terminal is opened. The close and the second open each get a new operation identifier.
+
+## Q-145 readWorkspaceViews does not say how a missing link, mainReadAt and an old record join into a view
+
+- Task: M2-S7-T14
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T14 step 5
+- Quote: "It joins each record of the store, the container list of its host and its link."
+- Problem: The card does not say what link state and cause a record without a link (or with a link in state opening, closed or refused) gets, where `mainReadAt` comes from when the container list is known or not known, or what `mainEnd` is for an old record without `lifecycle` (where `lifecycleOf` throws a Bug).
+- Options: (a) a missing link or one not in state open gives link `down` with cause null; `mainReadAt` is the `at` time of a known container list and otherwise the host entry's `lastAnswerAt`; `mainEnd` is `record.lifecycle?.mainEnd ?? null` without throwing for an old record (b) another exact mapping
+- Proposal: a, because a workspace with a stored running state and no open link must show unreachable, and an old record must not break every view.
+- Evidence: step 5 names `left`/join only; `WorkspaceRecord.lifecycle` is optional; `WorkspaceLink.status()` has five states; `WorkspaceView.mainEnd` is `MainEnd | null`.
+- Status: answered
+
+Answer: a. A record without a link, or with a link that is not `open`, has the link `down` with the cause null. `mainReadAt` is the time `at` of a known container list, else `lastAnswerAt` of the host entry. `mainEnd` is `record.lifecycle?.mainEnd ?? null`; an old record without `lifecycle` does not throw.
+
+## Q-146 archive and route-check leave results, messages and logging open
+
+- Task: M2-S7-T15
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T15 steps 1 to 6
+- Quote: "In the lock, set the archived mark with `updateWorkspace` first." / "It removes only the mark, sends no engine command and starts nothing" / "Then call `repairGate` one time" / "give its result to `updateNetworkFault`"
+- Problem: The card does not give the outer results when updateWorkspace or T7/T9 fail, what unarchiveWorkspace does when the record is absent or not archived, what route-check does when `networkInputOf` fails with bad_rule or `lifecycle.images` is absent, or what it does with failure/unknown of repairGate, updateNetworkFault or a failed `updateNetworkFault` write.
+- Options: (a) a failed mark write/T7/T9 gives that failure or unknown as the outer result; unarchive on absent gives `failure("absent", "There is no workspace <id>.")`, on a record already without mark gives `success(true)`; route-check skips a workspace with bad_rule or no images and logs it; repairGate failure or unknown still leads to checkRoute, and updateNetworkFault non-success is logged with `{ level: "warn", event: "workspace.route_fault_not_saved", code: "not-saved", cause: result.message }` (b) another exact set
+- Proposal: a, because the mark remains the important effect of archive, and a route check must not crash on one bad workspace.
+- Evidence: steps 1 to 6 name these calls without their non-success results; `updateWorkspace` returns absent or not_saved; `networkInputOf` has `bad_rule`; `lifecycle.images` is optional; diagnostics requires code/cause at warn.
+- Status: answered
+
+Answer: a. A failed write of the mark, and a non-success of T7 or T9, is the result of the archive. `unarchiveWorkspace` gives `failure("absent", "There is no workspace <id>.")` for an absent record and `success(true)` for a record without the mark. The route check omits a workspace with `bad_rule` or without `lifecycle.images` and writes `{ level: "warn", event: "workspace.route_check_skipped", code: "route-check-skipped", cause: <message> }`. After a `failure` or an `unknown` of `repairGate` it still calls `checkRoute`. A non-success of `updateNetworkFault` is logged with `{ level: "warn", event: "workspace.route_fault_not_saved", code: "not-saved", cause: <result.message> }`.

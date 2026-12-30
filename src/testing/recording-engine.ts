@@ -10,13 +10,29 @@ import type {
   ProgramResult,
 } from "../controller/containers/host-engine";
 import type { EngineRefusal, ObjectKind } from "../controller/engine-results/classify";
+import type { ByteProcess } from "../controller/transport/host-command";
 import type { Outcome } from "../shared/outcome";
 
 export type RecordedCall = {
-  method: "read" | "change" | "run" | "inspect" | "readHostFile";
+  method: "read" | "change" | "run" | "inspect" | "readHostFile" | "openStream";
   args: string[];
   stdin?: string;
 };
+
+function endedProcess(message: string): ByteProcess {
+  let delivered = false;
+  return {
+    write(): void {},
+    onBytes(): void {},
+    onEnd(run: (cause: string) => void): void {
+      if (!delivered) {
+        delivered = true;
+        run(message);
+      }
+    },
+    kill(): void {},
+  };
+}
 
 const DEFAULT_FACTS: HostEngineFacts = {
   engine: "podman",
@@ -78,6 +94,16 @@ export class RecordingEngine implements HostEngine {
     const entry: RecordedCall = { method: "readHostFile", args: [path] };
     this.calls.push(entry);
     return Promise.resolve(this.answer(entry) as unknown as Outcome<string, never>);
+  }
+
+  openStream(args: string[]): ByteProcess {
+    const entry: RecordedCall = { method: "openStream", args };
+    this.calls.push(entry);
+    const answer = this.answer(entry);
+    if (answer.kind === "success") {
+      return answer.value as ByteProcess;
+    }
+    return endedProcess(answer.message);
   }
 }
 

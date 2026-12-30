@@ -133,6 +133,24 @@ forEachTarget("network-modes", (target) => {
     expect(direct.exitCode).toBe(7);
   });
 
+  test("EGR-38 EGR-40: an HTTP request goes through the gate", async () => {
+    if (publicWorkspace === undefined) {
+      throw new Error("the shared public workspace is not ready");
+    }
+    const response = await publicWorkspace.exec([
+      "curl",
+      "--silent",
+      "--show-error",
+      "--max-time",
+      "20",
+      "http://listed.test/",
+    ]);
+    expect(response.exitCode).toBe(0);
+    expect(response.stdout).toContain("destination 80");
+    expect(response.stdout).toContain("Host: listed.test");
+    expect(response.stdout).toContain("Connection: close");
+  });
+
   test("EGR-2 EGR-11: the mode open has a direct route and no gate", async () => {
     if (destination === undefined || openWorkspace === undefined) {
       throw new Error("the shared destination and open workspace are not ready");

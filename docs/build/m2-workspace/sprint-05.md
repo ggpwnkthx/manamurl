@@ -165,7 +165,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `LNK-12: an unknown optional field has no effect` | `src/shared/link/schemas.test.ts` | One correct value for each of the 15 names. For each value that is an object, `parse` of the value with the added field `zz: 1` is equal to `parse` without it. The test compares the number of names in `LINK_CATALOG` whose `params` is not `notReady` with 15. |
+| `LNK-12: an unknown optional field has no effect` | `src/shared/link/schemas.test.ts` | The test gives one correct value for each of the 15 entries of `LINK_CATALOG` whose `params` is not `notReady`. For each value that is an object, `parse` of the value with the added field `zz: 1` is equal to `parse` without it. The test compares the number of names in `LINK_CATALOG` whose `params` is not `notReady` with 15. |
 | `LNK-12: a value outside its limits is refused` | same | `term.open` with `argv: []`, `cols: 0` and `terminal: "A b"`, `term.read` with `lines: 2001`, `term.attach` with `channel: 0`, and a `hello` answer without `instance`: `safeParse(...).success` is `false` for each. |
 
 **Acceptance**
@@ -208,10 +208,10 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. In `session.ts`, export the class `LinkSession`. `catalog` is `LINK_CATALOG` without a value. `request` numbers its requests from 1 and does not use a number again. The default of `limit` is `limitFor(method)`, in milliseconds, and 0 means no limit. `encodeFrame` with `too_large` gives this failure and sends nothing.
+1. In `session.ts`, export the class `LinkSession`. `catalog` is `LINK_CATALOG` without a value. `request` numbers its requests from 1 and does not use a number again. The default of `limit` is `limitFor(method)`, in milliseconds, and 0 means no limit. `encodeFrame` with `success` sends its bytes; with `failure` `too_large` it gives this failure and sends nothing.
 2. A response with `ok: false` gives `failure("refused", <e>)`. At the limit, give `unknown("timeout", ...)`. `close()` gives `unknown("connection_lost", ...)` to each open request, and a `request` after `close()` gives it at once and sends nothing.
 3. An answer whose `r` does not match the schema `answer`, and a damaged response with the number of an open request, give `unknown("bad_answer", ...)` (LNK-8). An answer for a number that is not open has no effect (LNK-7).
-4. `receive` uses one `FrameReader`. Its failure calls `drop` with the reason and then `close()`. Frames of the kinds 1 to 5 go to `onData`. `sendData` sends such a frame.
+4. `receive` uses one `FrameReader`. For `success`, frames of the kinds 1 to 5 go to `onData`; a `failure` of `push` calls `drop` with the reason and then `close()`. `sendData` sends a frame of the kinds 1 to 5.
 5. For a request of the other end, examine first (LNK-6). A method that is unknown, that has the wrong sender or `notReady`, or that has no handler gets `ok: false` and `not permitted: <method>`. Bad parameters get `bad parameters: <method>`. Cut the method name at 64 characters, after `stripControlCharacters(outsideText(m, "service"))`.
 6. Then call the handler. `success` gives `ok: true` with its value. `failure` gives its message as the error text (TRN-42). `unknown` gives `not known: <message>`. A handler that throws gives `the operation failed`, and the session continues.
 7. `notify` sends an event. A received event goes to `onEvent` after the check with its schema. An unknown or damaged event is dropped. No answer goes back (LNK-5).
@@ -258,6 +258,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `FrameReader` in `src/shared/link/frames.ts`: `class FrameReader { push(bytes: Uint8Array): Outcome<Frame[], "bad_length" | "bad_kind" | "bad_json"> }` (M2-S5-T01)
   - `encodeFrame` in `src/shared/link/frames.ts`: `encodeFrame(frame: Frame): Outcome<Uint8Array, "too_large">` (M2-S5-T01)
   - `LinkSession` in `src/shared/link/session.ts`: `class LinkSession { constructor(deps: LinkSessionDeps); request(method: string, params: unknown, limit?: number): Promise<Outcome<unknown, RequestReason>>; notify(event: string, data: unknown): void; sendData(frame: Frame): Outcome<true, "too_large">; receive(data: Uint8Array): void; close(): void }` (M2-S5-T03)
+  - `realEnvironment` in `src/testing/isolation.ts`: `const realEnvironment: Readonly<Record<string, string>>` (M1-S1-T12)
 
 **Goal.** A small program speaks the link protocol and gives the answers that a test sets. It takes the place of `manamurl connect` and the supervisor.
 
@@ -270,6 +271,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 5. In `test-supervisor-main.ts`, speak the link on standard input and output. Append each received request and each received response as one JSON line to a file in the directory, with the running number of the process. `received()` and `answers()` read this file. The n-th answer counts over all processes.
 6. For `send`, the program listens on the Unix socket `control.sock` in the directory. A new process replaces the socket. `stop()` ends each process of the directory and removes it.
 7. Use `FrameReader` and `encodeFrame`, but not `LinkSession`: the test supervisor must be able to send what a correct session refuses.
+8. `test-supervisor-main.ts` must not import `src/testing/isolation.ts` or a file that imports it (its `beforeAll`). A test starts the child with `env: { ...process.env, ...realEnvironment }` and, if the child ends early, puts its standard error into the error. Each test stops the supervisor in a `finally` part so no process or temporary directory stays.
 
 **Tests**
 
@@ -366,15 +368,21 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `SUPERVISOR_COMMAND` in `src/controller/containers/main-container.ts`: `const SUPERVISOR_COMMAND: readonly string[]` (M2-S1-T03)
   - `mainContainerSpec` in `src/controller/containers/main-container.ts`: `mainContainerSpec(input: MainContainerInput): ContainerSpec` (M2-S1-T03)
   - `makeTestWorkspace` in `src/testing/workspace-target.ts`: `makeTestWorkspace(target: E2eTarget, change?: TestChange): Promise<TestWorkspace>` (M2-S1-T02)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `ProgramReply` in `src/controller/containers/host-engine.ts`: `type ProgramReply = Promise<Outcome<ProgramResult, never>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** `tini` starts the real supervisor in the main container, and the supervisor listens on the socket of the agent command.
 
 **Steps**
 
-1. In `guest-socket.ts`, export `startGuestSocket`. It removes an old socket file and listens on `path` with the mode `0600`. It answers each received line with the line `{"ok":false,"e":"not available"}`. M5-S1 adds the agent requests. A line above 1 MiB closes the connection (addition to the specification).
+1. In `guest-socket.ts`, export `startGuestSocket`. It removes an old socket file and listens on `path` with the mode `0600`. It answers each received line with the line `{"ok":false,"e":"not available"}`. M5-S1 adds the agent requests. A line above 1 MiB closes the connection (addition to the specification). Each test removes its temporary directory.
 2. In `startSupervisor`, start it at `<runDirectory>/guest.sock` (CMP-8). If one of the two listeners fails, stop the other and give `cannot_listen`. `stop()` stops the two.
 3. In `main-container.ts`, set `SUPERVISOR_COMMAND` to `["tini", "--", "/opt/manamurl/bin/manamurl", "supervisor"]`. The workspace image already has this program (M2-S3-T02b).
 4. In "tests/e2e/containers.test.ts", change the test of ISO-9: `ps -o ppid= -C manamurl` takes the place of `ps -o ppid= -C sleep`.
+5. In `tests/e2e/supervisor.test.ts`, make one shared workspace in `beforeAll` and remove it in `afterAll`; the two tests only read it. `forEachTarget` closes the target after the file's `afterAll`, so the file removes its workspace itself.
 
 **Tests**
 
@@ -415,16 +423,21 @@ Expected: `1 pass`, `0 fail`; `2 pass`, `0 fail` on the target `podman@local`; `
   - `encodeFrame` in `src/shared/link/frames.ts`: `encodeFrame(frame: Frame): Outcome<Uint8Array, "too_large">` (M2-S5-T01)
   - `FrameReader` in `src/shared/link/frames.ts`: `class FrameReader { push(bytes: Uint8Array): Outcome<Frame[], "bad_length" | "bad_kind" | "bad_json"> }` (M2-S5-T01)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `ProgramReply` in `src/controller/containers/host-engine.ts`: `type ProgramReply = Promise<Outcome<ProgramResult, never>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** The command `manamurl connect` is a bridge between an `exec -i` and the supervisor.
 
 **Steps**
 
 1. In `connect.ts`, export `runConnect`. Set `CONNECT_LIMIT_MS = 15_000 // TRN-29`. With an absent socket or a refused connection, try again each 100 ms until the limit, because the supervisor can still be in its start.
-2. After the connection, the first byte from the supervisor must come before the same limit, counted from the start of the program. If not, write `manamurl: the supervisor does not answer` to `stderr` and return 1.
+2. After the connection, the first byte from the supervisor must come before the same limit, counted from the start of the program. If there is no connection or no first byte at the limit, write `manamurl: the supervisor does not answer` to `stderr` and return 1.
 3. Send nothing that did not come from `stdin`. Copy the bytes in the two directions unchanged, and wait for each write before the next read.
 4. At the end of `stdin`, close the socket and return 0. At the end of the socket, return 0. If the socket breaks, return 1.
 5. Add the word `connect` to `SUPERVISOR_WORDS` in `src/container/main.ts` and to `runSupervisorProgram` in `src/supervisor/main.ts`, with the socket "/run/manamurl/control.sock".
+6. In `tests/e2e/supervisor.test.ts`, keep the one shared workspace of the file from `beforeAll` for the connect test and remove it in `afterAll`; the target closes after the file's `afterAll`. The `run --rm` container removes itself; each test stops the exec process it starts.
 
 **Tests**
 
@@ -475,10 +488,10 @@ Expected: `2 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; e
 **Steps**
 
 1. In `host-command.ts`, export `openHostStream`. It starts the program in the same way as `runHostCommand`: the same words for the route and the same environment. It has no time limit and no output limit.
-2. Keep bytes and an end that come before `onBytes` or `onEnd` is set, and give them to the function when it is set. `onEnd` gets one call: `exit code <n>: <last 500 characters of standard error>`, or the text of the error if the program did not start.
+2. Keep bytes and an end that come before `onBytes` or `onEnd` is set, and give them to the function when it is set. `onEnd` gets one call: `exit code <n>: <the last 500 characters of standard error, trimmed at its two ends>`, or the text of the error if the program did not start.
 3. `kill()` sends `SIGTERM`, and `SIGKILL` after 1.5 seconds. `write` after the end does nothing.
 4. In `host-engine.ts`, add `openStream` to the interface and to `openHostEngine`. It calls `openHostStream` with the route and the program of its `EngineAccess`.
-5. In `recording-engine.ts`, record the call `openStream`. A `success` of the answer function has the `ByteProcess` as its value. Each other result gives a process that ends at once with the message.
+5. In `recording-engine.ts`, record the call `openStream`. A `success` of the answer function has the `ByteProcess` as its value. Each other result gives a process that ends at once with the message. A test removes its fake engine and stops its child processes in a `finally` part.
 
 **Tests**
 
@@ -519,7 +532,7 @@ Expected: `2 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
   - `RequestReason` in `src/shared/link/session.ts`: `type RequestReason = "refused" | "too_large" | "function_absent" | "not_in_protocol"` (M2-S5-T03)
   - `HelloAnswer` in `src/shared/link/schemas.ts`: `type HelloAnswer = { protocol: unknown; instance: string; revision: number; supports: string[]; needs: string[]; name?: unknown; kernel?: unknown; limits?: unknown; agent?: unknown; terminals?: unknown; ports?: unknown; engine?: unknown; tests?: unknown; repository?: unknown; prompted?: unknown }` (M2-S5-T02b)
   - `ByteProcess` in `src/controller/transport/host-command.ts`: `type ByteProcess = { write(bytes: Uint8Array): void; onBytes(run: (bytes: Uint8Array) => void): void; onEnd(run: (cause: string) => void): void; kill(): void }` (M2-S5-T06b)
-  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply; openStream(args: string[]): ByteProcess } // also run, facts of M2-S1-T01` (M2-S5-T06b)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
   - `openHostStream` in `src/controller/transport/host-command.ts`: `openHostStream(route: HostRoute, argv: readonly string[]): ByteProcess` (M2-S5-T06b)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
@@ -536,6 +549,7 @@ Expected: `2 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
 4. `request` in the state `opening` waits for `hello` and sends nothing before it (LNK-10). If the link goes down before that, and in each other state than `open`, give `unknown("connection_lost", ...)` without a send. `sendData` gives `not_open` in each state other than `open`.
 5. Export `workspaceLink`. Its `open` is `engine.openStream(["exec", "-i", container, "/opt/manamurl/bin/manamurl", "connect"])`.
 6. The controller never listens for a link, and only `start()` starts a process (CMP-18).
+7. In `tests/e2e/link.test.ts`, share one workspace in `beforeAll` and remove it in `afterAll`; the target closes after the file's `afterAll`. Compare only host `0A` lines whose inode belongs to the test process or its child processes.
 
 **Tests**
 
@@ -544,7 +558,7 @@ Expected: `2 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
 | `LNK-10: no request goes out before hello is complete` | `src/controller/transport/workspace-link.test.ts` | `open` is `openHostStream` with `argv` of a test supervisor whose `hello` answer has `afterMs: 300`. `request("ping", {})` is open while `received()` has only `hello`. Then it gives `pong`, and `received()` is `hello`, `ping`. |
 | `TRN-31: no answer to hello ends the process after 30 seconds` | same | `hello` is `{ silent: true }`. With a `TestClock`: at 29999 ms the state is `opening`. At 30000 ms it is `down`, and `kill` of the `ByteProcess` had one call. An `{ error: "x" }` for `hello` gives `down` with the cause `x`. |
 | `CMP-18: only the controller starts the link` | same | Before `start()`, `open` has no call, and `request` gives `connection_lost`. A test supervisor with `{ exit: 3 }` for `ping` gives `down` with a cause that starts with `exit code 3`. |
-| `TRN-27 TRN-28 CMP-18: the link is an exec process without a port` | `tests/e2e/link.test.ts` | After `start()`, one line of `ps -eo args` contains `exec -i <container> /opt/manamurl/bin/manamurl connect`. `hello.instance` has 32 characters. The lines with the state `0A` in `/proc/net/tcp` and `/proc/net/tcp6` of the host process and of the container are equal before and after `start()`. |
+| `TRN-27 TRN-28 CMP-18: the link is an exec process without a port` | `tests/e2e/link.test.ts` | After `start()`, one line of `ps -eo args` contains `exec -i <container> /opt/manamurl/bin/manamurl connect`. `hello.instance` has 32 characters. For the lines whose inode belongs to the test process or its child processes, the state `0A` lines of `/proc/net/tcp` and `/proc/net/tcp6` of the host and of the container are equal before and after `start()`. |
 
 **Acceptance**
 
@@ -736,6 +750,7 @@ Expected: `8 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
   - `openHostStream` in `src/controller/transport/host-command.ts`: `openHostStream(route: HostRoute, argv: readonly string[]): ByteProcess` (M2-S5-T06b)
   - `ByteProcess` in `src/controller/transport/host-command.ts`: `type ByteProcess = { write(bytes: Uint8Array): void; onBytes(run: (bytes: Uint8Array) => void): void; onEnd(run: (cause: string) => void): void; kill(): void }` (M2-S5-T06b)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
 
 **Goal.** A link that is dead or closed opens again with a growing pause, and a link that the controller closed stays closed.
 
@@ -747,6 +762,7 @@ Expected: `8 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 4. `close()` also cancels the timers of the pause and of `ping`. No try follows (TRN-34). A `start()` after `close()` is permitted. The states `refused` and `closed` have no timer.
 5. One `WorkspaceLink` never has two processes. Give each try a number, and ignore bytes and an end of a process with an older number.
 6. All open requests of the old session give `unknown`. Do not send them again on the new link.
+7. In `tests/e2e/link.test.ts`, keep the one shared workspace of `beforeAll` and remove it in `afterAll`; the target closes after the file's `afterAll`. The test kills only the `exec -i` process of this workspace and removes no shared object.
 
 **Tests**
 
@@ -837,6 +853,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
   - `LinkSession` in `src/shared/link/session.ts`: `class LinkSession { notify(event: string, data: unknown): void; close(): void; setRules(rules: ProtocolRules): void; setPeerFunctions(names: readonly string[]): void; peerSupports(name: LinkFunction): boolean } // also constructor, request, sendData, receive of M2-S5-T03, M2-S5-T08` (M2-S5-T09)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
 
 **Goal.** Requests go in both directions on one link, and the controller refuses each supervisor request that is not permitted.
 
@@ -845,7 +862,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 2. There is no handler for a different method. `LinkSession` thus answers it with `not permitted: <method>` before a handler runs (TRN-36).
 3. `workspaceId` is that of the link, never a value of the parameters: a workspace cannot name a different one.
 4. Export `notAvailable`. It gives `failure("not_ready", "This operation is not available.")` for each method. It is the stand-in until M5-S1 (`agent.*`) and M6-S2 (`device.open`).
-5. In `workspace-link.ts`, give `workspaceLink` the parameters `workspaceId` and `handle`. It sets `handlers` with `supervisorHandlers`. The default of `handle` is `notAvailable`. Change the call in "tests/e2e/link.test.ts".
+5. In `workspace-link.ts`, give `workspaceLink` the parameters `workspaceId` and `handle`. It sets `handlers` with `supervisorHandlers`. The default of `handle` is `notAvailable`. Change the call in "tests/e2e/link.test.ts". Keep the file's one shared workspace and its `afterAll` removal.
 6. Export `registerSupervisorRequests`. It keeps the handler for this controller object and this prefix of a method. A second handler for the same prefix throws a `Bug`. Export `requestHandlerOf`: its handler calls the registered handler with the longest prefix that the method starts with, at the time of the request, else `notAvailable`. M2-S8-T10 gives it to the links.
 
 **Tests**
@@ -854,7 +871,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `CMP-19: each end answers a request of the other end` | `src/controller/transport/supervisor-requests.test.ts` | A `WorkspaceLink` over the socket of a real `startSupervisor`, and a `catalog` at the two ends with schemas for `agent.status`. `ping` and `requestController(supervisor, "agent.status", {})` are open at the same time. They give `pong` and the value of `handle`. |
 | `TRN-36: other supervisor requests are refused` | same | The test supervisor sends `workspace.remove`, `ping`, `agent.` and `agent.nothing`. `answers()` has four responses with `ok: false`. Their texts are `not permitted: ` and then the name that the test sent, and `handle` has 0 calls. |
-| `TRN-36: a workspace cannot name a different workspace` | same | `agent.status` with `{ workspaceId: "b" }` on the link of `a`: `handle` gets `a` as its first argument. |
+| `TRN-36: a workspace cannot name a different workspace` | same | `agent.status` with `{ workspaceId: "bbbbbb" }` on the link of `aaaaaa`: `handle` gets `aaaaaa` as its first argument. |
 | `CMP-19: the handler with the longest prefix answers` | same | For one controller object, `agent.` and `agent.publish` have their own handlers. `requestHandlerOf` gives `agent.publish` to the second and `agent.status` to the first. `device.open`, and each method for a different object, gives `not_ready`. A second `agent.` throws. |
 
 **Acceptance**
@@ -898,7 +915,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 5. `onData` takes a frame of kind 2 as input for the terminal of this channel, and ignores a channel without a subscription. `term.detach` and `onLinkClosed` remove subscriptions and keep the terminal and its process. `term.resize` sets the size of the process and of the headless terminal.
 6. `term.read` gives the last `lines` lines (60 without a value) as text, with `cut: true` if there are more. `term.state` gives the state and the exit code. A terminal stays after the end of its program until `term.close`.
 7. `term.close` sends `SIGHUP` to the process, and `SIGKILL` after 1500 ms (addition to the specification), and removes the terminal after the end. `stop()` does this for all.
-8. In `src/supervisor/main.ts`, give one `Terminals` as a part to `startSupervisor`.
+8. In `src/supervisor/main.ts`, give one `Terminals` as a part to `startSupervisor`. Each test calls `stop()` in a `finally` part and removes its temporary directories, so no terminal process stays.
 
 **Tests**
 
@@ -944,6 +961,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
   - `makeTestWorkspace` in `src/testing/workspace-target.ts`: `makeTestWorkspace(target: E2eTarget, change?: TestChange): Promise<TestWorkspace>` (M2-S1-T02)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
 
 **Goal.** A client in the controller sees the screen of a terminal and then its output, and can type.
 
@@ -953,6 +971,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 2. Frames of kind 1 can arrive before the answer. Keep them for this channel. After the answer, call `onScreen` first, then `onOutput` for each kept frame in sequence, and then for each new frame.
 3. `input` sends a frame of kind 2 on the channel. `detach()` sends `term.detach`, removes the client, and frees the channel after the answer.
 4. In `workspace-link.ts`, give each frame of kind 1 to `terminals.onData`, and each other frame to `onData` of the dependencies. When a session ends, all channels are free. M2-S6 attaches the clients again.
+5. In `tests/e2e/link.test.ts`, keep the one shared workspace and its `afterAll` removal. Each test stops its test supervisor in a `finally` part, and the terminal test ends its terminal with `term.close`.
 
 **Tests**
 
@@ -1000,8 +1019,8 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; e
 
 1. In `status.ts`, export `parseListeners` for the text of `/proc/net/tcp` and `/proc/net/tcp6`: the ports of the lines with the state `0A`, sorted, each one time. A text without its head line gives `bad_table`.
 2. Export the class `SupervisorStatus`. `start()` calls `readPorts` at once and then each 2 seconds of `clock` (addition to the specification). A read without `success` sends nothing and changes nothing.
-3. After a change of the ports, call `notify("ports", ...)` with a `StateEvent`: `set` has each new port as text with the value `true`, and `removed` has each port that went away, as text.
-4. `terminalsChanged()` compares `terminals()` with the last list. After a difference, call `notify("terminals", ...)`: `set` has the `TerminalDetails` of each new or different terminal below its identifier, and `removed` has the identifiers that went away.
+3. After a change of the ports, call `notify("ports", ...)` with a `StateEvent`: `instance` is `instance()`, `revision` is the new counter value, `set` has each new port as text with the value `true`, and `removed` has each port that went away, as text.
+4. `terminalsChanged()` compares `terminals()` with the last list. After a difference, call `notify("terminals", ...)` with a `StateEvent`: `instance` is `instance()`, `revision` is the new counter value, `set` has the `TerminalDetails` of each new or different terminal below its identifier, and `removed` has the identifiers that went away.
 5. One counter for all events starts at 0 and goes up by 1 for each event. No difference sends no event and does not change the counter. `hello()` gives `revision`, `terminals` as a list of `TerminalDetails`, and `ports` as a list of numbers, or `not_known` before the first good read.
 6. In `src/supervisor/main.ts`, connect the parts: `onChange` of `Terminals` calls `terminalsChanged`, `notify` sends through `session()` of the supervisor and does nothing without a link, and `readPorts` reads the two files.
 
@@ -1046,6 +1065,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `workspaceLink` in `src/controller/transport/workspace-link.ts`: `workspaceLink(engine: HostEngine, container: string, workspaceId: string, deps: Omit<LinkDeps, "open" | "handlers"> & { handle?: SupervisorRequestHandler }): WorkspaceLink` (M2-S5-T11)
   - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
   - `TerminalClients` in `src/controller/transport/terminal-clients.ts`: `class TerminalClients { add(terminal: string, client: TerminalClient): () => void; linkClosed(): void; attach(link: WorkspaceLink, terminal: string, client: TerminalClient): Promise<Outcome<TerminalConnection, string>>; onData(frame: Frame): void }` (M2-S5-T12b)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
 
 **Goal.** The controller knows the terminals and ports of a workspace, and uses no value that it did not check.
 
@@ -1057,6 +1077,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 4. Give `message` through `stripControlCharacters(outsideText(message, "agent"))`, cut the text at 4096 characters (addition to the specification), and make it an `OutsideText` with the source `agent` again.
 5. The value `not_known` for the ports gives `found: false`, and not an empty list.
 6. Limit the lists to 256 terminals and 1024 ports (addition to the specification). Drop the entries above the limit and set `cut: true`.
+7. In `tests/e2e/link.test.ts`, use the one shared workspace and its `afterAll` removal. In the CMP-7 test close the terminal with `term.close` and stop the link in a `finally` part.
 
 **Tests**
 
@@ -1104,6 +1125,10 @@ Expected: `3 pass`, `0 fail`; `4 pass`, `0 fail` on the target `podman@local`; e
   - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen">>` (M2-S5-T05)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
+  - `openHostStream` in `src/controller/transport/host-command.ts`: `openHostStream(route: HostRoute, argv: readonly string[]): ByteProcess` (M2-S5-T06b)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
 
 **Goal.** The audit uses the report of the supervisor about itself, and the stand-in of M2-S2 goes away.
 
@@ -1111,10 +1136,12 @@ Expected: `3 pass`, `0 fail`; `4 pass`, `0 fail` on the target `podman@local`; e
 
 1. In `kernel-part.ts`, export `kernelPart` with the handler `supervisor.report`. It calls `read` and `parseKernelStatus` at each request and keeps no value between two requests. A read that throws and a bad text give a `failure`, not zeros.
 2. In `src/supervisor/main.ts`, add this part with a `read` of `/proc/self/status`: the status of the supervisor process itself (ISO-35).
-3. In `kernel-report.ts`, export `linkKernelReport`. It calls `link.request("supervisor.report", {})` and ignores the name of the container, because the link belongs to one container. A refused, unanswered or damaged answer is not a `success`.
+3. In `kernel-report.ts`, export `linkKernelReport`. It calls `link.request("supervisor.report", {})` and ignores the name of the container, because the link belongs to one container. A `success` gives `success` with its value as `KernelStatus`; a `failure` goes back as `failure` with its reason and message; an `unknown` goes back as `unknown` with its cause, message and external text.
 4. In `startTestWorkspace`, make a `workspaceLink` after `afterCreate`, call `start()`, and give `linkKernelReport(link)` to `createAudit`. The audit keeps its limit of 10 seconds, also for the wait for `hello`. `workspace.cleanup()` calls `link.close()` first.
 5. Delete `execKernelReport`. The unit test `ISO-35: a status that nobody can read is not known` keeps its name and uses `linkKernelReport` with the answers `{ silent: true }`, `{ exit: 1 }` and `{ raw: "00000004" }`: each gives `unknown`.
-6. In "tests/e2e/audit.test.ts" and "tests/e2e/startup-sequence.test.ts", use `linkKernelReport` in its place. In the test of ISO-35, compare with `/proc/<process number of the supervisor>/status`.
+6. In `tests/e2e/audit.test.ts` and `tests/e2e/startup-sequence.test.ts`, use `linkKernelReport` in its place. Make each link with `workspaceLink(workspace.engine, workspace.name, workspace.id, { clock: systemClock })`, call `start()`, and close it before `workspace.cleanup()`. In the ISO-35 test of `audit.test.ts`, compare with `/proc/<pid>/status`, with `<pid>` from `ps -o pid= -C manamurl`.
+7. In `kernel-report.test.ts`, build each `WorkspaceLink` with `new WorkspaceLink({ open: () => openHostStream({ kind: "local" }, supervisor.argv), clock })`; advance the `TestClock` by 10000 ms for the silent answer; stop each test supervisor and close each link in a `finally` part.
+8. The new test in `tests/e2e/isolation.test.ts` cleans both workspaces in a `finally` part; its links close through `workspace.cleanup()`.
 
 **Tests**
 
@@ -1162,12 +1189,14 @@ Expected: `1 pass`, `0 fail`; `3 pass`, `0 fail`; `3 pass`, `0 fail` on the targ
   - `WorkspaceLink` in `src/controller/transport/workspace-link.ts`: `class WorkspaceLink { start(): void; close(): void; status(): LinkStatus; request(method: string, params: unknown, limitMs?: number): Promise<Outcome<unknown, RequestReason>>; readonly terminals: TerminalClients } // also constructor, sendData of M2-S5-T07` (M2-S5-T10b)
   - `TerminalClients` in `src/controller/transport/terminal-clients.ts`: `class TerminalClients { add(terminal: string, client: TerminalClient): () => void; linkClosed(): void; attach(link: WorkspaceLink, terminal: string, client: TerminalClient): Promise<Outcome<TerminalConnection, string>>; onData(frame: Frame): void }` (M2-S5-T12b)
   - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
+  - `StartedWorkspace` in `src/testing/workspace-target.ts`: `type StartedWorkspace = { result: Outcome<true, string>; stages: string[]; audits: AuditResult[]; workspace: TestWorkspace }` (M2-S5-T14, source)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
 
 **Goal.** One script shows the supervisor, the link and a terminal.
 
 **Steps**
 
-1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts". Remove all objects in a `finally` part.
+1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts". In a `finally` part close every link, stop every test supervisor, remove every workspace and the temporary directory, so no `exec -i` process stays.
 2. Step 1: call `startTestWorkspace(target)`. Print `protocol`, `instance`, `supports` and `needs` of `link.status().hello`.
 3. Step 2: print the checks `kernel-capabilities`, `kernel-no-new-privileges` and `kernel-seccomp` of `audits[0]`. Each state must be `ok`.
 4. Step 3: open `bash` with `term.open` and attach a client. Send `id`, `touch /usr/x` and `curl --max-time 3 http://169.254.169.254/`. Print the screen. It must contain `uid=59000`, `Read-only file system` and `curl: (`.

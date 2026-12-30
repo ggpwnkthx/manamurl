@@ -4,6 +4,9 @@ import { decideDestination, type GateRules } from "../../shared/gate-rules";
 import { failure, type Outcome, success } from "../../shared/outcome";
 import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import { checkAddress } from "./addresses";
+import { forwardHead } from "./forward-request";
+import { parseRequestHead, type RequestHead } from "./request-head";
+import { openTunnel } from "./tunnel";
 
 const HEAD_LIMIT_BYTES = 65536;
 const HEAD_LIMIT_MS = 30_000;
@@ -13,8 +16,6 @@ const BAD_REQUEST_RESPONSE =
   "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
 const FORBIDDEN_RESPONSE =
   "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
-const NOT_IMPLEMENTED_RESPONSE =
-  "HTTP/1.1 501 Not Implemented\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
 const BAD_GATEWAY_RESPONSE =
   "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
 const ESTABLISHED_RESPONSE = "HTTP/1.1 200 Connection Established\r\n\r\n";
@@ -37,42 +38,6 @@ type ProxyDeps = {
   log: (line: GateLogLine) => void;
   clock: Clock;
 };
-
-type Destination = { host: string; port: number };
-
-function parseDestination(text: string | undefined): Destination | undefined {
-  if (text === undefined || text.length === 0) {
-    return undefined;
-  }
-  let host: string;
-  let portText: string;
-  if (text.startsWith("[")) {
-    const close = text.indexOf("]");
-    if (close === -1 || text[close + 1] !== ":") {
-      return undefined;
-    }
-    host = text.slice(1, close);
-    portText = text.slice(close + 2);
-  } else {
-    const colon = text.lastIndexOf(":");
-    if (colon === -1) {
-      return undefined;
-    }
-    host = text.slice(0, colon);
-    if (host.includes(":")) {
-      return undefined;
-    }
-    portText = text.slice(colon + 1);
-  }
-  if (host.length === 0 || !/^\d+$/.test(portText)) {
-    return undefined;
-  }
-  const port = Number(portText);
-  if (!Number.isInteger(port)) {
-    return undefined;
-  }
-  return { host, port };
-}
 
 function isNumericHost(host: string): boolean {
   if (host.includes(":")) {
@@ -109,6 +74,105 @@ function limitOutcome<T>(
   });
 }
 
+type BodyWriter = { push(chunk: Buffer): void };
+
+function headerValue(headers: [string, string][], name: string): string | undefined {
+  const lower = name.toLowerCase();
+  for (const [headerName, value] of headers) {
+    if (headerName.toLowerCase() === lower) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+function makeChunkedWriter(write: (data: Buffer) => void): BodyWriter {
+  let state: "size" | "data" | "data_crlf" | "trailers" | "done" = "size";
+  let remaining = 0;
+  let buffered: Buffer = Buffer.alloc(0);
+  return {
+    push(chunk: Buffer) {
+      if (state === "done") {
+        return;
+      }
+      buffered = buffered.length === 0 ? chunk : Buffer.concat([buffered, chunk]);
+      let progress = true;
+      while (progress) {
+        progress = false;
+        if (state === "data") {
+          if (buffered.length === 0) {
+            break;
+          }
+          const take = Math.min(remaining, buffered.length);
+          write(buffered.subarray(0, take));
+          buffered = buffered.subarray(take);
+          remaining -= take;
+          progress = true;
+          if (remaining === 0) {
+            state = "data_crlf";
+          }
+          continue;
+        }
+        if (state === "data_crlf") {
+          if (buffered.length < 2) {
+            break;
+          }
+          write(buffered.subarray(0, 2));
+          buffered = buffered.subarray(2);
+          state = "size";
+          progress = true;
+          continue;
+        }
+        const lineEnd = buffered.indexOf("\r\n");
+        if (lineEnd === -1) {
+          break;
+        }
+        const lineBytes = buffered.subarray(0, lineEnd + 2);
+        const lineText = buffered.subarray(0, lineEnd).toString("latin1");
+        write(lineBytes);
+        buffered = buffered.subarray(lineEnd + 2);
+        progress = true;
+        if (state === "size") {
+          const sizeText = (lineText.split(";")[0] ?? "").trim();
+          if (!/^[0-9a-fA-F]+$/.test(sizeText)) {
+            state = "done";
+            break;
+          }
+          remaining = Number.parseInt(sizeText, 16);
+          state = remaining === 0 ? "trailers" : "data";
+        } else if (state === "trailers" && lineText.length === 0) {
+          state = "done";
+          break;
+        }
+      }
+    },
+  };
+}
+
+function makeRequestBodyWriter(request: RequestHead, write: (data: Buffer) => void): BodyWriter {
+  const transferEncoding = headerValue(request.headers, "transfer-encoding");
+  if (transferEncoding !== undefined) {
+    return makeChunkedWriter(write);
+  }
+  const contentLength = headerValue(request.headers, "content-length");
+  if (contentLength === undefined) {
+    return { push() {} };
+  }
+  let remaining = Number(contentLength);
+  return {
+    push(chunk: Buffer) {
+      if (remaining <= 0) {
+        return;
+      }
+      const take = Math.min(remaining, chunk.length);
+      if (take > 0) {
+        write(chunk.subarray(0, take));
+        remaining -= take;
+      }
+    },
+  };
+}
+
 export function startProxy(deps: ProxyDeps): ProxyServer {
   const servers = new Set<Server>();
   const sockets = new Set<Socket>();
@@ -124,6 +188,7 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
     let finished = false;
     let activeDestination: Socket | undefined;
     let pending: Buffer[] = [];
+    let forwardBody: ((chunk: Buffer) => void) | undefined;
     let headTimer: (() => void) | undefined;
 
     const clearHeadTimer = () => {
@@ -163,20 +228,13 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
     });
 
     const handleHead = async (headText: string) => {
-      const firstLine = headText.split("\r\n")[0] ?? "";
-      const parts = firstLine.split(" ");
-      const method = parts[0];
-      const target = parts[1];
-
-      if (method !== "CONNECT") {
-        respond(NOT_IMPLEMENTED_RESPONSE);
-        return;
-      }
-      const destination = parseDestination(target);
-      if (destination === undefined) {
+      const head = parseRequestHead(headText);
+      if (head.kind !== "success") {
         respond(BAD_REQUEST_RESPONSE);
         return;
       }
+      const request = head.value;
+      const { destination } = request;
       const decision = decideDestination(deps.rules, destination.host, destination.port);
       if (!decision.permitted) {
         logRefusal(destination.host, destination.port, decision.reason);
@@ -238,29 +296,42 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
       remote.once("close", () => {
         sockets.delete(remote);
       });
-      remote.once("error", () => {
-        if (!client.destroyed) {
-          client.destroy();
-        }
-      });
-      remote.on("data", (chunk: Buffer) => {
-        if (!client.destroyed) {
-          client.write(chunk);
-        }
-      });
-      remote.once("end", () => {
-        if (!client.destroyed) {
-          client.end();
-        }
-      });
-
       clearHeadTimer();
-      client.write(ESTABLISHED_RESPONSE);
-      for (const chunk of pending) {
-        remote.write(chunk);
-      }
-      pending = [];
       activeDestination = remote;
+      if (request.tunnel) {
+        const first = pending.length === 0 ? new Uint8Array(0) : Buffer.concat(pending);
+        pending = [];
+        finished = true;
+        client.write(ESTABLISHED_RESPONSE);
+        openTunnel(client, remote, first);
+      } else {
+        remote.once("error", () => {
+          if (!client.destroyed) {
+            client.destroy();
+          }
+        });
+        remote.on("data", (chunk: Buffer) => {
+          if (!client.destroyed) {
+            client.write(chunk);
+          }
+        });
+        remote.once("end", () => {
+          if (!client.destroyed) {
+            client.end();
+          }
+        });
+        const writer = makeRequestBodyWriter(request, (data) => {
+          if (!remote.destroyed) {
+            remote.write(data);
+          }
+        });
+        forwardBody = (chunk: Buffer) => writer.push(chunk);
+        remote.write(forwardHead(request));
+        for (const chunk of pending) {
+          writer.push(chunk);
+        }
+        pending = [];
+      }
     };
 
     client.on("data", (chunk: Buffer) => {
@@ -268,8 +339,8 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
         return;
       }
       if (headDone) {
-        if (activeDestination !== undefined) {
-          activeDestination.write(chunk);
+        if (forwardBody !== undefined) {
+          forwardBody(chunk);
         } else {
           pending.push(chunk);
         }
@@ -287,7 +358,7 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
       }
       headDone = true;
       clearHeadTimer();
-      const headText = received.subarray(0, headEnd).toString("utf8");
+      const headText = received.subarray(0, headEnd + 4).toString("utf8");
       const rest = received.subarray(headEnd + 4);
       received = Buffer.alloc(0);
       if (rest.length > 0) {
@@ -300,7 +371,7 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
   return {
     listen(address: string, port: number) {
       return new Promise<Outcome<{ port: number }, "address_in_use">>((resolveListen) => {
-        const server = createServer((client) => {
+        const server = createServer({ allowHalfOpen: true }, (client) => {
           sockets.add(client);
           client.once("close", () => sockets.delete(client));
           handleClient(client);

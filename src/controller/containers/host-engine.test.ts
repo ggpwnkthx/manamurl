@@ -8,6 +8,7 @@ import { makeRecordingEngine } from "../../testing/recording-engine";
 import { TestClock } from "../../testing/test-clock";
 import type { EngineFacts } from "../hosts/engine-facts";
 import type { SystemFacts } from "../hosts/system-facts";
+import type { ByteProcess } from "../transport/host-command";
 import { type HostEngineFacts, hostEngineFacts, openHostEngine } from "./host-engine";
 
 const HOST_FACTS: HostEngineFacts = {
@@ -219,4 +220,30 @@ test("the recording engine keeps the sequence and the input", async () => {
     { method: "read", args: ["ps"] },
     { method: "change", args: ["create", "x"], stdin: "in" },
   ]);
+});
+
+test("TRN-27: the engine program gets the words of the stream", async () => {
+  const engine = await makeFakeEngine("podman");
+  let stream: ByteProcess | undefined;
+  try {
+    engine.setRules([{ match: ["exec", "-i", "m", "x"], answer: {} }]);
+    const host = openHostEngine(
+      {
+        kind: "podman",
+        program: engine.program,
+        route: {
+          kind: "shell",
+          prefix: ["sh", "-c", 'exec 0</dev/null; eval "$0"'],
+        },
+        clock: new TestClock(0),
+      },
+      HOST_FACTS,
+    );
+    stream = host.openStream(["exec", "-i", "m", "x"]);
+    await waitForCalls(engine, 1);
+    expect(engine.calls().at(-1)?.argv).toEqual(["exec", "-i", "m", "x"]);
+  } finally {
+    stream?.kill();
+    engine.remove();
+  }
 });

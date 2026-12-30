@@ -79,7 +79,7 @@ Expected: exit code 0; `true`; `0 requirements without a test`.
 3. In `start.ts`, export the four types and `startWorkspace`. It gets the host with `hostOf`; its failure `host_not_online` ends the call. It stores the state `creating`, then runs `deps.steps` in sequence, and stores `running` after the last one. The next cards add the rules between these parts.
 4. A `failure` or an `unknown` of a step ends the list and goes back to the caller, with the message `<step name>: <message>`. A write of the store that fails ends the start before the next engine command.
 5. In `lifecycle-bench.ts`, `BenchEngine` keeps its objects and its call list in files of the bench directory, thus a second process sees them. `create`, `start`, `stop`, `rm` and `inspect` have their usual effect; each other command succeeds with an empty output. `hold` stops at the first call that starts with these words until its result is called. `answer` sets an outcome.
-6. `makeLifecycleBench` has a real store with all record kinds, a `TestClock`, one host that is online, one project with a local git repository, and the steps of its parameter. `addWorkspace` writes `lifecycle` and the network mode `open` in `startSettings`, if `change` has no other value.
+6. `makeLifecycleBench` has a real store with all record kinds, a `TestClock`, one host that is online, one project with a local git repository and the setting `mainBranch: "main"`, and the steps of its parameter. `addWorkspace` writes `lifecycle` and the network mode `open` in `startSettings`, if `change` has no other value.
 7. With `directory`, it opens the data of an earlier bench again. `stop` closes the store and removes the directory, unless the caller gave it.
 8. `test-agent.sh` appends its arguments as one line to `/home/agent/test-agent.log`. With `--continue` it exits with 1 if `/home/agent/test-agent.conversation` is absent. Else it makes that file and waits for input.
 
@@ -128,22 +128,22 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `BenchEngine` in `src/testing/lifecycle-bench.ts`: `class BenchEngine implements HostEngine { calls(): string[][]; hold(words: string[]): () => void; answer(words: string[], outcome: Outcome<unknown>, times?: number): void; setContainer(name: string, state: { running: boolean; exitCode?: number; outOfMemory?: boolean } | "absent"): void }` (M2-S7-T01)
   - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
   - `WorkspaceLink` in `src/controller/transport/workspace-link.ts`: `class WorkspaceLink { start(): void; close(): void; status(): LinkStatus; request(method: string, params: unknown, limitMs?: number): Promise<Outcome<unknown, RequestReason>>; readonly terminals: TerminalClients } // also constructor, sendData of M2-S5-T07` (M2-S5-T10b)
-  - `HelloAnswer` in `src/shared/link/schemas.ts`: `type HelloAnswer = { protocol: unknown; instance: string; revision: number; supports: string[]; needs: string[]; name?: unknown; kernel?: unknown; limits?: unknown; agent?: unknown; terminals?: unknown; ports?: unknown; engine?: unknown; tests?: unknown; repository?: unknown; prompted?: unknown }` (M2-S5-T02b)
   - `ByteProcess` in `src/controller/transport/host-command.ts`: `type ByteProcess = { write(bytes: Uint8Array): void; onBytes(run: (bytes: Uint8Array) => void): void; onEnd(run: (cause: string) => void): void; kill(): void }` (M2-S5-T06b)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `SupervisorScript` in `src/testing/test-supervisor.ts`: `type SupervisorScript = { protocol: number; instance: string; supports: string[]; needs: string[]; answers: Record<string, ScriptedAnswer[]>; onStart?: ScriptedStep[] }` (M2-S5-T04)
   - `TestSupervisor` in `src/testing/test-supervisor.ts`: `type TestSupervisor = { argv: string[]; received(): Promise<{ method: string; id: number; params: unknown }[]>; answers(): Promise<unknown[]>; send(step: ScriptedStep): Promise<void>; stop(): Promise<void> }` (M2-S5-T04)
   - `StoreFaults` in `src/controller/store/faults.ts`: `type StoreFaults = { failAtWrite?: number; killAtWrite?: number; refuseCommit?: boolean; delayMs?: number; pause?: SharedArrayBuffer }` (M0-S2-T05)
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
 
 **Goal.** The lifecycle has one link for each workspace, and a test can end a controller process at each moment.
 
 **Steps**
 1. In `workspace-links.ts`, export `WorkspaceLinks`. Its constructor gets `{ clock: Clock; open: (workspaceId: string) => Outcome<ByteProcess> }`. It keeps one `WorkspaceLink` for each workspace. `get` gives it if it is there.
 2. `connect` starts the link, or uses the one that is there, and resolves with the answer to `hello` at the state `open`. Without this state in 60000 ms (addition to the specification), or at the state `refused`, it gives `unknown("no_answer", <cause>)` and closes the link.
-3. `close` ends the link and forgets it. `onEnd` gets a link that went from `open` to `down`, with the cause. A link that `close` ended calls no `onEnd`.
-4. Add `links` to `LifecycleDeps`. In the bench, each link gets the streams of `startTestSupervisor` with the script of `setSupervisor`. The default script answers each request of a start with a success, and `hello` has no terminal. `received` has all requests of all links in sequence.
+3. `close` ends the link and forgets it. `onEnd` gets a link that went from `open` to `down`, with the cause cleaned through `stripControlCharacters(outsideText(cause, "service"))` and cut at 64 characters. A link that `close` ended calls no `onEnd`.
+4. Add `links` to `LifecycleDeps`. In the bench, each link starts `TestSupervisor.argv` and gives its standard input and output as `ByteProcess`, with the real environment from before test isolation and its standard error in an error if it ends early. The default script answers each start request with success, and `hello` has no terminal. `received` has all requests in sequence.
 5. `controller-child.ts` gets a directory, then optionally `--hold <word>`, then `start <id>`. It opens this bench with one step `containers` that calls `change(["create", "x"])`. `--hold` holds the first engine command or link request with this first word.
-6. The child prints `ready`, `state <state>` at each change of a stored state, and `held` at a held command. `runControllerChild` starts it, and `kill` sends `SIGKILL`.
+6. The child prints `ready`, `state <state>` at each change of a stored state, and `held` at a held command. `runControllerChild` starts it; `kill` sends `SIGKILL`. Neither `controller-child.ts` nor `lifecycle-bench.ts` imports the test isolation module: the bench reads the real environment at load, gives it to each child with `process.env`, and puts its standard error into an error if it ends early.
 7. Export `BenchOptions`: `hosts` online hosts and `workspaces` records in the state `running` (default 1 and 0), `supervisor` for `setSupervisor`, and `faults` for the store. `hostId` and `projectId` are the first ones. `commands` has the calls of `engine` with their time of `clock`. `supervisor` gives the test supervisor of an open link and throws without one.
 8. `restartController` closes each link and the store, opens the store of the directory again, and puts a new `LifecycleDeps` into `deps`. The objects of the engine and its call list stay.
 
@@ -194,18 +194,21 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `gateRules` in `src/controller/network-access/rule-sources.ts`: `gateRules(mode: "public" | "allowlist", sources: RuleSources): Outcome<GateRules, "bad_rule">` (M2-S3-T09)
   - `WorkspaceNetworkInput` in `src/controller/network-access/workspace-access.ts`: `type WorkspaceNetworkInput = { mode: "open" } | { mode: "public" | "allowlist"; rules: GateRules }` (M2-S3-T10)
+  - `workspaceSchema` in `src/shared/records/projects.ts`: `const workspaceSchema: z.ZodType<WorkspaceRecord> // z.strictObject of the workspace fields` (M0-S3-T02b, source)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** The first three steps of a start use the parts of the earlier sprints.
 
 **Steps**
-1. In `start-images.ts`, export `StartImages` and `productImages`. For the kind `other_start` of a project that does not permit newer images, with `lifecycle.images`, use only `selectImage` with `workspace` (the name of the record), `start: context.kind`, `newerImages: false`, the stored workspace image as `currentName` and `lastName`, and `lastImage` from `inspect` of it.
-2. A read without an answer is `not_known`. A `success` of `selectImage` gives the two stored names without a build.
-3. In each other case, call `ensureWorkspaceImages(builder, { hostId, engine: context.host.access, ...values(), signal: context.signal, onProgress })`, and use `workspace` and `helper` of its value. `onProgress` writes each line to the logger with the level `debug`. In each case, store the two names in `lifecycle.images` before the result.
-4. In `start-steps.ts`, export `makeStartSteps` with the steps `images`, `containers` and `audit`. It is the only file of the lifecycle that calls these parts of earlier sprints. `images` calls the function of the parameter.
-5. In `start.ts`, export `networkInputOf`: `open` gives `{ mode }`, and each other mode gives also the `rules` of `gateRules` with `allow` of `startSettings` as `workspace` and three empty lists.
-6. `containers` calls `createWorkspaceObjects` with the labels, the limits of `startSettings` and the network of `networkInputOf`, puts the audit targets into the context, and then calls `links.connect`. Its `HelloAnswer` goes into `context.hello`. Do not store its instance here: the step `agent` does it.
-7. `audit` calls the audit of `createAudit` with `linkKernelReport(link)` and `auditRecorder(store, workspaceId)` for the targets of the context.
-8. Let the bench and its child use `makeStartSteps` if no steps are given, with the images `w1` and `h1` from a stand-in. The bench replaces the steps with the names `audit` and `repository` by steps that give `success`, because `BenchEngine` runs no container. `repository` comes in M2-S7-T06.
+1. In `start-images.ts`, export `StartImages` and `productImages`. For `other_start` when the project does not permit newer images and `lifecycle.images` is set, call only `selectImage` with the record's `workspace`, `start: context.kind`, `newerImages: false`, the stored workspace image as `currentName` and `lastName`, and `lastImage`: found gives `present`, absent gives `absent`, else `not_known`.
+2. A `failure` of `selectImage` goes back unchanged; `success` gives both stored names without a build. Otherwise call `ensureWorkspaceImages(builder, { hostId, engine: context.host.access, ...values(), signal: context.signal, onProgress })`; `failure`/`unknown` go back, `success` gives `workspace` and `helper`, `onProgress` logs at `debug`. Store both names in `lifecycle.images` before the result.
+3. In `start-steps.ts`, export `makeStartSteps` with the steps `images`, `containers` and `audit`. It is the only file of the lifecycle that calls these parts of earlier sprints. `images` calls the function of the parameter.
+4. In `start.ts`, export `networkInputOf`: `open` gives `{ mode }`; each other mode gives `rules` of `gateRules` with `allow` of `startSettings` as `workspace` and three empty lists, and a `failure` goes back as `failure("bad_rule", <its message>)`.
+5. `containers` calls `createWorkspaceObjects` with the labels, limits of `startSettings` and network of `networkInputOf`; its `failure` and `unknown` go back. On `success` it puts targets into the context and calls `links.connect`; its `failure` or `unknown` goes back, and `success` puts `HelloAnswer` into `context.hello` and gives `success(true)`. Do not store the instance here: `agent` does it.
+6. `audit` calls the audit of `createAudit` with `linkKernelReport(link)` and `auditRecorder(store, workspaceId)` for the targets of the context; the result of the audit goes back unchanged.
+7. Let the bench and its child use `makeStartSteps` if no steps are given, with the images `w1` and `h1` from a stand-in. The bench replaces the steps with the names `audit` and `repository` by steps that give `success`, because `BenchEngine` runs no container. `repository` comes in M2-S7-T06.
 
 **Tests**
 
@@ -252,6 +255,9 @@ Expected: `1 pass`, `0 fail`; exit code 0.
   - `logEvents.workspaceState` in `src/controller/diagnostics/events.ts`: `workspaceState(workspace: string, from: string, to: string, cause?: string): LogInput` (M0-S4-T04)
   - `lifecycleOf` in `src/shared/records/lifecycle-data.ts`: `lifecycleOf(record: { lifecycle?: LifecycleData }): LifecycleData` (M2-S7-T01)
   - `logEvents` in `src/controller/diagnostics/events.ts`: `const logEvents // one function per row of table 2 returning LogInput; hostState(host: string, from: string, to: string): LogInput; workspaceState has its own member signature` (M0-S4-T04)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** The stored state changes only through a row of table 3, and one workspace has one sequence at a time.
 
@@ -270,7 +276,7 @@ Expected: `1 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `LFC-1: a workspace has one stored state of table 1` | `src/controller/lifecycle/transitions.test.ts` | The schema of `workspaceKind` refuses the state `unreachable`, an absent state and the word `x`, and accepts each of the six stored values. |
 | `LFC-2: only the rows of table 3 change the state` | same | For each of the 6 states and each of the 13 transitions that `changeState` accepts: a pair of table 3 gives `success` and its `to`; each other pair gives `not_permitted`, and the record stays equal. |
-| `LFC-5: two sequences of one workspace do not mix` | `src/controller/lifecycle/workspace-lock.test.ts` | Two calls of `run` for `w1` write `a1 a2 b1 b2` into a list. A call for `w2` ends while the first one of `w1` still waits. |
+| `LFC-5: two sequences of one workspace do not mix` | `src/controller/lifecycle/workspace-lock.test.ts` | Two calls of `run` for `w1abcd` write `a1 a2 b1 b2` into a list. A call for `w2abcd` ends while the first one of `w1abcd` still waits. |
 | `LFC-5: a fault in one sequence frees the lock` | same | The first work throws. The second one runs and gives its value. |
 | `LFC-6: an archived workspace and a removal refuse a start` | same | `startWorkspace` of the two gives `archived` and `removing`, and `engine.calls()` is empty. |
 
@@ -315,17 +321,21 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `keepBase` in `src/controller/git-flow/workspace-refs.ts`: `keepBase(clock: Clock, mirror: string, workspaceId: string, commit: string): Promise<Outcome<true, GitRefusal | "base_is_different">>` (M1-S5-T10)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `valuesForWorkspace` in `src/controller/projects/workspace-values.ts`: `valuesForWorkspace(request: Partial<WorkspaceValues>, project: ProjectRecord): WorkspaceValues` (M1-S5-T06)
+  - `workspaceSchema` in `src/shared/records/projects.ts`: `const workspaceSchema: z.ZodType<WorkspaceRecord> // z.strictObject of the workspace fields` (M0-S3-T02b, source)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** A new workspace has a record with the base commit of a fresh mirror before the first engine command.
 
 **Steps**
-1. In `create-workspace.ts`, export `makeWorkspaceRecord`. First call `mayStartOn` with the host of `hostOf` and its `status()`, and `mayStartProject` with the project record and `values`, if `known` is there. A failure of one ends the call.
-2. Then call `refresher.baseForStart(projectId, branch)`, which does the refresh of the mirror (GIT-1). `branch` is that of the input, else the main branch of the project. Its failure ends the call, and no record is there. Its `stale` goes into the result. With `base` in the input, a commit that the mirror has already, do not call it: `base` is the base commit.
+1. In `create-workspace.ts`, export `makeWorkspaceRecord`. First call `mayStartOn` with the host of `hostOf` and its `status()`, and `mayStartProject` with the project record and `input.values ?? {}`, if `known` is there. A failure of `hostOf`, `mayStartOn` or `mayStartProject` ends the call with that result.
+2. Then call `refresher.baseForStart(projectId, branch)`, which does the refresh of the mirror (GIT-1). `branch` is that of the input, else the `mainBranch` setting of the project. Its `failure` and its `unknown` end the call unchanged, and no record is there. Its `stale` goes into the result. With `base` in the input, a commit that the mirror has already, do not call it: `base` is the base commit.
 3. The name is `uniqueWorkspaceName` of `name`, else of the first line of `taskPrompt`, else of the text `workspace`. A result `empty` leads to the next one of these texts. `taken` has the names of all workspaces of the store.
-4. Store the record with `createWorkspaceRecord(deps.store, deps.ids, ...)`, which makes the identifier: give no `id`, and read it from the result.
-5. The fields are the base commit, the branch `manamurl/<name>`, the values of `valuesForWorkspace` as `startSettings`, the state `creating`, the role (default `independent`), the mark `none`, `archived` and `pinned` `false`, and `lifecycle` with the task prompt, `attempt: 1`, `adopted: false` and `promptTyped: false`.
+4. Store the record with `createWorkspaceRecord(deps.store, deps.ids, ...)`, which makes the identifier: give no `id`, and read it from the result. A `failure` or `unknown` of `createWorkspaceRecord` goes back unchanged and makes no git reference.
+5. The fields are the base commit, the branch `manamurl/<name>`, the values of `valuesForWorkspace` as `startSettings`, the state `creating`, the role (default `independent`), `parentId` if the input has one, the mark `none`, `archived` and `pinned` `false`, and `lifecycle` with the task prompt, `attempt: 1`, `adopted: false` and `promptTyped: false`.
 6. Then write the git reference of the base commit with `keepBase(deps.clock, controllerFiles(deps.dirs).mirror(projectId), id, baseCommit)` (GIT-5). If it does not succeed, delete the record in a `transact` with the key `{ kind: "workspace", parts: [id] }`, and give its result.
-7. Export `createWorkspace`: `makeWorkspaceRecord`, then `startWorkspace` with the kind `first_start`. A start that fails keeps the record.
+7. Export `createWorkspace`: `makeWorkspaceRecord`, then `startWorkspace` with the kind `first_start`. A start that fails keeps the record. On success it gives `{ workspaceId }`; a `failure` or `unknown` of `startWorkspace` goes back unchanged.
 
 **Tests**
 
@@ -374,15 +384,16 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms }): Promise<Outcome<Controller, "start_failed">>` (M1-S2-T15b)
   - `HostService` in `src/controller/hosts/host-service.ts`: `interface HostService // add, change, status, access, startChecks, stopChecks, view and remove have their own member signatures` (M1-S4-T11)
   - `readLastAudit` in `src/controller/containers/audit-record.ts`: `readLastAudit(store: Store, workspaceId: string): Found<StoredAudit>` (M2-S2-T08)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
 **Goal.** The controller has the lifecycle, and a workspace of a project reaches `running` on a real engine.
 
 **Steps**
-1. In `open-lifecycle.ts`, export `openLifecycle`. `hostOf` gives the host only in the state `online`, with the engine of the host record in `programs` of `accessOf(host)` as `access`, and one `HostEngine` for each host. The open function of `WorkspaceLinks` runs `exec -i <main container> /opt/manamurl/bin/manamurl connect` through `openStream`.
+1. In `open-lifecycle.ts`, export `openLifecycle`. `hostOf` gives the host only in state `online`, with the host record's engine in `programs` of `accessOf(host)` as `access`, and one `HostEngine` per host from its status facts; else `failure("host_not_online", "The host is not online.")`. `WorkspaceLinks` open runs `exec -i <main container> /opt/manamurl/bin/manamurl connect` through `openStream`.
 2. In `start-controller.ts`, add the field `lifecycle: LifecycleDeps` to `Controller`, made by `openLifecycle` after the host service and the project service. Its part `projects` is the `ProjectRecords` that `startController` made there, not the project service. `stop` closes each link before it closes the store, and stops no container.
 3. In `start.ts`, add the field `registry` to `LifecycleDeps`: `openLifecycle` gives that of the controller, and the bench makes a new one with the create function of "src/controller/diagnostics/redact.ts".
-4. In `start-controller.ts`, `images()` gives `DEFAULT_OS_IMAGE`, the registry of `DEFAULT_GLOBAL_SETTINGS`, no certificates and the processor type of `process.arch` as `settings`. `programs` has one file: `dist/manamurl-container` at `/opt/manamurl/bin/manamurl` with the mode `0o755` and the bytes of the file, read at the call. M2-S11-T01 takes the values from the settings file of the person.
+4. In `start-controller.ts`, `images()` gives `DEFAULT_OS_IMAGE`, the registry of `DEFAULT_GLOBAL_SETTINGS`, no certificates and the processor type in `settings`: `x86_64` for `process.arch` `x64`, `arm64` for `arm64`, else a `Bug`. `programs` has one file: `dist/manamurl-container` at `/opt/manamurl/bin/manamurl`, mode `0o755`, bytes read at the call. M2-S11-T01 uses the settings file.
+5. In `tests/e2e/start.test.ts`, use `forEachTarget` and one shared workspace named `demo`, made in `beforeAll` and removed with its objects in `afterAll` before target cleanup. The file uses it also for the tests of M2-S7-T07b, M2-S7-T11 and M2-S7-T13, and removes its temporary repository and home in `afterAll`.
 
 **Tests**
 
@@ -437,9 +448,9 @@ Expected: `1 pass`, `0 fail`; exit code 0.
 1. In `read-before-start.ts`, export `readMain`. It calls `inspect` for the main container. `State.Running` gives `running` or `stopped`, with `State.ExitCode`, `State.OOMKilled` and `State.FinishedAt` in `end`. A report without `State.Running` gives `unknown("bad_answer", ...)`.
 2. Export `readBeforeStart`. For `running`, call `links.connect`. The terminal `AGENT_TERMINAL` with the state `running` in its answer gives `agent: "running"`. A read or a `connect` without a success gives `unknown`. No part of the answer was checked before: `terminals` that is not a list gives `unknown`, too.
 3. In `startWorkspace`, call `readBeforeStart` before the first transition. An `unknown` ends the start with this result: the stored state and each object stay (LFC-11).
-4. For `agent: "running"`, do T11 or T12 and then T4, and give `success`. Run no step and send no engine command that changes an object (LFC-12).
+4. For `agent: "running"`, do T11 from `stopped`, T12 from `error`, or no transition from `creating`, and then T4, and give `success`. Run no step and send no engine command that changes an object (LFC-12).
 5. Else put the value into `context.before`. The step `containers` calls `replaceContainers` first, and then makes the containers. The volumes and the network stay.
-6. Export `replaceContainers`. It calls `removeWorkspaceContainers`. For the reason `start` with `agent: "running"`, it throws a `Bug`. No other function of the lifecycle removes a container (LFC-13).
+6. Export `replaceContainers`. It calls `removeWorkspaceContainers`, which reads `manamurl.workspace` before its first `stop` or `rm`; an absent or different label gives `failure("labels_differ", <its message>)` and no command. Its `failure` and `unknown` go back unchanged, and `success` gives `success(true)`. For `start` with `agent: "running"` it throws a `Bug`.
 
 **Tests**
 
@@ -490,11 +501,11 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** A start whose step failed or gave no answer stops its containers, and the store gets `error` only after the engine showed that none runs.
 
 **Steps**
-1. In `stop-containers.ts`, export `stopContainers`. List the containers of the workspace with `ps --all --filter label=manamurl.workspace=<id> --format {{.Names}}`. Send `stop --time 10` to the engine container, the main container, the gate and each other name, in this sequence.
-2. Read each container after its `stop`, with each result of the `stop`. Only a read that shows that it does not run, or that it is absent, counts. A container that runs gives `failure("still_running", <text of the stop command>)`. A list or a read without an answer gives its `unknown`.
-3. In `failed-start.ts`, export `endFailedStart`: T5 with `lifecycle: { stopCause: "failed_start" }`, then `links.close`, then `stopContainers`. Only after its `success`, do T10. Else the state stays `stopping`.
-4. Export `continueStopping`. It calls `stopContainers` again. After its `success`, it does T10 for the stored cause `failed_start`, and T9 for `stop_command` and `removal_command`. Its caller has the lock of the workspace.
-5. Let `startWorkspace` call `endFailedStart` for a `failure` and for an `unknown` of each step, before it gives the result of the step to its caller (LFC-44).
+1. In `stop-containers.ts`, export `stopContainers`. List containers with `ps --all --filter label=manamurl.workspace=<id> --format {{.Names}}`. Before its first `stop`, inspect the engine container, main container, gate and each listed name, and read `manamurl.workspace`; an absent or different label gets no command (fact 21, fact 23).
+2. Send `stop --time 10` to the engine container, main container, gate and each other name of the list, in this sequence. Then read each container after its `stop`, also when `stop` gave failure or unknown. Only `State.Running` false or `success` absent counts. A running container gives `failure("still_running", <text of the stop command>)`; a list or read without answer gives its `unknown`.
+3. In `failed-start.ts`, export `endFailedStart`: T5 with `lifecycle: { stopCause: "failed_start" }`, then `links.close`, then `stopContainers`. Only after its `success`, do T10; else the state stays `stopping` and the `stopContainers` result goes back. Stopping ends the supervisor and its terminals; the home volume with `/home/agent/.manamurl/operations.db` stays.
+4. Export `continueStopping`. It calls `stopContainers` again; its `failure` and `unknown` go back unchanged. After its `success`, it does T10 for `failed_start`, and T9 for `stop_command` and `removal_command`. Its caller has the lock of the workspace.
+5. Let `startWorkspace` call `endFailedStart` for a `failure` and for an `unknown` of each step, before it gives the result of the step to its caller (LFC-44); it gives the result of the step regardless of the result of `endFailedStart`.
 
 **Tests**
 
@@ -502,7 +513,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `LFC-44: a create without an answer ends the start` | `src/controller/lifecycle/failed-start.test.ts` | `create`, `stop` and `inspect` give `unknown`. The start ends, and the state is `stopping`. Then `inspect` gives an absent container, and `continueStopping` gives the state `error`. |
 | `LFC-4: a stop without an answer does not give error or stopped` | same | `stop` and all reads give `unknown`. After three calls of `continueStopping`, the state is `stopping`. |
-| `LFC-4: a container that still runs keeps stopping` | same | `stop` gives a failure with the text `cannot stop`, and the read shows that it runs. The result is `failure` with `still_running` and this text, and the state is `stopping`. |
+| `LFC-4: a container that still runs keeps stopping` | same | `stop` gives a failure with the text `cannot stop`, and the read has `State.Running` true. The result is `failure` with `still_running` and this text, and the state is `stopping`. |
 | `LFC-4: running comes only after the last step` | same | The test holds the last step: the state is `creating`. After its success, the state is `running`. |
 
 **Acceptance**
@@ -546,14 +557,15 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
 
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
 **Goal.** A person gets the cause of a failed start with the facts of that moment.
 
 **Steps**
 1. In `explanation.ts`, export `EXPLANATION_LIMIT_MS = 8000 // LFC-38` and `collectFacts`. At the same time, read the main container with `readMain`, and its last output with `logs --tail 40 <main container>`.
 2. `readLoad(access.route, clock, ...)` gives the load. Its location is `facts.engine.volumeLocation` of the host status. `inProgress` is the number of other `creating` records of the host, and `failedInLastHour` is 0, because no text shows it.
 3. Give the reads 6000 ms (addition to the specification) with `clock.after`. At this limit, each read without an answer becomes `unknown("timeout", "time limit")`.
-4. Export `writeExplanation`, a pure function with one line or block for each part of table 4, in its sequence: `The start failed in the step <step>: <error>`; `Step: <step>. The controller waited <n> seconds.`; the error text only if the first line does not contain it; `Container: running`, `Container: stopped, exit code <n>` or `Container: absent`.
-5. Then: `Link: <cause>` if it is there; `Host: <n> starts in progress, load <x>, free memory <n> MiB, free space <n> MiB`, each value only if it is known; and `Last output:` with the lines. A container state that is not known gives `The state of the container is not known: <cause>`.
+4. Export `writeExplanation`, pure, with one line or block for each part of table 4 in sequence: `The start failed in the step <step>: <error>`; `Step: <step>. The controller waited <n> seconds.`; the error text only if the line lacks it; `Container: running`, `Container: stopped, exit code <n>` or `Container: absent`. Make `<error>` one line: replace each `\s+` match by one space and trim (Q-13).
+5. Then: `Link: <cause>` if it is there; `Host: <n> starts in progress, load <x>, free memory <n> MiB, free space <n> MiB`, each value only if it is known; and `Last output:` with the lines. Clean a link cause with `stripControlCharacters(outsideText(text, "service"))` and cut it at 64 characters. A container state that is not known gives `The state of the container is not known: <cause>`.
 6. The output has the newest 40 lines, at most 300 characters for each line and 6000 in total, through `stripControlCharacters`. `collectFacts` gives it as `outsideText(text, "agent")`. An empty output gives `Last output: empty`, and one that is not known gives `Last output: not readable: <cause>`. There is no such part for an absent container.
 7. In `endFailedStart`, call `collectFacts` before `stopContainers`. Put the text into `lifecycle.pendingExplanation` with T5. With T10, store it as `explanation` in the same transaction (LFC-40), then call `recordFailedStart(deps.store, deps.clock, workspaceId, text)`.
 8. If one of the two functions throws, catch it at this one place, log it with the level `error`, and use the error text of the failed step as the explanation (LFC-39).
@@ -614,14 +626,14 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 4. Call `runGit(engine.clock, { directory: mirror, args: ["push", "--quiet", ...(prune ? ["--prune"] : []), address, ...references], transfer: true, ext: { env: engine.route.env } })`, without `env` if the route has none. A `success` gives `success(true)`, and a `failure` goes back unchanged.
 5. After an `unknown`, read the two sides with `runGit`: `for-each-ref --format=%(objectname)%09%(refname)` in the mirror, and `ls-remote --refs <address>` with the same `ext`. For each reference `+<left>:<right>` (the `+` can be absent), the names of the mirror that match `<left>` must have the same commit below the name that `<right>` gives. A `*` stands for one equal part of the two.
 6. If each name is equal, and with `prune` the other side has no more names that match a `<right>`, give `success(true)`. In each other condition, also if one of the two reads is not a `success`, give the `unknown` of the push.
-7. In `exec-engine.ts`, export `makeExecEngine`: an executable Bun script in a new temporary directory, with the kind `podman`, the route `local` and `systemClock`. For `exec`, it leaves out the options and the container, replaces a path of the parameter at the start of an argument by its local directory, and runs the command with the same streams and exit code. All other commands exit with 125.
+7. In `exec-engine.ts`, export `makeExecEngine`: an executable Bun script in a new temp directory, with kind `podman`, route `local` and `systemClock`. It imports no test helper and runs each command with its environment, streams and exit code. For `exec` it leaves out options and container and replaces a mapped parameter path at an argument start. Other commands exit with 125.
 8. It appends the arguments of each call as one JSON line to a file that `calls()` reads. `loseNext("before")` makes the file `lose`: the next call deletes it and exits with 255 before the command. With `"after"`, it runs the command, sends no output of it and exits with 255. `remove` deletes the directory.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-17: only the branches and tags of the origin go to the volume` | `src/controller/git-flow/engine-push.test.ts` | The mirror is the bare clone of a `makeGitRepository` with the branches `main` and `old` and the tag `v1`, and with a second commit below `refs/manamurl/x/head`. The target is an empty bare repository in the directory `target`; the engine is that of `makeExecEngine({ c1: { "/manamurl/repo": target } })`. After `enginePush(engine, { mirror, container: "c1", directory: "/manamurl/repo", references: REPOSITORY_REFERENCES, prune: true })`, `git cat-file -e` of the second commit fails in the target, and `for-each-ref refs/heads refs/tags` is equal on the two sides. |
+| `GIT-17: only the branches and tags of the origin go to the volume` | `src/controller/git-flow/engine-push.test.ts` | The mirror is the bare clone of a `makeGitRepository` with the branches `main` and `old` and the tag `v1`, and with a second commit below `refs/manamurl/x1x1x1/head`. The target is an empty bare repository in the directory `target`; the engine is that of `makeExecEngine({ c1: { "/manamurl/repo": target } })`. After `enginePush(engine, { mirror, container: "c1", directory: "/manamurl/repo", references: REPOSITORY_REFERENCES, prune: true })`, `git cat-file -e` of the second commit fails in the target, and `for-each-ref refs/heads refs/tags` is equal on the two sides. The test file removes its temporary repositories and the engine directory in `afterAll`. |
 | `GIT-17: a branch that the origin deleted goes away in the volume` | same | After the push of the first test, delete the branch `old` in the mirror. After a second push with `prune: true`, the target has no `refs/heads/old`. |
 | `GIT-17: a lost answer is examined` | same | `loseNext("after")` and `enginePush` into the empty target give `success`, and `calls()` has two lines: the push and the `ls-remote`. With a new commit in the mirror and `loseNext("before")`, the result is `unknown`. |
 
@@ -668,17 +680,17 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `repository-volume.ts`, export `updateRepositoryVolume`. Two updates of one volume wait for each other: keep a `Map` of the last promise with the key `<host identifier> <project identifier>`.
 2. Call `ensureVolume(host.engine, repositoryVolumeName(projectId), repositoryLabels(projectId))`, then `createContainer`: the name `manamurl-helper-<deps.ids.randomId(10)>`, the role `helper`, `helperImage`, the command `["sleep", "infinity"]`, the network `{ kind: "none" }`, this volume at `/manamurl/repo` with `readOnly: false`, a `tmpfs` at `/tmp`, `limits` `{ processes: 256 }`, `env` `{}`.
-3. Its `labels` are those of `repositoryLabels(projectId)` and `manamurl.role` = `helper`. Then call `startContainer`. A result of one of these calls that is not a `success` goes back to the caller unchanged.
+3. Its `labels` are those of `repositoryLabels(projectId)` and `manamurl.role` = `helper`. Then call `startContainer`. A result of one of these calls that is not a `success` goes back to the caller unchanged. The helper container is made and removed in the same update, so no label check of another call applies to it.
 4. With `host.engine.run(["exec", name, ...])`, run in this sequence `git init --bare --quiet /manamurl/repo`, `git -C /manamurl/repo config gc.auto 0` and `git -C /manamurl/repo config receive.autogc false`: the workspaces use these objects. An exit code that is not 0 gives `failure("git_failed", "The repository volume is not ready.", <its standard error>)`. An `unknown` goes back unchanged.
-5. Then call `enginePush(host.access, { mirror, container: name, directory: "/manamurl/repo", references: REPOSITORY_REFERENCES, prune: true })`, with the mirror `controllerFiles(deps.dirs).mirror(projectId)`, and give its result.
+5. Then call `enginePush(host.access, { mirror, container: name, directory: "/manamurl/repo", references: REPOSITORY_REFERENCES, prune: true })`, with the mirror `controllerFiles(deps.dirs).mirror(projectId)`; its `failure` and `unknown` go back unchanged.
 6. After each result, in a `finally`, call `host.engine.change(["rm", "--force", name])`. If this gives no `success`, write its message to `deps.logger` with the level `warn`: the result of the update stays the same.
-7. In `makeStartSteps`, add the step `repository` between `images` and `containers`. It calls `updateRepositoryVolume(context.deps, { projectId, host: context.host, helperImage })`, with the project of the workspace record and `lifecycle.images.helper`.
+7. In `makeStartSteps`, add the step `repository` between `images` and `containers`. It calls `updateRepositoryVolume(context.deps, { projectId, host: context.host, helperImage })`, with the project of the workspace record and `lifecycle.images.helper`; its `failure` and `unknown` go back unchanged.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-18: the main container cannot write to the repository volume` | `tests/e2e/repository-volume.test.ts` | With the setup of `tests/e2e/start.test.ts` (M2-S7-T02c) and its `createWorkspace`: `engine.run(["exec", <main container>, "touch", "/manamurl/repo/x"])` has an exit code other than 0 and a `stderr` with `Read-only file system`. `git -C /manamurl/repo rev-parse refs/heads/main` in the container prints the head of the local repository, and `git -C /manamurl/repo for-each-ref refs/manamurl` prints nothing. |
+| `GIT-18: the main container cannot write to the repository volume` | `tests/e2e/repository-volume.test.ts` | With the setup of `tests/e2e/start.test.ts` (M2-S7-T02c) and its `createWorkspace`: `engine.run(["exec", <main container>, "touch", "/manamurl/repo/x"])` has an exit code other than 0 and a `stderr` with `Read-only file system`. `git -C /manamurl/repo rev-parse refs/heads/main` in the container prints the head of the local repository, and `git -C /manamurl/repo for-each-ref refs/manamurl` prints nothing. The file uses `forEachTarget`, makes its one workspace in `beforeAll`, removes its objects in `afterAll` before target cleanup, and removes its temporary repository and home. |
 
 **Acceptance**
 
@@ -714,23 +726,25 @@ Expected: `1 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `HelloAnswer` in `src/shared/link/schemas.ts`: `type HelloAnswer = { protocol: unknown; instance: string; revision: number; supports: string[]; needs: string[]; name?: unknown; kernel?: unknown; limits?: unknown; agent?: unknown; terminals?: unknown; ports?: unknown; engine?: unknown; tests?: unknown; repository?: unknown; prompted?: unknown }` (M2-S5-T02b)
   - `runRecordedChange` in `src/supervisor/run-recorded-change.ts`: `runRecordedChange(record: OperationRecord, request: { op: string; method: string; params: unknown }, examine: () => Promise<Outcome<Found<unknown>>>, act: () => Promise<Outcome<unknown>>): Promise<Outcome<ChangeAnswer>>` (M2-S6-T05)
   - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen">>` (M2-S5-T05)
+  - `openInside` in `src/supervisor/workspace-path.ts`: `openInside(roots: readonly string[], path: string, flags: number): Promise<Outcome<{ handle: FileHandle; realPath: string }, "outside" | "absent" | "not_readable">>` (M2-S6-T10)
 
 **Goal.** The supervisor makes the repository of the project in `/workspace` one time, on the branch of the workspace.
 
 **Steps**
 1. In `catalog.ts`, `repo.init` has the parameters of `RepositoryInit` with `op`, and the answer `changeAnswerSchema`. In `supervisor.ts`, its handler goes through `runRecordedChange` with the places `/workspace` and `/manamurl/repo`. `examine` finds the effect if `initRepository` would change nothing.
-2. In `repository-init.ts`, export `initRepository`. If `<root>/.git` is there without the file `<root>/.git/manamurl-checkout-open`, change nothing and give `made: false` with the present `HEAD` (LFC-24). With this file, delete all contents of the root and make the checkout again.
-3. If the root has files and no `.git`, give `failure("git_failed", "The workspace has files but no repository.")` and delete nothing: the files can be work.
-4. Run `git init` in the root and write the mark file immediately after it. Write `<source>/objects` into `.git/objects/info/alternates`. Read the references of the source with `for-each-ref`, and write each branch as `refs/remotes/origin/<branch>` and each tag with `update-ref --stdin`. Copy no object.
-5. If `cat-file -e <base>^{commit}` fails, give `failure("base_absent", "The base commit <base> is not in the repository volume.")`. Else run `checkout -b <branch> <base>`.
-6. Set `user.name` and `user.email` in this repository from the input, each one only if it is there (GIT-22). Keep the base and the main branch as `manamurl.base` and `manamurl.main` in its configuration. Delete the mark file as the last action.
-7. Run git with an environment of only `PATH`, `HOME`, `LC_ALL=C` and `GIT_CONFIG_NOSYSTEM=1`, and with `core.hooksPath=/dev/null`. In the answer of `hello`, `repository` is `complete` for a `.git` without the mark file, else `not_complete`.
+2. In `repository-init.ts`, export `initRepository`. Before any write, open the root and source directories with `openInside`; write files through a temporary file below `/proc/self/fd/<fd>/` and rename it, as the supervisor file write does, and never open a path for writing, creating or truncating before the check.
+3. If `<root>/.git` is there without `<root>/.git/manamurl-checkout-open`, change nothing and give `made: false` with the present `HEAD` (LFC-24). With this file, delete all contents of the root and make the checkout again.
+4. If the root has files and no `.git`, give `failure("git_failed", "The workspace has files but no repository.")` and delete nothing: the files can be work.
+5. Run `git init` in the root and write the mark file immediately after it. Write `<source>/objects` into `.git/objects/info/alternates`. Read the references of the source with `for-each-ref`, and write each branch as `refs/remotes/origin/<branch>` and each tag with `update-ref --stdin`. Copy no object.
+6. If `cat-file -e <base>^{commit}` fails, give `failure("base_absent", "The base commit <base> is not in the repository volume.")`. Else run `checkout -b <branch> <base>`.
+7. Set `user.name` and `user.email` in this repository from the input, each one only if it is there (GIT-22). Keep the base and the main branch as `manamurl.base` and `manamurl.main` in its configuration. Delete the mark file as the last action.
+8. Run git with an environment of only `PATH`, `HOME`, `LC_ALL=C` and `GIT_CONFIG_NOSYSTEM=1`, and with `core.hooksPath=/dev/null`. In the answer of `hello`, `repository` is `complete` for a `.git` without the mark file, else `not_complete`.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-21: the branch starts at the base commit` | `src/supervisor/repository-init.test.ts` | The source has 3 commits, and the base is the second. `git symbolic-ref HEAD` prints `refs/heads/manamurl/demo`, and `git rev-parse HEAD` prints the base. |
+| `GIT-21: the branch starts at the base commit` | `src/supervisor/repository-init.test.ts` | The source has 3 commits, and the base is the second. `git symbolic-ref HEAD` prints `refs/heads/manamurl/demo`, and `git rev-parse HEAD` prints the base. The test and each other test of the file remove their temporary directories. |
 | `GIT-22: a new commit has the author of the person` | same | After `git commit --allow-empty`, `git log -1 --format='%an <%ae>'` prints `Ada <ada@example.org>`, the values of the input. |
 | `LFC-24: a complete checkout stays` | same | The test changes `a.txt` and calls the function again. The answer has `made: false`, and `a.txt` has the change. |
 | `LFC-24: an incomplete checkout is made again` | same | The mark file is there, and `a.txt` is absent. After the call, `git status --porcelain` prints nothing, and the mark file is absent. |
@@ -771,12 +785,16 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01)
   - `createWorkspace` in `src/controller/lifecycle/create-workspace.ts`: `createWorkspace(deps: LifecycleDeps, input: CreateInput): Promise<Outcome<{ workspaceId: string }, string>>` (M2-S7-T02b)
   - `ProjectRecord` in `src/shared/records/projects.ts`: `type ProjectRecord = { id: string; name: string; source: string; settings: Record<string, unknown>; imageDigest?: string; imageDigestAt?: number; approvedAddresses: string[]; refreshedAt?: number; refreshFailure?: string }` (M0-S3-T02b)
+  - `workspaceSchema` in `src/shared/records/projects.ts`: `const workspaceSchema: z.ZodType<WorkspaceRecord> // z.strictObject of the workspace fields` (M0-S3-T02b, source)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** A started workspace has the code of the project on its branch, with the name of the person as the author.
 
 **Steps**
 1. In `author.ts`, export `readAuthor`. It runs `git config --get --default "" user.name` and the same for `user.email` with `runGit(clock, { args })`. An empty output and a result other than `success` omit the value.
-2. In `makeStartSteps`, add the step `checkout` after `audit`. It sends `repo.init` with `requestChange` and a new operation identifier. The values are the branch and the base commit of the record, the main branch of the project, and the result of `readAuthor`.
+2. In `makeStartSteps`, add the step `checkout` after `audit`. It sends `repo.init` with `requestChange` and a new operation identifier. The values are the branch and base commit of the record, the `mainBranch` setting of the project, and the result of `readAuthor`; `success` gives `success(true)`, and `failure` or `unknown` ends the step unchanged.
 3. If one of the two values of the author is absent, write a log entry with the level `warn` and the message `The git configuration has no name or no address. Commits of the workspace need one.`
 4. A `failure` and an `unknown` of the request end the step with this result.
 
@@ -785,7 +803,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `GIT-22: a configuration without an author omits the values` | `src/controller/git-flow/author.test.ts` | With `GIT_CONFIG_GLOBAL=/dev/null` the result is `{}`. With a file that sets `user.name=Ada`, it is `{ authorName: "Ada" }`. |
-| `GIT-21: a started workspace has its branch` | `tests/e2e/start.test.ts` | After `createWorkspace` with the name `demo`, `git -C /workspace branch --show-current` in the main container prints `manamurl/demo`, and `git status --porcelain` prints nothing. |
+| `GIT-21: a started workspace has its branch` | `tests/e2e/start.test.ts` | On the shared workspace `demo` of the file, `git -C /workspace branch --show-current` in the main container prints `manamurl/demo`, and `git status --porcelain` prints nothing. The test makes no second workspace. |
 
 **Acceptance**
 
@@ -829,14 +847,14 @@ Expected: `1 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `handover.ts`, export the pure function `mayHandOver`. A person has permission. An agent has it if its workspace is `orchestratorId`, the orchestrator of the project of the two workspaces.
 2. An agent also has it if its workspace is the parent of the sender, and is the receiver or the parent of the receiver. Each other case, also two workspaces of different projects, gives `failure("no_relation", "This agent cannot hand over commits between these workspaces.")`.
-3. Export `handOver`. Read the two records, and call `mayHandOver` before all else. Read the commit with `readRef(deps.clock, mirror, workspaceRef(senderId, "head"))`; the mirror is `controllerFiles(deps.dirs).mirror(projectId)`. An absent one gives `failure("no_commits", "The controller has no commits of the workspace <sender name>.")`.
-4. Push this one commit with `enginePush` to the main container of the receiver, the directory `/workspace` and the reference `<commit>:refs/remotes/manamurl/<sender name>` with a leading `+`, without `prune`. The result has this reference and the commit.
+3. Export `handOver`. Read the two records, and call `mayHandOver` before all else. Read the commit with `readRef(deps.clock, mirror, workspaceRef(senderId, "head"))`; the mirror is `controllerFiles(deps.dirs).mirror(projectId)`. An absent one gives `failure("no_commits", "The controller has no commits of the workspace <sender name>.")`; a `failure` or `unknown` of `readRef` goes back unchanged.
+4. Push this one commit with `enginePush` to the main container of the receiver, the directory `/workspace` and the reference `<commit>:refs/remotes/manamurl/<sender name>` with a leading `+`, without `prune`. On `success` the result has this reference and the commit; its `failure` and `unknown` go back unchanged.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-19: only the receiver gets the commits` | `src/controller/git-flow/handover.test.ts` | `makeExecEngine` has the directories of two main containers and of `/manamurl/repo`. After `handOver`, `git cat-file -e <commit>` succeeds in the receiver and fails in the repository volume and in the third directory. |
+| `GIT-19: only the receiver gets the commits` | `src/controller/git-flow/handover.test.ts` | `makeExecEngine` has the directories of two main containers and of `/manamurl/repo`. After `handOver`, `git cat-file -e <commit>` succeeds in the receiver and fails in the repository volume and in the third directory. The file removes its temporary repositories, engine directories and bench directory. |
 | `GIT-20: an agent without a relation is refused` | same | An agent of the same project that is not the parent and not the orchestrator gets `failure` with `no_relation`, and `calls()` of the engine is empty. |
 | `GIT-20: the person, the parent and the orchestrator can hand over` | same | One case for each of the three gives `success`. A parent of the sender only gives `no_relation`. |
 | `GIT-19: a lost answer is examined` | same | `loseNext("after")` gives `success`, and `loseNext("before")` gives `unknown`. |
@@ -882,7 +900,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `sync.ts`, export `syncWorkspace`. Call `refresher.refresh(projectId)`. After a `failure` or an `unknown`, continue, and put its message and the age into `refreshed`. The age is `clock.now()` minus `refreshedAt` of the project record, or `not_known` without this field.
-2. Call `updateRepositoryVolume` with the helper image of `lifecycle.images`. Then call `enginePush` with the mirror `controllerFiles(deps.dirs).mirror(projectId)` for the main container, `/workspace` and the one reference `+refs/heads/<main branch>:refs/remotes/origin/<main branch>`, without `prune`. A result other than `success` of one of the two ends the function.
+2. Call `updateRepositoryVolume` with the helper image of `lifecycle.images`. Then call `enginePush` with mirror `controllerFiles(deps.dirs).mirror(projectId)` for the main container, `/workspace` and reference `+refs/heads/<main branch>:refs/remotes/origin/<main branch>`, without `prune`; `<main branch>` is the project's `mainBranch` setting. A non-success of either goes back unchanged.
 3. `commit` is the commit of the main branch, which `readRef` reads in the mirror, and `reference` is `refs/remotes/origin/<main branch>`.
 4. Calculate `missing` with `exec <main container> git -C /workspace rev-list --count HEAD..<reference>`. A command that fails, and an output that is not a number, give `unknown`, never the number 0.
 5. A second call for the same workspace during a sync waits for the first one and gives its result.
@@ -891,7 +909,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-23: only the git reference of the main branch changes` | `src/controller/git-flow/sync.test.ts` | The origin gets a commit on `main` and one on `other`, and the workspace has a changed file. After the sync, `git for-each-ref` of the workspace differs only in `refs/remotes/origin/main`, `git status --porcelain` is equal, and `missing` is 1. |
+| `GIT-23: only the git reference of the main branch changes` | `src/controller/git-flow/sync.test.ts` | The origin gets a commit on `main` and one on `other`, and the workspace has a changed file. After the sync, `git for-each-ref` of the workspace differs only in `refs/remotes/origin/main`, `git status --porcelain` is equal, and `missing` is 1. The file removes its temporary repositories and engine directories. |
 | `GIT-24: a failed refresh gives the cause and the age` | same | The origin directory is moved away, and `refreshedAt` is 600000 ms before `clock.now()`. `refreshed` has `ok: false`, a `cause` that is the `message` of the result of `refresh`, and `ageMs: 600000`. |
 | `GIT-24: a count that git cannot make is not known` | same | The workspace has no `HEAD` commit. `missing` has the kind `unknown`. |
 
@@ -939,10 +957,10 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Goal.** The setup command of a project prepares a new workspace before its agent starts, and a failure of it reaches a person.
 
 **Steps**
-1. Add `setup` and `setupNotice` to `LifecycleData` with `SetupMark` and its schema. In `setup-command.ts`, export `runSetupCommand`. Without a setup command in the project, or with `lifecycle.setup` in the state `ended` or `still_running`, give `success(true)` and do nothing. Store `{ state: "started" }` before the first request.
-2. Send `term.open` with `requestChange`: the terminal, the arguments and the directory of `setupCommandStart`, 80 columns and 24 rows. If `lifecycle.setup` was already `started` and `hello` has the terminal `setup`, open no second one. A `failure` and an `unknown` of `term.open` end the start.
-3. Read `term.state` each 1000 ms of the `Clock` until it has an exit code. Define `SETUP_LIMIT_MS = 900000` (Lifecycle section 4.5). At this limit, store `still_running` and give `success(true)`: the command continues to run.
-4. At the end, store `{ state: "ended", exitCode }`. If `setupResultText(exitCode)` is found, store its text `agent` in `lifecycle.setupNotice`. Raise the problem `setup:<workspaceId>` with `makeError`: the code `internal-error`, the outcome `failure`, the text `person` as the known cause, and the next step `Correct the setup command of the project.` The start continues.
+1. Add `setup` and `setupNotice` to `LifecycleData` with `SetupMark` and its schema. In `setup-command.ts`, export `runSetupCommand`. Without a setup command in the project, or with `lifecycle.setup` in the state `ended` or `still_running`, give `success(true)` and do nothing. Store `{ state: "started" }` before the first request; its `failure` and `unknown` end the step unchanged.
+2. Send `term.open` with `requestChange`: the terminal, arguments and directory of `setupCommandStart`, `env: {}`, 80 columns and 24 rows. If `lifecycle.setup` was already `started` and `hello` has the terminal `setup`, open no second one. A `failure` and an `unknown` of `term.open` go back and end the start.
+3. Read `term.state` each 1000 ms of the `Clock` until it has an exit code. Define `SETUP_LIMIT_MS = 900000` (Lifecycle section 4.5). At this limit, store `still_running` and give `success(true)`; the command continues in its terminal. Stopping the main container ends the terminal, and `/home/agent/.manamurl/operations.db` in the home volume keeps its recorded operation.
+4. At the end, store `{ state: "ended", exitCode }`. If `setupResultText(exitCode)` is found, store its text `agent` in `lifecycle.setupNotice`. Raise the problem `setup:<workspaceId>` with `makeError`: code `internal-error`, outcome `failure`, text `person` as known cause, next step `Correct the setup command of the project.` The start continues.
 5. In `makeStartSteps`, add the step `setup` after `checkout`.
 
 **Tests**
@@ -999,12 +1017,12 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** The store shows at each moment if the command that starts the agent went out, and the agent gets its task prompt one time.
 
 **Steps**
-1. In `agent-start.ts`, export `AgentCommands`. A later sprint makes it from a harness definition. The tests use `test-agent.sh` with the text as its argument and `--continue` for `resume()`; `start.test.ts` first writes the script to `/home/agent/test-agent.sh`. Add `agent` to `LifecycleParts` and to `makeStartSteps`.
+1. In `agent-start.ts`, export `AgentCommands`; a later sprint makes it from a harness definition. Tests use `test-agent.sh` with the text as argument and `--continue` for `resume()`. In `start.test.ts`, the project setup command writes it to `/home/agent/test-agent.sh`, mode 0755, before the agent step; `AgentCommands` uses that path. Add `agent` to `LifecycleParts` and `makeStartSteps`.
 2. Give `startController` the option `agent`, which goes to `openLifecycle`, and keep its other options, also `programs`. Without it, `first` and `resume` give `["bash"]`, `env` is empty and `promptRoute` is `terminal`, until M3-S3 gives the commands of a harness.
 3. Export `setAgentStartMark`, the only writer of the mark after the record was made. `asked` after `started` throws a `Bug`. Its type has no `none` (LFC-42). `more` goes into `supervisorInstance` and `lifecycle.agentOp` in the same transaction.
 4. Export `openAgentTerminal`. Make a new operation identifier. Before the request, store the instance of `context.hello`, the identifier and the mark `asked`; with the mark `started`, store only the first two (LFC-14). If this write fails, give its result and send no request.
-5. Then send `term.open` with `requestChange` for the terminal `AGENT_TERMINAL`, `argv`, `env`, the directory `/workspace`, 80 columns and 24 rows. After `success`, store `started` (LFC-15). A `failure` and an `unknown` end the start, and the mark stays as it is.
-6. Export `runAgentStep`. If `context.hello` has the terminal `AGENT_TERMINAL` with the state `running`, store only `started`. Else open it with `first(taskPrompt)` for the mark `none`, and with `resume()` for the other two marks (LFC-16). M2-S7-T13 makes the decision for `asked` exact.
+5. Then send `term.open` with `requestChange` for `AGENT_TERMINAL`, `argv`, `env`, `/workspace`, 80 columns and 24 rows. After `success`, store `started` (LFC-15). A `failure` and an `unknown` go back and end the start, and the mark stays. The main container keeps its terminals and `/home/agent/.manamurl/operations.db` when the controller ends.
+6. Export `runAgentStep`. If `context.hello` has `AGENT_TERMINAL` in state `running`, store only `started`. Else open it with `first(taskPrompt)` for mark `none`, and `resume()` for the other two (LFC-16). M2-S7-T13 makes the decision for `asked` exact.
 7. Add the step `agent` as the last one in `makeStartSteps`.
 
 **Tests**
@@ -1015,7 +1033,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | `LFC-16: a later start tells the program to continue` | same | With the mark `started`, `argv` of `term.open` is equal to `resume()` and does not contain the task prompt. |
 | `LFC-42: the mark never goes back to none` | same | A first start, a start that fails in the step `audit`, and a further start. After each one, the mark is `asked` or `started`. `setAgentStartMark(..., "asked")` after `started` throws. |
 | `LFC-14: a mark that the store refuses stops the start` | same | The store refuses the write with its fault `refuseCommit`. `received()` has no `term.open` for `agent`, and the result is not `success`. |
-| `LFC-15: a full start on a real engine gives started` | `tests/e2e/start.test.ts` | The mark is `started` and the state `running`. `cat /home/agent/test-agent.log` prints one line, the task prompt. |
+| `LFC-15: a full start on a real engine gives started` | `tests/e2e/start.test.ts` | On the shared workspace `demo` of the file, the mark is `started` and the state `running`. `cat /home/agent/test-agent.log` prints one line, the task prompt. The test makes no second workspace. |
 
 **Acceptance**
 
@@ -1062,11 +1080,11 @@ Expected: `4 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 **Goal.** A new controller process continues each start that the end of the last one interrupted, without a command and without a new attempt.
 
 **Steps**
-1. In `start.ts`, move the part of `startWorkspace` from the first step up to T4 into `runSteps`. Its caller has the lock and did the transition to `creating`. In the step `containers`, `keep` with a `before` that has a `hello` uses this container and makes none. `startWorkspace` gives `keep: false`.
-2. Export `continueStart`. In the lock, a state other than `creating` gives `success` for `running`, else `failure("not_permitted", ...)`. Then it calls `readBeforeStart` and `runSteps` with `other_start` and `keep: true`. It does not change `attempt`. The step `audit` always runs again. `startWorkspace` of a `first_start` that finds `running` gives `success`.
+1. In `start.ts`, move the part of `startWorkspace` before the steps and T4 into `runSteps`; its caller has the lock and did T11 or T12. In `containers`, `keep` with a `before` that has `hello` uses this container and makes none; else it replaces containers and ends their terminals, while the home volume keeps `/home/agent/.manamurl/operations.db`. `startWorkspace` gives `keep: false`.
+2. Export `continueStart`. In the lock, a state other than `creating` gives `success` for `running`, else `failure("not_permitted", ...)`. Then it calls `readBeforeStart` and `runSteps` with `other_start` and `keep: true`; a kept main container keeps its terminals. It does not change `attempt`. `audit` always runs again. `startWorkspace` of a `first_start` that finds `running` gives `success`.
 3. A `readBeforeStart` with `unknown`, or `hostOf` with `host_not_online`, ends `continueStart` with this result, and the state stays `creating` (LFC-45). A step that fails ends the start with `endFailedStart` only if `engine.read(["version", "--format", "json"])` then succeeds. Else the state stays `creating`.
 4. `runSteps` races each step with its signal. The abort reason `controller_end` gives `unknown("interrupted", "controller_end")`, does not call `endFailedStart` and changes no state (LFC-18).
-5. In `interrupted-start.ts`, export `continueInterruptedStarts`. For each workspace of the host with the state `creating`, `adopted: false` and no sequence in `locks.busy`, call `continueStart`, all at the same time. A throw of one is logged and does not stop the others.
+5. In `interrupted-start.ts`, export `continueInterruptedStarts`. For each workspace of that host in state `creating`, `adopted: false` with no sequence in `locks.busy`, call `continueStart`, all at once. A throw of one is logged and does not stop the others.
 6. In `start-controller.ts`, give the host service a `ReconcileHost` function that calls `continueInterruptedStarts`, in the place of the function that does nothing. It does not wait for the starts. `stop` of the controller first calls `locks.abort` with `controller_end` for each busy workspace.
 
 **Tests**
@@ -1121,7 +1139,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 1. In `lost-answer.ts`, export the pure function `decideAgentStart`. Rules in sequence: an agent terminal gives `already_started`. The mark `none` gives `first`. The mark `asked` with the stored instance equal to `instance` gives `first`, or `resume_then_lost_text` if `promptTyped`.
 2. Each other case (the mark `asked` with a new or an absent stored instance, and the mark `started`) gives `resume_then_first`, or `resume_then_lost_text` if `promptTyped`.
 3. Export `LOST_CONVERSATION_TEXT` with the value `Your conversation is lost. Read the history of your branch with "git log" to see your work. If the rest of the work is not clear, ask a question.`
-4. In `agent-start.ts`, let `runAgentStep` use the decision and write it into the log entry of the start. `already_started` stores `started` and opens nothing. An agent terminal is one with the state `running`.
+4. In `agent-start.ts`, let `runAgentStep` use the decision and write it into the log entry of the start. `already_started` stores `started` and opens nothing. An agent terminal is one with state `running`. When the controller ends the main container keeps its terminals and `/home/agent/.manamurl/operations.db`; a restart ends the terminals and the home volume keeps the conversation and record.
 5. For the two `resume` decisions, open the terminal with `resume()`. Define `NO_CONVERSATION_LIMIT_MS = 10000` (addition to the specification). Read `term.state` each 500 ms up to this limit. An exit code other than 0 before it means that there is no conversation (LFC-22).
 6. Then send `term.close` for the ended terminal, and open it again: with `first(taskPrompt)` for `resume_then_first`, and with `first(LOST_CONVERSATION_TEXT)` for `resume_then_lost_text` (LFC-23). The new request has a new operation identifier.
 7. An exit code of 0, and an end after the limit, open nothing more and end the step with `success`. If the second program also ends before the limit with a code other than 0, give `failure("agent_ended", "The agent ended with the exit code <n>.")`.
@@ -1135,7 +1153,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | `LFC-21: a new instance first gets the command to continue` | same | The stored instance differs. The first `term.open` has `argv` equal to `resume()`. |
 | `LFC-22: a program without a conversation then gets the task prompt` | same | `term.state` gives the exit code 1 after 2 seconds. The second `term.open` has `first(taskPrompt)`. With an exit after 11 seconds, there is one `term.open`. |
 | `LFC-23: a typed task prompt is not given again` | same | With `promptTyped: true`, the second `term.open` has `first(LOST_CONVERSATION_TEXT)`. |
-| `LFC-22: a real container without a conversation gets the task prompt` | `tests/e2e/start.test.ts` | The test sets the mark `asked` with a different instance, removes `/home/agent/test-agent.conversation` and starts the workspace. The log of the test agent ends with the lines `--continue` and the task prompt. |
+| `LFC-22: a real container without a conversation gets the task prompt` | `tests/e2e/start.test.ts` | On the shared workspace `demo`, the test removes `/home/agent/test-agent.conversation` in its running main container, stops that container with the engine, stores state `stopped` with T8, sets mark `asked` with a different instance, and calls `startWorkspace` with `other_start`. The log of the test agent ends with the lines `--continue` and the task prompt. The test makes no second workspace. |
 
 **Acceptance**
 
@@ -1174,6 +1192,10 @@ Expected: `5 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `updateNetworkFault` in `src/controller/network-access/network-fault.ts`: `updateNetworkFault(store: Store, workspaceId: string, route: Outcome<RouteState, never>): Promise<Outcome<true, string>>` (M2-S4-T10)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** One function gives each client the state of a workspace, and a read without an answer never looks like a stop.
 
@@ -1182,7 +1204,7 @@ Expected: `5 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 2. If `main` is not known, the state is `unreachable` with the cause of `main` (LFC-7).
 3. For an adopted workspace, the state is `running` for `main` `running`, else `stopped`. Its link has no effect (LFC-52).
 4. For another workspace with the stored state `running` whose `main` is `running`, a link that is `down` gives `unreachable` with `linkCause`, or `The link is down.` without one (LFC-8). In each other case, the state is `stored` and the cause is `null`.
-5. In `workspace-view.ts`, export `readWorkspaceViews`. It joins each record of the store, the container list of its host and its link. A host without an entry in the map has a list that is not known, with the cause `no host check since the start`.
+5. In `workspace-view.ts`, export `readWorkspaceViews`. It joins each record of the store, the container list of its host and its link. A host without an entry in the map has a list that is not known, with the cause `no host check since the start`. A link cause is cleaned through `stripControlCharacters(outsideText(text, "service"))` and cut at 64 characters.
 6. A successful list without the main container gives `main` `absent`. A list that is not known makes `main` of each workspace of this host not known. The function writes nothing (ENG-21).
 
 **Tests**
@@ -1192,7 +1214,7 @@ Expected: `5 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 | `LFC-7 ENG-23: a list that is not known gives unreachable` | `src/controller/lifecycle/workspace-view.test.ts` | Two workspaces are `running`, and the list of their host is not known. The two views have the state `unreachable`, and none has `stopped`. |
 | `ENG-21: a list that is not known changes no stored state` | same | The two records are equal before and after the call. |
 | `LFC-8: a link that is down gives unreachable` | `src/shared/shown-state.test.ts` | The stored state is `running`, `main` is `running`, and the link is `down` with the cause `x`. The state is `unreachable`, and the cause is `x`. |
-| `LFC-9: unreachable has the stored state, the cause and the time` | same | `main` is not known with the cause `time limit`, and `mainReadAt` is 5000. The result has `stored: "running"`, `cause: "time limit"` and `lastAnswerAt: 5000`. |
+| `LFC-9: unreachable has the stored state, the cause and the time` | same | `main` is not known with the cause `time limit`, and `mainReadAt` is 5000. The result has `stored: "running"`, `cause: "time limit"` and `lastAnswerAt: 5000`. For each of the six stored states and each main `running`, `stopped` and `absent` with an open link and not adopted, the result has that stored state and cause null. |
 | `LFC-52: an adopted workspace shows its container` | same | `main` `running` with the link `down` gives `running` and `adopted: true`. `main` that is not known gives `unreachable`. |
 | `LFC-55: a network fault is separate` | same | With `networkFault: { cause: "no route" }`, the state is `running`, and the result has the same fault. |
 
@@ -1240,11 +1262,11 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `marks.ts`, export `archiveWorkspace`. In the lock, set the archived mark with `updateWorkspace` first. If `hostOf` gives `host_not_online`, give `stopped` as `unknown("no_answer", "The host does not answer.")`, send no engine command and keep the stored state (LFC-57).
-2. If the host is online and the state is `running`, do T7 with the stop cause `stop_command`, close the link, call `stopContainers`, and do T9 after its `success`. Its result goes into `stopped`. In each other state, `stopped` is `success(true)`.
+2. If the host is online and state is `running`, do T7 with stop cause `stop_command`, close the link, call `stopContainers` (which reads labels before its stops, M2-S7-T04), and do T9 after its `success`; its result goes into `stopped`. Otherwise `stopped` is `success(true)`. The stop ends the supervisor and its terminals; the home volume keeps `/home/agent/.manamurl/operations.db`.
 3. Export `unarchiveWorkspace`. It removes only the mark, sends no engine command and starts nothing (LFC-56).
-4. `updateNetworkFault` stays the only writer of a network fault. In `route-check.ts`, export `checkWorkspaceRoutes`. It takes each `running` workspace of the host that is not adopted and not archived, has no sequence in `locks.busy`, and has a network mode other than `open`. It works on all at the same time, each one in its lock with the sequence name `route`.
+4. `updateNetworkFault` stays the only writer of a network fault. In `route-check.ts`, export `checkWorkspaceRoutes`. It takes each `running` workspace of the host that is not adopted, not archived, has no `locks.busy` sequence, and has a network mode other than `open`. It works on all at once, each in its lock with sequence `route`.
 5. Read the network of `workspaceNames` with `inspect`; its label `manamurl.subnet` gives the subnet. Without this label or an answer, change nothing. Then call `repairGate` one time, with the offset 2, the helper image of `lifecycle.images`, the `rules` of `networkInputOf` and `workspaceLabels` of the role `egress`.
-6. Then call `checkRoute` with the address of `addressAt(subnet, 2)`, and give its result to `updateNetworkFault`, also if the repair failed. Log a throw and go on with the others. M2-S8-T04 calls the function at each host check.
+6. Then call `checkRoute` with `addressAt(subnet, 2)`, and give its result to `updateNetworkFault`, also if repair failed. Log a throw and go on with the others. M2-S8-T04 calls it at each host check.
 
 **Tests**
 
@@ -1282,9 +1304,8 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 - Uses:
   - `makeWorkspaceRecord` in `src/controller/lifecycle/create-workspace.ts`: `makeWorkspaceRecord(deps: LifecycleDeps, input: CreateInput): Promise<Outcome<CreatedStart, string>>` (M2-S7-T02b)
   - `updateWorkspace` in `src/controller/lifecycle/transitions.ts`: `updateWorkspace(store: Store, workspaceId: string, change: (old: WorkspaceRecord) => Omit<WorkspaceRecord, "state">): Promise<Outcome<true, "absent" | "not_saved">>` (M2-S7-T02)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12, source)
   - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms; agent?: AgentCommands }): Promise<Outcome<Controller, string>>` (M2-S7-T11)
-  - `openLifecycle` in `src/controller/lifecycle/open-lifecycle.ts`: `openLifecycle(controller: Controller, parts: LifecycleParts): LifecycleDeps` (M2-S7-T02c)
   - `createWorkspace` in `src/controller/lifecycle/create-workspace.ts`: `createWorkspace(deps: LifecycleDeps, input: CreateInput): Promise<Outcome<{ workspaceId: string }, string>>` (M2-S7-T02b)
   - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
   - `continueInterruptedStarts` in `src/controller/lifecycle/interrupted-start.ts`: `continueInterruptedStarts(deps: LifecycleDeps, hostId: string): Promise<void>` (M2-S7-T12)
@@ -1296,11 +1317,12 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 **Goal.** One script shows the deliveries of the sprint on a real engine.
 
 **Steps**
-1. In `demo-controller.ts`, export `openDemoController`: a controller of `startController` with the given `MANAMURL_HOME` and the option `agent`. It waits until the local host is `online`. With the words `<home> start <workspaceId>` as arguments, the file is a program that starts this workspace and prints `state <state>` for each change.
-2. Create `demo-m2-s7.ts` with a temporary `MANAMURL_HOME` and a local git repository as the project. Step 1 makes a workspace and prints each stored state with its time. Step 2 prints the branch and the last commit in `/workspace`.
-3. Step 3 prints the log of the test agent with one task prompt. Step 4 starts the workspace again in `demo-controller.ts`, ends this process with `SIGKILL` at `state creating`, calls `continueInterruptedStarts`, and prints `running` and the attempt number 1.
-4. Step 5 makes a record with `makeWorkspaceRecord`, sets its `baseCommit` to 40 zeros with `updateWorkspace`, starts it with `first_start`, and prints the state `error` and the explanation, which has the step `checkout`. Step 6 archives the first workspace, prints `stopped`, and removes the mark.
-5. Print `STEP <n> OK: <text>` for each step and `M2-S7 DEMO PASSED` at the end. Exit with 1 at the first step that fails. Remove all engine objects in each case.
+1. In `demo-controller.ts`, export `openDemoController`: a `startController` controller with `MANAMURL_HOME` of the options, the local engine programs and the option `agent`, waiting until the local host is `online`. With arguments `<home> start <workspaceId>`, the file starts this workspace and prints `state <state>` for each change.
+2. Both demo files import only types from `src/testing/e2e-target.ts` and no file that imports the test isolation module (Q-124). When `demo-m2-s7.ts` needs an `E2eTarget` value it makes the value itself as the M2-S6 demonstration does.
+3. Create `demo-m2-s7.ts` with a temporary `MANAMURL_HOME` and a local git repository as project, settings `networkMode: "open"` and a `setup` command that writes the test agent script of M2-S7-T01 to `/home/agent/test-agent.sh`, mode 0755; `AgentCommands` uses that path. Step 1 makes a workspace and prints each stored state with its time. Step 2 prints the branch and last commit in `/workspace`.
+4. Step 3 prints the log of the test agent with one task prompt. Step 4 starts the workspace in `demo-controller.ts`, ends this process with `SIGKILL` at `state creating`, calls `continueInterruptedStarts`, and prints `running` and attempt 1. The main container, its terminals and `/home/agent/.manamurl/operations.db` stay while the controller ends; continuation uses them.
+5. Step 5 makes a record with `makeWorkspaceRecord`, sets its `baseCommit` to 40 zeros with `updateWorkspace`, starts it with `first_start`, and prints the state `error` and the explanation, which has the step `checkout`. Step 6 archives the first workspace, prints `stopped`, and removes the mark.
+6. Print `STEP <n> OK: <text>` for each step and `M2-S7 DEMO PASSED` at the end. Exit with 1 at the first step that fails. In each case remove each container, volume and network the demo made (including the project repository volume) and the temporary repository and home; leave the shared `manamurl-out` network and `manamurl-host` volume if they already existed.
 
 **Tests**
 

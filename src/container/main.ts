@@ -1,6 +1,6 @@
 import { runSupervisorProgram } from "../supervisor/main";
 
-export const SUPERVISOR_WORDS: readonly string[] = ["gate"];
+export const SUPERVISOR_WORDS: readonly string[] = ["connect", "gate", "gate-check", "supervisor"];
 
 if (import.meta.main) {
   const argv = process.argv.slice(2);

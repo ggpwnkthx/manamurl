@@ -192,6 +192,7 @@ test("DAT-9: the list has a kind for each record of tables 2 to 6", () => {
     "scheduleRun",
     "setting",
     "confirmationRequest",
+    "gateReplacement",
   ]);
 });
 
