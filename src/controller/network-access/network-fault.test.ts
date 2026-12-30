@@ -9,7 +9,7 @@ import { type WorkspaceRecord, workspaceKind } from "../../shared/records/projec
 import { makeRecordingEngine } from "../../testing/recording-engine";
 import { TestClock } from "../../testing/test-clock";
 import { openStore, type Store } from "../store/store";
-import { checkRoute, updateNetworkFault } from "./network-fault";
+import { checkRoute, repairGate, updateNetworkFault } from "./network-fault";
 
 const WORKSPACE_ID = "bbbbbbbbbb";
 const PROJECT_ID = "aaaaaaaaaa";
@@ -50,6 +50,7 @@ function workspace(id: string, networkFault?: { cause: string; at: number }): Wo
 function gateReport(overrides?: {
   running?: boolean;
   address?: string | undefined;
+  labels?: Record<string, string>;
 }): Record<string, unknown> {
   const running = overrides?.running ?? true;
   const address = "address" in (overrides ?? {}) ? overrides?.address : ADDRESS;
@@ -57,7 +58,7 @@ function gateReport(overrides?: {
     State: { Running: running },
     Config: {
       Env: ['MANAMURL_GATE_RULES={"mode":"public"}'],
-      Labels: { "manamurl.workspace": WORKSPACE_ID },
+      Labels: overrides?.labels ?? { "manamurl.workspace": WORKSPACE_ID },
     },
     NetworkSettings: {
       Networks: {
@@ -155,6 +156,47 @@ test("EGR-44: a fault does not change the stored state", async () => {
       expect(absent.reason).toBe("absent");
       expect(absent.message).toBe("there is no workspace cccccccccc");
     }
+
+    const gateInput = {
+      name: GATE,
+      network: NETWORK,
+      subnet: "10.213.7.16/28",
+      offset: 2,
+      image: "localhost/manamurl-test:helper",
+      rules: { mode: "public" as const },
+      labels: { "manamurl.workspace": WORKSPACE_ID },
+    };
+    const foreignLabels = { "manamurl.workspace": "other12345" };
+    const stoppedForeign = makeRecordingEngine((call) => {
+      if (call.method === "inspect") {
+        return success(found(gateReport({ running: false, labels: foreignLabels })));
+      }
+      return failure("refused", `unexpected ${call.method}`);
+    });
+    const stoppedResult = await repairGate(stoppedForeign, gateInput);
+    expect(stoppedResult).toEqual(
+      failure(
+        "name_in_use",
+        `${GATE}: a container with this name belongs to a different workspace`,
+      ),
+    );
+    expect(
+      stoppedForeign.calls.some((call) => call.method === "change" && call.args[0] === "start"),
+    ).toBe(false);
+
+    const runningForeign = makeRecordingEngine((call) => {
+      if (call.method === "inspect") {
+        return success(found(gateReport({ running: true, labels: foreignLabels })));
+      }
+      return failure("refused", `unexpected ${call.method}`);
+    });
+    const runningResult = await repairGate(runningForeign, gateInput);
+    expect(runningResult).toEqual(
+      failure(
+        "name_in_use",
+        `${GATE}: a container with this name belongs to a different workspace`,
+      ),
+    );
   } finally {
     await store.close();
     await rm(directory, { recursive: true, force: true });

@@ -123,6 +123,14 @@ export async function repairGate(
       if (!read.value.found) {
         return await createGate(engine, input);
       }
+      const expectedOwner = input.labels["manamurl.workspace"];
+      const owner = read.value.item.labels["manamurl.workspace"];
+      if (expectedOwner === undefined || owner === undefined || owner !== expectedOwner) {
+        return failure(
+          "name_in_use",
+          `${input.name}: a container with this name belongs to a different workspace`,
+        );
+      }
       if (!read.value.item.running) {
         return await startContainer(engine, input.name);
       }
