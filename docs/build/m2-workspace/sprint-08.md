@@ -77,7 +77,7 @@ Expected: exit code 0; `true`; `0 requirements without a test`.
 | `LFC-26: a container that runs keeps the state stopping` | `src/controller/lifecycle/stop.test.ts` | `stop` gives a `failure` with `message` `cannot stop`, and `bench.engine.inspect("container", names.main)` has `State.Running` `true`. The state is `stopping`, and the message of the result contains `cannot stop`. |
 | `LFC-26 ENG-16: no answer keeps the state stopping` | same | `stop` and `container inspect` give `unknown`. The state is `stopping`, and the result has the kind `unknown`. |
 | `LFC-3: the store has stopping before the first engine command of a stop` | same | The child runs with `--hold stop` and `stop <id>`, and gets `SIGKILL` at `held`. The store of its directory has `stopping`. |
-| `LFC-26: a stop keeps the volumes and the network` | `tests/e2e/stop.test.ts` | A file is in `/workspace` and one in `/home/agent`. After the stop, `ps --all` has no container of the workspace with `State.Running` `true`, the state is `stopped`, and `volume ls --format '{{.Name}}'` and `network ls --format '{{.Name}}'` list the same workspace names as before. |
+| `LFC-26: a stop keeps the volumes and the network` | `tests/e2e/stop.test.ts` | A file is in `/workspace` and one in `/home/agent`. After the stop, `ps --all` has no container of the workspace with `State.Running` `true`, the state is `stopped`, and the output of `volume ls --format '{{.Name}}'` and `network ls --format '{{.Name}}'` equals the output before the stop. |
 
 **Acceptance**
 
@@ -160,13 +160,18 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `endFailedStart` in `src/controller/lifecycle/failed-start.ts`: `endFailedStart(deps: LifecycleDeps, workspaceId: string, failed: FailedStep): Promise<Outcome<true, string>>` (M2-S7-T04)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `LifecycleDeps.registry` in `src/controller/lifecycle/start.ts`: `registry: SecretRegistry` (M2-S7-T02c)
+  - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
+  - `SUPERVISOR_LOG_LIMIT_BYTES` in `src/shared/log/memory-log.ts`: `const SUPERVISOR_LOG_LIMIT_BYTES = 1048576` (M0-S4-T10)
 
 **Goal.** The log of a supervisor is in a file before its container stops.
 
 **Steps**
-1. In `close-link.ts`, export `closeLink`. If the workspace has a link, call `keepSupervisorLog` with the state directory of `deps.dirs`, `clock`, `logger` and `registry` of `deps`, and a fetch that sends `supervisor.log` with `requestRead` and one try. Then call `links.close`, with each result.
-2. `keepSupervisorLog` has the limit of 5 seconds and writes the cause of a log that did not come. A failure here never changes the result of a stop.
-3. In `stop.ts` and `failed-start.ts`, call `closeLink` in the place of `links.close`. It is after the transition and before `stopContainers`.
+1. In `close-link.ts`, export `closeLink`. If `deps.links.get(workspaceId)` is absent, call `deps.links.close(workspaceId)` and return. Else call `keepSupervisorLog` with `deps.dirs.state`, `deps.clock`, `deps.logger`, `deps.registry` and a fetch.
+2. The fetch calls `requestRead(link, "supervisor.log", {}, 1)`: a `failure` or `unknown` goes back with its same reason, cause, message and external text as `Outcome<string>`. A `success` has the `{ text: string }` answer of T01b and gives `success(stripControlCharacters(outsideText(text, "service")))`.
+3. `keepSupervisorLog` cuts the clean text at `SUPERVISOR_LOG_LIMIT_BYTES`, has the limit of 5 seconds and writes the cause of a log that did not come. After its `success`, `failure` or `unknown`, call `deps.links.close(workspaceId)`; no result of the log changes the result of a stop (DGN-48).
+4. In `stop.ts` and `failed-start.ts`, call `closeLink` in the place of `links.close`. It is after the transition and before `stopContainers`.
+5. In `tests/e2e/stop.test.ts` (one controller and workspace `demo`), T01 leaves `demo` `stopped`. This test starts it with `startWorkspace` kind `other_start`, stops it and leaves it `stopped`, then checks `supervisor-<id>-*.log` below the state directory has the supervisor start entry; T02 restarts it from `stopped`.
 
 **Tests**
 

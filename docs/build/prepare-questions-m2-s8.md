@@ -27,3 +27,13 @@
 - Options: (a) start `{ level: "info", event: "supervisor.start", message: "The supervisor started." }`; link `{ level: "info", event: "supervisor.link", message: "The supervisor has a new link." , cause: <instance> }`; failed handler `{ level: "warn", event: "supervisor.request_failed", message: "The request <method> failed.", code: "request-failed", cause: <reason> }` (b) another exact set
 - Proposal: (a), because each entry has the fields of `LogInput` and diagnostics table 1, the request name and reason are present, and the parameters are absent.
 - Evidence: `src/shared/log/log-entry.ts` requires `event` and `message`, and `LogInput` has optional `code` and `cause`; diagnostics section 4.2 table 1 requires code and cause at level warn; DGN-46 to DGN-48 give no event names or sentences.
+
+## M2-S8-T01c: the Done when grep still finds links.close in start-steps.ts and workspace-links.test.ts
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T01c line Files and Done when
+- Quote: "- [ ] `grep -rn 'links.close' src/controller/lifecycle` shows only `close-link.ts` and `marks.ts` or fewer."
+- Problem: The card changes only `stop.ts` and `failed-start.ts`; `src/controller/lifecycle/start-steps.ts` line 181 still calls `context.deps.links.close(context.workspaceId)` and `src/controller/lifecycle/workspace-links.test.ts` line 181 calls `links.close(workspaceId)` as the test of `WorkspaceLinks`. Neither file is in Files, so the Done when condition cannot be true after this card as written.
+- Options: (a) add `src/controller/lifecycle/start-steps.ts` to Files and call `closeLink` there too (the test of WorkspaceLinks keeps its direct call, so change the grep to exclude `workspace-links.test.ts` or say except tests) (b) leave `start-steps.ts` as it is and change the Done when to allow `start-steps.ts` and `workspace-links.test.ts` (c) another owner decision
+- Proposal: (b), because the call in `start-steps.ts` happens before replacing containers during a start, not before a stop of a running workspace, and the unit test of `WorkspaceLinks` must call `links.close` directly.
+- Evidence: `src/controller/lifecycle/start-steps.ts:181: context.deps.links.close(context.workspaceId);` and `src/controller/lifecycle/workspace-links.test.ts:181: links.close(workspaceId);`.
