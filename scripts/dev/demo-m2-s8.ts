@@ -197,6 +197,17 @@ function storedState(controller: Controller, workspaceId: string): string | unde
   return stored.found ? stored.item.state : undefined;
 }
 
+function lastHistoryState(state: DemoState, workspaceId: string): string | undefined {
+  const prefix = `${workspaceId} `;
+  for (let index = state.history.length - 1; index >= 0; index -= 1) {
+    const entry = state.history[index];
+    if (entry !== undefined && entry.startsWith(prefix)) {
+      return entry.slice(prefix.length);
+    }
+  }
+  return undefined;
+}
+
 function addWorkspaceId(state: DemoState, workspaceId: string): void {
   if (!state.workspaceIds.includes(workspaceId)) {
     state.workspaceIds.push(workspaceId);
@@ -349,6 +360,10 @@ async function step3(state: DemoState, controller: Controller, workspaceId: stri
   if (!stored.found || stored.item.state !== "stopped") {
     fail(3, `the workspace state is ${stored.found ? stored.item.state : "absent"}`);
   }
+  await waitFor(
+    () => lastHistoryState(state, workspaceId) === "stopped",
+    "the state history ending in stopped",
+  );
   console.log(`state history ${state.history.join(" -> ")}`);
   const states = state.history
     .filter((entry) => entry.startsWith(`${workspaceId} `))
