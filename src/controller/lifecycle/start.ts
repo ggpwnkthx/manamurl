@@ -15,6 +15,7 @@ import type { Refresher } from "../git-flow/refresh";
 import type { HostStatus } from "../hosts/host-state";
 import type { StartKind } from "../images/select-image";
 import type { ManamurlDirectories } from "../installation/directories";
+import { decideNestedEngine } from "../nested-engine/host-conditions";
 import { gateRules } from "../network-access/rule-sources";
 import type { WorkspaceNetworkInput } from "../network-access/workspace-access";
 import type { ProjectRecords } from "../projects/project-records";
@@ -398,6 +399,32 @@ export async function startWorkspace(
         return assertNever(beforeResult);
     }
     const before = beforeResult.value;
+
+    const agentRuns = before.main === "running" && before.agent === "running";
+    if (record.startSettings.nested === true && !agentRuns) {
+      const answer = decideNestedEngine(hostResult.value.status().facts);
+      switch (answer.value) {
+        case "not_possible":
+          return failure(
+            "nested_engine_not_possible",
+            answer.failed.map((item) => item.repair).join("\n"),
+          );
+        case "not_known":
+          deps.logger.log({
+            level: "warn",
+            event: "workspace.nested_engine_not_known",
+            message: "It is not known if the host can run a nested engine.",
+            code: "nested-engine-not-known",
+            cause: answer.cause,
+            workspace: workspaceId,
+          });
+          break;
+        case "possible":
+          break;
+        default:
+          return assertNever(answer);
+      }
+    }
 
     const applyTransition = async (
       id: TransitionId,
