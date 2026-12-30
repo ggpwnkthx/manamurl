@@ -14,6 +14,7 @@ import {
   type GateReason,
   MAIN_OFFSET,
 } from "./gate-container";
+import { checkNetwork } from "./network-reuse";
 import { addressAt, createNetwork } from "./workspace-network";
 
 export type WorkspaceNetworkInput =
@@ -119,6 +120,29 @@ export async function ensureWorkspaceAccess(
     }
   }
 
+  const internal = input.network.mode !== "open";
+  let subnet: string | undefined;
+  if (networkInspected.value.found) {
+    const checked = checkNetwork(engine.facts, networkInspected.value.item, {
+      name: names.network,
+      labels: workspaceLabels({
+        workspaceId: input.workspaceId,
+        projectId: input.projectId,
+      }),
+      internal,
+    });
+    switch (checked.kind) {
+      case "failure":
+      case "unknown":
+        return checked;
+      case "success":
+        subnet = checked.value.subnet;
+        break;
+      default:
+        return assertNever(checked);
+    }
+  }
+
   if (gateInspected.value.found) {
     const stopped = await engine.change(["stop", names.gate]);
     switch (stopped.kind) {
@@ -141,41 +165,30 @@ export async function ensureWorkspaceAccess(
         return assertNever(removed);
     }
   }
-  if (networkInspected.value.found) {
-    const removed = await engine.change(["network", "rm", names.network]);
-    switch (removed.kind) {
+
+  if (subnet === undefined) {
+    const created = await createNetwork(engine, ids, {
+      name: names.network,
+      internal,
+      labels: (createdSubnet) =>
+        networkLabels({
+          workspaceId: input.workspaceId,
+          projectId: input.projectId,
+          subnet: createdSubnet,
+        }),
+    });
+    switch (created.kind) {
       case "failure":
       case "unknown":
-        return removed;
+        return created;
       case "success":
+        subnet = created.value.subnet;
         break;
       default:
-        return assertNever(removed);
+        return assertNever(created);
     }
   }
 
-  const internal = input.network.mode !== "open";
-  const created = await createNetwork(engine, ids, {
-    name: names.network,
-    internal,
-    labels: (subnet) =>
-      networkLabels({
-        workspaceId: input.workspaceId,
-        projectId: input.projectId,
-        subnet,
-      }),
-  });
-  switch (created.kind) {
-    case "failure":
-    case "unknown":
-      return created;
-    case "success":
-      break;
-    default:
-      return assertNever(created);
-  }
-
-  const subnet = created.value.subnet;
   const open = input.network.mode === "open";
   if (input.network.mode !== "open") {
     const out = await ensureOutNetwork(engine, ids);

@@ -6,6 +6,7 @@ import type { ContainerSpec } from "../containers/container-spec";
 import { type CreateReason, createContainer, startContainer } from "../containers/create-container";
 import type { HostEngine } from "../containers/host-engine";
 import { OUT_NETWORK } from "../data-model/object-names";
+import { checkNetwork } from "./network-reuse";
 import { addressAt, createNetwork, type NetworkReason } from "./workspace-network";
 
 // EGR-6
@@ -15,7 +16,7 @@ export const MAIN_OFFSET = 3;
 // EGR-49
 export const NEW_GATE_OFFSET = 4;
 
-export type GateReason = CreateReason | NetworkReason;
+export type GateReason = CreateReason | NetworkReason | "property_differs";
 
 export type GateInput = {
   name: string;
@@ -30,7 +31,23 @@ export type GateInput = {
 export async function ensureOutNetwork(
   engine: HostEngine,
   ids: IdSource,
-): Promise<Outcome<true, NetworkReason>> {
+): Promise<Outcome<true, GateReason>> {
+  const checkedOut = (item: unknown): Outcome<true, GateReason> => {
+    const checked = checkNetwork(engine.facts, item, {
+      name: OUT_NETWORK,
+      labels: { "manamurl.managed": "1", "manamurl.role": "egress" },
+      internal: false,
+    });
+    switch (checked.kind) {
+      case "success":
+        return success(true);
+      case "failure":
+      case "unknown":
+        return checked;
+      default:
+        return assertNever(checked);
+    }
+  };
   const inspected = await engine.inspect("network", OUT_NETWORK);
   switch (inspected.kind) {
     case "failure":
@@ -39,7 +56,7 @@ export async function ensureOutNetwork(
       return inspected;
     case "success": {
       if (inspected.value.found) {
-        return success(true);
+        return checkedOut(inspected.value.item);
       }
       const created = await createNetwork(engine, ids, {
         name: OUT_NETWORK,
@@ -66,7 +83,7 @@ export async function ensureOutNetwork(
             case "unknown":
               return again;
             case "success":
-              return again.value.found ? success(true) : created;
+              return again.value.found ? checkedOut(again.value.item) : created;
             default:
               return assertNever(again);
           }
