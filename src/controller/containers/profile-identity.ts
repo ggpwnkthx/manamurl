@@ -86,10 +86,10 @@ function parseSeccompText(text: string): Outcome<FlatProfile, "no_evidence"> {
   }
 }
 
-async function readPodmanProfile(
+export async function readOciConfigText(
   engine: HostEngine,
   report: unknown,
-): Promise<Outcome<FlatProfile, "no_evidence">> {
+): Promise<Outcome<string, "no_evidence">> {
   const path = field(report, "OCIConfigPath");
   if (typeof path !== "string") {
     return failure("no_evidence", "the engine report has no OCIConfigPath");
@@ -99,8 +99,24 @@ async function readPodmanProfile(
     case "failure":
     case "unknown":
       return file;
+    case "success":
+      return success(file.value);
+    default:
+      return assertNever(file);
+  }
+}
+
+async function readPodmanProfile(
+  engine: HostEngine,
+  report: unknown,
+): Promise<Outcome<FlatProfile, "no_evidence">> {
+  const text = await readOciConfigText(engine, report);
+  switch (text.kind) {
+    case "failure":
+    case "unknown":
+      return text;
     case "success": {
-      const config = parseJson(file.value);
+      const config = parseJson(text.value);
       switch (config.kind) {
         case "failure":
         case "unknown":
@@ -118,7 +134,7 @@ async function readPodmanProfile(
       }
     }
     default:
-      return assertNever(file);
+      return assertNever(text);
   }
 }
 

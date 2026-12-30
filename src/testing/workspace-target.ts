@@ -1,3 +1,4 @@
+import { type AuditResult, createAudit } from "../controller/containers/audit";
 import { renderCreateArgs } from "../controller/containers/container-spec";
 import { createContainer, startContainer } from "../controller/containers/create-container";
 import {
@@ -6,8 +7,10 @@ import {
   openHostEngine,
   type ProgramResult,
 } from "../controller/containers/host-engine";
+import { execKernelReport } from "../controller/containers/kernel-report";
 import { mainContainerSpec } from "../controller/containers/main-container";
 import { profileFor } from "../controller/containers/seccomp-profile";
+import { type Audit, runStartup } from "../controller/containers/startup-sequence";
 import { ensureVolume } from "../controller/containers/volumes";
 import {
   createWorkspaceObjects,
@@ -24,7 +27,9 @@ import { readSystemFacts } from "../controller/hosts/system-facts";
 import { createImageBuilder } from "../controller/images/image-builder";
 import { ensureWorkspaceImages } from "../controller/images/image-set";
 import { productPrograms } from "../controller/images/workspace-image";
-import { assertNever } from "../shared/bug";
+import { assertNever, Bug } from "../shared/bug";
+import { systemClock } from "../shared/clock";
+import { type Outcome, success } from "../shared/outcome";
 import type { E2eTarget } from "./e2e-target";
 import { targetBuildSettings } from "./target-images";
 
@@ -46,6 +51,13 @@ export type TestWorkspace = {
   exec(argv: string[], user?: string): Promise<ProgramResult>;
   replace(): Promise<void>;
   cleanup(): Promise<void>;
+};
+
+export type StartedWorkspace = {
+  result: Outcome<true, string>;
+  stages: string[];
+  audits: AuditResult[];
+  workspace: TestWorkspace;
 };
 
 const imageBuilder = createImageBuilder();
@@ -309,4 +321,54 @@ export async function makeTestWorkspace(
       await removeVolume(engine, repositoryVolume, ["object_in_use"]);
     },
   };
+}
+
+export async function startTestWorkspace(
+  target: E2eTarget,
+  change?: TestChange,
+  afterCreate?: (workspace: TestWorkspace) => Promise<void>,
+): Promise<StartedWorkspace> {
+  const stages: string[] = [];
+  const audits: AuditResult[] = [];
+  let workspace: TestWorkspace | undefined;
+  let audit: Audit | undefined;
+
+  const result = await runStartup({
+    create: async () => {
+      const created = await makeTestWorkspace(target, change);
+      workspace = created;
+      audit = createAudit({
+        engine: created.engine,
+        kernelReport: execKernelReport(created.engine),
+        clock: systemClock,
+        record: async (auditResult) => {
+          audits.push(auditResult);
+          return success(true);
+        },
+      });
+      if (afterCreate !== undefined) {
+        await afterCreate(created);
+      }
+      return success([{ name: created.name, role: "workspace" as const }]);
+    },
+    audit: async (targets) => {
+      if (audit === undefined) {
+        throw new Bug("the audit runs before the workspace exists");
+      }
+      return await audit(targets);
+    },
+    checkout: async () => {
+      stages.push("checkout");
+      return success(true);
+    },
+    startAgent: async () => {
+      stages.push("agent");
+      return success(true);
+    },
+  });
+
+  if (workspace === undefined) {
+    throw new Bug("the workspace was not created");
+  }
+  return { result, stages, audits, workspace };
 }

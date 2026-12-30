@@ -16,6 +16,7 @@ Rules for this session:
 - If something is unclear or two texts disagree, do not guess, and do not write `questions.md`. Commit what you have with the message `$1: work in progress`, do not run `plan.py done`, and end with the lines of a question entry: Kind, Where, Quote, Problem, Options, Proposal, Evidence.
 - If your card adds or changes a necessary field of a type and a test file of an earlier card then fails the type check, you can change that test file also when the line `Files` does not name it, but only to give the new fields with values that keep the meaning of the test. Change no assertion and no test name. Name each such file in your last message (Q-44).
 - A card with an end-to-end test that builds images cannot pass that test in your workspace (the remote engine refuses a build from standard input: `Error text not known`). Then get `bun run check` to exit with 0, commit with the message `$1: work in progress`, do not run `plan.py done`, and say so. The orchestrator runs the end-to-end test on a machine with a local Podman.
+- In an end-to-end test, `change.remove` of `makeTestWorkspace` removes an option that has a value only if the text has the two words, for example `remove: ["--user 59000:59000"]`. The word of the option alone leaves its value in the arguments, and the creation fails (Q-53).
 - If the task is complete, end with three lines: the task identifier, the last line of the last Acceptance command, and the commit hash.
 
 Stop after this one task. Do not start a different one.

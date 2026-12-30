@@ -64,6 +64,7 @@ Expected: exit code 0; `0 fail`; the last line `M2-S1 DEMO PASSED`.
 3. Export `auditReport`. The check `privileged` (ISO-25) is `ok` only if `Privileged === false`. The check `user` (ISO-26) is `ok` only if `User === "59000:59000"`. Each other value and an absent field give `fail`.
 4. Export `readAuditReport`. It calls `engine.inspect("container", name)`. Absent gives `failure("absent", "<name>: the engine has no such container")`. An `unknown` read stays `unknown`.
 5. In `engine-reports.ts`, export `goodReport`. Record the Podman report of a real main container of M2-S1 and keep only the fields that a check reads; write the Docker form by hand with the same fields. Each later card adds its fields. Each call returns a new copy.
+6. In `tests/e2e/audit.test.ts`, make each workspace in a test and call `workspace.cleanup()` for it, in an `afterEach` list or a `finally` part, so that every test in the file removes what it makes.
 
 **Tests**
 
@@ -296,7 +297,7 @@ Expected: `10 pass`, `0 fail`; `5 pass`, `0 fail` on the target `podman@local`; 
 **Steps**
 
 1. In `src/shared/kernel-status.ts`, export `parseKernelStatus`. It reads the lines `CapEff:`, `CapBnd:`, `NoNewPrivs:` and `Seccomp:` and removes the white space around each value. An absent line and a line that is there two times give `failure("bad_status", ...)`. The supervisor uses this file in M2-S5.
-2. In `kernel-report.ts`, export `execKernelReport`. It calls `engine.run(["exec", container, "cat", "/proc/1/status"])` and `parseKernelStatus`. An exit code that is not 0 gives `unknown("no_answer", <stderr>)`. `unknown` stays `unknown`.
+2. In `kernel-report.ts`, export `execKernelReport`. It calls `engine.run(["exec", container, "cat", "/proc/1/status"])`. An `unknown` result stays `unknown`. A `success` with exit code 0 passes `stdout` to `parseKernelStatus` and returns its `success` or `failure`. An exit code that is not 0 gives `unknown("no_answer", <stderr>)`.
 3. Write the comment `// The stand-in for the supervisor report (ISO-35) until M2-S5.` above `execKernelReport`.
 4. Export `auditKernel` with the checks `kernel-capabilities` (ISO-37: `capEff` and `capBnd` match `^0+$`), `kernel-no-new-privileges` (ISO-38: `=== "1"`) and `kernel-seccomp` (ISO-39: `=== "2"`). Each other value gives `fail`.
 
@@ -371,7 +372,7 @@ Expected: `1 pass`, `0 fail`; `2 pass`, `0 fail`; `6 pass`, `0 fail` on the targ
 | --- | --- | --- |
 | `ISO-36: one kernel value outside the limits fails the audit` | `src/controller/containers/audit.test.ts` | `makeRecordingEngine` answers with `goodReport("workspace", "podman")` and the text of the correct profile. `kernelReport` gives `capBnd` `0000000000000001`: `failure` `audit_failed` with the message `m: kernel-capabilities`. With zeros, the result is `success`. |
 | `ISO-41: each audit asks for a new kernel report` | same | Two audits call `kernelReport` two times; at each call, the test finds that the audit was already called. The second report has `noNewPrivs` `0`: the second audit gives `audit_failed`. |
-| `ISO-42: no kernel report in 10 seconds fails the audit` | same | `kernelReport` gives a promise that stays open. With a `TestClock`, the audit is open after `advance(9999)` and gives `audit_failed` with `m: kernel-report` after 1 ms more. A good report after that does not change the recorded result. The same holds for a second audit. |
+| `ISO-42: no kernel report in 10 seconds fails the audit` | same | `kernelReport` gives a promise that stays open. With a `TestClock`, the audit is open after `advance(9999)` and gives `audit_failed` with `m: kernel-report` after 1 ms more. A good report after that does not change the recorded result. The same holds for a second audit. Do not advance the `TestClock` on the base of fake-engine `calls()` alone when a second audit with `times` follows; wait for the new `kernelReport` call. |
 | `ISO-36: missing data of each source fails the audit` | same | `inspect`, `readHostFile` and `kernelReport` in turn give `unknown("timeout", "x")` and `failure("refused", "x")`: `audit_failed` each time. The result that `record` gets has `passed: false` and a check with `x` in `found`. An empty list of targets also gives `audit_failed`. |
 
 **Acceptance**
@@ -422,16 +423,18 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Steps**
 
 1. In `audit-record.ts`, export `auditRecorder`. In one `transact` it deletes each record of `auditResultKind` with this `workspaceId`, and puts one record with `workspaceId`, `at` (the `time` of the result) and `checks`, a list with `{ name: "<container>/<check>", result: <state> }` for each check. Leave `cause` out: no `found` text goes into the store.
-2. Export `readLastAudit`. Of the records in `store.list(auditResultKind)` with this `workspaceId`, take the one with the highest `at`. `time` is this `at`, and `checks` gives the `result` below each `name`. `passed` is `true` if each check is `ok` and there is at least one.
-3. In `workspace-target.ts`, export `startTestWorkspace`. It calls `runStartup`. The stage `create` calls `makeTestWorkspace(target, change)` and then `afterCreate`, and gives one target with the role `workspace`. `checkout` and `startAgent` only add `checkout` and `agent` to `stages`.
-4. The audit of `startTestWorkspace` is `createAudit` with `execKernelReport`, `systemClock` and a `record` that adds the result to `audits`. The caller calls `workspace.cleanup()`.
-5. In the end-to-end test, `afterCreate` runs `pause <name>` with `engine.change`, so that no program answers in the container. Run `unpause <name>` before the cleanup. Give this one test a limit of 60 seconds.
+2. Return `success(true)` when `transact` gives `success`; when it gives `failure`, return `failure` with its reason and message.
+3. Export `readLastAudit`. Of the records in `store.list(auditResultKind)` with this `workspaceId`, take the one with the highest `at`; give `ABSENT` when none matches. `time` is this `at`, and `checks` gives the `result` below each `name`. `passed` is `true` if each check is `ok` and there is at least one.
+4. In `workspace-target.ts`, export `startTestWorkspace`. It calls `runStartup`. The stage `create` calls `makeTestWorkspace(target, change)` and then `afterCreate`, and gives one target with the role `workspace`. `checkout` and `startAgent` only add `checkout` and `agent` to `stages`.
+5. The audit of `startTestWorkspace` is `createAudit` with `execKernelReport`, `systemClock` and a `record` that adds the result to `audits` and returns `success(true)`. The caller calls `workspace.cleanup()`.
+6. In the end-to-end test, `afterCreate` runs `pause <name>` with `engine.change`, so that no program answers in the container. Run `unpause <name>` before the cleanup. Give this one test a limit of 60 seconds.
+7. In the same end-to-end test, pass every workspace to the existing `afterEach` cleanup list. A `failure` or `unknown` result of `pause` or `unpause` throws an `Error` with its `message`.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `ISO-36: the result with each check is in the store` | `src/controller/containers/audit-record.test.ts` | With `openStore({ stateDirectory, kinds: ALL_RECORD_KINDS, clock: systemClock })` in a temporary directory: after one audit result with 3 checks, a new open and `readLastAudit` give the 3 states. A second result replaces it, and the store has 1 record of the kind. On a closed store, `auditRecorder` does not give `success`. |
+| `ISO-36: the result with each check is in the store` | `src/controller/containers/audit-record.test.ts` | With `openStore({ stateDirectory, kinds: ALL_RECORD_KINDS, clock: systemClock })` in a temporary directory: after one audit result with 3 checks, a new open and `readLastAudit` give `checks` with each of the 3 check results equal to its recorded value (`ok`, `fail` or `not_known`). A second result replaces it, and `store.list(auditResultKind)` has 1 record. On a closed store, `auditRecorder` does not give `success`. |
 | `ISO-42: a container that does not answer starts no agent` | `tests/e2e/startup-sequence.test.ts` | With the paused main container: `result` is `failure` `audit_failed`, its message contains `kernel-report`, and `stages` is empty. The time from the start of the audit to the result is at most 15 seconds. |
 | `ISO-36: a correct workspace starts through the audit` | same | `startTestWorkspace(target)` gives `success`, `stages` is `["checkout", "agent"]`, and `audits` has one result with `passed: true`. |
 
@@ -473,13 +476,13 @@ Expected: `1 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; e
 1. In `tests/e2e/isolation.test.ts`, write the first four rows of one table with a `TestChange` and the check that must fail: `remove: ["--user"]` and `user`; `remove: ["--cap-drop"]` and `capabilities`; `remove: ["--security-opt no-new-privileges"]` and `no-new-privileges`; `remove: ["--read-only"]` and `read-only-root`.
 2. Add four more rows: `remove: ["--security-opt seccomp=/dev/stdin"]` and `seccomp-profile`; `add: ["--privileged"]` and `privileged`; `add: ["--pid", "host"]` and `namespace-pid`; `add: ["--volume", "/tmp:/host"]` and `mount-types`.
 3. For each row, call `startTestWorkspace(target, change)` and compare `result` and `stages`. Call `workspace.cleanup()` after each row.
-4. Write the test of TST-12 with `exec` of `makeTestWorkspace` as user 59000. It reads `CapInh`, `CapPrm`, `CapEff` and `CapBnd` of `/proc/self/status`, and tries to write to `/etc/passwd`, `/usr/bin/x`, `/opt/manamurl/x` and `/proc/sys/kernel/hostname` with `sh -c "echo x >> <path>"`.
+4. Write the test of TST-12 with `exec` of `makeTestWorkspace` as user 59000. It reads `CapInh`, `CapPrm`, `CapEff` and `CapBnd` of `/proc/self/status`, and tries to write to `/etc/passwd`, `/usr/bin/x`, `/opt/manamurl/x` and `/proc/sys/kernel/hostname` with `sh -c "echo x >> <path>"`. Put every workspace in an `afterEach` cleanup list.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `TST-12: a workspace process has no capabilities and cannot write to system files` | `tests/e2e/isolation.test.ts` | The four sets are `0000000000000000`. Each of the four writes has an exit code that is not 0. The write to `/usr/bin/x` as user 0 also fails; with `remove: ["--read-only"]`, it has exit code 0. |
+| `TST-12: a workspace process has no capabilities and cannot write to system files` | `tests/e2e/isolation.test.ts` | The four sets are `0000000000000000`. Each of the four writes has an exit code that is not 0. The write to `/usr/bin/x` as user 0 also fails; with `remove: ["--read-only"]`, the same write as the owner user `59000:59000` has exit code 0 (Q-45). |
 | `TST-12 ISO-27 ISO-29 ISO-33 ISO-40: each weaker container fails the audit` | same | For each of the eight rows: `result` is `failure` `audit_failed`, its message contains the check of the row, and `stages` is empty. The test compares the number of rows with 8. |
 
 **Acceptance**
@@ -520,7 +523,7 @@ Expected: `2 pass`, `0 fail` on the target `podman@local`; exit code 0.
 
 **Steps**
 
-1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts", and a store with `openStore({ stateDirectory: <its home>, kinds: ALL_RECORD_KINDS, clock: systemClock })`. Remove all objects in a `finally` part.
+1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts", and a store with `openStore({ stateDirectory: target.home, kinds: ALL_RECORD_KINDS, clock: systemClock })`. Close the store and remove all objects and the temporary directory in a `finally` part.
 2. Step 1: call `startTestWorkspace(target)`. Print one line `<container> <check> <state> <found>` for each check of `audits[0]`. Each state must be `ok`.
 3. Step 2: call it with `remove: ["--cap-drop"]`, `remove: ["--read-only"]` and `remove: ["--security-opt seccomp=/dev/stdin"]`. Print each message and `the agent did not start`. The messages must contain `capabilities`, `read-only-root` and `seccomp-profile`, and `stages` must be empty.
 4. Step 3: call it with an `afterCreate` that removes the main container with `rm --force`. Print the message, which must contain `container`.

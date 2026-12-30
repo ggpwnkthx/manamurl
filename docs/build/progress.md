@@ -35,7 +35,7 @@ Write what is done, what is left, and the command that fails now. The session th
 - [x] M1-S4 Image upkeep and host removal
 - [x] M1-S5 Projects, settings and mirror
 - [x] M2-S1 Workspace containers
-- [ ] M2-S2 Audit
+- [x] M2-S2 Audit
 - [ ] M2-S3 Network gate
 - [ ] M2-S4 Gate HTTP rules and gate replacement
 - [ ] M2-S5 Supervisor and link
@@ -455,3 +455,25 @@ One line for each event, oldest first: `<date> <task> started|done|blocked <Q-n>
 2026-12-29 M2-S1-T14 done
 2026-12-29 M2-S1-T15 started
 2026-12-29 M2-S1-T15 done
+2026-12-29 M2-S2 prepared
+2026-12-29 M2-S2-T01 started
+2026-12-29 M2-S2-T01 done
+2026-12-29 M2-S2-T02 started
+2026-12-29 M2-S2-T02 done
+2026-12-29 M2-S2-T03 started
+2026-12-29 M2-S2-T03 done
+2026-12-29 M2-S2-T04 started
+2026-12-29 M2-S2-T04 done
+2026-12-29 M2-S2-T05 started
+2026-12-29 M2-S2-T05 done
+2026-12-29 M2-S2-T06 started
+2026-12-29 M2-S2-T06 done
+2026-12-29 M2-S2-T07 started
+2026-12-29 M2-S2-T07 done
+2026-12-29 M2-S2-T08 started
+2026-12-29 M2-S2-T08 done
+2026-12-29 M2-S2-T09 started
+2026-12-30 M2-S2-T09 done
+2026-12-30 M2-S2-T10 started
+2026-12-30 M2-S2-T10 done
+2026-12-30 M2-S3 prepared

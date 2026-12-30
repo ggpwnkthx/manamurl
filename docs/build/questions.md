@@ -740,3 +740,318 @@ Answer: Option a. `runHelper` takes `State.ExitCode` if `State.Status` is `exite
 - Status: answered
 
 Answer: Option a. M2-S1-T11 can change the test `DAT-27: a removal of the containers keeps the volumes` in `src/controller/containers/workspace-objects.test.ts`, and only its expectation about the first `stop`: the first `inspect` call of the removal is for `manamurl-<id>-engine`, and the first `stop` is `stop --time 10 manamurl-<id>` for the main container. The test name and all other assertions stay.
+
+## Q-48 the exact message for bad_report is not given
+
+- Task: M2-S2-T01
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T01 step 2
+- Quote: "An absent `HostConfig` or `Config` gives `failure(\"bad_report\", ...)`."
+- Problem: The card gives the reason `bad_report` but leaves the message text open; the failure also covers every other schema failure of `parseReport`.
+- Options: (a) every schema failure gives `failure("bad_report", "the engine report is not readable")` (b) separate exact sentences name the absent object or invalid field
+- Proposal: a, because the reason already identifies the fault for code and one sentence covers all schema failures.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-02.md --warnings` prints WARNING [failure-text] at M2-S2-T01 step 2
+- Status: answered
+
+Answer: Option a. Each schema failure of `parseReport` gives `failure("bad_report", "the engine report is not readable")`.
+
+## Q-49 the exact messages for bad_status are not given
+
+- Task: M2-S2-T06
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T06 step 1
+- Quote: "An absent line and a line that is there two times give `failure(\"bad_status\", ...)`."
+- Problem: The card gives the reason `bad_status` but not the message for an absent line or for a line that is there two times.
+- Options: (a) use `failure("bad_status", "the kernel status has no <field> line")` for an absent line and `failure("bad_status", "the kernel status has more than one <field> line")` for a repeated line, with `<field>` one of `CapEff`, `CapBnd`, `NoNewPrivs` and `Seccomp` (b) use one message for both cases
+- Proposal: a, because the field and the fault are then visible to a person without opening the status text.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-02.md --warnings` prints WARNING [failure-text] at M2-S2-T06 step 1
+- Status: answered
+
+Answer: Option a. An absent line gives `failure("bad_status", "the kernel status has no <field> line")`, a line that is there two times gives `failure("bad_status", "the kernel status has more than one <field> line")`. `<field>` is the first of `CapEff`, `CapBnd`, `NoNewPrivs`, `Seccomp` with the fault.
+
+## Q-50 the message and external text of no_answer are not given
+
+- Task: M2-S2-T06
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T06 step 2
+- Quote: "An exit code that is not 0 gives `unknown(\"no_answer\", <stderr>)`."
+- Problem: `unknown` needs a Manamurl message and may carry the program text as `externalText`; the step puts the program's stderr in the message and names neither the exact message nor the external text.
+- Options: (a) use `unknown("no_answer", "the kernel status could not be read", stderr)` (b) use `unknown("no_answer", `the kernel status could not be read: ${stderr}`)`
+- Proposal: a, because the program's stderr is outside text and belongs in `externalText`.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-02.md --warnings` prints WARNING [failure-text] at M2-S2-T06 step 2
+- Status: answered
+
+Answer: Option a. An exit code that is not 0 gives `unknown("no_answer", "the kernel status could not be read", stderr)`: the text of the program is the external text.
+
+## Q-51 the message of audit_failed for an empty list or a list without a workspace target is not given
+
+- Task: M2-S2-T07
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T07 step 5
+- Quote: "`passed` is `true` only if the list of targets has the role `workspace`, each container has a check, and each check is `ok`. Else give `failure(\"audit_failed\", \"<container>: <check>\")` with one `<container>: <check>` for each check that is not `ok`, joined with `, `."
+- Problem: An empty list, a list without a target of the role `workspace` or a container without a check can fail `passed` while there is no non-ok check from which the message template can be built.
+- Options: (a) use `failure("audit_failed", "the list of containers has no main container")` for an empty list or no workspace target and `failure("audit_failed", "<container>: no checks")` for a container without a check (b) use another exact sentence
+- Proposal: a, because that sentence already decides the same case in `checkpoint` of `startup-sequence.ts`.
+- Evidence: source `src/controller/containers/startup-sequence.ts` line 21; the card test requires an empty list to give `audit_failed`
+- Status: answered
+
+Answer: Option a. An empty list and a list without a target of the role `workspace` give `failure("audit_failed", "the list of containers has no main container")`. A container without a check gives the part `<container>: no checks` in the joined message.
+
+## Q-52 auditRecorder on a closed store cannot give a result without a change of store.ts
+
+- Task: M2-S2-T08
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T08 line Files and test ISO-36
+- Quote: "On a closed store, `auditRecorder` does not give `success`."
+- Problem: `Store.transact` with a write after `store.close()` never answers, because `store.ts` keeps no closed mark and sends the write to the terminated worker; the line Files does not permit changing `src/controller/store/store.ts`.
+- Options: (a) permit the card to change `src/controller/store/store.ts` so that `transact` gives `failure("not_writable", ...)` after `close()` (b) remove this assertion from the test
+- Proposal: a, because a closed store should refuse a write and other callers get the same protection.
+- Evidence: a probe calling `openStore`, `close()`, then `transact` with one `put` on the same store did not answer after 1000 ms; `transactInternal` and `runTransact` have no closed check
+- Status: answered
+
+Answer: Option a. M2-S2-T08 can change `src/controller/store/store.ts`: after `close()` started, `transact` gives `failure("not_writable", "the store is closed")` and sends nothing to the writer. No other behavior of the store changes, and each test of `src/controller/store/` must pass unchanged. The card can also add one test `STO-3: a write after the close is refused` to `src/controller/store/write-failure.test.ts`.
+
+## Q-53 remove of the word --user alone leaves its value in the arguments
+
+- Task: M2-S2-T01
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T01 table Tests, `ISO-25 ISO-26: the audit sees a weaker container on the engine` (and each later card of M2-S2 that removes an option with a value)
+- Quote: "With `remove: [\"--user\"]`, `user` is `fail`."
+- Problem: `change.remove` of `makeTestWorkspace` removes one word, except for `--cap-drop`, `--security-opt` and a text of the form `<option> <value>`. `remove: ["--user"]` leaves the value `59000:59000` as a word of its own, the engine takes it as the image name, and the creation fails (`Error text not known`).
+- Options: (a) the test gives the pair: `remove: ["--user 59000:59000"]` (b) change `applyChange` so that each option removes its value
+- Proposal: a, because the form `<option> <value>` exists for this and names exactly what goes away.
+- Evidence: `bun test tests/e2e/audit.test.ts` on podman 6.2.1 rootless: `error: Error text not known` at the creation of the third workspace; `podman create` with `--privileged` and the other options succeeds
+- Status: answered
+
+Answer: Option a. A test that removes an option with a value gives the pair in one text, for example `remove: ["--user 59000:59000"]`. This holds for each card of M2-S2 (for example `--pids-limit 512`, `--memory 1024m`, `--cpus 1.5`, `--network none`). The words `--cap-drop` and `--security-opt` alone keep their special handling.
+
+## Q-54 A container without --user has the user 59000:59000 of the image
+
+- Task: M2-S2-T01
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T01 table Tests, `ISO-25 ISO-26: the audit sees a weaker container on the engine`
+- Quote: "With `remove: [\"--user\"]`, `user` is `fail`."
+- Problem: The workspace image has `USER 59000:59000`. A container that is made without `--user` has `Config.User` `59000:59000` in the report of the engine, so the check `user` is `ok` and the control of the test fails. The container is not weaker.
+- Options: (a) the control gives a different user: `remove: ["--user 59000:59000"]` and `add: ["--user", "0:0"]`; then `user` is `fail` (b) the audit compares with the user of the option and not with the report
+- Proposal: a, because the audit must judge what the engine reports, and user 0 is the weaker container that ISO-26 is about.
+- Evidence: `podman image inspect <workspace image> --format '{{.Config.User}}'` prints `59000:59000`; `bun test tests/e2e/audit.test.ts` on podman 6.2.1: `Expected: "fail" Received: "ok"` at the last assertion
+- Status: answered
+
+Answer: Option a. The control workspace has `remove: ["--user 59000:59000"]` and `add: ["--user", "0:0"]`, and its check `user` must be `fail`. A later card that needs a workspace with a different user does it in the same way.
+
+## Q-55 Rootless Podman does not report a device of --device in HostConfig.Devices
+
+- Task: M2-S2-T03
+- Date: 2026-12-29
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T03 table Tests, `ISO-29 ISO-33 ISO-34: the audit sees the three weaker containers on the engine`; docs/specs/isolation/containers.md ISO-34
+- Quote: "`add: [\"--device\", \"/dev/null:/dev/test\"]` for `devices`"
+- Problem: A rootless Podman gives a device to a container as a bind mount in the OCI configuration (`destination /dev/test`, `type bind`, `source /dev/null`). Its report has `HostConfig.Devices: []` and `Mounts: []` for this container, so the check `devices` of ISO-34 is `ok` and the control of the test fails. The audit as specified does not see such a device on a rootless Podman.
+- Options: (a) the end-to-end test of M2-S2-T03 has the two controls that the report shows (no-new-privileges, read-only root); a fix task after M2-S2-T09 adds a check `device-mounts` to the audit that reads the OCI configuration file of a Podman container and refuses a bind mount with a source below `/dev/`, with the control of `--device` in its end-to-end test (b) keep the control and let the test fail on Podman
+- Proposal: a, because the device must not pass the audit, and the report alone cannot show it.
+- Evidence: podman 6.2.1 rootless: `podman create --device /dev/null:/dev/test ...`, `podman inspect --format '{{json .HostConfig.Devices}} {{json .Mounts}}'` prints `[] []`; the file of `OCIConfigPath` has `{"destination":"/dev/test","type":"bind","source":"/dev/null",...}` in `mounts`
+- Status: answered
+
+Answer: Option a. The end-to-end test of M2-S2-T03 keeps its name and checks: without a change the three checks are `ok`; `remove: ["--security-opt no-new-privileges"]` gives `fail` for `no-new-privileges`; `remove: ["--read-only"]` gives `fail` for `read-only-root`. The control with `--device` is not in this test: the fix task `audit-device-mounts` (after M2-S2-T09) adds it together with the check that can see it. The check `devices` of the report stays as the card has it (ISO-34 for Docker and for a Podman that reports the devices). This is an addition to the specification; the person is told in the sprint report.
+
+## Q-56 The owner of /usr/bin is user 0, so the write control must use user 0
+
+- Task: M2-S2-T09
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T09 table Tests, `TST-12: a workspace process has no capabilities and cannot write to system files`
+- Quote: "with `remove: [\"--read-only\"]`, the same write as the owner user `59000:59000` has exit code 0 (Q-45)"
+- Problem: `/usr/bin` of the workspace image belongs to `0:0` with the mode 755. User 59000 is not its owner, so the write fails also with a writable root (exit code 2, `Permission denied`), and the control fails. Q-45 is about a volume that belongs to 59000, not about the image.
+- Options: (a) the control writes as user `0:0`, the owner of `/usr/bin`: with `remove: ["--read-only"]` the exit code is 0, with the read-only root it is not 0 (b) remove the control
+- Proposal: a, because it shows that the read-only root is what stops the write of user 0, which has no capability.
+- Evidence: podman 6.2.1 rootless, container with `--cap-drop ALL` and a writable root: `podman exec --user 59000:59000 ... sh -c "echo x >> /usr/bin/x"` exit 2; the same with `--user 0:0` exit 0; `ls -ldn /usr/bin` prints `drwxr-xr-x 1 0 0`
+- Status: answered
+
+Answer: Option a. With `remove: ["--read-only"]`, the write to `/usr/bin/x` as user `0:0` has exit code 0. The other assertions of the test stay: in the unchanged workspace each of the four writes as user 59000 fails, and the write to `/usr/bin/x` as user 0 fails.
+
+## Q-57 the message of bad_version is not given
+
+- Task: M2-S3-T01b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T01b step 3
+- Quote: "A Docker version without two numbers gives `failure(\"bad_version\", ...)`, not a network without the option."
+- Problem: The card gives the reason `bad_version` but leaves the message text open. No specification or source file decides it.
+- Options: (a) `failure("bad_version", "the Docker version is not readable")` (b) `failure("bad_version", "the Docker version has no two numbers")`
+- Proposal: a, because it matches the wording of the engine report message in `src/controller/containers/audit-report.ts`.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-03.md --warnings` prints WARNING [failure-text] at M2-S3-T01b step 3
+- Status: answered
+
+Answer: Option a: `failure("bad_version", "the Docker version is not readable")`.
+
+## Q-58 the message of no_free_subnet is not given
+
+- Task: M2-S3-T01b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T01b step 5
+- Quote: "Without a free one, give `failure(\"no_free_subnet\", ...)`."
+- Problem: The card gives the reason `no_free_subnet` but leaves the message text open. No specification or source file decides it.
+- Options: (a) `failure("no_free_subnet", "there is no free /28 subnet in 10.213.0.0/16")` (b) `failure("no_free_subnet", "no free /28 subnet in 10.213.0.0/16")`
+- Proposal: a, because it is a complete sentence for a person.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-03.md --warnings` prints WARNING [failure-text] at M2-S3-T01b step 5
+- Status: answered
+
+Answer: Option a: `failure("no_free_subnet", "there is no free /28 subnet in 10.213.0.0/16")`.
+
+## Q-59 the unknown result from a failed network read is not given
+
+- Task: M2-S3-T01b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T01b step 4
+- Quote: "A `failure` or `unknown` of one read gives `unknown` and makes no network."
+- Problem: When a read returns `failure`, the card does not give the cause, message or external text of the `unknown` result it must return. It also does not say whether an existing `unknown` keeps its cause, message and external text.
+- Options: (a) on `failure`, give `unknown("error_text_not_known", CAUSE_TEXT.error_text_not_known, result.externalText)`; on `unknown`, give `unknown(result.cause, result.message, result.externalText)`, as `src/controller/engine-results/container-list.ts` does (b) give another exact cause and message
+- Proposal: a, because that is the source pattern for a failed read of engine objects.
+- Evidence: `src/controller/engine-results/container-list.ts` lines 245-252 convert a `failure` read to `unknown("error_text_not_known", CAUSE_TEXT.error_text_not_known, result.externalText)`
+- Status: answered
+
+Answer: Option a. A `failure` of a read gives `unknown("error_text_not_known", CAUSE_TEXT.error_text_not_known, result.externalText)`; an `unknown` of a read goes back with its cause, message and external text. No network is made.
+
+## Q-60 the real engine network inspect fields are not confirmed by the source
+
+- Task: M2-S3-T01b
+- Date: 2026-12-30
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T01b table Tests, `EGR-1 EGR-3: an internal network has no direct route out` and `EGR-4: the internal network has no name server`
+- Quote: "`network inspect` has the subnet and the label `manamurl.subnet`." and "`network inspect` has `dns_enabled` `false`."
+- Problem: The end-to-end tests check fields `subnets`, `labels` and `dns_enabled` of a real rootless Podman `network inspect` report. No earlier source file reads a network inspect report; only the object model that this card adds has those fields, so we cannot tell from the source that the real engine fills them with those names.
+- Options: (a) keep the fields and the assertions; rootless Podman reports them in the network inspect JSON (b) read another engine output for these checks
+- Proposal: a, because step 8 already names these Podman fields, and the person can confirm them on podman@local.
+- Evidence: `grep -rn "dns_enabled\|subnets" src tests scripts` finds no reader of a network inspect report before this card; `src/testing/object-model.ts` has no network inspect before this card
+- Status: answered
+
+Answer: Option a, confirmed on the test machine (podman 6.2.1 rootless, netavark). `podman network inspect` of a network made with `--internal --disable-dns --subnet 10.213.255.240/28 --label manamurl.subnet=10.213.255.240/28` gives a list with one object that has `"subnets":[{"subnet":"10.213.255.240/28"}]`, `"internal":true`, `"dns_enabled":false` and `"labels":{"manamurl.subnet":"10.213.255.240/28"}`. The entry of `subnets` has no `gateway` for an internal network: no assertion can need one.
+
+## Q-61 what testImages does when the container program does not build is not given
+
+- Task: M2-S3-T02b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T02b step 4
+- Quote: "In `workspace-target.ts`, let `testImages` call `buildContainerProgram(process.arch)` one time for each test process, and give the result of `containerPrograms(\"dist/manamurl-container\")` as `programs`."
+- Problem: `buildContainerProgram` returns an exit code and `containerPrograms` returns an `Outcome` with `failure("not_built", ...)`. The card does not say what `testImages`, which returns a promise of images, does for a nonzero exit code or for the `not_built` failure. It also does not say what happens if a stale `dist/manamurl-container` is present when the build fails.
+- Options: (a) if `buildContainerProgram` returns a number that is not 0, throw `new Error("the container program did not build")`; if `containerPrograms` gives `failure`, throw `new Error(result.message)` (b) ignore a nonzero build code and only throw on the `not_built` failure
+- Proposal: a, because a stale program file must not become an image input after a failed build, and the existing `testImages` already throws `new Error(result.message)` when an image build is not `success`.
+- Evidence: `src/testing/workspace-target.ts` lines 67-91 throw `new Error(result.message)` for a failed `ensureWorkspaceImages`; T02b step 4 names no result handling for the build or the `Outcome`
+- Status: answered
+
+Answer: Option a. A result of `buildContainerProgram` that is not 0 throws `new Error("the container program did not build")`, before `containerPrograms` is called. A `failure` of `containerPrograms` throws `new Error(result.message)`.
+
+## Q-62 the new fields of ContainerSpec break source files that Files does not name
+
+- Task: M2-S3-T03
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T03 line Files and step 1
+- Quote: "Add `env` and render `--env <k>=<v>`. All earlier callers give `env: {}`."
+- Problem: `ContainerSpec` gains the required field `env`, so the earlier source files `src/controller/containers/helper-container.ts` (it builds a `ContainerSpec`) and `src/controller/containers/main-container.ts` (it returns a `ContainerSpec`) no longer typecheck. Neither is in the card's line Files, and Q-44 permits changes only to test files. The test files that also need `env: {}` are covered by Q-44.
+- Options: (a) add `src/controller/containers/helper-container.ts` and `src/controller/containers/main-container.ts` to the line Files (b) make `env` optional in `ContainerSpec` with a default of `{}`
+- Proposal: a, because step 1 already says all earlier callers give `env: {}`, and making `env` optional would weaken the Gives signature.
+- Evidence: `grep -rn "ContainerSpec" src/controller/containers` finds object literals in `helper-container.ts` line 38 and `main-container.ts` line 18; `container-spec.ts` line 15 currently has no `env` member
+- Status: answered
+
+Answer: Option a. M2-S3-T03 may change `src/controller/containers/helper-container.ts` and `src/controller/containers/main-container.ts`, only to give `env: {}`. Its last message names the two files.
+
+## Q-63 the message of bad_network is not given
+
+- Task: M2-S3-T03
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T03 step 1
+- Quote: "An address that is not an IPv4 address, or a name that is not a container name, gives `failure(\"bad_network\", ...)`."
+- Problem: The card gives the reason `bad_network` but leaves the message text open. No specification or source file decides it.
+- Options: (a) `failure("bad_network", "<address> is not an IPv4 address")` for the address and `failure("bad_network", "<name> is not a container name")` for the name (b) one text `failure("bad_network", "the network of the container is not valid")`
+- Proposal: a, because `container-spec.ts` uses the form `<value> is not a <thing>` for `bad_name` and `bad_label`.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-03.md --warnings` prints WARNING [failure-text] at M2-S3-T03 step 1
+- Status: answered
+
+Answer: Option a: `failure("bad_network", "<address> is not an IPv4 address")` and `failure("bad_network", "<name> is not a container name")`.
+
+## Q-64 the result after name_in_use in ensureOutNetwork is not given
+
+- Task: M2-S3-T03
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T03 step 3
+- Quote: "After `name_in_use`, read it again: a second controller can make it at the same time, and a network that is there is a `success`."
+- Problem: The card does not say what result `ensureOutNetwork` gives when the read after `name_in_use` reports that the network is absent, or when that read is a `failure` or `unknown`.
+- Options: (a) a found network gives `success(true)`; `found: false` returns the original `failure("name_in_use", ...)`; a read `failure` or `unknown` goes back unchanged (b) every result that is not a found network returns the original `name_in_use`
+- Proposal: a, because a read that failed cannot confirm the network and an absent network did not appear, while a found network is the case the card calls success.
+- Evidence: step 3 names only the found case; `src/controller/containers/volumes.ts` returns the after-read `failure` or `unknown` in its unknown path
+- Status: answered
+
+Answer: Option a. After `name_in_use`: a network that is found gives `success(true)`; `found: false` gives the first `failure("name_in_use", ...)` again; a `failure` or `unknown` of the read goes back unchanged.
+
+## Q-65 the message of bad_rule is not given
+
+- Task: M2-S3-T04
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T04 step 1
+- Quote: "An empty name, `*` alone, `*` at a different place, a port outside 1 to 65535, a white space and a second colon give `failure(\"bad_rule\", ...)`."
+- Problem: The card gives the reason `bad_rule` but leaves the message text open. No specification or source file decides it.
+- Options: (a) `failure("bad_rule", "<text> is not a rule")` for any damaged rule text (b) one text `failure("bad_rule", "the rule is not valid")`
+- Proposal: a, because T09 uses the form `<source>: <rule> is not a rule` and this message gives the same wording for one rule.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-03.md --warnings` prints WARNING [failure-text] at M2-S3-T04 step 1
+- Status: answered
+
+Answer: Option a: `failure("bad_rule", "<text> is not a rule")`, with the text of the rule as it was given.
+
+## Q-66 the message and handling of listen address_in_use are not given
+
+- Task: M2-S3-T08
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T08 Gives `ProxyServer` and step 7
+- Quote: "`listen(address: string, port: number): Promise<Outcome<{ port: number }, \"address_in_use\">>`" and "In `gate-main.ts`, use `startProxy` in the place of the fixed `403`."
+- Problem: `ProxyServer.listen` returns a `failure` with reason `address_in_use`, but the card gives no exact message for that failure. It also does not say what `runGate` in `gate-main.ts` does when `listen` returns that failure: return 1, keep listening nowhere, or try again when the 200 ms address read runs again.
+- Options: (a) `failure("address_in_use", "the gate address <address> is in use")`; `runGate` keeps no listener and tries again on the next 200 ms address read (b) `failure("address_in_use", "port 3128 is in use at <address>")`; `runGate` returns 1
+- Proposal: a, because T02 step 4 already re-reads the addresses each 200 ms, and a temporary address conflict must not end the gate process.
+- Evidence: T08 step 1 and step 7 name no message for `address_in_use` and no result handling for `listen`; `ProxyServer` in Gives has that failure reason
+- Status: answered
+
+Answer: Option a: `failure("address_in_use", "the gate address <address> is in use")`. `runGate` keeps no listener for that address, does not end, and tries again at the next address read after 200 ms.
+
+## Q-67 the message of name_in_use is not given
+
+- Task: M2-S3-T10
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T10 step 2
+- Quote: "A different `manamurl.workspace` label gives `failure(\"name_in_use\", ...)` and removes nothing."
+- Problem: The card gives the reason `name_in_use` but leaves the message text open, for a gate container and for a network. No specification or source file decides it for this function.
+- Options: (a) one text for both: `"<name>: the object belongs to a different workspace"` (b) by kind, following `src/controller/containers/workspace-objects.ts`: `"<name>: a container with this name belongs to a different workspace"` for the gate and `"<name>: a network with this name belongs to a different workspace"` for the network
+- Proposal: b, because it keeps the exact wording that `workspace-objects.ts` already uses for a container.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-03.md --warnings` prints WARNING [failure-text] at M2-S3-T10 step 2; `workspace-objects.ts` line 73 has `the name: a container with this name belongs to a different workspace`
+- Status: answered
+
+Answer: Option b: `"<name>: a container with this name belongs to a different workspace"` for the gate and `"<name>: a network with this name belongs to a different workspace"` for the network.
+
+## Q-68 the Gives TestWorkspace omits the volumes member that an earlier test uses
+
+- Task: M2-S3-T10b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T10b line Gives and line Files
+- Quote: "`TestWorkspace` in `src/testing/workspace-target.ts`: `type TestWorkspace = { engine: HostEngine; id: string; name: string; images: { workspace: string; helper: string }; targets: AuditTarget[]; exec(argv: string[], user?: string): Promise<ProgramResult>; replace(): Promise<void>; cleanup(): Promise<void> }`"
+- Problem: The source `TestWorkspace` has `volumes: { code: string; home: string }`, and `tests/e2e/labels.test.ts` uses `workspace.volumes.code` and `workspace.volumes.home`. If T10b changes the type to the Gives signature, it removes `volumes` and breaks that earlier test file, which is not in the line Files. This is not a new necessary field, so Q-44 does not cover it. Keeping `volumes` contradicts the Gives signature.
+- Options: (a) keep `volumes: { code: string; home: string }` in `TestWorkspace` and change the line Gives to include it plus `targets` (b) add `tests/e2e/labels.test.ts` to the line Files and change its uses of `workspace.volumes` to the volume names another way
+- Proposal: a, because `volumes` is already part of the source type and other tests use it; T10b only adds `targets`.
+- Evidence: `src/testing/workspace-target.ts` line 50 has `volumes: { code: string; home: string }`; `tests/e2e/labels.test.ts` line 55 loops over `[workspace.volumes.code, workspace.volumes.home]`
+- Status: answered
+
+Answer: Option a. `TestWorkspace` keeps `volumes: { code: string; home: string }`; M2-S3-T10b only adds `targets`. The line Gives of the card is read with `volumes` in it; the file is the reference.

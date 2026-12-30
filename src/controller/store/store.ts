@@ -510,6 +510,9 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     options?: { requested: boolean },
     forcedDelete?: { kind: string; key: string },
   ): Promise<Outcome<Committed, StoreRefusal | R>> {
+    if (closed) {
+      return Promise.resolve(failure("not_writable", "the store is closed"));
+    }
     const requested = options?.requested ?? true;
     return new Promise<Outcome<Committed, StoreRefusal | R>>((resolve, reject) => {
       const run = tail.then(() => runTransact(change, requested, resolve, forcedDelete));
@@ -591,6 +594,7 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     if (closed) {
       return;
     }
+    closed = true;
     const closedMessage = await new Promise<FromWorker>((resolve) => {
       resolveClosed = resolve;
       const message: ToWorker = { type: "close" };
@@ -599,7 +603,6 @@ export async function openStore(options: StoreOptions): Promise<Outcome<Store, O
     if (closedMessage.type !== "closed") {
       throw new Bug(`unexpected answer from the writer thread: ${closedMessage.type}`);
     }
-    closed = true;
     await worker.terminate();
   }
 

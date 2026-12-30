@@ -57,17 +57,17 @@ Expected: exit code 0; `0 fail`; a list without a name that starts with `manamur
 **Steps**
 
 1. In `test-destination.ts`, export `startTestDestination`. It makes a bridge network with `network create --subnet <subnet>` and a random `/28` in `11.213.0.0/16`, and the container `manamurl-destination-<runId>` of the helper image of `testImages` in it, at offset 3. It has the network aliases `listed.test` and `unlisted.test`.
-2. The container runs with `--sysctl net.ipv4.ip_unprivileged_port_start=0`, because user 59000 listens on ports below 1024.
+2. The container runs with `--sysctl net.ipv4.ip_unprivileged_port_start=0`, because user 59000 listens on ports below 1024. A result of a change in steps 1 to 3 that is not `success` throws an `Error` with its message.
 3. Its command is `python3 -c <script>`. The script listens on 80, 443, 8443 and 25. It reads up to the first empty line, prints `<port> <first line>` to standard output, and answers `HTTP/1.1 200 OK` with the body `destination <port>` and the request head after it. If the first line is `ECHO`, it sends all later bytes back.
-4. `attach` runs `network connect <network> <container>`. `log` gives the lines of `logs <container>`. `cleanup` removes the container and then the network.
-5. This range passes the address checks of a public address, but the bridge is on this machine. Before it returns, the helper runs `curl http://<address>/` in a container of its network with a limit of 20 seconds. Without the answer `destination 80`, it throws, so that no packet of a test goes to the internet.
+4. `attach` runs `network connect <network> <container>`. `log` gives the lines of `logs <container>`. `cleanup` removes the container and then the network. A non-success result of `attach` or `log` throws an `Error` with its message; in `cleanup`, `absent` is done and any other failure or unknown throws. Each test calls `cleanup()` of its destination and workspace in a `finally` part.
+5. This range passes the address checks of a public address, but the bridge is on this machine. Before it returns, the helper runs `curl http://<address>/` in a container of its network with a limit of 20 seconds. Without the answer `destination 80`, it throws, so that no packet of a test goes to the internet; a `failure` or `unknown` result of this check throws an `Error` with its message.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `the destination answers on each port and keeps a log` | `tests/e2e/test-destination.test.ts` | After `attach` of a container of `makeTestWorkspace` that has `remove: ["--network none"]`: `curl http://listed.test:<port>/` in it prints a first line `destination <port>` for 80, 443, 8443 and 25. `log()` has `443 GET / HTTP/1.1`. |
-| `the destination leaves nothing on the engine` | same | After `cleanup()`, `container inspect` and `network inspect` of its two names have exit codes that are not 0. |
+| `the destination leaves nothing on the engine` | same | After `cleanup()`, `container inspect` of `manamurl-destination-<runId>` and `network inspect` of the `network` field of `TestDestination` have exit codes that are not 0. |
 
 **Acceptance**
 
@@ -105,6 +105,7 @@ Expected: `2 pass`, `0 fail` on the target `podman@local`; exit code 0.
   - `HostEngineRefusal` in `src/controller/containers/host-engine.ts`: `type HostEngineRefusal = EngineRefusal | "absent"` (M2-S1-T01)
   - `workspaceLabels` in `src/controller/data-model/object-labels.ts`: `workspaceLabels(input: { workspaceId: string; projectId: string; role?: "workspace" | "engine" | "egress" | "helper" }): Record<string, string>` (M2-S1-T08)
   - `makeObjectModel` in `src/testing/object-model.ts`: `makeObjectModel(): ObjectModel` (M2-S1-T10)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01)
   - `startTestDestination` in `src/testing/test-destination.ts`: `startTestDestination(target: E2eTarget): Promise<TestDestination>` (M2-S3-T01)
   - `TestDestination` in `src/testing/test-destination.ts`: `type TestDestination = { address: string; network: string; attach(container: string): Promise<void>; log(): Promise<string[]>; cleanup(): Promise<void> }` (M2-S3-T01)
@@ -115,11 +116,11 @@ Expected: `2 pass`, `0 fail` on the target `podman@local`; exit code 0.
 **Steps**
 
 1. In `workspace-network.ts`, export `randomSubnet`. It takes 12 random bits of `ids.randomBytes(2)` and gives a `/28` in `10.213.0.0/16`, for example `10.213.7.16/28`. Export `addressAt`: `addressAt("10.213.7.16/28", 3)` is `10.213.7.19`.
-2. Export `networkCreateArgs`. It gives `network create --driver bridge --subnet <subnet>`, one `--label <k>=<v>` for each label, the options of step 3, and the name as the last word.
+2. Export `networkCreateArgs`. It gives `network create --driver bridge --subnet <subnet>`, one `--label <k>=<v>` for each label, the options of step 3, and the name as the last word. In `tests/e2e/network.test.ts`, the tests share one internal network and container from `beforeAll`; store `target.engine` in a variable for `afterAll`, since `forEachTarget` closes the target first.
 3. With `internal`, add `--internal`. On Podman also add `--disable-dns`. On Docker from version 27.1 also add `--opt com.docker.network.bridge.gateway_mode_ipv4=isolated`. Compare the two first parts of the version as numbers. A Docker version without two numbers gives `failure("bad_version", ...)`, not a network without the option.
 4. Export `createNetwork`. First read the names with `network ls --format {{.Name}}`, then each network with `inspect`. Take the subnets from `subnets[].subnet` (Podman) or `IPAM.Config[].Subnet` (Docker). A `failure` or `unknown` of one read gives `unknown` and makes no network. A network that is absent at its `inspect` has no subnet.
-5. Then take a `randomSubnet` that overlaps none of them. After 8 tries, take the first free `/28` of the range. Without a free one, give `failure("no_free_subnet", ...)`.
-6. Send the arguments with `engine.change`. After `unknown`, read the network one time: a network with this name and subnet is a `success`, all else gives the `unknown`.
+5. Then take a `randomSubnet` that overlaps none of them. After 8 tries, take the first free `/28` of the range. Without a free one, give `failure("no_free_subnet", ...)`. Each test removes the objects it makes itself. Each test calls `cleanup()` of its `TestDestination` in a `finally` part.
+6. Send the arguments with `engine.change`. A `failure` goes back unchanged; a `success` gives `success({ name: input.name, subnet })`. After `unknown`, read the network one time as in step 4: a network with this name and subnet gives `success({ name: input.name, subnet })`; every other result gives the original `unknown`.
 7. In `object-labels.ts`, export `networkLabels`: `workspaceLabels` without a role, and `manamurl.subnet` with the subnet and its prefix length.
 8. In `object-model.ts`, handle `network create`, `network ls`, `network rm`, `network connect` and `inspect` of a network. That `inspect` has the fields of Podman from the arguments: `name`, `id`, `driver`, `subnets`, `internal`, `dns_enabled` and `labels`. `networks` of a container has its address for each network name.
 
@@ -223,10 +224,10 @@ Expected: `4 pass`, `0 fail`; `10 pass`, `0 fail`; exit code 0.
 **Steps**
 
 1. In `scripts/build.ts`, export `buildContainerProgram`. It runs `bun build --compile --target=bun-linux-<processor> src/container/main.ts --outfile dist/manamurl-container` and returns the exit code. The main part calls it with `process.arch` after the build of `dist/manamurl`, and exits with the first code that is not 0.
-2. In `container-programs.ts`, export `containerPrograms`. It reads `programFile` and gives two files: "/opt/manamurl/bin/manamurl" with the mode `0o755`, and "/opt/manamurl/version" with the mode `0o644`, `PRODUCT_VERSION` and a line end. A file that is absent gives `failure("not_built", "<path> is absent: run bun run build")`.
+2. In `container-programs.ts`, export `containerPrograms`. It reads `programFile` and gives two files: "/opt/manamurl/bin/manamurl" with the mode `0o755`, and "/opt/manamurl/version" with the mode `0o644`, `PRODUCT_VERSION` and a line end. A file that is absent gives `failure("not_built", "<path> is absent: run bun run build")`. The test removes its temporary directory in a `finally` part.
 3. Export `CONTAINER_PROGRAM_FILE`. The caller joins it with the directory of the program file of the product. A later sprint starts the controller from there; the tests use the directory `dist`.
 4. In `workspace-target.ts`, let `testImages` call `buildContainerProgram(process.arch)` one time for each test process, and give the result of `containerPrograms("dist/manamurl-container")` as `programs`. The program is a build input, thus a changed program gives a new image name (IMG-20).
-5. In `tests/e2e/container-program.test.ts`, run each image with `run --rm --entrypoint /opt/manamurl/bin/manamurl <image> nothing` with `runProgram` and the program of `target.engine`.
+5. In `tests/e2e/container-program.test.ts`, run each image with `run --rm --entrypoint /opt/manamurl/bin/manamurl <image> nothing` with `runProgram` and the program of `target.engine`. A result of `runProgram` that is not `success` fails the test with its message.
 
 **Tests**
 
@@ -279,6 +280,7 @@ Expected: `5 pass`, `0 fail`; `1 pass`, `0 fail`; `1 pass`, `0 fail` on the targ
   - `OUT_NETWORK` in `src/controller/data-model/object-names.ts`: `const OUT_NETWORK = "manamurl-out"` (M2-S1-T08)
   - `workspaceLabels` in `src/controller/data-model/object-labels.ts`: `workspaceLabels(input: { workspaceId: string; projectId: string; role?: "workspace" | "engine" | "egress" | "helper" }): Record<string, string>` (M2-S1-T08)
   - `makeObjectModel` in `src/testing/object-model.ts`: `makeObjectModel(): ObjectModel` (M2-S1-T10)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `auditReport` in `src/controller/containers/audit-report.ts`: `auditReport(role: ContainerRole, report: EngineReport): AuditCheck[]` (M2-S2-T01)
   - `readAuditReport` in `src/controller/containers/audit-report.ts`: `readAuditReport(engine: HostEngine, name: string): Promise<Outcome<{ report: EngineReport; raw: unknown }, "absent" | "bad_report">>` (M2-S2-T01)
 
@@ -287,10 +289,10 @@ Expected: `5 pass`, `0 fail`; `1 pass`, `0 fail`; `1 pass`, `0 fail` on the targ
 **Steps**
 
 1. In `container-spec.ts`, extend `network` and render `--network <name> --ip <address>` for the kind `network`. An address that is not an IPv4 address, or a name that is not a container name, gives `failure("bad_network", ...)`. Add `env` and render `--env <k>=<v>`. All earlier callers give `env: {}`.
-2. In `gate-container.ts`, export the three offsets with the comments `// EGR-6`, `// EGR-6` and `// EGR-49`. Create `src/shared/gate-rules.ts` with `GateRules`.
-3. Export `ensureOutNetwork`. If `OUT_NETWORK` is absent, make it with `createNetwork`, `internal: false` and the labels `manamurl.managed` = `1`, `manamurl.role` = `egress` and `manamurl.subnet`. After `name_in_use`, read it again: a second controller can make it at the same time, and a network that is there is a `success`.
+2. In `gate-container.ts`, export the three offsets with the comments `// EGR-6`, `// EGR-6` and `// EGR-49`. Create `src/shared/gate-rules.ts` with `GateRules`. Under Q-44, give `env: {}` to each earlier test file that builds a `ContainerSpec`; `container-spec.test.ts` is in Files.
+3. Export `ensureOutNetwork`. Inspect `OUT_NETWORK`: `failure` or `unknown` goes back, found is `success(true)`, absent calls `createNetwork` with `internal: false` and labels `manamurl.managed=1`, `manamurl.role=egress`, `manamurl.subnet`. Its `success` gives `success(true)`; other failure or `unknown` goes back; on `name_in_use` inspect again: found is `success(true)`.
 4. Export `createGate`. Its sequence is `createContainer` with the role `egress` at `addressAt(subnet, offset)`, `network connect manamurl-out <name>` with `engine.change`, and `startContainer`. If a step does not succeed, return its result and do not start the gate.
-5. The command is `tini -- /opt/manamurl/bin/manamurl gate`. `env` has `MANAMURL_GATE_SUBNET` = the subnet and `MANAMURL_GATE_RULES` = the rules as JSON text.
+5. The command is `tini -- /opt/manamurl/bin/manamurl gate`. `env` has `MANAMURL_GATE_SUBNET` = the subnet and `MANAMURL_GATE_RULES` = the rules as JSON text. In `tests/e2e/network.test.ts`, store `target.engine` in a variable from `beforeAll` and use it in `afterAll`, since `forEachTarget` closes the target before the file's `afterAll`; the new test removes the objects it makes.
 6. The gate has the limits of 128 processes and 256 MiB, one `tmpfs` at `/tmp`, no volume, and the labels of the input.
 
 **Tests**
@@ -339,9 +341,9 @@ Expected: `2 pass`, `0 fail`; `8 pass`, `0 fail`; `3 pass`, `0 fail` on the targ
 
 1. In `gate-rules.ts`, export `parseRule`. The form is `<name>` or `*.<name>`, with `:<port>` or without it. An empty name, `*` alone, `*` at a different place, a port outside 1 to 65535, a white space and a second colon give `failure("bad_rule", ...)`.
 2. Export `normalizeName`: small letters, and without one final dot. `example.org..` keeps one dot and thus matches nothing. `parseRule` uses it for the name of the rule.
-3. Export `matchesRule(rule: AllowRule, name: string, port: number): boolean`. Without a wildcard, the full name must be equal. With `*.example.org`, the name must end with `.example.org` and have at least one character before it.
+3. Write the helper `matchesRule(rule: AllowRule, name: string, port: number): boolean`. Without a wildcard, the full name must be equal. With `*.example.org`, the name must end with `.example.org` and have at least one character before it.
 4. Without a port in the rule, only 80 and 443 match. With a port, only that port matches.
-5. Export `permitsAllowlist`. It is `true` if one rule matches. A rule that does not parse permits nothing.
+5. Export `permitsAllowlist`. It normalizes the requested name with `normalizeName` (EGR-16) and is `true` if one rule matches. A rule that does not parse permits nothing.
 
 **Tests**
 
@@ -381,7 +383,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. In `gate-rules.ts`, export `isPublicPort(port: number): boolean`. It is `true` only for the integers 22, 80, 443 and 1024 to 65535.
+1. In `gate-rules.ts`, write the helper `isPublicPort(port: number): boolean`. It is `true` only for the integers 22, 80, 443 and 1024 to 65535.
 2. Export `decideDestination`. The mode `public` uses `isPublicPort` and gives the reason `port`. The mode `allowlist` uses `permitsAllowlist` and gives the reason `no_rule`.
 3. In the two modes, a port that is not an integer from 1 to 65535 gives the reason `port`.
 4. Use `switch (rules.mode)` with `default: return assertNever(rules)`. There is no mode `open`: a workspace in that mode has no gate.
@@ -421,7 +423,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. In `addresses.ts`, export `parseIpv4(text: string): number | undefined`. It accepts only four decimal parts from 0 to 255 without a leading zero. `010.0.0.1`, `10.1`, `0x7f.0.0.1` and `999.0.0.1` give `undefined`.
+1. In `addresses.ts`, write the helper `parseIpv4(text: string): number | undefined`. It accepts only four decimal parts from 0 to 255 without a leading zero. `010.0.0.1`, `10.1`, `0x7f.0.0.1` and `999.0.0.1` give `undefined`.
 2. Write the constant `IPV4_EXCLUSION` with the 13 ranges of the IPv4 exclusion table of section 5 and the comment `// EGR-27`.
 3. Export `isPublicIpv4`: `false` for each address in an excluded range. Compare unsigned numbers (`>>> 0`).
 4. Export `checkAddress`. An IPv4 address that is not public gives the reason `private`. A text that is not an address gives `invalid`. IPv6 gives `invalid` until M2-S3-T07.
@@ -528,7 +530,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
 | `EGR-22 EGR-24: one lookup, and the connection goes to the first public address` | same | `resolve` gives `10.0.0.1`, `11.0.0.1`, `11.0.0.2` at the first call and `10.0.0.1` at a second one. There is one call, and `connect` gets `("11.0.0.1", 443)`. The client gets `200`, and bytes go in both directions. |
 | `EGR-23: a numeric destination needs no lookup` | same | In the mode `public`: `127.0.0.1:80` and `[::1]:443` get `403`. `11.0.0.1:80` gives `connect("11.0.0.1", 80)`. `resolve` has no call. |
 | `EGR-25: a name with only private addresses is refused` | same | The answers `["10.0.0.1", "fd00::1"]` and `[]` give `403`. A lookup with `failure` or `unknown` gives `502`. `connect` has no call. A `connect` that stays open gives `502` after `advance(10000)`. |
-| `EGR-26: each refusal is in the log` | same | `CONNECT other.org:443` gives one entry `{ time, destination: "other.org:443", reason: "no_rule" }`, port 25 gives `port`, `127.0.0.1:80` gives `private`. The host `a<U+001B>b` has `ab` in `destination`. |
+| `EGR-26: each refusal is in the log` | same | In `allowlist` with `example.org`: `CONNECT other.org:443` gives one entry `{ time, destination: "other.org:443", reason: "no_rule" }`. In `public`: `CONNECT example.org:25` gives `port`, and `CONNECT 127.0.0.1:80` gives `private`. The host `a<U+001B>b` has `ab` in `destination`. |
 | `EGR-26: the gate program writes the refusal as one line` | `src/supervisor/gate/gate-main.test.ts` | `runGate` in a child process with the mode `public` and the subnet `127.0.0.0/8`: `CONNECT 127.0.0.1:80` gets `403`, and standard output has one JSON line with `destination` `127.0.0.1:80` and `reason` `private`. |
 
 **Acceptance**
@@ -575,7 +577,7 @@ Expected: `5 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `EGR-14: four sources give one list without duplicates` | `src/controller/network-access/rule-sources.test.ts` | `workspace: ["a.org", "x.org"]`, `harness: ["b.org", "X.org."]`, `logins: ["c.org:8443"]`, `configuration: ["*.d.org", "x.org"]` give `allow` `["a.org", "x.org", "b.org", "c.org:8443", "*.d.org"]`. `x.org` and `x.org:443` stay two rules. |
+| `EGR-14: four sources give one list without duplicates` | `src/controller/network-access/rule-sources.test.ts` | `workspace: ["a.org", "x.org"]`, `harness: ["b.org", "X.org."]`, `logins: ["c.org:8443"]`, `configuration: ["*.d.org", "x.org", "x.org:443"]` give `allow` `["a.org", "x.org", "b.org", "c.org:8443", "*.d.org", "x.org:443"]`. `x.org` and `x.org:443` stay two rules. |
 | `EGR-14: a damaged rule stops the start` | same | `*foo` in each source in turn gives `failure` `bad_rule`, for example with the message `harness: *foo is not a rule`. |
 
 **Acceptance**
@@ -622,8 +624,8 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 **Steps**
 
 1. In `workspace-access.ts`, export `proxyVariables`. With an address, `HTTP_PROXY`, `HTTPS_PROXY`, `http_proxy` and `https_proxy` are `http://<address>:3128`, and `NO_PROXY` and `no_proxy` are `localhost,127.0.0.1,::1`. Without an address, it gives `{}`.
-2. Export `ensureWorkspaceAccess`. It reads the network and the gate of `workspaceNames`. A gate or a network of an earlier start that is there, with the label of this workspace, goes away first: `stop` and `rm` of the gate, then `network rm`. M2-S4-T04 replaces this by the comparison and the reuse of the network. A different label gives `failure("name_in_use", ...)`.
-3. Then make the network with `createNetwork` and `networkLabels`, `internal: true` for `public` and `allowlist`, `false` for `open`. For the two first modes, call `ensureOutNetwork` and `createGate` at `GATE_OFFSET` with the helper image and the labels of the role `egress`.
+2. Export `ensureWorkspaceAccess`. Inspect the network and gate of `workspaceNames`; a read `failure` or `unknown` goes back. A different `manamurl.workspace` label gives `failure("name_in_use", ...)` and removes nothing. Remove a found gate with `stop` and `rm`, then a found network with `network rm`; a removal that is not `success` goes back. M2-S4-T04 replaces this with network reuse.
+3. Then make the network with `createNetwork` and `networkLabels`, `internal: true` for `public` and `allowlist`, `false` for `open`. For the two first modes, call `ensureOutNetwork` and `createGate` at `GATE_OFFSET` with the helper image and the labels of the role `egress`. Any result that is not `success` goes back unchanged and returns no access.
 4. The result has the address at `MAIN_OFFSET` in `network`, and `proxyVariables` of the address at `GATE_OFFSET`. In the mode `open`, `gate` is `undefined` and `variables` is `{}`.
 
 **Tests**
@@ -679,10 +681,10 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. In `createWorkspaceObjects`, call `ensureWorkspaceAccess` after the volumes and before `createContainer`. A main container and a gate that run already, with the labels of this workspace, are still a `success` without a change. `targets` has the main container, and the gate if there is one.
-2. Let `mainContainerSpec` take `network` and `env` from its input. `WorkspaceObjectsInput.network` has no default: an absent mode is a compile error.
-3. In `makeTestWorkspace`, the default mode is `public`. With `remove`, `add` or `profile`, it makes no network and gives `{ kind: "none" }`, thus the earlier tests stay the same. `replace()` and `cleanup()` also remove the gate and the network.
-4. In `workspace-objects.test.ts` and `seccomp-support.test.ts`, give the new arguments with the mode `public`. In the first file, correct the counts of the earlier tests: 4 `volume create`, 2 `network create`, 2 `create`, 1 `network connect`, 2 `start`, and 8 objects.
+1. In `createWorkspaceObjects`, call `ensureWorkspaceAccess` after the volumes and before `createContainer`. When the main container already runs for this workspace, make no change and return `success` with `targets` for it and any running gate. A non-`success` result of `ensureWorkspaceAccess` goes back unchanged. Otherwise `targets` has the main container and the gate if there is one.
+2. Let `mainContainerSpec` take `network` and `env` from its input. `WorkspaceObjectsInput.network` has no default: an absent mode is a compile error. Under Q-44, give the new fields `network` and `env` to earlier test files that build `MainContainerInput`, with values that keep their meaning.
+3. In `makeTestWorkspace`, the default mode is `public`. With `remove`, `add` or `profile`, it makes no network and gives `{ kind: "none" }`; `targets` then has only the main container. `replace()` and `cleanup()` also remove the gate and the network when one was made, with `absent` already done; other failure or unknown throws an error with its message.
+4. In `workspace-objects.test.ts` and `seccomp-support.test.ts`, give the new `ids` and `network` arguments with the mode `public`. Under Q-44, give `network` and `env` to earlier test files that build `MainContainerInput`. In the first file, correct the counts: 4 `volume create`, 2 `network create`, 2 `create`, 1 `network connect`, 2 `start`, and 8 objects.
 
 **Tests**
 
@@ -729,10 +731,10 @@ Expected: `7 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. In `startTestWorkspace`, the stage `create` gives `workspace.targets`. Thus the audit examines the main container and the gate.
-2. In `tests/e2e/network-modes.test.ts`, start one `startTestDestination` in `beforeAll`. For a workspace with a gate, call its `attach(workspaceNames(id).gate)`, so that the gate has a route to the destination and its names.
+1. In `startTestWorkspace`, the stage `create` gives `workspace.targets`. Thus the audit examines the main container and the gate. The new test in `tests/e2e/startup-sequence.test.ts` removes its workspace with `cleanup()` in `afterEach`, as the other tests do.
+2. In `tests/e2e/network-modes.test.ts`, share in `beforeAll` one `startTestDestination`, one workspace in mode `public` and one in mode `open`; use the public workspace in tests 1 and 3, and the open workspace's main container as the second workspace of test 3. For a workspace with a gate, call `attach(workspaceNames(id).gate)`, so that the gate has a route to the destination and its names.
 3. The request through the gate is `curl --silent --show-error --max-time 20 --proxytunnel http://listed.test:443/`. The direct request is `curl --silent --show-error --noproxy '*' --connect-timeout 5 http://<address of the destination>/`.
-4. For the refusals, use `curl --silent --show-error --proxytunnel --output /dev/null --write-out '%{http_connect}'`. Read the log of the gate with `logs <gate>` through `engine.read`.
+4. For the refusals, use `curl --silent --show-error --proxytunnel --output /dev/null --write-out '%{http_connect}'`. Read the log of the gate with `logs <gate>` through `engine.read`. Save `target.engine` in a variable from `beforeAll` for `afterAll`, since `forEachTarget` closes the target before the file's `afterAll`; remove the workspace and destination objects there.
 
 **Tests**
 
@@ -823,7 +825,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts", and one `startTestDestination`. Remove all objects in a `finally` part.
+1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts", and one `startTestDestination`. Remove all objects and the temporary home directory in a `finally` part, with `cleanup()` of each workspace and of the destination.
 2. Step 1: call `startTestWorkspace` with the mode `public`. Print its subnet, the address of the gate, and one line for each of the two audited containers. Attach the gate to the destination.
 3. Step 2: print the results of `curl --proxytunnel` to `listed.test:443`, `listed.test:25` and `169.254.169.254:80`. They must be `destination 443`, `403` and `403`.
 4. Step 3: print the exit code of `curl --noproxy '*' --connect-timeout 5` to the address of the destination. It must be 7.
