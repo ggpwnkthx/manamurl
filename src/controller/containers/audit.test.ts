@@ -246,6 +246,54 @@ test("ISO-42: no kernel report in 10 seconds fails the audit", async () => {
   expect(recorded).toHaveLength(2);
 });
 
+test("ISO-36: an audit without a main container needs its option", async () => {
+  const engine = makeRecordingEngine((call) => {
+    if (call.method === "inspect") {
+      return success(
+        found({ ...goodReport("egress", "podman"), OCIConfigPath: "/run/config.json" }),
+      );
+    }
+    if (call.method === "readHostFile") {
+      const profile = profileFor("egress", "x86_64");
+      if (profile.kind !== "success") {
+        throw new Error(profile.message);
+      }
+      return success(JSON.stringify({ linux: { seccomp: profile.value }, mounts: [] }));
+    }
+    throw new Error(`unexpected engine call ${call.method}`);
+  });
+  const egress: AuditTarget = { name: "g", role: "egress" };
+  const record = async (): Promise<Outcome<true, string>> => success(true);
+  const withoutOption = createAudit({
+    engine,
+    kernelReport: async () => success(GOOD_KERNEL),
+    clock: new TestClock(0),
+    record,
+  });
+  const withOption = createAudit({
+    engine,
+    kernelReport: async () => success(GOOD_KERNEL),
+    clock: new TestClock(0),
+    record,
+    requireWorkspace: false,
+  });
+
+  const withoutResult = await withoutOption([egress]);
+  expect(withoutResult.kind).toBe("failure");
+  if (withoutResult.kind === "failure") {
+    expect(withoutResult.reason).toBe("audit_failed");
+  }
+  expect(await withOption([egress])).toEqual(success(true));
+
+  for (const audit of [withoutOption, withOption]) {
+    const emptyResult = await audit([]);
+    expect(emptyResult.kind).toBe("failure");
+    if (emptyResult.kind === "failure") {
+      expect(emptyResult.reason).toBe("audit_failed");
+    }
+  }
+});
+
 test("ISO-36: missing data of each source fails the audit", async () => {
   type Source = "inspect" | "readHostFile" | "kernelReport";
   const sources: readonly Source[] = ["inspect", "readHostFile", "kernelReport"];

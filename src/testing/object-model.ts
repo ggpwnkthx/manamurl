@@ -72,6 +72,21 @@ function labelsFromArgs(args: readonly string[]): Record<string, string> {
   return labels;
 }
 
+function envFromArgs(args: readonly string[]): string[] {
+  const env: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    if (args[index] !== "--env") {
+      continue;
+    }
+    const pair = args[index + 1];
+    if (pair !== undefined) {
+      env.push(pair);
+      index += 1;
+    }
+  }
+  return env;
+}
+
 function lastWord(args: readonly string[]): string | undefined {
   return args[args.length - 1];
 }
@@ -141,6 +156,7 @@ export function makeObjectModel(): ObjectModel {
   function createContainer(args: readonly string[]): Outcome<unknown, string> {
     let name: string | undefined;
     let image: string | undefined;
+    let explicitIp: string | undefined;
     const labels: Record<string, string> = {};
     const networkNames: string[] = [];
     let index = 1;
@@ -154,6 +170,11 @@ export function makeObjectModel(): ObjectModel {
         if (network !== undefined) {
           networkNames.push(network);
         }
+        index += 2;
+        continue;
+      }
+      if (token === "--ip") {
+        explicitIp = args[index + 1] ?? explicitIp;
         index += 2;
         continue;
       }
@@ -202,12 +223,14 @@ export function makeObjectModel(): ObjectModel {
     if (image !== undefined) {
       container.image = image;
     }
+    let pendingIp = explicitIp;
     for (const networkName of networkNames) {
       const network = findNetwork(networkName);
       if (network === undefined) {
         continue;
       }
-      const address = allocateAddress(network);
+      const address = pendingIp ?? allocateAddress(network);
+      pendingIp = undefined;
       if (address === undefined) {
         continue;
       }
@@ -336,6 +359,58 @@ export function makeObjectModel(): ObjectModel {
     return success({ stdout: container.id, stderr: "" });
   }
 
+  function disconnectNetwork(args: readonly string[]): Outcome<unknown, string> {
+    const positional: string[] = [];
+    for (let index = 2; index < args.length; index += 1) {
+      const token = args[index];
+      if (token === undefined) {
+        break;
+      }
+      if (token.startsWith("--")) {
+        index += 1;
+        continue;
+      }
+      positional.push(token);
+    }
+    const networkName = positional[0];
+    const containerName = positional[1];
+    if (networkName === undefined || containerName === undefined) {
+      return failure("refused", "the network disconnect command has no network or container");
+    }
+    const network = findNetwork(networkName);
+    if (network === undefined) {
+      return failure("absent", `${networkName}: the engine has no such network`);
+    }
+    const container = findContainer(containerName);
+    if (container === undefined) {
+      return failure("absent", `${containerName}: the engine has no such container`);
+    }
+    if (container.networks !== undefined) {
+      const remaining = { ...container.networks };
+      delete remaining[network.name];
+      container.networks = remaining;
+    }
+    return success({ stdout: container.id, stderr: "" });
+  }
+
+  function renameContainer(args: readonly string[]): Outcome<unknown, string> {
+    const from = args[1];
+    const to = args[2];
+    if (from === undefined || to === undefined) {
+      return failure("refused", "the rename command has no old or new name");
+    }
+    const container = findContainer(from);
+    if (container === undefined) {
+      return failure("absent", `${from}: the engine has no such container`);
+    }
+    const existing = findContainer(to);
+    if (existing !== undefined && existing !== container) {
+      return failure("name_in_use", `${to}: a container with this name is in use`);
+    }
+    container.name = to;
+    return success({ stdout: to, stderr: "" });
+  }
+
   function createVolume(args: readonly string[]): Outcome<unknown, string> {
     const labels = labelsFromArgs(args);
     let name: string | undefined;
@@ -431,6 +506,10 @@ export function makeObjectModel(): ObjectModel {
       if (container === undefined) {
         return success(ABSENT);
       }
+      const networks: Record<string, { IPAddress: string }> = {};
+      for (const [name, address] of Object.entries(container.networks ?? {})) {
+        networks[name] = { IPAddress: address };
+      }
       return success(
         found({
           Id: container.id,
@@ -439,7 +518,9 @@ export function makeObjectModel(): ObjectModel {
           Config: {
             Image: container.image ?? "",
             Labels: { ...container.labels },
+            Env: envFromArgs(container.args),
           },
+          NetworkSettings: { Networks: networks },
         }),
       );
     }
@@ -503,6 +584,25 @@ export function makeObjectModel(): ObjectModel {
     return success({ stdout, stderr: "" });
   }
 
+  function runExec(args: readonly string[]): Outcome<unknown, string> {
+    const containerName = args[1];
+    const checkIndex = args.indexOf("gate-check");
+    const address = checkIndex === -1 ? undefined : args[checkIndex + 1];
+    if (args[0] !== "exec" || address === undefined) {
+      return failure("refused", `the object model does not handle run ${args.join(" ")}`);
+    }
+    const container = containerName === undefined ? undefined : findContainer(containerName);
+    const ok =
+      container !== undefined &&
+      container.running === true &&
+      Object.values(container.networks ?? {}).includes(address);
+    return success({
+      exitCode: ok ? 0 : 1,
+      stdout: ok ? "answers" : "no answer",
+      stderr: "",
+    });
+  }
+
   function answer(call: RecordedCall): Outcome<unknown, string> {
     const text = callText(call);
     for (const fault of faults) {
@@ -520,6 +620,9 @@ export function makeObjectModel(): ObjectModel {
       }
       return listVolumeUsers(call.args);
     }
+    if (call.method === "run") {
+      return runExec(call.args);
+    }
     if (call.method !== "change") {
       return failure("refused", `the object model does not handle ${call.method}`);
     }
@@ -536,6 +639,9 @@ export function makeObjectModel(): ObjectModel {
     if (command === "rm") {
       return removeContainer(call.args);
     }
+    if (command === "rename") {
+      return renameContainer(call.args);
+    }
     if (command === "volume" && call.args[1] === "create") {
       return createVolume(call.args);
     }
@@ -550,6 +656,9 @@ export function makeObjectModel(): ObjectModel {
     }
     if (command === "network" && call.args[1] === "connect") {
       return connectNetwork(call.args);
+    }
+    if (command === "network" && call.args[1] === "disconnect") {
+      return disconnectNetwork(call.args);
     }
     return failure("refused", `the object model does not handle ${text}`);
   }
