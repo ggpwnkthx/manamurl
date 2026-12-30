@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { buildContainerProgram } from "../../scripts/build";
 import type { Controller } from "../../src/controller/components/start-controller";
 import {
   HOST_MARK,
@@ -514,6 +515,13 @@ async function main(): Promise<void> {
   };
   let passed = false;
   try {
+    if (process.arch !== "x64" && process.arch !== "arm64") {
+      fail(1, `the processor ${process.arch} has no container program`);
+    }
+    const built = await buildContainerProgram(process.arch);
+    if (built !== 0) {
+      fail(1, "the container program did not build");
+    }
     state.repository = await makeRepository();
     const controller = await openDemoController({ home, agent: AGENT });
     state.controller = controller;
