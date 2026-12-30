@@ -32,6 +32,7 @@ export type WorkspaceObjectsInput = {
   discovery: DiscoveryData;
   limits: ResourceLimits;
   network: WorkspaceNetworkInput;
+  nestedEngine: boolean;
 };
 
 type ContainerDetails = {
@@ -169,6 +170,7 @@ export async function createWorkspaceObjects(
           configLabel: config.value,
           network: access.network,
           env: access.variables,
+          nestedEngine: input.nestedEngine,
         });
         const created = await createContainer(engine, spec);
         switch (created.kind) {

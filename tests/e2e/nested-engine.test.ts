@@ -9,9 +9,11 @@ import { readSystemFacts } from "../../src/controller/hosts/system-facts";
 import { ensureEngineImage } from "../../src/controller/images/engine-image-set";
 import { createImageBuilder } from "../../src/controller/images/image-builder";
 import { createEngineContainer } from "../../src/controller/nested-engine/engine-container";
+import { requestRead } from "../../src/controller/transport/workspace-link";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
 import { known } from "../../src/shared/known";
+import { engineWaitAnswer } from "../../src/shared/link/functions";
 import { success } from "../../src/shared/outcome";
 import { forEachTarget } from "../../src/testing/e2e-target";
 import { type LinkedWorkspace, makeLinkedWorkspace } from "../../src/testing/linked-workspace";
@@ -169,7 +171,7 @@ forEachTarget("nested engine container", (target) => {
     if (image.kind !== "success") {
       throw new Error(`${image.kind}: ${image.message} ${image.externalText ?? ""}`);
     }
-    const linked = await makeLinkedWorkspace(target);
+    const linked = await makeLinkedWorkspace(target, { nestedEngine: true });
     workspace = linked;
     const names = workspaceNames(linked.workspaceId);
     engineName = names.engine;
@@ -302,5 +304,63 @@ forEachTarget("nested engine container", (target) => {
       const check = container.checks.find((entry) => entry.id === "seccomp-profile");
       expect(check?.state).toBe("ok");
     }
+  });
+  test("NST-5: the clients in the main container reach the nested engine", async () => {
+    const linked = currentWorkspace();
+    const env = await linked.exec(["env"]);
+    expect(env.exitCode).toBe(0);
+    const lines = env.stdout.split("\n");
+    expect(lines).toContain("DOCKER_HOST=tcp://127.0.0.1:2375");
+    expect(lines).toContain("CONTAINER_HOST=tcp://127.0.0.1:2375");
+
+    const waited = await requestRead(linked.link, "engine.wait", {}, 1);
+    expect(waited.kind).toBe("success");
+    if (waited.kind !== "success") {
+      throw new Error(waited.message);
+    }
+    expect(engineWaitAnswer(false, waited.value)).toEqual({
+      kind: "success",
+      value: { ready: true },
+    });
+
+    const docker = await linked.exec(["docker", "info"]);
+    expect(docker.exitCode).toBe(0);
+    const podman = await linked.exec(["podman", "info"]);
+    expect(podman.exitCode).toBe(0);
+  });
+
+  test("NST-5: a workspace without a nested engine has no variables", async () => {
+    const linked = await makeLinkedWorkspace(target);
+    try {
+      const env = await linked.exec(["env"]);
+      expect(env.exitCode).toBe(0);
+      const lines = env.stdout.split("\n");
+      expect(lines.some((line) => line.startsWith("DOCKER_HOST="))).toBe(false);
+      expect(lines.some((line) => line.startsWith("CONTAINER_HOST="))).toBe(false);
+    } finally {
+      await linked.cleanup();
+    }
+  });
+
+  test("LNK-14: a real supervisor answers for its nested engine", async () => {
+    const linked = currentWorkspace();
+    const withoutDetails = await requestRead(linked.link, "engine.wait", {}, 1);
+    expect(withoutDetails).toEqual({ kind: "success", value: true });
+    if (withoutDetails.kind !== "success") {
+      throw new Error(withoutDetails.message);
+    }
+    expect(engineWaitAnswer(false, withoutDetails.value)).toEqual({
+      kind: "success",
+      value: { ready: true },
+    });
+    const withDetails = await requestRead(linked.link, "engine.wait", { details: true }, 1);
+    expect(withDetails).toEqual({ kind: "success", value: { ready: true } });
+    if (withDetails.kind !== "success") {
+      throw new Error(withDetails.message);
+    }
+    expect(engineWaitAnswer(true, withDetails.value)).toEqual({
+      kind: "success",
+      value: { ready: true },
+    });
   });
 });
