@@ -8,6 +8,7 @@ import {
 import { WorkspaceStatus } from "../../src/controller/transport/workspace-status";
 import { systemClock } from "../../src/shared/clock";
 import { systemIdSource } from "../../src/shared/id-source";
+import type { TerminalDetails } from "../../src/shared/link/schemas";
 import { newOperationId } from "../../src/shared/records/identifiers";
 import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
 import { realEnvironment } from "../../src/testing/isolation";
@@ -280,6 +281,7 @@ forEachTarget("link", (target: E2eTarget) => {
       if (opened.kind !== "success") {
         throw new Error(opened.message);
       }
+      const details = opened.value as TerminalDetails;
       const decoder = new TextDecoder();
       let output = "";
       const client = {
@@ -291,7 +293,11 @@ forEachTarget("link", (target: E2eTarget) => {
         },
         onLinkClosed(): void {},
       };
-      const attached = await link.terminals.attach(link, terminal, client);
+      const attached = await link.terminals.attach(
+        link,
+        { id: terminal, generation: details.generation },
+        client,
+      );
       expect(attached.kind).toBe("success");
       if (attached.kind !== "success") {
         throw new Error(attached.message);
