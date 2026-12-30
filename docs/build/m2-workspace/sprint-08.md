@@ -47,7 +47,7 @@ Expected: exit code 0; `true`; `0 requirements without a test`.
   - `stopWorkspace` in `src/controller/lifecycle/stop.ts`: `stopWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" }, string>>`
 - Uses:
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `stopContainers` in `src/controller/lifecycle/stop-containers.ts`: `stopContainers(engine: HostEngine, workspaceId: string): Promise<Outcome<{ allStopped: true }, "still_running">>` (M2-S7-T04)
   - `continueStopping` in `src/controller/lifecycle/failed-start.ts`: `continueStopping(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" | "error" }, string>>` (M2-S7-T04)
   - `WorkspaceLocks` in `src/controller/lifecycle/workspace-lock.ts`: `class WorkspaceLocks { run<T>(workspaceId: string, sequence: string, work: (signal: AbortSignal) => Promise<T>): Promise<T>; busy(workspaceId: string): Found<string>; abort(workspaceId: string, cause: string): Promise<void> }` (M2-S7-T02)
@@ -61,20 +61,23 @@ Expected: exit code 0; `true`; `0 requirements without a test`.
 **Goal.** A stop command ends the containers of a workspace, keeps its volumes, and stores `stopped` only after the engine showed it.
 
 **Steps**
-1. In `stop.ts`, export `stopWorkspace`. It runs in the lock with the sequence name `stop`. From `running`, do T7 with `lifecycle: { stopCause: "stop_command" }` before the first engine command.
-2. Then call `links.close`, so that the link does not open again, and `stopContainers`. After its `success`, do T9 and give `success`. After a `failure` or an `unknown`, keep `stopping` and give this result with the text of the engine (LFC-26).
-3. From `stopped`, give `success` and send no command. From `stopping`, call `continueStopping`. From `error` and `removing`, give `failure("not_permitted", "A workspace in the state <state> cannot be stopped.")`. From `creating`, wait for the lock as now; M2-S8-T03 changes this.
-4. Let `archiveWorkspace` set the mark in the lock, leave the lock, and then get its stop from `stopWorkspace`. Remove its own sequence of T7 and T9.
-5. Add the word `stop <id>` to `controller-child.ts`. It calls `stopWorkspace`.
+1. In `stop.ts`, export `stopWorkspace`. It runs in `deps.locks.run` with sequence `stop` and reads the record again inside the lock. From `running`, do T7 with `lifecycle: { stopCause: "stop_command" }` before the first engine command; a `failure` of `changeState` goes back unchanged. Then call `deps.links.close(workspaceId)`.
+2. Get the host with `deps.hostOf(record.hostId)`: a `failure` or `unknown` goes back unchanged and the state stays `stopping`. The home volume keeps `/home/agent/.manamurl/operations.db`; the stopped container ends its terminals. With the host, call `stopContainers(host.engine, workspaceId)`.
+3. After a `success` of `stopContainers`, do T9 and give `success({ state: "stopped" })`; a `failure` or `unknown` of T9 goes back unchanged. After a `failure` (`still_running` with the engine text as its message) or an `unknown` of `stopContainers`, keep `stopping` and give that result unchanged (LFC-26).
+4. From `stopped`, give `success({ state: "stopped" })` and send no command. From `stopping`, call `continueStopping`: a `failure` or `unknown` goes back unchanged, and a `success` with state `stopped` gives `success({ state: "stopped" })`. From `error` and `removing`, give `failure("not_permitted", "A workspace in the state ${record.state} cannot be stopped.")`.
+5. From `creating`, the lock waits until the start leaves it; read the record again inside the lock and apply these rules to the new state; M2-S8-T03 changes this. In `archiveWorkspace`, set the mark in the lock as now; its `failure` or `unknown` goes back as now.
+6. In `archiveWorkspace`, `deps.hostOf` `failure` or `unknown` gives `success({ archived: true, stopped: unknown("no_answer", "The host does not answer.") })` with no state change (LFC-57); another state than `running` gives `success({ archived: true, stopped: success(true) })`.
+7. Else `archiveWorkspace` leaves the lock, calls `stopWorkspace`, and puts its result as `stopped` in `success({ archived: true, stopped })`: `success` becomes `success(true)`, and `failure` or `unknown` keeps its fields. Remove its `links.close`, T7 and T9. Add `stop <id>` to `controller-child.ts`, calling `stopWorkspace` and keeping `--hold` for both commands.
+8. In `tests/e2e/stop.test.ts`, use the target wrapper with one controller and one workspace `demo` in `beforeAll`; write a file in `/workspace` and one in `/home/agent`, stop and leave `stopped`. `afterAll` stops the controller and removes the workspace containers, network, volumes, repository volume, images it made and temporary directory.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `LFC-26: a container that runs keeps the state stopping` | `src/controller/lifecycle/stop.test.ts` | `stop` gives a failure with the text `cannot stop`, and the read shows a container that runs. The state is `stopping`, and the message of the result contains `cannot stop`. |
+| `LFC-26: a container that runs keeps the state stopping` | `src/controller/lifecycle/stop.test.ts` | `stop` gives a `failure` with `message` `cannot stop`, and `bench.engine.inspect("container", names.main)` has `State.Running` `true`. The state is `stopping`, and the message of the result contains `cannot stop`. |
 | `LFC-26 ENG-16: no answer keeps the state stopping` | same | `stop` and `container inspect` give `unknown`. The state is `stopping`, and the result has the kind `unknown`. |
 | `LFC-3: the store has stopping before the first engine command of a stop` | same | The child runs with `--hold stop` and `stop <id>`, and gets `SIGKILL` at `held`. The store of its directory has `stopping`. |
-| `LFC-26: a stop keeps the volumes and the network` | `tests/e2e/stop.test.ts` | A file is in `/workspace` and one in `/home/agent`. After the stop, `ps` shows no container of the workspace that runs, the state is `stopped`, and `volume ls` and `network ls` show the same names as before. |
+| `LFC-26: a stop keeps the volumes and the network` | `tests/e2e/stop.test.ts` | A file is in `/workspace` and one in `/home/agent`. After the stop, `ps --all` has no container of the workspace with `State.Running` `true`, the state is `stopped`, and the output of `volume ls --format '{{.Name}}'` and `network ls --format '{{.Name}}'` equals the output before the stop. |
 
 **Acceptance**
 
@@ -157,13 +160,18 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `endFailedStart` in `src/controller/lifecycle/failed-start.ts`: `endFailedStart(deps: LifecycleDeps, workspaceId: string, failed: FailedStep): Promise<Outcome<true, string>>` (M2-S7-T04)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `LifecycleDeps.registry` in `src/controller/lifecycle/start.ts`: `registry: SecretRegistry` (M2-S7-T02c)
+  - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
+  - `SUPERVISOR_LOG_LIMIT_BYTES` in `src/shared/log/memory-log.ts`: `const SUPERVISOR_LOG_LIMIT_BYTES = 1048576` (M0-S4-T10)
 
 **Goal.** The log of a supervisor is in a file before its container stops.
 
 **Steps**
-1. In `close-link.ts`, export `closeLink`. If the workspace has a link, call `keepSupervisorLog` with the state directory of `deps.dirs`, `clock`, `logger` and `registry` of `deps`, and a fetch that sends `supervisor.log` with `requestRead` and one try. Then call `links.close`, with each result.
-2. `keepSupervisorLog` has the limit of 5 seconds and writes the cause of a log that did not come. A failure here never changes the result of a stop.
-3. In `stop.ts` and `failed-start.ts`, call `closeLink` in the place of `links.close`. It is after the transition and before `stopContainers`.
+1. In `close-link.ts`, export `closeLink`. If `deps.links.get(workspaceId)` is absent, call `deps.links.close(workspaceId)` and return. Else call `keepSupervisorLog` with `deps.dirs.state`, `deps.clock`, `deps.logger`, `deps.registry` and a fetch.
+2. The fetch calls `requestRead(link, "supervisor.log", {}, 1)`: a `failure` or `unknown` goes back with its same reason, cause, message and external text as `Outcome<string>`. A `success` has the `{ text: string }` answer of T01b and gives `success(stripControlCharacters(outsideText(text, "service")))`.
+3. `keepSupervisorLog` cuts the clean text at `SUPERVISOR_LOG_LIMIT_BYTES`, has the limit of 5 seconds and writes the cause of a log that did not come. After its `success`, `failure` or `unknown`, call `deps.links.close(workspaceId)`; no result of the log changes the result of a stop (DGN-48).
+4. In `stop.ts` and `failed-start.ts`, call `closeLink` in the place of `links.close`. It is after the transition and before `stopContainers`.
+5. In `tests/e2e/stop.test.ts` (one controller and workspace `demo`), T01 leaves `demo` `stopped`. This test starts it with `startWorkspace` kind `other_start`, stops it and leaves it `stopped`, then checks `supervisor-<id>-*.log` below the state directory has the supervisor start entry; T02 restarts it from `stopped`.
 
 **Tests**
 
@@ -198,7 +206,7 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `restartWorkspace` in `src/controller/lifecycle/restart.ts`: `restartWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "running" }, string>>`
 - Uses:
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
   - `runSteps` in `src/controller/lifecycle/start.ts`: `runSteps(deps: LifecycleDeps, workspaceId: string, run: { kind: StartKind; before: BeforeStart; keep: boolean; signal: AbortSignal }): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T12)
   - `readMain` in `src/controller/lifecycle/read-before-start.ts`: `readMain(engine: HostEngine, workspaceId: string): Promise<Outcome<{ state: "running" | "stopped" | "absent"; end?: MainEnd }>>` (M2-S7-T03)
@@ -213,10 +221,12 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 **Goal.** A restart command replaces the containers of a workspace that runs, and the agent continues its conversation.
 
 **Steps**
-1. In `restart.ts`, export `restartWorkspace`. From `stopped` and `error`, call `startWorkspace` with the kind `restart_by_person`. From `creating`, `stopping` and `removing`, give `failure("not_permitted", "A workspace in the state <state> cannot be restarted.")`.
-2. From `running`, work in the lock with the sequence name `start`. First call `readMain`. An `unknown` ends the restart with this result, and nothing changed.
-3. Then do T6, call `closeLink`, and call `stopContainers`. A result other than `success` goes to `endFailedStart` with the step `containers`, and back to the caller.
-4. Then call `runSteps` with the kind `restart_by_person`, `before: { main: "stopped" }` and `keep: false`. The mark `started` makes the agent program continue.
+1. In `restart.ts`, export `restartWorkspace`. From `stopped` and `error`, return `startWorkspace(deps, workspaceId, "restart_by_person")` unchanged (its `success`, `failure` or `unknown`). From `creating`, `stopping` and `removing`, give `failure("not_permitted", "A workspace in the state ${record.state} cannot be restarted.")`.
+2. From `running`, work in `deps.locks.run` with sequence name `start`, read the record again and get the host with `deps.hostOf(record.hostId)`: a `failure` or `unknown` goes back unchanged and nothing changes. A restart ends the old terminals; `/home/agent/.manamurl/operations.db` and the conversation stay in the home volume.
+3. Call `readMain(host.engine, workspaceId)`: a `failure` or `unknown` goes back unchanged and nothing changes; a `success` continues whatever its state is. Then do T6 with `changeState`: a `failure` goes back unchanged.
+4. Call `closeLink` and `stopContainers(host.engine, workspaceId)`. A `failure` or `unknown` of `stopContainers` goes to `endFailedStart` with `{ step: "containers", since, result }`, where `since` is `deps.clock.now()` before T6; ignore its result and return the `failure` or `unknown` unchanged.
+5. After a `success` of `stopContainers`, call `runSteps` with kind `restart_by_person`, `before: { main: "stopped" }`, `keep: false` and the signal of the lock, and return its result unchanged (`success`, `failure` or `unknown`). The mark `started` makes the agent program continue (LFC-16).
+6. In `tests/e2e/stop.test.ts`, T01 and T01c leave `demo` `stopped`; this test calls `restartWorkspace`, writes a file in `/workspace` and makes a commit with `git` inside the container through `exec` (with `-c user.name=... -c user.email=...`), checks both remain and the main container `Id` differs, and leaves `demo` `running`.
 
 **Tests**
 
@@ -268,10 +278,12 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 **Goal.** A real workspace gets the image that the project setting permits, and keeps the values of its start.
 
 **Steps**
-1. Write `tests/e2e/start-image.test.ts` first. Its `images()` gives the programs of the product. The function `newerImage()` of the test changes the result: one program file has one more byte. Thus the workspace image has a new name, and only its last layer is built.
-2. The image of a workspace is `Config.Image` or `ImageName` of `container inspect` for the main container. Compare it with `lifecycle.images.workspace` of the record.
-3. If a test fails, correct only `start-images.ts`. The decision itself is in the function of M1-S4-T07 and stays there.
-4. For IMG-49, stop the workspace, remove its containers and delete its image with `image rm`. The failure `last_image_absent` must come before a container is made. Its message has the command `manamurl restart <workspace>`.
+1. Write `tests/e2e/start-image.test.ts` first. Start a controller on the target and open a `LifecycleDeps` with `openLifecycle` whose `images()` gives the product settings and programs. `newerImage()` of the test changes one program file by one byte, so the helper and workspace image names change and the base image name stays.
+2. The image of a workspace is `Config.Image` of `container inspect` for the main container (the field that the container list reader reads as `image`). Compare it with `lifecycle.images.workspace` of the record.
+3. If a test fails, correct only `start-images.ts`. The decision itself is in the function of M1-S4-T07 and stays there. A move ends the old terminals; `/home/agent/.manamurl/operations.db` and the conversation stay in the home volume.
+4. For IMG-49, stop the workspace, remove its containers and delete the image `lifecycle.images.workspace` with `image rm`. the image selection of M1-S4-T07 gives `failure("last_image_absent", "The image of the last start is not on the host. Run \"manamurl restart ${record.name}\" to move the workspace to the current image.")` before a container is made.
+5. In `tests/e2e/start-image.test.ts`, make one controller on the target with mutable `images()` and one workspace `demo`; tests run in the table order and leave `demo` `stopped` after IMG-48 and after IMG-27 stops it before IMG-49, and `running` after PRJ-14. IMG-50 makes an old workspace before `newerImage()` and a new workspace after it, and removes the extra workspace.
+6. In `afterAll`, stop the controller, remove all workspace containers, network, volumes, repository volume and temporary directory, and remove every image that did not exist before the test and that the test made; never remove an image that was present before.
 
 **Tests**
 
@@ -280,7 +292,7 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 | `IMG-50: a first start and a restart command get the current image` | `tests/e2e/start-image.test.ts` | The project setting for newer images is `off`. After `newerImage()`, a new workspace has the new name, and `restartWorkspace` gives an old workspace the new name. |
 | `IMG-48: a later start keeps the image with the setting off` | same | The setting is `off`. After `newerImage()`, `stopWorkspace` and `startWorkspace` with `other_start`, the image has the old name. |
 | `IMG-27: a later start gets the current image with the setting on` | same | The same sequence with the setting `on` gives the new name. |
-| `IMG-49: a start without its image is refused` | same | The setting is `off`, and the old image is deleted. The start gives a failure whose message contains `manamurl restart`, and `ps --all` shows no container of the workspace. |
+| `IMG-49: a start without its image is refused` | same | The setting is `off`, and the old image is deleted. The start gives a `failure` whose `message` contains `manamurl restart`, and `ps --all` has no container of the workspace. |
 | `PRJ-14: a restart keeps the values of the workspace` | same | The memory limit of the project was 1024 at the first start and is now 2048. After `restartWorkspace`, `HostConfig.Memory` is 1073741824. |
 
 **Acceptance**
@@ -312,7 +324,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply; openStream(args: string[]): ByteProcess } // also run, facts of M2-S1-T01` (M2-S5-T06b)
   - `WorkspaceLocks` in `src/controller/lifecycle/workspace-lock.ts`: `class WorkspaceLocks { run<T>(workspaceId: string, sequence: string, work: (signal: AbortSignal) => Promise<T>): Promise<T>; busy(workspaceId: string): Found<string>; abort(workspaceId: string, cause: string): Promise<void> }` (M2-S7-T02)
   - `runSteps` in `src/controller/lifecycle/start.ts`: `runSteps(deps: LifecycleDeps, workspaceId: string, run: { kind: StartKind; before: BeforeStart; keep: boolean; signal: AbortSignal }): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T12)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `stopWorkspace` in `src/controller/lifecycle/stop.ts`: `stopWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" }, string>>` (M2-S8-T01)
   - `stopContainers` in `src/controller/lifecycle/stop-containers.ts`: `stopContainers(engine: HostEngine, workspaceId: string): Promise<Outcome<{ allStopped: true }, "still_running">>` (M2-S7-T04)
   - `continueStopping` in `src/controller/lifecycle/failed-start.ts`: `continueStopping(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" | "error" }, string>>` (M2-S7-T04)
@@ -324,11 +336,14 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 **Goal.** A stop command that comes during a start ends the start at once and leaves no failed start.
 
 **Steps**
-1. In `abortable-engine.ts`, export `abortableEngine`. After the abort, each new command gives `unknown("interrupted", <reason>)` and is not sent. A command that runs gives this result at once, and the wrapper keeps its promise. `settled` resolves when no such command runs. `runSteps` puts this engine into `context.host`.
-2. In `runSteps`, an abort with the reason `stop_command` or `removal_command` does not call `endFailedStart`. It does T5 with this stop cause, writes no explanation and no failed start, calls `closeLink` and `stopContainers`, waits for `settled()`, and leaves the lock. The start command gets `failure("ended_by_command", "A command ended the start.")`.
-3. In `start.ts`, export `endStart`. If `locks.busy` gives the sequence `start`, call `locks.abort` with the cause. Else do nothing.
-4. In `stopWorkspace`, for the state `creating`, call `endStart` before the lock. Then take the lock. The state is now `stopping`, thus `continueStopping` reads the containers again, stops one that a late `create` made, and does T9.
-5. An image build that a second start needs continues (IMG-24): the signal ends only the wait of this start for the build.
+1. In `abortable-engine.ts`, export `abortableEngine`. Obtain the reason as `start.ts` does: `signal.reason` when a string, its `message` when an `Error`, `interrupted` when undefined, else `String(reason)`. After the abort, each new `read`, `change`, `run`, `inspect` or `readHostFile` gives `unknown("interrupted", reason)` and is not sent.
+2. For `openStream`, after the abort send no command and return a process that ends at once with the reason. A command that runs when the abort comes gives `unknown("interrupted", reason)` at once; the wrapper keeps its promise and `settled()` resolves only when no such command runs. `runSteps` puts this engine into `context.host`.
+3. In `runSteps`, an abort with reason `stop_command` or `removal_command` does not call `endFailedStart` and writes no explanation and no failed start. Any other abort reason gives `unknown("interrupted", reason)` as now and calls no `endFailedStart`.
+4. For `stop_command` or `removal_command`, do T5 with `lifecycle: { stopCause: reason }`. If T5 is a `failure`, wait for `settled()`, leave the lock and give that `failure` back. The stop of the containers ends their terminals; `/home/agent/.manamurl/operations.db` stays in the home volume.
+5. Otherwise call `closeLink`, call `stopContainers(context.host.engine, workspaceId)` (its `success`, `failure` or `unknown` does not change the start result), wait for `settled()`, leave the lock and give `failure("ended_by_command", "A command ended the start.")`.
+6. In `start.ts`, export `endStart`. If `deps.locks.busy(workspaceId)` gives the sequence `start`, call `deps.locks.abort(workspaceId, cause)`; any other result does nothing.
+7. In `stopWorkspace`, for state `creating`, call `endStart(deps, workspaceId, "stop_command")` before the lock. Take the lock and read the record again: `stopping` goes to `continueStopping` as in T01.
+8. If no start was busy and the state is still `creating`, do T5 with `lifecycle: { stopCause: "stop_command" }`, call `closeLink` and `stopContainers`, and on `success` do T9; a `failure` or `unknown` keeps `stopping` and goes back unchanged. An image build that a second start needs continues (IMG-24): the signal ends only the wait of this start for the build.
 
 **Tests**
 
@@ -375,7 +390,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `MainEnd` in `src/shared/records/lifecycle-data.ts`: `type MainEnd = { exitCode: number | null; outOfMemory: boolean; endedAt: number }` (M2-S7-T01)
   - `HelloAnswer` in `src/shared/link/schemas.ts`: `type HelloAnswer = { protocol: unknown; instance: string; revision: number; supports: string[]; needs: string[]; name?: unknown; kernel?: unknown; limits?: unknown; agent?: unknown; terminals?: unknown; ports?: unknown; engine?: unknown; tests?: unknown; repository?: unknown; prompted?: unknown }` (M2-S5-T02b)
   - `ContainerData` in `src/controller/engine-results/container-list.ts`: `type ContainerData = ObjectData & { running: boolean; image: string; state: string; mounts: { volume?: string; target: string }[]; addresses: string[] }` (M1-S1-T09)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `readMain` in `src/controller/lifecycle/read-before-start.ts`: `readMain(engine: HostEngine, workspaceId: string): Promise<Outcome<{ state: "running" | "stopped" | "absent"; end?: MainEnd }>>` (M2-S7-T03)
   - `continueInterruptedStarts` in `src/controller/lifecycle/interrupted-start.ts`: `continueInterruptedStarts(deps: LifecycleDeps, hostId: string): Promise<void>` (M2-S7-T12)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
@@ -386,11 +401,12 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `reconcile.ts`, export the pure function `planReconciliation`. A `running` workspace whose main container is `stopped` or `absent` gives `main_ended` with its end; an absent one has `exitCode: null`. Each other case gives `none` for now (LFC-30).
-2. Export `reconcileHost`. Group the containers by the label `manamurl.workspace`. For each workspace record of the host without a sequence in `locks.busy`, make `SeenWorkspace` from its containers. `hello` is that of an open link, else `null`. Work on all workspaces at the same time, so that one without an answer does not hold the others.
-3. If the plan is not `none`, take the lock with the sequence name `reconcile`, read the record and `readMain` again, and plan again. An `unknown` does nothing. Then do the action. `main_ended` does T8 with `lifecycle: { mainEnd }` in the same transaction (LFC-31), and closes the link.
-4. Let T4 and T9 remove `mainEnd` from `lifecycle`. Thus a `stopped` workspace has `mainEnd` only if its container ended by itself.
-5. In `host-events.ts`, export `connectLifecycle`. `reconcile` starts `reconcileHost`, then `checkWorkspaceRoutes`, and at the same time `continueInterruptedStarts` for the host, and returns without a wait for the actions: a host check must not wait for a start. `settled` resolves when all of them ended.
-6. With `links.onEnd`, read the main container with `readMain` at once and reconcile this one workspace, without a wait for the next host check (LFC-29). In `start-controller.ts`, give `reconcile` to the host service in the place of the function of M2-S7-T12.
+2. Export `reconcileHost`. Group the containers by the label `manamurl.workspace`; ignore a container without that label. Work on all workspaces of the host without a sequence in `locks.busy` at the same time, so that one without an answer does not hold the others.
+3. For each such workspace make `SeenWorkspace` from its containers: `othersRun` is true when a container of the group other than the main container runs; `hello` is that of an open link, else `null`. Use `planReconciliation` to decide the action.
+4. If the plan is not `none`, take the lock with sequence `reconcile`, read the record and `readMain` again, and plan again. A `failure` or `unknown` of `readMain` does nothing. Then do the action. `main_ended` does T8 with `lifecycle: { mainEnd }` in one transaction (LFC-31), and closes the link; a `failure` of T8 is ignored.
+5. Let T4 and T9 remove `mainEnd` from `lifecycle`. Thus a `stopped` workspace has `mainEnd` only if its container ended by itself.
+6. In `host-events.ts`, export `connectLifecycle`. `reconcile` starts `reconcileHost`, then `checkWorkspaceRoutes`, and at the same time `continueInterruptedStarts` for the host, and returns without a wait for the actions: a host check must not wait for a start. `settled` resolves when all of them ended.
+7. With `links.onEnd`, read the main container with `readMain` at once and reconcile this one workspace, without a wait for the next host check (LFC-29). In `start-controller.ts`, give `reconcile` to the host service in the place of the function of M2-S7-T12.
 
 **Tests**
 
@@ -430,27 +446,28 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps, continueRemoval?: ContinueRemoval): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }`
   - `reconcileHost` in `src/controller/lifecycle/reconcile.ts`: `reconcileHost(deps: LifecycleDeps, hostId: string, containers: readonly ContainerData[], continueRemoval: ContinueRemoval): Promise<void>`
 - Uses:
-  - `ReconcileAction` in `src/controller/lifecycle/reconcile.ts`: `type ReconcileAction = { kind: "none" } | { kind: "main_ended"; end: MainEnd }` (M2-S8-T04)
   - `planReconciliation` in `src/controller/lifecycle/reconcile.ts`: `planReconciliation(record: WorkspaceRecord, seen: SeenWorkspace): ReconcileAction` (M2-S8-T04)
   - `reconcileHost` in `src/controller/lifecycle/reconcile.ts`: `reconcileHost(deps: LifecycleDeps, hostId: string, containers: readonly ContainerData[]): Promise<void>` (M2-S8-T04)
   - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }` (M2-S8-T04)
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
   - `MainEnd` in `src/shared/records/lifecycle-data.ts`: `type MainEnd = { exitCode: number | null; outOfMemory: boolean; endedAt: number }` (M2-S7-T01)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `stopContainers` in `src/controller/lifecycle/stop-containers.ts`: `stopContainers(engine: HostEngine, workspaceId: string): Promise<Outcome<{ allStopped: true }, "still_running">>` (M2-S7-T04)
   - `continueStopping` in `src/controller/lifecycle/failed-start.ts`: `continueStopping(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" | "error" }, string>>` (M2-S7-T04)
   - `archiveWorkspace` in `src/controller/lifecycle/marks.ts`: `archiveWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ archived: true; stopped: Outcome<true> }, string>>` (M2-S7-T15)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `runControllerChild` in `src/testing/lifecycle-bench.ts`: `runControllerChild(directory: string, words: string[]): { waitFor(line: string): Promise<void>; kill(): Promise<void> }` (M2-S7-T01b)
+  - `closeLink` in `src/controller/lifecycle/close-link.ts`: `closeLink(deps: LifecycleDeps, workspaceId: string): Promise<void>` (M2-S8-T01c)
 
 **Goal.** A stop that did not end continues without a command, and a container without permission to run gets a stop.
 
 **Steps**
-1. Add the four new kinds to `ReconcileAction`. The state `stopping` gives `continue_stopping`, with and without a container that runs. Its action calls `continueStopping`, which does T9 or T10 by the stored cause.
-2. The state `error` with a container of the workspace that runs gives `stop_after_error`: T13 with the cause `failed_start`, `stopContainers`, then T10. The `explanation` of the record stays: let `continueStopping` write a new one only if `pendingExplanation` is there (LFC-32).
-3. The archived mark with a container that runs gives `stop_archived`. For the state `running`: T7, `stopContainers`, T9. For `stopped`: `stopContainers` without a transition. In the plan, this rule comes before all rules for a container that runs (LFC-33).
-4. The state `removing` gives `continue_removal`. It calls `continueRemoval`; its default gives `failure("not_available", "The removal comes in a later version.")`. M3-S12 gives the function. The state does not change.
-5. A new controller needs no other code: its first host check calls `reconcile` with the first list, and this continues a stop that the last controller did not end.
+1. Add the four new kinds to `ReconcileAction`. The state `stopping` gives `continue_stopping`, with and without a container that runs. Its action calls `closeLink`, then `continueStopping`, and ignores its `success` (`stopped` or `error`), `failure` and `unknown`; `reconcileHost` gives void.
+2. The state `error` with a container of the workspace that runs gives `stop_after_error`: do T13 with `lifecycle: { stopCause: "failed_start" }`; if that is not success stop. Else call `closeLink`, then `continueStopping`, which calls `stopContainers` and then T10 by `pendingExplanation` (LFC-32).
+3. The `explanation` of the record stays: `continueStopping` writes a new one only if `pendingExplanation` is there, and a `stopped` or `error` result of it is ignored as in step 1. When T10 writes that `pendingExplanation` as `explanation`, clear `pendingExplanation` (Q-133).
+4. The archived mark with a container that runs gives `stop_archived`; this rule comes before all rules for a container that runs (LFC-33). For state `running`, do T7 with `lifecycle: { stopCause: "stop_command" }` as `archiveWorkspace` does; for state `stopped`, no transition. Then call `closeLink`, `stopContainers`, and for `running` T9 on success; ignore each result.
+5. The state `removing` gives `continue_removal`. It calls `continueRemoval(deps, workspaceId)` and ignores its result; the default gives `failure("not_available", "The removal comes in a later version.")`. M3-S12 gives the function. The state does not change.
+6. A new controller needs no other code: its first host check calls `reconcile` with the first list, and this continues a stop that the last controller did not end.
 
 **Tests**
 
@@ -483,35 +500,37 @@ Expected: `8 pass`, `0 fail`; exit code 0.
 - Gives:
   - `ReconcileAction` in `src/controller/lifecycle/reconcile.ts`: `type ReconcileAction = { kind: "none" | "continue_stopping" | "stop_after_error" | "stop_archived" | "continue_removal" | "connect" | "continue_agent" | "stop_again" | "new_instance" } | { kind: "main_ended"; end: MainEnd }`
 - Uses:
-  - `ReconcileAction` in `src/controller/lifecycle/reconcile.ts`: `type ReconcileAction = { kind: "none" | "continue_stopping" | "stop_after_error" | "stop_archived" | "continue_removal" } | { kind: "main_ended"; end: MainEnd }` (M2-S8-T05)
   - `planReconciliation` in `src/controller/lifecycle/reconcile.ts`: `planReconciliation(record: WorkspaceRecord, seen: SeenWorkspace): ReconcileAction` (M2-S8-T04)
   - `reconcileHost` in `src/controller/lifecycle/reconcile.ts`: `reconcileHost(deps: LifecycleDeps, hostId: string, containers: readonly ContainerData[], continueRemoval: ContinueRemoval): Promise<void>` (M2-S8-T05)
   - `SeenWorkspace` in `src/controller/lifecycle/reconcile.ts`: `type SeenWorkspace = { main: "running" | "stopped" | "absent"; end: MainEnd; othersRun: boolean; hello: HelloAnswer | null }` (M2-S8-T04)
   - `WorkspaceLinks` in `src/controller/lifecycle/workspace-links.ts`: `class WorkspaceLinks { connect(workspaceId: string): Promise<Outcome<HelloAnswer>>; get(workspaceId: string): Found<WorkspaceLink>; close(workspaceId: string): void; onEnd(run: (workspaceId: string, cause: string) => void): () => void }` (M2-S7-T01b)
   - `AGENT_TERMINAL` in `src/controller/lifecycle/read-before-start.ts`: `const AGENT_TERMINAL = "agent"` (M2-S7-T03)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `setAgentStartMark` in `src/controller/lifecycle/agent-start.ts`: `setAgentStartMark(deps: LifecycleDeps, workspaceId: string, mark: "asked" | "started", more?: { instance: string; operation: string }): Promise<Outcome<true, string>>` (M2-S7-T11)
   - `runSteps` in `src/controller/lifecycle/start.ts`: `runSteps(deps: LifecycleDeps, workspaceId: string, run: { kind: StartKind; before: BeforeStart; keep: boolean; signal: AbortSignal }): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T12)
   - `stopContainers` in `src/controller/lifecycle/stop-containers.ts`: `stopContainers(engine: HostEngine, workspaceId: string): Promise<Outcome<{ allStopped: true }, "still_running">>` (M2-S7-T04)
   - `stopWorkspace` in `src/controller/lifecycle/stop.ts`: `stopWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" }, string>>` (M2-S8-T01)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `closeLink` in `src/controller/lifecycle/close-link.ts`: `closeLink(deps: LifecycleDeps, workspaceId: string): Promise<void>` (M2-S8-T01c)
 
 **Goal.** A `stopped` workspace whose main container runs is connected, continued or stopped, by what the controller knows about its end.
 
 **Steps**
-1. In `reconcileHost`, for a main container that runs without an open link and the state `stopped` or `running`, call `links.connect` before the plan. Without its answer, the plan is `none`, and the next host check tries again. Close this link after the plan `stop_again`, and after `none` for the state `stopped`. For the state `running`, keep it open.
-2. For the state `stopped`, `connect` applies if the terminal `AGENT_TERMINAL` has the state `running`. Do T17 with the instance of `hello`, store the mark `started`, and keep the link open (LFC-47).
-3. Without such a terminal, a record with `mainEnd` gives `continue_agent`: T17, then T6, then `runSteps` with `other_start`, `before` with the `hello`, and `keep: true` (LFC-48).
-4. Without such a terminal and without `mainEnd`, the plan is `stop_again`: call `stopContainers`, and keep the state `stopped` (LFC-49).
-5. For the state `running` with a stored instance that differs from that of `hello`, the plan is `new_instance`: do T6 and `runSteps` as for `continue_agent`. A `running` record without a stored instance gives `none`: M2-S8-T09 uses this.
-6. A record with `snapshotRun` that is true gives `none` for these four actions. M3-S11 sets it. The rule `stop_archived` comes before them.
+1. In `reconcileHost`, for a main container that runs and no open link, with state `stopped` or `running`, call `links.connect` before the plan. Its `failure` or `unknown` gives plan `none` and the next host check tries again. After plan `stop_again`, call `closeLink` before `stopContainers`; after plan `none` for state `stopped`, call `links.close`. For state `running`, keep an open link.
+2. For state `stopped`, plan `connect` when `hello` has terminal `AGENT_TERMINAL` in state `running`. Do T17 with `{ supervisorInstance: hello.instance }`, then `setAgentStartMark(deps, workspaceId, "started")`, and keep the link open (LFC-47). If either is not `success`, stop; the next host check tries again.
+3. Without such a terminal, a record with `mainEnd` plans `continue_agent`: do T17 with `{ supervisorInstance: hello.instance }`, then T6, then `runSteps` with kind `other_start`, `before: { main: "running", agent: "none", hello }`, `keep: true` and the signal of the lock; ignore its result (LFC-48).
+4. Without such a terminal and without `mainEnd`, the plan is `stop_again`: call `stopContainers` and keep state `stopped`; ignore its `success`, `failure` or `unknown` (LFC-49).
+5. For state `running` with a stored `supervisorInstance` that differs from `hello.instance`, plan `new_instance`: do T6, then `runSteps` with kind `other_start`, `before: { main: "running", agent: "none", hello }`, `keep: true` and the signal of the lock; ignore its result. A `running` record without a stored instance gives `none` (M2-S8-T09 uses this).
+6. A record with `snapshotRun` true gives `none` for these four actions; M3-S11 sets it. The rule `stop_archived` comes before them. The home volume keeps `/home/agent/.manamurl/operations.db`; stopping or a new supervisor instance ends the old terminals and the new list has none.
+7. In `tests/e2e/reconcile.test.ts`, make one controller and one workspace `demo` in `beforeAll`. The LFC-48 test kills the main container, does one host check, starts it with the engine, does a second host check and leaves `demo` `running`; LFC-49 calls `stopWorkspace`, starts the main container with the engine, does one host check and leaves `demo` `stopped`.
+8. `afterAll` stops the controller and removes the containers, network, volumes, repository volume and temporary directories of the workspace and each image the test made; the end-to-end target wrapper cleans the target after `afterAll`.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `LFC-47: a stopped workspace with an agent terminal becomes running` | `src/controller/lifecycle/reconcile.test.ts` | The state is `stopped`, the container runs, and `hello` has the terminal `agent` with `running`. The state becomes `running`, and no call starts with `stop`. |
-| `LFC-48: a container that the engine started again continues its agent` | same | The first list shows an end, and the second one a container that runs with a new instance. The changes of the state are `stopped`, `running`, `creating`, `running`, and `term.open` has `resume()`. |
+| `LFC-48: a container that the engine started again continues its agent` | same | The first list has the main container with `running` `false`, and the second list has it with `running` `true` and `hello.instance` a new value. The changes of the state are `stopped`, `running`, `creating`, `running`, and `term.open` has `resume()`. |
 | `LFC-49: a container that runs after a stop command is stopped` | same | After `stopWorkspace`, the bench sets the container to run. After `reconcile`, it does not run, `received()` has no `term.open`, and the state is `stopped`. |
 | `LFC-47: no answer to hello decides nothing` | same | `hello` has the answer `{ silent: true }`. After `clock.advance(60000)`, the state is `stopped`, and no call starts with `stop`. |
 | `LFC-48: a killed main container continues on a real engine` | `tests/e2e/reconcile.test.ts` | The test kills the main container with the engine, does one host check, starts it with the engine, and does a second one. The last line of `/home/agent/test-agent.log` is `--continue`. |
@@ -561,10 +580,10 @@ Expected: `12 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `start-controller.ts`, give the host service a `countRunning` that counts the workspace records of the host with the state `running`. Until now the count was 0 or a stand-in. An adopted workspace counts too.
-2. In `tests/e2e/reconcile.test.ts`, end a main container with the engine, do one host check of the host service, wait for `settled()`, and read `readWorkspaceViews`.
+2. In `tests/e2e/reconcile.test.ts` (one controller and workspace `demo`; T06 leaves it `stopped`), bring `demo` to `running` with the controller, end the main container with the engine, do one host check of the host service, wait for `settled()`, read `readWorkspaceViews` and leave `demo` `stopped`.
 3. In `host-events.ts`, export `onHostOnline`. For each record of `store.list(gateReplacement)` whose workspace is on this host, call `resumeReplacement` in the lock of the workspace, all at the same time. Log a throw and a result other than `success` with the level `warn`. Later cards add their work for a host here.
 4. The `ReplacementDeps` have the engine of `hostOf`, the clock, the same audit as the step `audit` of a start but with `requireWorkspace: false`, and a `notify` that raises the problem `gate-replacement:<workspaceId>` with `makeError`, the code `internal-error`, the cause of the notice and the next step `Start the workspace again.`
-5. In `start-controller.ts`, give the host service a new optional function `onOnline` that calls `onHostOnline`. In `host-service.ts`, call it when the state of a host changes to `online`, also at the first check after the start.
+5. In `start-controller.ts`, give the host service an optional `onOnline` that calls `onHostOnline`. In `host-service.ts`, call it in `setStatus` when the state changes to `online` from another state, including the first check after the start; an online-to-online check calls nothing.
 
 **Tests**
 
@@ -613,10 +632,11 @@ Expected: `1 pass`, `0 fail`; `1 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 
 **Goal.** The label `manamurl.config` has the data that a controller without a record needs, and a reader accepts only correct data.
 
 **Steps**
-1. In `object-labels.ts`, add `role`, `supervisorInstance` and `values` to the `zod` object of `DiscoveryData` (addition to the specification: the names of the fields). `configLabel` stays strict and refuses each other field.
-2. In `label-data.ts`, export `discoveryDataOf`. It builds the object field by field, and copies no record. A setting without a stored value has its `defaultValue` of `PROJECT_SETTINGS`; `publication` is `publish`. The task prompt, the setup command and the names of secrets are not in it (CMP-29). In `start-steps.ts`, the step `containers` gives its result to `createWorkspaceObjects`.
-3. Export `readLabelData`. A label that is absent, longer than 65536 characters, not JSON, or without the eight required fields gives `failure("not_readable", <cause>)`. It drops unknown fields, because a newer controller can write one. A bad optional field is dropped too.
-4. Then do each check of the list in Components section 4 "Discovery and ownership" as one function with its own `LabelFault`. The checks come in the sequence of the type. The message has the name of the check and at most 80 characters of the value, without control characters.
+1. In `object-labels.ts`, add `role`, `supervisorInstance` and `values` to the `zod` object of `DiscoveryData` (addition to the specification: the names of the fields). `configLabel` stays strict and refuses each other field, and checks `source` with the same forms of Components section 4 as `readLabelData` (absolute path, URL with scheme http/https/ssh/git without credentials, or user@host:path).
+2. In `label-data.ts`, export `discoveryDataOf`. It builds the object field by field, and copies no record. A setting without a stored value has its `defaultValue` of `PROJECT_SETTINGS`; `publication` is the value of the project setting `publish` (default `ask`).
+3. The task prompt, the setup command and the names of secrets are not in `discoveryDataOf` (CMP-29). In `start-steps.ts`, remove the manual `discovery` object and `labelSource`; the `containers` step calls `discoveryDataOf({ id: record.id, record }, storedProject.item)` and gives the result to `createWorkspaceObjects` as `discovery`.
+4. Export `readLabelData`. A label that is absent, longer than 65536 characters, not JSON, or without the eight required fields gives `failure("not_readable", <cause>)`. It drops unknown fields, because a newer controller can write one. A bad optional field is dropped too.
+5. Then do each check of the list in Components section 4 "Discovery and ownership" as one function with its own `LabelFault`. The checks come in the sequence of the type. The message has the name of the check and at most 80 characters of the value, without control characters.
 
 **Tests**
 
@@ -672,8 +692,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 2. Take each container with the label `manamurl.role=workspace` whose workspace has no record and no removal record. Read it with `readLabelData` and the harnesses `HARNESS_NAMES`, the constant `new Set(["claude"])` of this file. M3-S3 takes the names from the harness definitions. A fault makes no record. Log it with the level `warn` one time for each container identifier.
 3. If the project has no record, make one with `limitedProject`. It takes the identifier, the name and the source; `approvedAddresses` is empty. `settings` has `mainBranch`, `host`, `publish` (`ask`, or `deny` for `deny`), `ports` `[]`, `nested` `false` and `pids` (at most 4096). Each value has a line in one table with `// LFC-36`.
 4. Its network mode is `public`, or `allowlist` with the list of the label for `allowlist`. A project that has a record stays without a change.
-5. Make the workspace record: `adopted: true`, an empty task prompt, the mark `asked` (LFC-51), no `supervisorInstance`, and the state `running` (T2) or `stopped` (T3) from `running` of the container.
-6. `startSettings.nested` is `true` if the host shows its engine container. The two names of `lifecycle.images` are `Config.Image` of `raw` of the container. Write the two records in one `transact`, with the two kinds of `src/shared/records/projects.ts`.
+5. Make the workspace record: `lifecycle: { taskPrompt: "", attempt: 1, adopted: true, promptTyped: false }`, the mark `asked` (LFC-51), no `supervisorInstance`, and state `running` (T2) or `stopped` (T3) from `running` of the container.
+6. `startSettings.nested` is `true` if the host shows its engine container. The two names of `lifecycle.images` are `Config.Image` of `raw` of the container. Write the two records in one `transact`, with the two kinds of `src/shared/records/projects.ts`; a `failure` or `unknown` of the transaction writes no record and the next host check tries again.
 7. If the name is in use, take that of `uniqueWorkspaceName`. If the role is `orchestrator` and the project has a workspace with this role, use `independent` and log it (CMP-34). A fault of one workspace does not stop the others. Send no engine command.
 
 **Tests**
@@ -713,7 +733,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">>`
 - Uses:
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `updateWorkspace` in `src/controller/lifecycle/transitions.ts`: `updateWorkspace(store: Store, workspaceId: string, change: (old: WorkspaceRecord) => Omit<WorkspaceRecord, "state">): Promise<Outcome<true, "absent" | "not_saved">>` (M2-S7-T02)
   - `planReconciliation` in `src/controller/lifecycle/reconcile.ts`: `planReconciliation(record: WorkspaceRecord, seen: SeenWorkspace): ReconcileAction` (M2-S8-T04)
   - `reconcileHost` in `src/controller/lifecycle/reconcile.ts`: `reconcileHost(deps: LifecycleDeps, hostId: string, containers: readonly ContainerData[], continueRemoval: ContinueRemoval): Promise<void>` (M2-S8-T05)
@@ -728,12 +748,12 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 **Goal.** An adopted workspace only follows its container in the store, and the first contact after a takeover starts no agent.
 
 **Steps**
-1. In `changeState`, an adopted workspace permits only T8 and T17. Each other transition gives `failure("adopted", "A different controller can control this workspace. Take over the workspace first.")`. T18 deletes the record and is no call of `changeState`.
-2. In `planReconciliation`, an adopted workspace gives `main_ended` for T8, and the new kind `main_runs` for T17 from `stopped`. Each other case gives `none`. `reconcileHost` opens no link for it.
+1. In `changeState`, after finding the record and before the `from` check, an adopted record (`record.lifecycle?.adopted === true`) permits only T8 and T17. Each other transition gives `failure("adopted", "A different controller can control this workspace. Take over the workspace first.")`. T18 deletes the record and is no call of `changeState`.
+2. In `planReconciliation`, for an adopted workspace before the other rules: state `running` with main `stopped` or `absent` gives `main_ended` for T8, and state `stopped` with main `running` gives the new kind `main_runs` for T17; each other case gives `none`. In `reconcileHost`, `main_runs` does T17, and no adopted workspace gets a link.
 3. A start, a stop, a restart and an archive of an adopted workspace give this failure before each engine command that changes an object. Read `adopted` in the lock before the first command; the archive reads it before it sets the mark.
 4. In `after-takeover.ts`, export `firstContact`. The takeover of M2-S9 calls it in the lock, after it changed the owner. It sets `adopted: false`. With the terminal `agent` in the state `running`, it stores the instance of `hello` and the mark `started`.
 5. Without such a terminal, it stores no instance and starts nothing. A `running` record without an instance gives the plan `none` (M2-S8-T06). Let `startWorkspace` accept this one case of `running`: it does T6 and then the start. The mark `asked` without an instance first tells the harness to continue (LFC-21).
-6. If `name` obeys the form of `readLabelData` and no other workspace has it, store it (CMP-35). Else keep the name. Never use the `supervisorInstance` of the label data (LFC-41).
+6. If `name` obeys the form of `readLabelData` and no other workspace has it, store it (CMP-35). Else keep the name. Never use the `supervisorInstance` of the label data (LFC-41). A start of the running record ends the old terminals; `/home/agent/.manamurl/operations.db` stays in the home volume.
 
 **Tests**
 
@@ -799,7 +819,7 @@ Expected: `8 pass`, `0 fail`; exit code 0.
 3. The sequence of `reconcile` for one list is: `reconcileHost`, `adoptWorkspaces`, then `links.connect` for each workspace of `shouldConnect` without a link. A `failure` or an `unknown` of `isControlled` means no link. A list that is not known does not call `reconcile`, thus the next host check does the full sequence.
 4. Open at most 8 links at the same time for one host (addition to the specification). A link that does not open does not hold the others.
 5. When a host goes `offline`, do nothing: the links have their own pause and repair.
-6. In `workspace-links.ts`, add `onStatus` and `onStateEvent`. They pass on the listeners `onStatusChange` and `onStateEvent` of each link (M2-S6-T08b), also of a link that is made later. A listener that throws does not stop the others. Add `handle` to the constructor for the requests of the supervisor; `open-lifecycle.ts` gives `requestHandlerOf(controller)`.
+6. In `workspace-links.ts`, add `onStatus` and `onStateEvent`; they pass on the listeners `onStatusChange` and `onStateEvent` of each link (M2-S6-T08b), also of a link made later. A throwing listener does not stop the others. Make `handle` optional in the dependencies of `WorkspaceLinks` and give each link its handlers; `open-lifecycle.ts` gives `requestHandlerOf(controller)`.
 7. In `control.ts`, export `linkOf`, which gives the link in each state, and `openLink`, which gives it only in the state `open`. Both use `controller.lifecycle.links`.
 8. Export `onLinkStatus`, `onLinkOpen` for each new state `open`, and `onStateEvent` for the events with this one name. Each gives a function that removes the listener.
 
@@ -844,16 +864,17 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `readWorkspaceViews` in `src/controller/lifecycle/workspace-view.ts`: `readWorkspaceViews(deps: LifecycleDeps, lists: ReadonlyMap<string, { containers: Known<ContainerData[]>; lastAnswerAt: number | null }>): WorkspaceView[]` (M2-S7-T14)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps, continueRemoval?: ContinueRemoval): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }` (M2-S8-T05)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `buildContainerProgram` in `scripts/build.ts`: `buildContainerProgram(processor: "x64" | "arm64"): Promise<number>` (M2-S3-T02b)
 
 **Goal.** One script shows the deliveries of the sprint with two controllers on one engine.
 
 **Steps**
-1. Create `demo-m2-s8.ts` with a temporary `MANAMURL_HOME` and a local git repository. Step 1 starts a workspace, writes a file, stops it, and prints `stopped` and the volume names. Step 2 restarts it and prints the file and the line `--continue` of the test agent.
-2. Step 3 sends a stop during a start, and prints the states and the number of failed starts, `0`. Step 4 starts the main container of a stopped workspace with the engine, does one host check, and prints that no container runs.
-3. Add the words `<home> stop <workspaceId>` to `demo-controller.ts`. Step 5 runs them, ends this process with `SIGKILL` at `state stopping`, opens a new controller, and prints `stopped`.
-4. Step 6 opens a second controller with an empty `MANAMURL_HOME` on the same engine. It prints the adopted workspace, its state and the publication setting `ask`, and that this controller sent only reads.
-5. Print `STEP <n> OK: <text>` for each step and `M2-S8 DEMO PASSED` at the end. Exit with 1 at the first step that fails. Remove all engine objects in each case.
+1. Create `demo-m2-s8.ts` with temporary `MANAMURL_HOME` and a local git project (setting `networkMode: "open"`; setup writes `/home/agent/test-agent.sh`, mode 0755). Make the target value itself as the M2-S6 demonstration does; import only its type. Build the container program first with `buildContainerProgram(process.arch)`, keep state history, and add identifiers to cleanup before a step fails.
+2. Step 1 starts a workspace, writes a file in `/workspace`, stops it, and prints `stopped` and the three volume names of `workspaceNames`. Step 2 restarts it with `restartWorkspace`, prints the file's text and the last line of `/home/agent/test-agent.log`, `--continue`.
+3. Step 3 restarts the running workspace without awaiting, waits by state change with a time limit for stored `creating`, calls `stopWorkspace`, waits for both, and prints the state history and `0` failed start records. Step 4 starts the main container of the stopped workspace with the engine, does one host check with `connectLifecycle` and its `settled()`, and prints that no container runs.
+4. Add the words `<home> stop <workspaceId>` to `demo-controller.ts`; it calls `stopWorkspace` and prints `state <state>` on each change. In Step 5 stop the first controller, bring the workspace to `running` with `startWorkspace`, run these words, end the child with `SIGKILL` at `state stopping`, open a new controller, and print `stopped`.
+5. Step 6 opens a second controller with an empty `MANAMURL_HOME` on the same engine. It waits by state change with a time limit for the adopted workspace, prints it, its state, the publication setting `ask`, and that this controller sent only reads; with `readWorkspaceViews` it checks the view and with `observe` on the target engine it checks each command is a read.
+6. Print `STEP <n> OK: <text>` for each step and `M2-S8 DEMO PASSED` last; exit with 1 at the first failed step. Remove in each case all engine objects the demo made (containers, networks, volumes, images) and all temporary directories; leave `manamurl-out` and `manamurl-host` if they existed before.
 
 **Tests**
 
