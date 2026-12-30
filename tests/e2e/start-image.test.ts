@@ -72,7 +72,8 @@ function changedVersionProgram(programs: ManamurlFiles): ManamurlFiles | undefin
     if (last < 0) {
       throw new Error("the version program file is empty");
     }
-    contents[last] = (contents[last] ?? 0) ^ 1;
+    // Move the byte forward each time so every call gives a new image name.
+    contents[last] = ((contents[last] ?? 0) + 1) & 0xff;
     return { ...file, contents };
   });
   return changed ? next : undefined;
