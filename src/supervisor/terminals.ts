@@ -1,0 +1,475 @@
+import { SerializeAddon } from "@xterm/addon-serialize";
+import { Terminal as HeadlessTerminal } from "@xterm/headless";
+import { Bug } from "../shared/bug";
+import type { Clock } from "../shared/clock";
+import type { Frame } from "../shared/link/frames";
+import type { TerminalDetails } from "../shared/link/schemas";
+import type { LinkHandlers, LinkSession } from "../shared/link/session";
+import { failure, type Outcome, success } from "../shared/outcome";
+import type { SupervisorPart } from "./supervisor";
+
+const SCROLLBACK_LINES = 2000;
+const DEFAULT_READ_LINES = 60;
+const CLOSE_KILL_DELAY_MS = 1500; // addition to the specification
+const TERMINAL_NAME = "xterm-256color";
+const OPEN_IN_USE_TEXT = "a terminal with this identifier already exists";
+const CHANNEL_IN_USE_TEXT = "this channel is already in use";
+
+type OpenParams = {
+  terminal: string;
+  argv: string[];
+  env: Record<string, string>;
+  cwd: string;
+  cols: number;
+  rows: number;
+};
+
+type AttachParams = {
+  terminal: string;
+  channel: number;
+};
+
+type DetachParams = {
+  terminal: string;
+  channel: number;
+};
+
+type ResizeParams = {
+  terminal: string;
+  cols: number;
+  rows: number;
+};
+
+type CloseParams = {
+  terminal: string;
+};
+
+type ReadParams = {
+  terminal: string;
+  lines?: number;
+};
+
+type StateParams = {
+  terminal: string;
+};
+
+type PendingAttach = {
+  readonly chunks: Uint8Array[];
+  readonly resolve: (result: Outcome<unknown, string>) => void;
+};
+
+type Subscription = {
+  readonly session: LinkSession;
+  readonly channel: number;
+  readonly terminal: TerminalRecord;
+  pending: PendingAttach | undefined;
+};
+
+type TerminalRecord = {
+  readonly terminal: string;
+  cols: number;
+  rows: number;
+  state: "running" | "ended";
+  exitCode: number | null;
+  readonly headless: HeadlessTerminal;
+  readonly serialize: SerializeAddon;
+  readonly process: Bun.Subprocess;
+  readonly pty: Bun.Terminal;
+  readonly exited: Promise<number>;
+  readonly subscriptions: Set<Subscription>;
+  killTimer: (() => void) | undefined;
+  closing: Promise<void> | undefined;
+};
+
+function reportError(error: unknown): void {
+  process.stderr.write(`manamurl supervisor: ${String(error)}\n`);
+}
+
+function absent(terminal: string): Outcome<never, "absent"> {
+  return failure("absent", `no terminal ${terminal}`);
+}
+
+export class Terminals implements SupervisorPart {
+  private readonly clock: Clock;
+  private readonly onChange: (() => void) | undefined;
+  private readonly terminals = new Map<string, TerminalRecord>();
+  private readonly subscriptionsBySession = new Map<LinkSession, Map<number, Subscription>>();
+
+  constructor(deps: { clock: Clock; onChange?: () => void }) {
+    this.clock = deps.clock;
+    this.onChange = deps.onChange;
+  }
+
+  handlers(session: LinkSession): LinkHandlers {
+    return {
+      "term.open": async (params) => this.open(params as OpenParams),
+      "term.attach": (params) => this.attach(session, params as AttachParams),
+      "term.detach": async (params) => this.detach(session, params as DetachParams),
+      "term.resize": async (params) => this.resize(params as ResizeParams),
+      "term.close": async (params) => this.close(params as CloseParams),
+      "term.read": async (params) => this.read(params as ReadParams),
+      "term.state": async (params) => this.state(params as StateParams),
+    };
+  }
+
+  onData(session: LinkSession, frame: Frame): void {
+    if (frame.kind !== 2) {
+      return;
+    }
+    const subscription = this.subscriptionsBySession.get(session)?.get(frame.channel);
+    if (subscription === undefined || subscription.pending !== undefined) {
+      return;
+    }
+    const record = subscription.terminal;
+    if (record.state !== "running" || record.pty.closed) {
+      return;
+    }
+    try {
+      record.pty.write(frame.payload);
+    } catch (error) {
+      reportError(error);
+    }
+  }
+
+  onLinkClosed(session: LinkSession): void {
+    const channels = this.subscriptionsBySession.get(session);
+    if (channels === undefined) {
+      return;
+    }
+    for (const subscription of [...channels.values()]) {
+      this.removeSubscription(subscription);
+    }
+  }
+
+  list(): TerminalDetails[] {
+    return [...this.terminals.values()].map((record) => this.details(record));
+  }
+
+  async stop(): Promise<void> {
+    const records = [...this.terminals.values()];
+    await Promise.all(records.map((record) => this.closeRecord(record)));
+  }
+
+  private details(record: TerminalRecord): TerminalDetails {
+    return {
+      terminal: record.terminal,
+      cols: record.cols,
+      rows: record.rows,
+      state: record.state,
+      exitCode: record.exitCode,
+    };
+  }
+
+  private changed(): void {
+    this.onChange?.();
+  }
+
+  private async open(params: OpenParams): Promise<Outcome<TerminalDetails, string>> {
+    if (this.terminals.has(params.terminal)) {
+      return failure("in_use", OPEN_IN_USE_TEXT);
+    }
+
+    const headless = new HeadlessTerminal({
+      cols: params.cols,
+      rows: params.rows,
+      scrollback: SCROLLBACK_LINES,
+      allowProposedApi: true,
+    });
+    const serialize = new SerializeAddon();
+    headless.loadAddon(serialize);
+
+    let record: TerminalRecord | undefined;
+    let child: Bun.Subprocess;
+    try {
+      child = Bun.spawn(params.argv, {
+        cwd: params.cwd,
+        env: { ...process.env, ...params.env, TERM: TERMINAL_NAME },
+        terminal: {
+          cols: params.cols,
+          rows: params.rows,
+          data: (_terminal, data) => {
+            if (record !== undefined) {
+              this.output(record, data);
+            }
+          },
+        },
+      });
+    } catch (error) {
+      headless.dispose();
+      const text = error instanceof Error ? error.message : String(error);
+      return failure("not_started", `the program did not start: ${text}`, text);
+    }
+
+    const pty = child.terminal;
+    if (pty === undefined) {
+      headless.dispose();
+      throw new Bug("Bun.spawn with the terminal option gave no terminal");
+    }
+
+    const exited = child.exited;
+    const terminal: TerminalRecord = {
+      terminal: params.terminal,
+      cols: params.cols,
+      rows: params.rows,
+      state: "running",
+      exitCode: null,
+      headless,
+      serialize,
+      process: child,
+      pty,
+      exited,
+      subscriptions: new Set(),
+      killTimer: undefined,
+      closing: undefined,
+    };
+    record = terminal;
+    this.terminals.set(params.terminal, terminal);
+
+    void exited
+      .then((exitCode) => {
+        if (terminal.state === "ended") {
+          return;
+        }
+        terminal.state = "ended";
+        terminal.exitCode = exitCode;
+        if (terminal.killTimer !== undefined) {
+          terminal.killTimer();
+          terminal.killTimer = undefined;
+        }
+        this.changed();
+      })
+      .catch((error: unknown) => {
+        reportError(error);
+      });
+
+    this.changed();
+    return success(this.details(terminal));
+  }
+
+  private attach(session: LinkSession, params: AttachParams): Promise<Outcome<unknown, string>> {
+    const record = this.terminals.get(params.terminal);
+    if (record === undefined) {
+      return Promise.resolve(absent(params.terminal));
+    }
+    const existing = this.subscriptionsBySession.get(session);
+    if (existing?.has(params.channel) === true) {
+      return Promise.resolve(failure("in_use", CHANNEL_IN_USE_TEXT));
+    }
+    const channels = existing ?? new Map<number, Subscription>();
+    if (existing === undefined) {
+      this.subscriptionsBySession.set(session, channels);
+    }
+
+    return new Promise<Outcome<unknown, string>>((resolve) => {
+      const subscription: Subscription = {
+        session,
+        channel: params.channel,
+        terminal: record,
+        pending: { chunks: [], resolve },
+      };
+      channels.set(params.channel, subscription);
+      record.subscriptions.add(subscription);
+
+      record.headless.write("", () => {
+        const pending = subscription.pending;
+        if (pending === undefined) {
+          return;
+        }
+        if (
+          this.terminals.get(record.terminal) !== record ||
+          channels.get(params.channel) !== subscription
+        ) {
+          subscription.pending = undefined;
+          record.subscriptions.delete(subscription);
+          pending.resolve(absent(params.terminal));
+          return;
+        }
+
+        const screen = record.serialize.serialize();
+        subscription.pending = undefined;
+        pending.resolve(success({ cols: record.cols, rows: record.rows, screen }));
+
+        if (pending.chunks.length > 0) {
+          queueMicrotask(() => {
+            if (
+              this.terminals.get(record.terminal) !== record ||
+              channels.get(params.channel) !== subscription
+            ) {
+              return;
+            }
+            for (const chunk of pending.chunks) {
+              subscription.session.sendData({
+                kind: 1,
+                channel: subscription.channel,
+                payload: chunk,
+              });
+            }
+          });
+        }
+      });
+    });
+  }
+
+  private async detach(session: LinkSession, params: DetachParams): Promise<Outcome<true, string>> {
+    const record = this.terminals.get(params.terminal);
+    if (record === undefined) {
+      return absent(params.terminal);
+    }
+    const subscription = this.subscriptionsBySession.get(session)?.get(params.channel);
+    if (subscription !== undefined && subscription.terminal === record) {
+      this.removeSubscription(subscription);
+    }
+    return success(true);
+  }
+
+  private removeSubscription(subscription: Subscription): void {
+    subscription.terminal.subscriptions.delete(subscription);
+    const channels = this.subscriptionsBySession.get(subscription.session);
+    if (channels !== undefined) {
+      if (channels.get(subscription.channel) === subscription) {
+        channels.delete(subscription.channel);
+      }
+      if (channels.size === 0) {
+        this.subscriptionsBySession.delete(subscription.session);
+      }
+    }
+    const pending = subscription.pending;
+    if (pending !== undefined) {
+      subscription.pending = undefined;
+      pending.resolve(absent(subscription.terminal.terminal));
+    }
+  }
+
+  private output(record: TerminalRecord, data: Uint8Array): void {
+    if (this.terminals.get(record.terminal) !== record) {
+      return;
+    }
+    record.headless.write(data);
+    for (const subscription of record.subscriptions) {
+      if (subscription.pending !== undefined) {
+        subscription.pending.chunks.push(data.slice());
+      } else {
+        subscription.session.sendData({
+          kind: 1,
+          channel: subscription.channel,
+          payload: data,
+        });
+      }
+    }
+  }
+
+  private async resize(params: ResizeParams): Promise<Outcome<true, string>> {
+    const record = this.terminals.get(params.terminal);
+    if (record === undefined) {
+      return absent(params.terminal);
+    }
+    if (record.cols === params.cols && record.rows === params.rows) {
+      return success(true);
+    }
+    record.pty.resize(params.cols, params.rows);
+    record.headless.resize(params.cols, params.rows);
+    record.cols = params.cols;
+    record.rows = params.rows;
+    this.changed();
+    return success(true);
+  }
+
+  private async close(params: CloseParams): Promise<Outcome<true, string>> {
+    const record = this.terminals.get(params.terminal);
+    if (record === undefined) {
+      return absent(params.terminal);
+    }
+    await this.closeRecord(record);
+    return success(true);
+  }
+
+  private closeRecord(record: TerminalRecord): Promise<void> {
+    if (record.closing !== undefined) {
+      return record.closing;
+    }
+    const closing = this.finishClose(record);
+    record.closing = closing;
+    return closing;
+  }
+
+  private async finishClose(record: TerminalRecord): Promise<void> {
+    for (const subscription of [...record.subscriptions]) {
+      this.removeSubscription(subscription);
+    }
+
+    if (record.state === "running") {
+      try {
+        record.process.kill("SIGHUP");
+      } catch (error) {
+        reportError(error);
+      }
+      record.killTimer = this.clock.after(CLOSE_KILL_DELAY_MS, () => {
+        record.killTimer = undefined;
+        if (record.state === "running") {
+          try {
+            record.process.kill("SIGKILL");
+          } catch (error) {
+            reportError(error);
+          }
+        }
+      });
+      const exitCode = await record.exited;
+      if (record.killTimer !== undefined) {
+        record.killTimer();
+        record.killTimer = undefined;
+      }
+      if (record.state === "running") {
+        record.state = "ended";
+        record.exitCode = exitCode;
+        this.changed();
+      }
+    }
+
+    if (this.terminals.get(record.terminal) === record) {
+      this.terminals.delete(record.terminal);
+      if (!record.pty.closed) {
+        record.pty.close();
+      }
+      record.headless.dispose();
+      this.changed();
+    }
+  }
+
+  private async read(params: ReadParams): Promise<Outcome<{ text: string; cut: boolean }, string>> {
+    const record = this.terminals.get(params.terminal);
+    if (record === undefined) {
+      return absent(params.terminal);
+    }
+    await new Promise<void>((resolve) => {
+      record.headless.write("", () => resolve());
+    });
+    const lines = this.textLines(record);
+    const count = params.lines ?? DEFAULT_READ_LINES;
+    const cut = lines.length > count;
+    const selected = cut ? lines.slice(lines.length - count) : lines;
+    return success({ text: selected.join("\n"), cut });
+  }
+
+  private textLines(record: TerminalRecord): string[] {
+    const buffer = record.headless.buffer.active;
+    const lines: string[] = [];
+    for (let index = 0; index < buffer.length; index++) {
+      const line = buffer.getLine(index);
+      lines.push(line === undefined ? "" : line.translateToString(true));
+    }
+    while (lines.length > 0 && lines[lines.length - 1] === "") {
+      lines.pop();
+    }
+    return lines;
+  }
+
+  private async state(
+    params: StateParams,
+  ): Promise<Outcome<{ state: "running" | "ended"; exitCode: number | null }, string>> {
+    const record = this.terminals.get(params.terminal);
+    if (record === undefined) {
+      return absent(params.terminal);
+    }
+    return success({ state: record.state, exitCode: record.exitCode });
+  }
+}
