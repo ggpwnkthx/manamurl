@@ -5,8 +5,10 @@ import { join } from "node:path";
 import { failure, type Outcome, unknown } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
 import { makeLifecycleBench, runControllerChild } from "../../testing/lifecycle-bench";
+import { defaultScript } from "../../testing/test-supervisor";
 import { workspaceNames } from "../data-model/object-names";
 import type { ContainerData } from "../engine-results/container-list";
+import { type AgentCommands, runAgentStep } from "./agent-start";
 import { connectLifecycle } from "./host-events";
 import { archiveWorkspace } from "./marks";
 import { reconcileHost } from "./reconcile";
@@ -303,6 +305,228 @@ test("LFC-33: an archived workspace is stopped when its host answers", async () 
     expect(bench.read(workspaceId).state).toBe("stopped");
   } finally {
     lifecycle.stop();
+    await bench.stop();
+  }
+});
+
+test("LFC-47: a stopped workspace with an agent terminal becomes running", async () => {
+  const instance = "c".repeat(32);
+  const bench = await makeLifecycleBench({
+    supervisor: defaultScript({
+      instance,
+      answers: {
+        hello: [
+          {
+            ok: {
+              protocol: 1,
+              instance,
+              revision: 0,
+              supports: [],
+              needs: [],
+              terminals: [
+                {
+                  terminal: "agent",
+                  generation: 1,
+                  cols: 80,
+                  rows: 24,
+                  state: "running",
+                  exitCode: null,
+                },
+              ],
+            },
+          },
+        ],
+      },
+    }),
+  });
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "stopped" });
+    const names = workspaceNames(workspaceId);
+    bench.engine.setContainer(names.main, { running: true });
+    expect(bench.read(workspaceId).state).toBe("stopped");
+
+    await reconcileHost(
+      bench.deps,
+      bench.hostId,
+      [mainContainer(workspaceId, { running: true })],
+      noRemoval,
+    );
+
+    expect(bench.read(workspaceId).state).toBe("running");
+    expect(bench.read(workspaceId).supervisorInstance).toBe(instance);
+    expect(bench.read(workspaceId).agentStartMark).toBe("started");
+    const inspected = await bench.engine.inspect("container", names.main);
+    expect(inspected.kind).toBe("success");
+    if (inspected.kind === "success" && inspected.value.found) {
+      const item = inspected.value.item as { State?: { Running?: boolean } };
+      expect(item.State?.Running).toBe(true);
+    }
+    expect(bench.engine.calls().some((call) => call[0] === "stop")).toBe(false);
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("LFC-48: a container that the engine started again continues its agent", async () => {
+  const oldInstance = "b".repeat(32);
+  const newInstance = "c".repeat(32);
+  const commands: AgentCommands = {
+    first: (text) => ["test-agent.sh", text],
+    resume: () => ["test-agent.sh", "--continue"],
+    env: {},
+    promptRoute: "argument",
+  };
+  const bench = await makeLifecycleBench({
+    supervisor: defaultScript({
+      instance: newInstance,
+      answers: {
+        hello: [
+          {
+            ok: {
+              protocol: 1,
+              instance: newInstance,
+              revision: 0,
+              supports: [],
+              needs: [],
+              terminals: [],
+            },
+          },
+        ],
+        "repo.init": [
+          {
+            ok: {
+              state: "done",
+              result: { head: "0".repeat(40), made: true },
+            },
+          },
+        ],
+        "term.open": [{ ok: { state: "done", result: true } }],
+        "term.state": [{ ok: { state: "ended", exitCode: 0 } }],
+      },
+    }),
+  });
+  try {
+    const workspaceId = await bench.addWorkspace({
+      state: "running",
+      agentStartMark: "started",
+      supervisorInstance: oldInstance,
+      lifecycle: {
+        taskPrompt: "Test task",
+        attempt: 1,
+        adopted: false,
+        promptTyped: false,
+      },
+    });
+    const agentIndex = bench.deps.steps.findIndex((step) => step.name === "agent");
+    expect(agentIndex).toBeGreaterThanOrEqual(0);
+    if (agentIndex >= 0) {
+      bench.deps.steps.splice(agentIndex, 1, {
+        name: "agent",
+        run: async (context) => await runAgentStep(context, commands),
+      });
+    }
+    const names = workspaceNames(workspaceId);
+    bench.engine.setContainer(names.main, { running: false, exitCode: 0 });
+    const changes: string[] = [];
+    const originalLog = bench.deps.logger.log.bind(bench.deps.logger);
+    bench.deps.logger.log = (input) => {
+      const match = /changed from \S+ to (\S+)\./.exec(input.message);
+      if (input.event === "workspace.state" && match !== null) {
+        const to = match[1];
+        if (to !== undefined) {
+          changes.push(to);
+        }
+      }
+      originalLog(input);
+    };
+
+    const firstList = [mainContainer(workspaceId, { running: false, exitCode: 0 })];
+    expect(firstList[0]?.running).toBe(false);
+    await reconcileHost(bench.deps, bench.hostId, firstList, noRemoval);
+    expect(bench.read(workspaceId).state).toBe("stopped");
+    expect(bench.read(workspaceId).lifecycle?.mainEnd?.exitCode).toBe(0);
+
+    bench.engine.setContainer(names.main, { running: true });
+    const secondList = [mainContainer(workspaceId, { running: true })];
+    expect(secondList[0]?.running).toBe(true);
+    await reconcileHost(bench.deps, bench.hostId, secondList, noRemoval);
+
+    expect(bench.read(workspaceId).state).toBe("running");
+    expect(bench.read(workspaceId).supervisorInstance).toBe(newInstance);
+    expect(changes).toEqual(["stopped", "running", "creating", "running"]);
+    const opened = (await bench.received()).filter((call) => {
+      if (call.method !== "term.open" || call.params === null || typeof call.params !== "object") {
+        return false;
+      }
+      return "terminal" in call.params && call.params.terminal === "agent";
+    });
+    expect(opened).toHaveLength(1);
+    const params = opened[0]?.params as { argv: string[] };
+    expect(params.argv).toEqual(commands.resume());
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("LFC-49: a container that runs after a stop command is stopped", async () => {
+  const bench = await makeLifecycleBench();
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "running" });
+    const names = workspaceNames(workspaceId);
+    await bench.engine.change([
+      "create",
+      "--name",
+      names.main,
+      "--label",
+      `manamurl.workspace=${workspaceId}`,
+      "w1",
+    ]);
+    await bench.engine.change(["start", names.main]);
+    const stopped = await stopWorkspace(bench.deps, workspaceId);
+    expect(stopped.kind).toBe("success");
+    expect(bench.read(workspaceId).state).toBe("stopped");
+
+    bench.engine.setContainer(names.main, { running: true });
+    const lifecycle = connectLifecycle(bench.deps);
+    try {
+      await lifecycle.reconcile(bench.hostId, [mainContainer(workspaceId, { running: true })]);
+      await lifecycle.settled();
+    } finally {
+      lifecycle.stop();
+    }
+
+    const inspected = await bench.engine.inspect("container", names.main);
+    expect(inspected.kind).toBe("success");
+    if (inspected.kind === "success" && inspected.value.found) {
+      const item = inspected.value.item as { State?: { Running?: boolean } };
+      expect(item.State?.Running).toBe(false);
+    }
+    expect(bench.read(workspaceId).state).toBe("stopped");
+    expect((await bench.received()).some((call) => call.method === "term.open")).toBe(false);
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("LFC-47: no answer to hello decides nothing", async () => {
+  const bench = await makeLifecycleBench({
+    supervisor: defaultScript({ answers: { hello: [{ silent: true }] } }),
+  });
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "stopped" });
+    const names = workspaceNames(workspaceId);
+    bench.engine.setContainer(names.main, { running: true });
+    const reconciling = reconcileHost(
+      bench.deps,
+      bench.hostId,
+      [mainContainer(workspaceId, { running: true })],
+      noRemoval,
+    );
+    bench.clock.advance(60000);
+    await reconciling;
+    expect(bench.read(workspaceId).state).toBe("stopped");
+    expect(bench.engine.calls().some((call) => call[0] === "stop")).toBe(false);
+  } finally {
     await bench.stop();
   }
 });

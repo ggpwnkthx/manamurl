@@ -1,14 +1,15 @@
 import { assertNever } from "../../shared/bug";
-import type { HelloAnswer } from "../../shared/link/schemas";
+import { type HelloAnswer, terminalDetailsSchema } from "../../shared/link/schemas";
 import type { Outcome } from "../../shared/outcome";
 import type { MainEnd } from "../../shared/records/lifecycle-data";
 import { type WorkspaceRecord, workspaceKind } from "../../shared/records/projects";
 import { workspaceNames } from "../data-model/object-names";
 import type { ContainerData } from "../engine-results/container-list";
+import { setAgentStartMark } from "./agent-start";
 import { closeLink } from "./close-link";
 import { continueStopping } from "./failed-start";
-import { readMain } from "./read-before-start";
-import type { LifecycleDeps, LifecycleHost } from "./start";
+import { AGENT_TERMINAL, readMain } from "./read-before-start";
+import { type LifecycleDeps, type LifecycleHost, runSteps } from "./start";
 import { stopContainers } from "./stop-containers";
 import { changeState } from "./transitions";
 
@@ -19,7 +20,11 @@ export type ReconcileAction =
         | "continue_stopping"
         | "stop_after_error"
         | "stop_archived"
-        | "continue_removal";
+        | "continue_removal"
+        | "connect"
+        | "continue_agent"
+        | "stop_again"
+        | "new_instance";
     }
   | { kind: "main_ended"; end: MainEnd };
 
@@ -41,6 +46,24 @@ const ABSENT_END: MainEnd = {
   endedAt: 0,
 };
 
+function hasRunningAgentTerminal(hello: HelloAnswer | null): boolean {
+  const terminals = hello?.terminals;
+  if (!Array.isArray(terminals)) {
+    return false;
+  }
+  for (const entry of terminals) {
+    const parsed = terminalDetailsSchema.safeParse(entry);
+    if (
+      parsed.success &&
+      parsed.data.terminal === AGENT_TERMINAL &&
+      parsed.data.state === "running"
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function planReconciliation(record: WorkspaceRecord, seen: SeenWorkspace): ReconcileAction {
   const runs = seen.main === "running" || seen.othersRun;
   if (record.archived && (record.state === "running" || record.state === "stopped") && runs) {
@@ -55,12 +78,30 @@ export function planReconciliation(record: WorkspaceRecord, seen: SeenWorkspace)
       return { kind: "continue_removal" };
     case "running": {
       if (seen.main === "running") {
-        return { kind: "none" };
+        if (record.snapshotRun === true) {
+          return { kind: "none" };
+        }
+        if (record.supervisorInstance === undefined || seen.hello === null) {
+          return { kind: "none" };
+        }
+        return record.supervisorInstance === seen.hello.instance
+          ? { kind: "none" }
+          : { kind: "new_instance" };
       }
       const end = seen.main === "absent" ? { ...seen.end, exitCode: null } : seen.end;
       return { kind: "main_ended", end };
     }
-    case "stopped":
+    case "stopped": {
+      if (seen.main !== "running" || record.snapshotRun === true || seen.hello === null) {
+        return { kind: "none" };
+      }
+      if (hasRunningAgentTerminal(seen.hello)) {
+        return { kind: "connect" };
+      }
+      return record.lifecycle?.mainEnd !== undefined
+        ? { kind: "continue_agent" }
+        : { kind: "stop_again" };
+    }
     case "creating":
       return { kind: "none" };
     default:
@@ -207,7 +248,7 @@ export async function reconcileWorkspace(
   seen: SeenWorkspace,
   continueRemoval: ContinueRemoval,
 ): Promise<void> {
-  await deps.locks.run(workspaceId, "reconcile", async () => {
+  await deps.locks.run(workspaceId, "reconcile", async (signal) => {
     const stored = deps.store.get(workspaceKind, [workspaceId]);
     if (!stored.found) {
       return;
@@ -230,6 +271,9 @@ export async function reconcileWorkspace(
     const action = planReconciliation(stored.item, nextSeen);
     switch (action.kind) {
       case "none":
+        if (stored.item.state === "stopped") {
+          deps.links.close(workspaceId);
+        }
         return;
       case "main_ended":
         await applyMainEnded(deps, workspaceId, action.end);
@@ -248,6 +292,64 @@ export async function reconcileWorkspace(
       case "continue_removal":
         await continueRemoval(deps, workspaceId);
         return;
+      case "connect": {
+        const hello = nextSeen.hello;
+        if (hello === null) {
+          return;
+        }
+        const changed = await changeState(deps, workspaceId, "T17", {
+          supervisorInstance: hello.instance,
+        });
+        if (changed.kind !== "success") {
+          return;
+        }
+        await setAgentStartMark(deps, workspaceId, "started");
+        return;
+      }
+      case "continue_agent": {
+        const hello = nextSeen.hello;
+        if (hello === null) {
+          return;
+        }
+        const changed = await changeState(deps, workspaceId, "T17", {
+          supervisorInstance: hello.instance,
+        });
+        if (changed.kind !== "success") {
+          return;
+        }
+        const creating = await changeState(deps, workspaceId, "T6");
+        if (creating.kind !== "success") {
+          return;
+        }
+        await runSteps(deps, workspaceId, {
+          kind: "other_start",
+          before: { main: "running", agent: "none", hello },
+          keep: true,
+          signal,
+        });
+        return;
+      }
+      case "stop_again":
+        await closeLink(deps, workspaceId);
+        await stopContainers(hostResult.value.engine, workspaceId);
+        return;
+      case "new_instance": {
+        const hello = nextSeen.hello;
+        if (hello === null) {
+          return;
+        }
+        const creating = await changeState(deps, workspaceId, "T6");
+        if (creating.kind !== "success") {
+          return;
+        }
+        await runSteps(deps, workspaceId, {
+          kind: "other_start",
+          before: { main: "running", agent: "none", hello },
+          keep: true,
+          signal,
+        });
+        return;
+      }
       default:
         return assertNever(action);
     }
@@ -288,7 +390,30 @@ export async function reconcileHost(
       if (seen === undefined) {
         return;
       }
+      if (
+        (record.state === "stopped" || record.state === "running") &&
+        seen.main === "running" &&
+        seen.hello === null
+      ) {
+        const connected = await deps.links.connect(record.id);
+        switch (connected.kind) {
+          case "success":
+            seen.hello = connected.value;
+            break;
+          case "failure":
+          case "unknown":
+            if (record.state === "stopped") {
+              deps.links.close(record.id);
+            }
+            return;
+          default:
+            return assertNever(connected);
+        }
+      }
       if (planReconciliation(record, seen).kind === "none") {
+        if (record.state === "stopped") {
+          deps.links.close(record.id);
+        }
         return;
       }
       await reconcileWorkspace(deps, record.id, seen, continueRemoval);
