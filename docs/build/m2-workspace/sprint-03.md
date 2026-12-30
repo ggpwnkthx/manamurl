@@ -577,7 +577,7 @@ Expected: `5 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `EGR-14: four sources give one list without duplicates` | `src/controller/network-access/rule-sources.test.ts` | `workspace: ["a.org", "x.org"]`, `harness: ["b.org", "X.org."]`, `logins: ["c.org:8443"]`, `configuration: ["*.d.org", "x.org"]` give `allow` `["a.org", "x.org", "b.org", "c.org:8443", "*.d.org"]`. `x.org` and `x.org:443` stay two rules. |
+| `EGR-14: four sources give one list without duplicates` | `src/controller/network-access/rule-sources.test.ts` | `workspace: ["a.org", "x.org"]`, `harness: ["b.org", "X.org."]`, `logins: ["c.org:8443"]`, `configuration: ["*.d.org", "x.org", "x.org:443"]` give `allow` `["a.org", "x.org", "b.org", "c.org:8443", "*.d.org", "x.org:443"]`. `x.org` and `x.org:443` stay two rules. |
 | `EGR-14: a damaged rule stops the start` | same | `*foo` in each source in turn gives `failure` `bad_rule`, for example with the message `harness: *foo is not a rule`. |
 
 **Acceptance**
