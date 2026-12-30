@@ -2970,3 +2970,18 @@ Answer: a. The cause is that of the value: `facts.engine.remoteClient.cause`.
 - Status: answered
 
 Answer: a. T12 can also change `scripts/dev/demo-controller.ts`: its command `start` prints one line `step <name>` when a step of the start begins, in addition to the lines `state <state>`. `scripts/demo/m2.ts` reads the standard output of the child and sends `SIGKILL` at the line `step checkout`, with a limit of 30000 ms and no sleep; if the child ends before that line, the step of the demonstration fails. No command and no existing line of `demo-controller.ts` changes, so the demonstrations of M2-S7 to M2-S9 keep working. How the child learns the step (an existing hook of the start, or the stored record) is decided by the source; if the source has no way without a change of a product file, the agent stops with a question.
+
+## Q-196 The end-to-end test of the engine image cannot pass on a rootless host before T02 and T03
+
+- Task: M2-S10-T01
+- Date: 2026-12-30
+- Kind: <one kind of the entry form>
+- Where: <file and requirement identifier or card part>
+- Quote: "<the exact text>"
+- Problem: <two sentences at most>
+- Options: (a) <...> (b) <...>
+- Proposal: <a or b, with one line of reason>
+- Evidence: <the command and the first error line, or none>
+- Status: open
+
+Answer:
