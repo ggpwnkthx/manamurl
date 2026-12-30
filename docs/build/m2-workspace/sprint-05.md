@@ -853,6 +853,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
   - `LinkSession` in `src/shared/link/session.ts`: `class LinkSession { notify(event: string, data: unknown): void; close(): void; setRules(rules: ProtocolRules): void; setPeerFunctions(names: readonly string[]): void; peerSupports(name: LinkFunction): boolean } // also constructor, request, sendData, receive of M2-S5-T03, M2-S5-T08` (M2-S5-T09)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
 
 **Goal.** Requests go in both directions on one link, and the controller refuses each supervisor request that is not permitted.
 
@@ -861,7 +862,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 2. There is no handler for a different method. `LinkSession` thus answers it with `not permitted: <method>` before a handler runs (TRN-36).
 3. `workspaceId` is that of the link, never a value of the parameters: a workspace cannot name a different one.
 4. Export `notAvailable`. It gives `failure("not_ready", "This operation is not available.")` for each method. It is the stand-in until M5-S1 (`agent.*`) and M6-S2 (`device.open`).
-5. In `workspace-link.ts`, give `workspaceLink` the parameters `workspaceId` and `handle`. It sets `handlers` with `supervisorHandlers`. The default of `handle` is `notAvailable`. Change the call in "tests/e2e/link.test.ts".
+5. In `workspace-link.ts`, give `workspaceLink` the parameters `workspaceId` and `handle`. It sets `handlers` with `supervisorHandlers`. The default of `handle` is `notAvailable`. Change the call in "tests/e2e/link.test.ts". Keep the file's one shared workspace and its `afterAll` removal.
 6. Export `registerSupervisorRequests`. It keeps the handler for this controller object and this prefix of a method. A second handler for the same prefix throws a `Bug`. Export `requestHandlerOf`: its handler calls the registered handler with the longest prefix that the method starts with, at the time of the request, else `notAvailable`. M2-S8-T10 gives it to the links.
 
 **Tests**
@@ -870,7 +871,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `CMP-19: each end answers a request of the other end` | `src/controller/transport/supervisor-requests.test.ts` | A `WorkspaceLink` over the socket of a real `startSupervisor`, and a `catalog` at the two ends with schemas for `agent.status`. `ping` and `requestController(supervisor, "agent.status", {})` are open at the same time. They give `pong` and the value of `handle`. |
 | `TRN-36: other supervisor requests are refused` | same | The test supervisor sends `workspace.remove`, `ping`, `agent.` and `agent.nothing`. `answers()` has four responses with `ok: false`. Their texts are `not permitted: ` and then the name that the test sent, and `handle` has 0 calls. |
-| `TRN-36: a workspace cannot name a different workspace` | same | `agent.status` with `{ workspaceId: "b" }` on the link of `a`: `handle` gets `a` as its first argument. |
+| `TRN-36: a workspace cannot name a different workspace` | same | `agent.status` with `{ workspaceId: "bbbbbb" }` on the link of `aaaaaa`: `handle` gets `aaaaaa` as its first argument. |
 | `CMP-19: the handler with the longest prefix answers` | same | For one controller object, `agent.` and `agent.publish` have their own handlers. `requestHandlerOf` gives `agent.publish` to the second and `agent.status` to the first. `device.open`, and each method for a different object, gives `not_ready`. A second `agent.` throws. |
 
 **Acceptance**
