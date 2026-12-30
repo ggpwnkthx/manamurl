@@ -165,7 +165,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `LNK-12: an unknown optional field has no effect` | `src/shared/link/schemas.test.ts` | One correct value for each of the 15 names. For each value that is an object, `parse` of the value with the added field `zz: 1` is equal to `parse` without it. The test compares the number of names in `LINK_CATALOG` whose `params` is not `notReady` with 15. |
+| `LNK-12: an unknown optional field has no effect` | `src/shared/link/schemas.test.ts` | The test gives one correct value for each of the 15 entries of `LINK_CATALOG` whose `params` is not `notReady`. For each value that is an object, `parse` of the value with the added field `zz: 1` is equal to `parse` without it. The test compares the number of names in `LINK_CATALOG` whose `params` is not `notReady` with 15. |
 | `LNK-12: a value outside its limits is refused` | same | `term.open` with `argv: []`, `cols: 0` and `terminal: "A b"`, `term.read` with `lines: 2001`, `term.attach` with `channel: 0`, and a `hello` answer without `instance`: `safeParse(...).success` is `false` for each. |
 
 **Acceptance**
