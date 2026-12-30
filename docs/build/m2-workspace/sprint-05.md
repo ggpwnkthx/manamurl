@@ -750,6 +750,7 @@ Expected: `8 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
   - `openHostStream` in `src/controller/transport/host-command.ts`: `openHostStream(route: HostRoute, argv: readonly string[]): ByteProcess` (M2-S5-T06b)
   - `ByteProcess` in `src/controller/transport/host-command.ts`: `type ByteProcess = { write(bytes: Uint8Array): void; onBytes(run: (bytes: Uint8Array) => void): void; onEnd(run: (cause: string) => void): void; kill(): void }` (M2-S5-T06b)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
 
 **Goal.** A link that is dead or closed opens again with a growing pause, and a link that the controller closed stays closed.
 
@@ -761,6 +762,7 @@ Expected: `8 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 4. `close()` also cancels the timers of the pause and of `ping`. No try follows (TRN-34). A `start()` after `close()` is permitted. The states `refused` and `closed` have no timer.
 5. One `WorkspaceLink` never has two processes. Give each try a number, and ignore bytes and an end of a process with an older number.
 6. All open requests of the old session give `unknown`. Do not send them again on the new link.
+7. In `tests/e2e/link.test.ts`, keep the one shared workspace of `beforeAll` and remove it in `afterAll`; the target closes after the file's `afterAll`. The test kills only the `exec -i` process of this workspace and removes no shared object.
 
 **Tests**
 

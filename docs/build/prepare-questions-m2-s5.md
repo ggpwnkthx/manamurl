@@ -97,3 +97,13 @@
 - Options: (a) `unknown("bad_answer", "the answer of engine.wait is not correct")` (b) use `CAUSE_TEXT.bad_answer` (`"Answer not readable"`) from `src/shared/outcome.ts` (c) another exact text from the source owner
 - Proposal: a, because it names the operation whose answer is refused and does not reuse the generic engine text for a supervisor answer.
 - Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-05.md --warnings` does not flag step 4 because it writes `unknown("bad_answer", ...)` with an ellipsis; `src/shared/outcome.ts` defines `CAUSE_TEXT.bad_answer` for engine answers.
+
+## M2-S5-T10: The cause and message of the unknown result of an old request are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T10 step 6; table Tests `TRN-32 TRN-33` and Done when
+- Quote: "All open requests of the old session give `unknown`. Do not send them again on the new link."
+- Problem: The card does not give the cause or exact message of that unknown result, and a timeout, a process end and a `close()` are different paths in the session. Fact 9 requires the exact message text and fact 10 requires the result of each path.
+- Options: (a) use `unknown("connection_lost", "the link is closed before the answer")` for every open request of the old session, the same text as M2-S5-T03, when the session closes on a process end or a ping failure (b) use another exact cause and text from the source owner
+- Proposal: a, because TRN-41 says the request is unanswered when the link closes, and M2-S5-T03 already defines the close result of `LinkSession`.
+- Evidence: `src/shared/outcome.ts` requires a cause and message on every unknown; step 6 names `unknown` without either; T10 step 3 closes the session only on the end of the process.
