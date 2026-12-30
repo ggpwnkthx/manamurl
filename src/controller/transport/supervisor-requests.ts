@@ -1,7 +1,9 @@
 import { Bug } from "../../shared/bug";
+import type { ForwardTable } from "../../shared/forward-channel";
 import { LINK_CATALOG } from "../../shared/link/catalog";
 import type { LinkHandlers } from "../../shared/link/session";
 import { failure, type Outcome } from "../../shared/outcome";
+import { type DeviceOpener, handleDeviceOpen } from "./forward";
 
 export type SupervisorRequestHandler = (
   workspaceId: string,
@@ -17,9 +19,12 @@ export const notAvailable: SupervisorRequestHandler = async () =>
 export function supervisorHandlers(
   workspaceId: string,
   handle: SupervisorRequestHandler,
+  forwards: ForwardTable,
 ): LinkHandlers {
+  const opener: DeviceOpener = async (port) =>
+    failure("no_device", `No device is shared on port ${port}.`);
   const handlers: LinkHandlers = {
-    "device.open": (params) => handle(workspaceId, "device.open", params),
+    "device.open": (params) => handleDeviceOpen(forwards, opener, params),
   };
   for (const [method, entry] of Object.entries(LINK_CATALOG)) {
     if (method.startsWith("agent.") && entry.sender === "supervisor") {

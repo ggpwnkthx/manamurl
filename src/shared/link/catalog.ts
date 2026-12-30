@@ -10,6 +10,8 @@ import {
   stateEventSchema,
   supervisorReportAnswerSchema,
   supervisorReportParamsSchema,
+  tcpOpenAnswerSchema,
+  tcpOpenParamsSchema,
   termAttachAnswerSchema,
   termAttachParamsSchema,
   termCloseParamsSchema,
@@ -136,7 +138,10 @@ export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
   "tests.run": makeEntry("controller", 60, "change"),
   "tests.cancel": makeEntry("controller", 60, "change"),
   tests: makeEntry("supervisor", "event", "state"),
-  "tcp.open": makeEntry("controller", 15, "session"),
+  "tcp.open": makeEntry("controller", 15, "session", undefined, {
+    params: tcpOpenParamsSchema,
+    answer: tcpOpenAnswerSchema,
+  }),
   "devices.put": makeEntry("controller", 20, "change"),
   "device.open": makeEntry("supervisor", 15, "session"),
   ports: makeEntry("supervisor", "event", "state", undefined, {

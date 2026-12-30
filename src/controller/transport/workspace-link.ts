@@ -1,5 +1,6 @@
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
+import { ForwardTable } from "../../shared/forward-channel";
 import type { LinkCatalogEntry } from "../../shared/link/catalog";
 import type { Frame } from "../../shared/link/frames";
 import {
@@ -68,6 +69,7 @@ const PING_FAILED_TEXT = "no answer to ping";
 export class WorkspaceLink {
   private readonly deps: LinkDeps;
   readonly terminals = new TerminalClients();
+  readonly forwards: ForwardTable;
   private currentStatus: LinkStatus = { state: "closed" };
   private session: LinkSession | undefined;
   private process_: ByteProcess | undefined;
@@ -79,6 +81,9 @@ export class WorkspaceLink {
 
   constructor(deps: LinkDeps) {
     this.deps = deps;
+    this.forwards = new ForwardTable((frame) => {
+      void this.sendData(frame);
+    });
   }
 
   start(): void {
@@ -117,9 +122,12 @@ export class WorkspaceLink {
       onData: (frame) => {
         if (frame.kind === 1) {
           this.terminals.onData(frame);
-        } else {
-          this.deps.onData?.(frame);
+          return;
         }
+        if (frame.kind === 3 || frame.kind === 4 || frame.kind === 5) {
+          this.forwards.receive(frame);
+        }
+        this.deps.onData?.(frame);
       },
       ...(this.deps.catalog === undefined ? {} : { catalog: this.deps.catalog }),
     });
@@ -175,6 +183,7 @@ export class WorkspaceLink {
     if (session !== undefined) {
       session.close();
     }
+    this.forwards.closeAll();
     this.rejectWaiters();
     this.updateStatus({ state: "closed" });
     if (process !== undefined) {
@@ -302,6 +311,7 @@ export class WorkspaceLink {
     this.session = undefined;
     this.process_ = undefined;
     session.close();
+    this.forwards.closeAll();
     this.rejectWaiters();
     this.updateStatus({ state: "refused", cause });
     process.kill();
@@ -342,6 +352,7 @@ export class WorkspaceLink {
     this.session = undefined;
     this.process_ = undefined;
     session.close();
+    this.forwards.closeAll();
     this.rejectWaiters();
     this.terminals.sessionEnded();
     this.updateStatus({ state: "down", cause });
@@ -448,10 +459,13 @@ export function workspaceLink(
   deps: Omit<LinkDeps, "open" | "handlers"> & { handle?: SupervisorRequestHandler },
 ): WorkspaceLink {
   const { handle = notAvailable, ...linkDeps } = deps;
-  return new WorkspaceLink({
+  const handlers: LinkHandlers = {};
+  const link = new WorkspaceLink({
     ...linkDeps,
-    handlers: supervisorHandlers(workspaceId, handle),
+    handlers,
     open: () =>
       engine.openStream(["exec", "-i", container, "/opt/manamurl/bin/manamurl", "connect"]),
   });
+  Object.assign(handlers, supervisorHandlers(workspaceId, handle, link.forwards));
+  return link;
 }
