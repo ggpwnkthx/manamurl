@@ -11,6 +11,7 @@ import { PROTOCOL } from "../shared/link/protocol";
 import type { HelloAnswer } from "../shared/link/schemas";
 import { type LinkHandlers, LinkSession, type RequestReason } from "../shared/link/session";
 import { ABSENT, failure, found, type Outcome, success, unknown } from "../shared/outcome";
+import { fileHandlers } from "./files";
 import { tcpOpenHandler } from "./forward";
 import { startGuestSocket } from "./guest-socket";
 import { type OperationRecord, openOperationRecord } from "./operation-record";
@@ -211,7 +212,9 @@ export async function startSupervisor(
   };
 
   const accept = (socket: Socket): void => {
-    const handlers: LinkHandlers = {};
+    const handlers: LinkHandlers = {
+      ...fileHandlers(["/workspace", "/home/agent"]),
+    };
     const forwardTable = new ForwardTable((frame) => {
       const sent = session.sendData(frame);
       if (sent.kind === "failure") {
