@@ -108,6 +108,7 @@ Expected: `2 pass`, `0 fail` on the target `podman@local`; exit code 0.
   - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01)
   - `startTestDestination` in `src/testing/test-destination.ts`: `startTestDestination(target: E2eTarget): Promise<TestDestination>` (M2-S3-T01)
   - `TestDestination` in `src/testing/test-destination.ts`: `type TestDestination = { address: string; network: string; attach(container: string): Promise<void>; log(): Promise<string[]>; cleanup(): Promise<void> }` (M2-S3-T01)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `makeTestWorkspace` in `src/testing/workspace-target.ts`: `makeTestWorkspace(target: E2eTarget, change?: TestChange): Promise<TestWorkspace>` (M2-S1-T02)
 
 **Goal.** The controller makes a bridge network with a free `/28` subnet, and a container on an internal network has no direct route out.
@@ -115,11 +116,11 @@ Expected: `2 pass`, `0 fail` on the target `podman@local`; exit code 0.
 **Steps**
 
 1. In `workspace-network.ts`, export `randomSubnet`. It takes 12 random bits of `ids.randomBytes(2)` and gives a `/28` in `10.213.0.0/16`, for example `10.213.7.16/28`. Export `addressAt`: `addressAt("10.213.7.16/28", 3)` is `10.213.7.19`.
-2. Export `networkCreateArgs`. It gives `network create --driver bridge --subnet <subnet>`, one `--label <k>=<v>` for each label, the options of step 3, and the name as the last word.
+2. Export `networkCreateArgs`. It gives `network create --driver bridge --subnet <subnet>`, one `--label <k>=<v>` for each label, the options of step 3, and the name as the last word. In `tests/e2e/network.test.ts`, the tests share one internal network and container from `beforeAll`; store `target.engine` in a variable for `afterAll`, since `forEachTarget` closes the target first.
 3. With `internal`, add `--internal`. On Podman also add `--disable-dns`. On Docker from version 27.1 also add `--opt com.docker.network.bridge.gateway_mode_ipv4=isolated`. Compare the two first parts of the version as numbers. A Docker version without two numbers gives `failure("bad_version", ...)`, not a network without the option.
 4. Export `createNetwork`. First read the names with `network ls --format {{.Name}}`, then each network with `inspect`. Take the subnets from `subnets[].subnet` (Podman) or `IPAM.Config[].Subnet` (Docker). A `failure` or `unknown` of one read gives `unknown` and makes no network. A network that is absent at its `inspect` has no subnet.
-5. Then take a `randomSubnet` that overlaps none of them. After 8 tries, take the first free `/28` of the range. Without a free one, give `failure("no_free_subnet", ...)`.
-6. Send the arguments with `engine.change`. After `unknown`, read the network one time: a network with this name and subnet is a `success`, all else gives the `unknown`.
+5. Then take a `randomSubnet` that overlaps none of them. After 8 tries, take the first free `/28` of the range. Without a free one, give `failure("no_free_subnet", ...)`. Each test removes the objects it makes itself.
+6. Send the arguments with `engine.change`. A `failure` goes back unchanged; a `success` gives `success({ name: input.name, subnet })`. After `unknown`, read the network one time as in step 4: a network with this name and subnet gives `success({ name: input.name, subnet })`; every other result gives the original `unknown`.
 7. In `object-labels.ts`, export `networkLabels`: `workspaceLabels` without a role, and `manamurl.subnet` with the subnet and its prefix length.
 8. In `object-model.ts`, handle `network create`, `network ls`, `network rm`, `network connect` and `inspect` of a network. That `inspect` has the fields of Podman from the arguments: `name`, `id`, `driver`, `subnets`, `internal`, `dns_enabled` and `labels`. `networks` of a container has its address for each network name.
 
