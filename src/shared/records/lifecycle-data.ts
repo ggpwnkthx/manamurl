@@ -13,6 +13,12 @@ export type MainEnd = {
 export type SetupMark =
   { state: "started" | "still_running" } | { state: "ended"; exitCode: number };
 
+export type StartedImages = {
+  workspace: string;
+  helper: string;
+  engine?: string;
+};
+
 export type LifecycleData = {
   taskPrompt: string;
   attempt: number;
@@ -24,7 +30,7 @@ export type LifecycleData = {
   setup?: SetupMark;
   setupNotice?: string;
   agentOp?: string;
-  images?: { workspace: string; helper: string };
+  images?: StartedImages;
   mainEnd?: MainEnd;
 };
 
@@ -60,6 +66,7 @@ export const lifecycleDataSchema = z.strictObject({
     .strictObject({
       workspace: z.string(),
       helper: z.string(),
+      engine: z.string().optional(),
     })
     .optional(),
   mainEnd: mainEndSchema.optional(),
