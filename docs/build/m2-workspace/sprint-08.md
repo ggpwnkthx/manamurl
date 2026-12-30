@@ -324,7 +324,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply; openStream(args: string[]): ByteProcess } // also run, facts of M2-S1-T01` (M2-S5-T06b)
   - `WorkspaceLocks` in `src/controller/lifecycle/workspace-lock.ts`: `class WorkspaceLocks { run<T>(workspaceId: string, sequence: string, work: (signal: AbortSignal) => Promise<T>): Promise<T>; busy(workspaceId: string): Found<string>; abort(workspaceId: string, cause: string): Promise<void> }` (M2-S7-T02)
   - `runSteps` in `src/controller/lifecycle/start.ts`: `runSteps(deps: LifecycleDeps, workspaceId: string, run: { kind: StartKind; before: BeforeStart; keep: boolean; signal: AbortSignal }): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T12)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `stopWorkspace` in `src/controller/lifecycle/stop.ts`: `stopWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" }, string>>` (M2-S8-T01)
   - `stopContainers` in `src/controller/lifecycle/stop-containers.ts`: `stopContainers(engine: HostEngine, workspaceId: string): Promise<Outcome<{ allStopped: true }, "still_running">>` (M2-S7-T04)
   - `continueStopping` in `src/controller/lifecycle/failed-start.ts`: `continueStopping(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" | "error" }, string>>` (M2-S7-T04)
@@ -336,11 +336,14 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 **Goal.** A stop command that comes during a start ends the start at once and leaves no failed start.
 
 **Steps**
-1. In `abortable-engine.ts`, export `abortableEngine`. After the abort, each new command gives `unknown("interrupted", <reason>)` and is not sent. A command that runs gives this result at once, and the wrapper keeps its promise. `settled` resolves when no such command runs. `runSteps` puts this engine into `context.host`.
-2. In `runSteps`, an abort with the reason `stop_command` or `removal_command` does not call `endFailedStart`. It does T5 with this stop cause, writes no explanation and no failed start, calls `closeLink` and `stopContainers`, waits for `settled()`, and leaves the lock. The start command gets `failure("ended_by_command", "A command ended the start.")`.
-3. In `start.ts`, export `endStart`. If `locks.busy` gives the sequence `start`, call `locks.abort` with the cause. Else do nothing.
-4. In `stopWorkspace`, for the state `creating`, call `endStart` before the lock. Then take the lock. The state is now `stopping`, thus `continueStopping` reads the containers again, stops one that a late `create` made, and does T9.
-5. An image build that a second start needs continues (IMG-24): the signal ends only the wait of this start for the build.
+1. In `abortable-engine.ts`, export `abortableEngine`. Obtain the reason as `start.ts` does: `signal.reason` when a string, its `message` when an `Error`, `interrupted` when undefined, else `String(reason)`. After the abort, each new `read`, `change`, `run`, `inspect` or `readHostFile` gives `unknown("interrupted", reason)` and is not sent.
+2. For `openStream`, after the abort send no command and return a process that ends at once with the reason. A command that runs when the abort comes gives `unknown("interrupted", reason)` at once; the wrapper keeps its promise and `settled()` resolves only when no such command runs. `runSteps` puts this engine into `context.host`.
+3. In `runSteps`, an abort with reason `stop_command` or `removal_command` does not call `endFailedStart` and writes no explanation and no failed start. Any other abort reason gives `unknown("interrupted", reason)` as now and calls no `endFailedStart`.
+4. For `stop_command` or `removal_command`, do T5 with `lifecycle: { stopCause: reason }`. If T5 is a `failure`, wait for `settled()`, leave the lock and give that `failure` back.
+5. Otherwise call `closeLink`, call `stopContainers(context.host.engine, workspaceId)` (its `success`, `failure` or `unknown` does not change the start result), wait for `settled()`, leave the lock and give `failure("ended_by_command", "A command ended the start.")`.
+6. In `start.ts`, export `endStart`. If `deps.locks.busy(workspaceId)` gives the sequence `start`, call `deps.locks.abort(workspaceId, cause)`; any other result does nothing.
+7. In `stopWorkspace`, for state `creating`, call `endStart(deps, workspaceId, "stop_command")` before the lock. Take the lock and read the record again: `stopping` goes to `continueStopping` as in T01.
+8. If no start was busy and the state is still `creating`, do T5 with `lifecycle: { stopCause: "stop_command" }`, call `closeLink` and `stopContainers`, and on `success` do T9; a `failure` or `unknown` keeps `stopping` and goes back unchanged. An image build that a second start needs continues (IMG-24): the signal ends only the wait of this start for the build.
 
 **Tests**
 

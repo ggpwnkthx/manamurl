@@ -47,3 +47,13 @@
 - Options: (a) keep `HostConfig.Memory` and note that Podman and Docker report it for `container inspect` (b) read the limit from the cgroup file of the container instead (c) another check of the limit
 - Proposal: (a), because both engines report `HostConfig.Memory` as the integer byte limit set by `--memory <MiB>m`, and the engine create arguments in `src/controller/containers/container-spec.ts` use `--memory 1024m`.
 - Evidence: `src/controller/containers/container-spec.ts` line 112 passes `--memory <memoryMiB>m`; no source file reads `HostConfig.Memory`; `src/testing/engine-reports.ts` has a `HostConfig` object without `Memory`.
+
+## M2-S8-T03: the old setup and agent steps keep waiting and using the link after an abort
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T03 line Files and steps 1 to 4
+- Quote: "After the abort, each new `read`, `change`, `run`, `inspect` or `readHostFile` gives `unknown(\"interrupted\", reason)` and is not sent." / "waits for `settled()`, leave the lock"
+- Problem: Fact 46 says a stop during a start must say how the old running step is ended before the first engine command of the stop. `abortableEngine` wraps only `HostEngine`, and `settled()` tracks only its commands. `runSetupCommand` in `setup-command.ts` loops `requestRead(link, "term.state")` and waits 1 second up to 15 minutes without reading `context.signal`, and `runAgentStep` in `agent-start.ts` loops `term.state` up to 10 seconds and opens/closes terminals without reading `context.signal`. `runStepWithSignal` resolves on abort but does not wait for the step promise, so after the abort those steps continue sending link requests and can store `setup` marks after the stop or removal. `Files` names neither `setup-command.ts` nor `agent-start.ts`.
+- Options: (a) add `src/controller/lifecycle/setup-command.ts` and `src/controller/lifecycle/agent-start.ts` to Files so each wait and each link request reads `context.signal` and ends the step when it is aborted (b) make the abort wait for the step promise to end (but setup can wait 15 minutes) (c) another owner decision
+- Proposal: (a), because both steps already receive `StartContext` with `signal`, and this is the first example in fact 46; it lets `runSteps` keep its bounded `settled()` wait.
+- Evidence: `src/controller/lifecycle/setup-command.ts` lines 155-204 loop without `context.signal`; `src/controller/lifecycle/agent-start.ts` `waitForAgentEnd` loops without `context.signal`; `runStepWithSignal` in `src/controller/lifecycle/start.ts` resolves on abort without awaiting the step; `abortableEngine` only wraps `HostEngine`.
