@@ -207,7 +207,7 @@ forEachTarget("link", (target: E2eTarget) => {
     const beforeHost = hostPorts();
     const beforeContainer = await containerPorts(started);
     const expectedLine = `exec -i ${started.name} /opt/manamurl/bin/manamurl connect`;
-    const link = workspaceLink(started.engine, started.name, {
+    const link = workspaceLink(started.engine, started.name, started.name, {
       clock: target.engine.clock,
     });
     try {
@@ -250,7 +250,7 @@ forEachTarget("link", (target: E2eTarget) => {
     const started = current();
     const expectedLine = `exec -i ${started.name} /opt/manamurl/bin/manamurl connect`;
     const statuses: LinkStatus[] = [];
-    const link = workspaceLink(started.engine, started.name, {
+    const link = workspaceLink(started.engine, started.name, started.name, {
       clock: target.engine.clock,
       onStatus(status) {
         statuses.push(status);
