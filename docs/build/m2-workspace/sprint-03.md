@@ -731,7 +731,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. In `startTestWorkspace`, the stage `create` gives `workspace.targets`. Thus the audit examines the main container and the gate.
+1. In `startTestWorkspace`, the stage `create` gives `workspace.targets`. Thus the audit examines the main container and the gate. The new test in `tests/e2e/startup-sequence.test.ts` removes its workspace with `cleanup()` in `afterEach`, as the other tests do.
 2. In `tests/e2e/network-modes.test.ts`, share in `beforeAll` one `startTestDestination`, one workspace in mode `public` and one in mode `open`; use the public workspace in tests 1 and 3, and the open workspace's main container as the second workspace of test 3. For a workspace with a gate, call `attach(workspaceNames(id).gate)`, so that the gate has a route to the destination and its names.
 3. The request through the gate is `curl --silent --show-error --max-time 20 --proxytunnel http://listed.test:443/`. The direct request is `curl --silent --show-error --noproxy '*' --connect-timeout 5 http://<address of the destination>/`.
 4. For the refusals, use `curl --silent --show-error --proxytunnel --output /dev/null --write-out '%{http_connect}'`. Read the log of the gate with `logs <gate>` through `engine.read`. Save `target.engine` in a variable from `beforeAll` for `afterAll`, since `forEachTarget` closes the target before the file's `afterAll`; remove the workspace and destination objects there.
