@@ -7,7 +7,11 @@ import { type Controller, startController } from "../../src/controller/component
 import { readLastAudit } from "../../src/controller/containers/audit-record";
 import { repositoryVolumeName, workspaceNames } from "../../src/controller/data-model/object-names";
 import { removeObject } from "../../src/controller/engine-results/end-object";
-import { changeEngine, type EngineAccess } from "../../src/controller/engine-results/engine";
+import {
+  changeEngine,
+  type EngineAccess,
+  readEngine,
+} from "../../src/controller/engine-results/engine";
 import type { EngineObject } from "../../src/controller/engine-results/objects";
 import { inspectObject } from "../../src/controller/engine-results/objects";
 import type { EnginePrograms } from "../../src/controller/hosts/select-engine";
@@ -175,6 +179,38 @@ forEachTarget("start", (target) => {
     if (ping.kind === "success") {
       expect(ping.value).toBe("pong");
     }
+  });
+
+  test("GIT-21: a started workspace has its branch", async () => {
+    const current = controller;
+    const made = workspace;
+    expect(current).toBeDefined();
+    expect(made).toBeDefined();
+    if (current === undefined || made === undefined) {
+      return;
+    }
+    if (made.kind !== "success") {
+      throw new Error(made.kind === "failure" ? made.message : `${made.cause}: ${made.message}`);
+    }
+    const names = workspaceNames(made.value.workspaceId);
+    const branch = await readEngine(target.engine, {
+      args: ["exec", names.main, "git", "-C", "/workspace", "branch", "--show-current"],
+    });
+    expect(branch.kind).toBe("success");
+    if (branch.kind !== "success" || !branch.value.found) {
+      return;
+    }
+    expect(branch.value.item.exitCode).toBe(0);
+    expect(new TextDecoder().decode(branch.value.item.stdout).trim()).toBe("manamurl/demo");
+    const status = await readEngine(target.engine, {
+      args: ["exec", names.main, "git", "-C", "/workspace", "status", "--porcelain"],
+    });
+    expect(status.kind).toBe("success");
+    if (status.kind !== "success" || !status.value.found) {
+      return;
+    }
+    expect(status.value.item.exitCode).toBe(0);
+    expect(new TextDecoder().decode(status.value.item.stdout)).toBe("");
   });
 
   afterAll(async () => {

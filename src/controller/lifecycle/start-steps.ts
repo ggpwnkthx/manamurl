@@ -1,6 +1,8 @@
 import { pathToFileURL } from "node:url";
 import { assertNever, Bug } from "../../shared/bug";
+import type { RepositoryInit } from "../../shared/link/catalog";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
+import { newOperationId } from "../../shared/records/identifiers";
 import { workspaceKind } from "../../shared/records/projects";
 import { createAudit } from "../containers/audit";
 import { auditRecorder } from "../containers/audit-record";
@@ -8,7 +10,9 @@ import type { ResourceLimits } from "../containers/container-spec";
 import { linkKernelReport } from "../containers/kernel-report";
 import { createWorkspaceObjects } from "../containers/workspace-objects";
 import type { DiscoveryData } from "../data-model/object-labels";
+import { readAuthor } from "../git-flow/author";
 import { updateRepositoryVolume } from "../git-flow/repository-volume";
+import { requestChange } from "../transport/workspace-link";
 import { replaceContainers } from "./read-before-start";
 import { networkInputOf, type StartContext, type StartStep } from "./start";
 import type { StartImages } from "./start-images";
@@ -220,6 +224,56 @@ async function runAudit(context: StartContext): Promise<Outcome<true>> {
   return await audit(context.targets);
 }
 
+async function runCheckout(context: StartContext): Promise<Outcome<true>> {
+  const stored = context.deps.store.get(workspaceKind, [context.workspaceId]);
+  if (!stored.found) {
+    return failure("absent", `There is no workspace ${context.workspaceId}.`);
+  }
+  const record = stored.item;
+  const storedProject = context.deps.projects.get(record.projectId);
+  if (!storedProject.found) {
+    return failure("project_absent", `There is no project ${record.projectId}.`);
+  }
+  const mainBranch = storedProject.item.settings.mainBranch;
+  if (typeof mainBranch !== "string") {
+    throw new Bug(`The project ${record.projectId} has no main branch.`);
+  }
+  const link = context.deps.links.get(context.workspaceId);
+  if (!link.found) {
+    return failure("absent", `There is no link for workspace ${context.workspaceId}.`);
+  }
+  const author = await readAuthor(context.deps.clock);
+  if (author.authorName === undefined || author.authorEmail === undefined) {
+    context.deps.logger.log({
+      level: "warn",
+      event: "workspace.git_author_absent",
+      code: "git-author-absent",
+      cause: "The git configuration has no name or no address.",
+      message:
+        "The git configuration has no name or no address. Commits of the workspace need one.",
+    });
+  }
+  const params: RepositoryInit = {
+    branch: record.branch,
+    base: record.baseCommit,
+    mainBranch,
+    ...(author.authorName === undefined ? {} : { authorName: author.authorName }),
+    ...(author.authorEmail === undefined ? {} : { authorEmail: author.authorEmail }),
+  };
+  const operation = newOperationId(context.deps.ids, context.deps.clock);
+  const result = await requestChange(link.item, "repo.init", params, operation);
+  switch (result.kind) {
+    case "success":
+      return success(true);
+    case "failure":
+      return failure(result.reason, result.message, result.externalText);
+    case "unknown":
+      return unknown(result.cause, result.message, result.externalText);
+    default:
+      return assertNever(result);
+  }
+}
+
 export function makeStartSteps(images: StartImages): StartStep[] {
   return [
     {
@@ -238,6 +292,10 @@ export function makeStartSteps(images: StartImages): StartStep[] {
     {
       name: "audit",
       run: async (context: StartContext): Promise<Outcome<true>> => await runAudit(context),
+    },
+    {
+      name: "checkout",
+      run: async (context: StartContext): Promise<Outcome<true>> => await runCheckout(context),
     },
   ];
 }
