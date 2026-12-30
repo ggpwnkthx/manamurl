@@ -245,12 +245,12 @@ test("GIT-19: a lost answer is examined", async () => {
     const senderId = await bench.addWorkspace();
     const receiverId = await bench.addWorkspace();
     const secondReceiverId = await bench.addWorkspace();
-    await prepareMirror(bench, senderId);
+    const prepared = await prepareMirror(bench, senderId);
     const receiverDirectory = await makeBare(root, "receiver");
-    const missingDirectory = join(root, "no-repository");
+    const secondReceiverDirectory = await makeBare(root, "second-receiver");
     const made = await makeExecEngine({
       [workspaceNames(receiverId).main]: { "/workspace": receiverDirectory },
-      [workspaceNames(secondReceiverId).main]: { "/workspace": missingDirectory },
+      [workspaceNames(secondReceiverId).main]: { "/workspace": secondReceiverDirectory },
     });
     cleanupEngines.push(made.remove);
     const deps = depsWithEngine(bench, made.engine);
@@ -262,6 +262,7 @@ test("GIT-19: a lost answer is examined", async () => {
     made.loseNext("before");
     const second = await handOver(deps, { kind: "person" }, senderId, secondReceiverId);
     expect(second.kind).toBe("unknown");
+    expect(await hasCommit(secondReceiverDirectory, prepared.commit)).toBe(false);
   } finally {
     await bench.stop();
   }
