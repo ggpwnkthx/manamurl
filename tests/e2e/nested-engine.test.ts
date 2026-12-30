@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { type AuditResult, createAudit } from "../../src/controller/containers/audit";
 import type { HostEngine, ProgramResult } from "../../src/controller/containers/host-engine";
+import { linkKernelReport } from "../../src/controller/containers/kernel-report";
 import { workspaceNames } from "../../src/controller/data-model/object-names";
 import { readEngineFacts } from "../../src/controller/hosts/engine-facts";
 import type { HostFacts } from "../../src/controller/hosts/examination";
@@ -8,7 +10,9 @@ import { ensureEngineImage } from "../../src/controller/images/engine-image-set"
 import { createImageBuilder } from "../../src/controller/images/image-builder";
 import { createEngineContainer } from "../../src/controller/nested-engine/engine-container";
 import { assertNever } from "../../src/shared/bug";
+import { systemClock } from "../../src/shared/clock";
 import { known } from "../../src/shared/known";
+import { success } from "../../src/shared/outcome";
 import { forEachTarget } from "../../src/testing/e2e-target";
 import { type LinkedWorkspace, makeLinkedWorkspace } from "../../src/testing/linked-workspace";
 import { targetBuildSettings } from "../../src/testing/target-images";
@@ -272,5 +276,31 @@ forEachTarget("nested engine container", (target) => {
     expect(inEngine.exitCode).toBe(0);
     const inMain = await linked.exec(["unshare", "-U", "true"]);
     expect(inMain.exitCode).not.toBe(0);
+  });
+
+  test("NST-22 NST-24: a real engine container passes the audit", async () => {
+    const linked = currentWorkspace();
+    const recorded: AuditResult[] = [];
+    const audit = createAudit({
+      engine: linked.engine,
+      kernelReport: linkKernelReport(linked.link),
+      clock: systemClock,
+      record: async (result) => {
+        recorded.push(result);
+        return success(true);
+      },
+    });
+    const result = await audit([
+      { name: linked.main, role: "workspace" },
+      { name: engineName, role: "engine" },
+    ]);
+    expect(result).toEqual(success(true));
+    expect(recorded).toHaveLength(1);
+    const containers = recorded[0]?.containers ?? [];
+    expect(containers.map((container) => container.role).sort()).toEqual(["engine", "workspace"]);
+    for (const container of containers) {
+      const check = container.checks.find((entry) => entry.id === "seccomp-profile");
+      expect(check?.state).toBe("ok");
+    }
   });
 });

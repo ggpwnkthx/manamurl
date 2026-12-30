@@ -44,9 +44,9 @@ export type SpecReason =
 
 const CONTAINER_USER = "59000:59000"; // ISO-1
 
-const ENGINE_CAPABILITIES: readonly ["SETUID", "SETGID"] = ["SETUID", "SETGID"]; // NST-20
+export const ENGINE_CAPABILITIES: readonly ["SETUID", "SETGID"] = ["SETUID", "SETGID"]; // NST-20
 
-const ENGINE_DEVICES: readonly ["/dev/net/tun", "/dev/fuse"] = ["/dev/net/tun", "/dev/fuse"]; // NST-23
+export const ENGINE_DEVICES: readonly ["/dev/net/tun", "/dev/fuse"] = ["/dev/net/tun", "/dev/fuse"]; // NST-23
 
 // A newer network backend sets arp_notify on a container interface, so a replacement gate announces its address at once.
 // An older backend such as netavark 1.4.0 does not, so each gate sets arp_notify in its own network namespace instead of depending on the backend.
