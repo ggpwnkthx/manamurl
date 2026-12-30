@@ -13,7 +13,6 @@ import {
 } from "node:fs";
 import { basename, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
 import { failure, type Outcome, success } from "../src/shared/outcome";
-import { parseTestTargets } from "../src/testing/e2e-target";
 import { buildContainerProgram } from "./build";
 
 const REPOSITORY_ROOT = resolve(import.meta.dir, "..");
@@ -137,17 +136,20 @@ export function parseShardArguments(
   });
 }
 
-export function chooseE2eRunMode(hostsText: string | undefined): Outcome<E2eRunMode, "not_valid"> {
-  const parsed = parseTestTargets(hostsText);
-  if (parsed.kind !== "success") {
-    return failure("not_valid", parsed.message);
+export function chooseE2eRunMode(hostsText: string | undefined): E2eRunMode {
+  if (hostsText === undefined || hostsText.trim() === "") {
+    return { kind: "sharded" };
   }
-  for (const target of parsed.value) {
-    if (target.engine !== "podman" || target.ssh !== undefined) {
-      return success({ kind: "serial", target: target.name });
+  const entries = hostsText
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "");
+  for (const entry of entries) {
+    if (entry !== "podman@local") {
+      return { kind: "serial", target: entry };
     }
   }
-  return success({ kind: "sharded" });
+  return { kind: "sharded" };
 }
 
 export function wrapperScript(realPodman: string, store: string, worker: number): string {
@@ -374,13 +376,9 @@ async function main(): Promise<number> {
   const options = parsed.value;
 
   const runMode = chooseE2eRunMode(process.env.MANAMURL_E2E_HOSTS);
-  if (runMode.kind !== "success") {
-    console.error(`e2e-shards: ${runMode.message}`);
-    return 2;
-  }
-  if (runMode.value.kind === "serial") {
+  if (runMode.kind === "serial") {
     console.log(
-      `e2e: serial run, because the target ${runMode.value.target} is not rootless Podman on this machine`,
+      `e2e: serial run, because the target ${runMode.target} is not rootless Podman on this machine`,
     );
     const command =
       options.files === undefined

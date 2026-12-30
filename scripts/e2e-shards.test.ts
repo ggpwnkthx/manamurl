@@ -1,4 +1,6 @@
 import { expect, test } from "bun:test";
+import { resolve } from "node:path";
+import { realEnvironment } from "../src/testing/isolation";
 import {
   chooseE2eRunMode,
   chooseRealPodman,
@@ -122,46 +124,65 @@ test("the shard arguments refuse a store at or below /dev", () => {
 });
 
 test("the run mode is sharded for the default target and podman on this machine", () => {
-  expect(requireSuccess(chooseE2eRunMode(undefined))).toEqual({ kind: "sharded" });
-  expect(requireSuccess(chooseE2eRunMode(""))).toEqual({ kind: "sharded" });
-  expect(requireSuccess(chooseE2eRunMode("podman@local"))).toEqual({ kind: "sharded" });
-  expect(requireSuccess(chooseE2eRunMode("podman@local,podman@local"))).toEqual({
-    kind: "sharded",
-  });
+  expect(chooseE2eRunMode(undefined)).toEqual({ kind: "sharded" });
+  expect(chooseE2eRunMode("")).toEqual({ kind: "sharded" });
+  expect(chooseE2eRunMode("podman@local")).toEqual({ kind: "sharded" });
+  expect(chooseE2eRunMode("podman@local,podman@local")).toEqual({ kind: "sharded" });
+  expect(chooseE2eRunMode(" , podman@local , ")).toEqual({ kind: "sharded" });
 });
 
 test("the run mode is serial for a docker target", () => {
-  expect(requireSuccess(chooseE2eRunMode("docker@local"))).toEqual({
+  expect(chooseE2eRunMode("docker@local")).toEqual({
     kind: "serial",
     target: "docker@local",
   });
 });
 
 test("the run mode is serial for a target with ssh", () => {
-  expect(requireSuccess(chooseE2eRunMode("podman@ssh://user@host"))).toEqual({
+  expect(chooseE2eRunMode("podman@ssh://user@host")).toEqual({
     kind: "serial",
     target: "podman@ssh://user@host",
   });
 });
 
 test("the run mode is serial when a list has a target that is not podman on this machine", () => {
-  expect(requireSuccess(chooseE2eRunMode("podman@local,docker@local"))).toEqual({
+  expect(chooseE2eRunMode("podman@local,docker@local")).toEqual({
     kind: "serial",
     target: "docker@local",
   });
-  expect(requireSuccess(chooseE2eRunMode("podman@local,podman@ssh://user@host"))).toEqual({
+  expect(chooseE2eRunMode("podman@local,podman@ssh://user@host")).toEqual({
     kind: "serial",
     target: "podman@ssh://user@host",
   });
 });
 
-test("the run mode refuses a value that is not a test target", () => {
-  const result = chooseE2eRunMode("container@local");
-  expect(result.kind).toBe("failure");
-  if (result.kind === "failure") {
-    expect(result.reason).toBe("not_valid");
-    expect(result.message).toContain("container@local");
-  }
+test("the run mode is serial for a value that is not a test target", () => {
+  expect(chooseE2eRunMode("container@local")).toEqual({
+    kind: "serial",
+    target: "container@local",
+  });
+  expect(chooseE2eRunMode("podman@local, container@local")).toEqual({
+    kind: "serial",
+    target: "container@local",
+  });
+});
+
+test("the runner starts outside the test runner", async () => {
+  const child = Bun.spawn(["bun", "scripts/e2e-shards.ts", "--jobs", "0"], {
+    cwd: resolve(import.meta.dir, ".."),
+    env: { ...process.env, ...realEnvironment },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  expect(exitCode).toBe(2);
+  expect(stderr).toContain("--jobs");
+  expect(stderr).not.toContain("outside of the test runner");
+  expect(stdout).not.toContain("outside of the test runner");
 });
 
 test("the wrapper script has absolute paths and only the two store options", () => {
