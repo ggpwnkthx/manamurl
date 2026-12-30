@@ -25,6 +25,7 @@ const dockerNetworkSchema = z.object({
 type NetworkFacts = {
   driver?: string;
   subnets?: string[];
+  subnetEntryCount?: number;
   internal?: boolean;
   dnsEnabled?: boolean;
   gatewayMode?: string;
@@ -43,6 +44,9 @@ function readNetworkFacts(facts: HostEngineFacts, report: unknown): NetworkFacts
     const result: NetworkFacts = {};
     if (parsed.data.driver !== undefined) result.driver = parsed.data.driver;
     if (subnets !== undefined) result.subnets = subnets;
+    if (parsed.data.subnets !== undefined) {
+      result.subnetEntryCount = parsed.data.subnets.length;
+    }
     if (parsed.data.internal !== undefined) result.internal = parsed.data.internal;
     if (parsed.data.dns_enabled !== undefined) result.dnsEnabled = parsed.data.dns_enabled;
     if (parsed.data.labels !== undefined) result.labels = parsed.data.labels;
@@ -52,13 +56,15 @@ function readNetworkFacts(facts: HostEngineFacts, report: unknown): NetworkFacts
   if (!parsed.success) {
     return {};
   }
-  const subnets = parsed.data.IPAM?.Config?.map((entry) => entry.Subnet).filter(
-    (entry): entry is string => entry !== undefined,
-  );
+  const subnetEntries = parsed.data.IPAM?.Config;
+  const subnets = subnetEntries
+    ?.map((entry) => entry.Subnet)
+    .filter((entry): entry is string => entry !== undefined);
   const options = parsed.data.Options;
   const result: NetworkFacts = {};
   if (parsed.data.Driver !== undefined) result.driver = parsed.data.Driver;
   if (subnets !== undefined) result.subnets = subnets;
+  if (subnetEntries !== undefined) result.subnetEntryCount = subnetEntries.length;
   if (parsed.data.Internal !== undefined) result.internal = parsed.data.Internal;
   if (options !== undefined) {
     const gatewayMode = options["com.docker.network.bridge.gateway_mode_ipv4"];
@@ -121,7 +127,9 @@ export function checkNetwork(
   }
 
   const subnet =
-    actual.subnets !== undefined && actual.subnets.length === 1 ? actual.subnets[0] : undefined;
+    actual.subnetEntryCount === 1 && actual.subnets !== undefined && actual.subnets.length === 1
+      ? actual.subnets[0]
+      : undefined;
   const subnetLabel = actual.labels?.["manamurl.subnet"];
   if (
     subnet === undefined ||
@@ -155,10 +163,10 @@ export function checkNetwork(
       }
     } else if (facts.engine === "docker") {
       const version = dockerVersion(facts.version);
-      if (
-        version !== undefined &&
-        (version.major > 27 || (version.major === 27 && version.minor >= 1))
-      ) {
+      if (version === undefined) {
+        return differs(expected.name, "gateway mode", actual.gatewayMode, "isolated");
+      }
+      if (version.major > 27 || (version.major === 27 && version.minor >= 1)) {
         if (actual.gatewayMode !== "isolated") {
           return differs(expected.name, "gateway mode", actual.gatewayMode, "isolated");
         }

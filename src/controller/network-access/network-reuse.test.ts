@@ -183,6 +183,11 @@ test("EGR-42: each different or absent property refuses the reuse", async () => 
   });
   cases.push({
     facts: PODMAN_FACTS,
+    report: podmanReport({ subnets: [{ subnet: SUBNET }, {}] }),
+    message: `${NAME}: the property subnet is absent and not ${SUBNET}`,
+  });
+  cases.push({
+    facts: PODMAN_FACTS,
     report: podmanReport({
       labels: { ...labels(), "manamurl.workspace": "otherws123" },
     }),
@@ -226,6 +231,16 @@ test("EGR-42: each different or absent property refuses the reuse", async () => 
   });
   cases.push({
     facts: DOCKER_FACTS,
+    report: dockerReport({ Options: {} }),
+    message: `${NAME}: the property gateway mode is absent and not isolated`,
+  });
+  cases.push({
+    facts: { ...DOCKER_FACTS, version: "" },
+    report: dockerReport({ Options: {} }),
+    message: `${NAME}: the property gateway mode is absent and not isolated`,
+  });
+  cases.push({
+    facts: { ...DOCKER_FACTS, version: "x.y" },
     report: dockerReport({ Options: {} }),
     message: `${NAME}: the property gateway mode is absent and not isolated`,
   });
