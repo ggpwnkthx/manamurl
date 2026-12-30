@@ -19,6 +19,8 @@ import { createRefresher } from "../controller/git-flow/refresh";
 import type { HostStatus } from "../controller/hosts/host-state";
 import type { ManamurlDirectories } from "../controller/installation/directories";
 import type { LifecycleDeps, LifecycleHost, StartStep } from "../controller/lifecycle/start";
+import type { StartImages } from "../controller/lifecycle/start-images";
+import { makeStartSteps } from "../controller/lifecycle/start-steps";
 import { WorkspaceLinks } from "../controller/lifecycle/workspace-links";
 import { openProjectRecords } from "../controller/projects/project-records";
 import type { StoreFaults } from "../controller/store/faults";
@@ -764,6 +766,34 @@ async function repositoryHead(path: string): Promise<string> {
   return "0".repeat(40);
 }
 
+const DEFAULT_IMAGES: StartImages = async () => success({ workspace: "w1", helper: "h1" });
+
+function defaultStartSteps(): StartStep[] {
+  return makeStartSteps(DEFAULT_IMAGES).map((step) => {
+    if (step.name === "audit" || step.name === "repository") {
+      return {
+        name: step.name,
+        run: async (): Promise<Outcome<true>> => success(true),
+      };
+    }
+    return step;
+  });
+}
+
+function defaultStartSettings(): Record<string, unknown> {
+  return {
+    host: "local",
+    harness: "claude",
+    model: "default",
+    nested: false,
+    networkMode: "open",
+    allow: [],
+    memoryMb: ABSENT,
+    cpus: ABSENT,
+    pids: 4096,
+  };
+}
+
 export async function makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench> {
   const callerDirectory = options?.directory;
   const owned = callerDirectory === undefined;
@@ -922,6 +952,9 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       ),
   });
 
+  const steps: readonly StartStep[] =
+    options?.steps === undefined ? defaultStartSteps() : [...options.steps];
+
   const defaultLifecycle: LifecycleData = {
     taskPrompt: "Test task",
     attempt: 1,
@@ -950,7 +983,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       agentStartMark: "none",
       branch: "main",
       baseCommit: head,
-      startSettings: { networkMode: "open" },
+      startSettings: defaultStartSettings(),
       archived: false,
       pinned: false,
       lifecycle: { ...defaultLifecycle },
@@ -959,7 +992,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       ...base,
       ...change,
       id: workspaceId,
-      startSettings: change?.startSettings ?? { networkMode: "open" },
+      startSettings: change?.startSettings ?? defaultStartSettings(),
       lifecycle: change?.lifecycle ?? { ...defaultLifecycle },
     };
     await putRecord(workspaceKind, record);
@@ -985,7 +1018,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       refresher,
       dirs,
       hostOf,
-      steps: options?.steps === undefined ? [] : [...options.steps],
+      steps: [...steps],
       links,
     };
   }

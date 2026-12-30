@@ -1,5 +1,4 @@
 import { startWorkspace } from "../../../controller/lifecycle/start";
-import { failure, success, unknown } from "../../../shared/outcome";
 import { makeLifecycleBench } from "../../lifecycle-bench";
 import { defaultScript } from "../../test-supervisor";
 
@@ -23,27 +22,7 @@ if (command !== "start" || workspaceId === undefined) {
   process.exit(1);
 }
 
-const bench = await makeLifecycleBench({
-  directory,
-  steps: [
-    {
-      name: "containers",
-      run: async (context) => {
-        const result = await context.host.engine.change(["create", "x"]);
-        switch (result.kind) {
-          case "success":
-            return success(true);
-          case "failure":
-            return failure(result.reason, result.message, result.externalText);
-          case "unknown":
-            return unknown(result.cause, result.message, result.externalText);
-          default:
-            return unknown("no_answer", "the engine change has no result");
-        }
-      },
-    },
-  ],
-});
+const bench = await makeLifecycleBench({ directory });
 
 if (holdWord !== undefined) {
   bench.setSupervisor(defaultScript({ answers: { [holdWord]: [{ silent: true }] } }));
