@@ -13,7 +13,9 @@ export type ResourceLimits = {
 };
 
 export type ContainerNetwork =
-  { kind: "none" } | { kind: "network"; name: string; address: string };
+  | { kind: "none" }
+  | { kind: "network"; name: string; address: string }
+  | { kind: "container"; name: string };
 
 export type ContainerSpec = {
   name: string;
@@ -69,6 +71,14 @@ function isIpv4Address(text: string): boolean {
 export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecReason> {
   if (!CONTAINER_NAME.test(spec.name)) {
     return failure("bad_name", `${spec.name} is not a container name`);
+  }
+  if (spec.network.kind === "container") {
+    if (spec.role !== "engine") {
+      return failure("bad_name", "the network container belongs only to the engine container");
+    }
+    if (!CONTAINER_NAME.test(spec.network.name)) {
+      return failure("bad_network", `${spec.network.name} is not a container name`);
+    }
   }
   if (spec.network.kind === "network") {
     if (!CONTAINER_NAME.test(spec.network.name)) {
@@ -133,7 +143,9 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
     "seccomp=/dev/stdin",
     ...(spec.network.kind === "none"
       ? ["--network", "none"]
-      : ["--network", spec.network.name, "--ip", spec.network.address]),
+      : spec.network.kind === "container"
+        ? ["--network", `container:${spec.network.name}`]
+        : ["--network", spec.network.name, "--ip", spec.network.address]),
     ...(spec.role === "workspace" ? ["--restart=unless-stopped"] : []),
     ...(spec.interactive === true ? ["--interactive"] : []),
     ...spec.volumes.flatMap((volume) => [
