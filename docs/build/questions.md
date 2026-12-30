@@ -1850,3 +1850,18 @@ Answer: a. The demonstration makes its workspace with `makeLinkedWorkspace`, and
 - Status: answered
 
 Answer: a. The orchestrator changed `src/controller/data-model/one-writer.test.ts`: the one path `src/supervisor/operation-record.ts` can import `bun:sqlite`. Three new assertions: another file of the supervisor is still refused, this file is permitted, and this file still cannot import the controller store. No other file gets this permission; a later card that needs a database outside the controller store asks a question.
+
+## Q-122 tcp.open has no schemas in the catalog, so the session refuses it
+
+- Task: M2-S6-T01c
+- Date: 2026-12-30
+- Kind: card fault
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T01b step 4, M2-S6-T01c line Files; src/shared/link/catalog.ts
+- Quote: "Add `\"tcp.open\"` with `tcpOpenHandler(table)` to the handlers of its session"
+- Problem: The entry `tcp.open` of `LINK_CATALOG` has `notReady` for its parameters and its answer, so `LinkSession` answers `not permitted: tcp.open` before the handler runs. No card of M2-S6 names `src/shared/link/catalog.ts` for this entry.
+- Options: (a) M2-S6-T01c gives the entry its schemas and changes the schema test for the new ready entry (b) a new card before M2-S6-T01c
+- Proposal: a, because the change is three lines and M2-S6-T01c is the first card that sends the request through a real session.
+- Evidence: bun test src/supervisor/forward.test.ts with a link pair: failure refused 'not permitted: tcp.open'
+- Status: answered
+
+Answer: a. M2-S6-T01c can change `src/shared/link/schemas.ts`, `src/shared/link/catalog.ts` and `src/shared/link/schemas.test.ts`. The parameters of `tcp.open` are `z.object({ channel, port })` with `channel` a whole number from 1 to 4294967295 and `port` a whole number from 1 to 65535; the answer is `z.object({ channel })` with the same limits of `channel`. The handler of the supervisor keeps its own narrower check (channel at most 2147483647). In the schema test, add a correct value for `tcp.open` and raise the count of ready entries by 1; no other assertion changes.
