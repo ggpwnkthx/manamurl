@@ -2,15 +2,18 @@ import { assertNever } from "../../shared/bug";
 import { makeError } from "../../shared/errors/error-message";
 import { failure, success } from "../../shared/outcome";
 import { gateReplacement } from "../../shared/records/gate-replacement";
-import { workspaceKind } from "../../shared/records/projects";
+import { type WorkspaceRecord, workspaceKind } from "../../shared/records/projects";
 import { createAudit } from "../containers/audit";
 import { auditRecorder } from "../containers/audit-record";
 import { linkKernelReport } from "../containers/kernel-report";
+import { workspaceNames } from "../data-model/object-names";
 import { newRequestId } from "../diagnostics/request-errors";
+import type { ContainerData } from "../engine-results/container-list";
 import type { ReconcileHost } from "../hosts/host-check";
 import type { ReplacementDeps } from "../network-access/gate-replacement";
 import { resumeReplacement } from "../network-access/resume-replacement";
 import { adoptWorkspaces } from "./adoption";
+import { isControlled } from "./control";
 import { continueInterruptedStarts } from "./interrupted-start";
 import { readMain } from "./read-before-start";
 import {
@@ -134,6 +137,16 @@ export async function onHostOnline(deps: LifecycleDeps, hostId: string): Promise
   );
 }
 
+export function shouldConnect(view: {
+  record: WorkspaceRecord;
+  mainRuns: boolean;
+  controlled: boolean;
+}): boolean {
+  return (
+    view.controlled && !view.record.archived && view.record.state === "running" && view.mainRuns
+  );
+}
+
 export function connectLifecycle(
   deps: LifecycleDeps,
   continueRemoval: ContinueRemoval = defaultContinueRemoval,
@@ -162,6 +175,63 @@ export function connectLifecycle(
     track(reconcileEndedWorkspace(deps, workspaceId, continueRemoval));
   });
 
+  const linkCandidates = async (
+    hostId: string,
+    containers: readonly ContainerData[],
+  ): Promise<string[]> => {
+    const candidates: string[] = [];
+    const records = deps.store
+      .list(workspaceKind)
+      .map((stored) => stored.value)
+      .filter((record) => record.hostId === hostId);
+    for (const record of records) {
+      if (deps.links.get(record.id).found) {
+        continue;
+      }
+      const control = await isControlled(deps, record.id);
+      let controlled = false;
+      switch (control.kind) {
+        case "success":
+          controlled = control.value;
+          break;
+        case "failure":
+        case "unknown":
+          controlled = false;
+          break;
+        default:
+          return assertNever(control);
+      }
+      const names = workspaceNames(record.id);
+      const mainRuns = containers.some(
+        (container) => container.name === names.main && container.running,
+      );
+      if (shouldConnect({ record, mainRuns, controlled })) {
+        candidates.push(record.id);
+      }
+    }
+    return candidates;
+  };
+
+  const openCandidateLinks = async (candidates: readonly string[]): Promise<void> => {
+    let next = 0;
+    const worker = async (): Promise<void> => {
+      for (;;) {
+        const index = next;
+        next += 1;
+        const workspaceId = candidates[index];
+        if (workspaceId === undefined) {
+          return;
+        }
+        await deps.links.connect(workspaceId);
+      }
+    };
+    const workers: Promise<void>[] = [];
+    for (let index = 0; index < Math.min(8, candidates.length); index += 1) {
+      workers.push(worker());
+    }
+    await Promise.all(workers);
+  };
+
   const reconcile: ReconcileHost = (hostId, containers) => {
     if (stopped) {
       return Promise.resolve();
@@ -170,6 +240,8 @@ export function connectLifecycle(
       (async () => {
         await reconcileHost(deps, hostId, containers, continueRemoval);
         await adoptWorkspaces(deps, hostId, containers);
+        const candidates = await linkCandidates(hostId, containers);
+        track(openCandidateLinks(candidates));
         await checkWorkspaceRoutes(deps, hostId);
       })(),
     );

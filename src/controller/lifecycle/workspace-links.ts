@@ -1,9 +1,16 @@
 import { assertNever } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import type { HelloAnswer } from "../../shared/link/schemas";
+import type { LinkHandlers } from "../../shared/link/session";
+import type { StateChanges } from "../../shared/link/state-event";
 import { ABSENT, type Found, found, type Outcome, success, unknown } from "../../shared/outcome";
 import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import type { ByteProcess } from "../transport/host-command";
+import {
+  notAvailable,
+  type SupervisorRequestHandler,
+  supervisorHandlers,
+} from "../transport/supervisor-requests";
 import { type LinkStatus, WorkspaceLink } from "../transport/workspace-link";
 
 const CONNECT_LIMIT_MS = 60000; // addition to the specification LFC-3
@@ -13,6 +20,7 @@ const NO_ANSWER_TEXT = "The supervisor did not answer the hello request."; // Q-
 export type WorkspaceLinksDeps = {
   clock: Clock;
   open: (workspaceId: string) => Outcome<ByteProcess>;
+  handle?: SupervisorRequestHandler;
 };
 
 type Entry = {
@@ -22,6 +30,8 @@ type Entry = {
 };
 
 type EndListener = (workspaceId: string, cause: string) => void;
+type StatusListener = (workspaceId: string, status: LinkStatus) => void;
+type StateEventListener = (workspaceId: string, name: string, changes: StateChanges) => void;
 
 function cleanCause(cause: string): string {
   return stripControlCharacters(outsideText(cause, "service")).slice(0, SERVICE_TEXT_LIMIT);
@@ -51,6 +61,8 @@ export class WorkspaceLinks {
   private readonly deps: WorkspaceLinksDeps;
   private readonly entries = new Map<string, Entry>();
   private readonly endListeners = new Set<EndListener>();
+  private readonly statusListeners = new Set<StatusListener>();
+  private readonly stateEventListeners = new Set<StateEventListener>();
 
   constructor(deps: WorkspaceLinksDeps) {
     this.deps = deps;
@@ -76,8 +88,10 @@ export class WorkspaceLinks {
       }
       const process = opened.value;
       let firstOpen = true;
+      const handlers: LinkHandlers = {};
       const link = new WorkspaceLink({
         clock: this.deps.clock,
+        handlers,
         open: () => {
           if (firstOpen) {
             firstOpen = false;
@@ -95,10 +109,18 @@ export class WorkspaceLinks {
           }
         },
       });
+      Object.assign(
+        handlers,
+        supervisorHandlers(workspaceId, this.deps.handle ?? notAvailable, link.forwards),
+      );
       const created: Entry = { link, opened: false, closing: false };
       entry = created;
+      link.onStateEvent((name, changes) => {
+        this.notifyStateEvent(workspaceId, name, changes);
+      });
       link.onStatusChange((status) => {
         this.handleStatus(workspaceId, created, status);
+        this.notifyStatus(workspaceId, status);
       });
       this.entries.set(workspaceId, created);
     }
@@ -171,6 +193,40 @@ export class WorkspaceLinks {
     return () => {
       this.endListeners.delete(run);
     };
+  }
+
+  onStatus(run: StatusListener): () => void {
+    this.statusListeners.add(run);
+    return () => {
+      this.statusListeners.delete(run);
+    };
+  }
+
+  onStateEvent(run: StateEventListener): () => void {
+    this.stateEventListeners.add(run);
+    return () => {
+      this.stateEventListeners.delete(run);
+    };
+  }
+
+  private notifyStatus(workspaceId: string, status: LinkStatus): void {
+    for (const listener of [...this.statusListeners]) {
+      try {
+        listener(workspaceId, status);
+      } catch (error) {
+        void error;
+      }
+    }
+  }
+
+  private notifyStateEvent(workspaceId: string, name: string, changes: StateChanges): void {
+    for (const listener of [...this.stateEventListeners]) {
+      try {
+        listener(workspaceId, name, changes);
+      } catch (error) {
+        void error;
+      }
+    }
   }
 
   private handleStatus(workspaceId: string, entry: Entry, status: LinkStatus): void {
