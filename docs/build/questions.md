@@ -1055,3 +1055,18 @@ Answer: Option b: `"<name>: a container with this name belongs to a different wo
 - Status: answered
 
 Answer: Option a. `TestWorkspace` keeps `volumes: { code: string; home: string }`; M2-S3-T10b only adds `targets`. The line Gives of the card is read with `volumes` in it; the file is the reference.
+
+## Q-69 A rootless Podman cannot connect a network to a container without --network
+
+- Task: M2-S3-T01
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T01 table Tests, `the destination answers on each port and keeps a log`
+- Quote: "After `attach` of a container of `makeTestWorkspace` that has `remove: [\"--network none\"]`"
+- Problem: A container of a rootless Podman that is made without `--network` has the network mode `pasta`. `network connect` refuses such a container (`Error: "pasta" is not supported: invalid network mode`), so `attach` throws. `network connect` works for a container that is in a bridge network.
+- Options: (a) the workspace of the test has `remove: ["--network none"]` and `add: ["--network", "bridge"]` (the default bridge network of the engine), then `attach` connects the network of the destination (b) the workspace is made in the network of the destination and the test does not call `attach`
+- Proposal: a, because the test must show that `attach` works, and the later cards attach containers that are in a bridge network.
+- Evidence: podman 6.2.1 rootless: `podman run -d <image>` then `podman network connect <net> <container>` prints `Error: "pasta" is not supported: invalid network mode`; with `--network <bridge network>` at the creation, `network connect` of a second network has exit code 0
+- Status: answered
+
+Answer: Option a. The workspace of the test has `remove: ["--network none"]` and `add: ["--network", "bridge"]`. `attach` is for a container that is in a bridge network; this holds for each later card of M2-S3 that calls `attach`.
