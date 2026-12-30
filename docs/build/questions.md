@@ -2630,3 +2630,18 @@ Answer: a, by an assumption of the orchestrator. `demo-controller.ts` prints eac
 - Status: answered
 
 Answer: a. M2-S8-T01c can change `src/testing/lifecycle-bench.ts` and `src/testing/fixtures/lifecycle/controller-child.ts`, only to add `"supervisor.log": [{ ok: { text: "" } }]` (in the answer form that each file uses) to their default answers. Each later card that adds a link request to a sequence does the same (Q-148).
+
+## Q-174 the first host check reconciles before the host is online for the lifecycle
+
+- Task: M2-S8-T04
+- Date: 2026-12-30
+- Kind: fault in a card that is done
+- Where: src/controller/hosts/host-check.ts (`checkHost`), src/controller/hosts/host-service.ts, src/controller/lifecycle/open-lifecycle.ts (`hostOf`); docs/build/m2-workspace/sprint-08.md M2-S8-T04 step 6 and M2-S8-T05 step 6
+- Quote: "A new controller needs no other code: its first host check calls `reconcile` with the first list, and this continues a stop that the last controller did not end." (M2-S8-T05 step 6)
+- Problem: `checkHost` calls `reconcile` before the host service stores the status `online` of that check, and `hostOf` of the lifecycle gives a failure while the stored status is not `online`. So each action of the first host check of a controller, and of the first check after `offline`, does nothing, and the stop continues only 45 seconds later (`CHECK_INTERVAL_MS`).
+- Options: (a) the host service calls the `reconcile` of its dependencies after it stored the status of the check; `checkHost` keeps its interface (b) `hostOf` reads the status of the running check
+- Proposal: a, because the lifecycle then sees the same status as each other reader, and the tests of `checkHost` stay.
+- Evidence: `bun scripts/dev/demo-m2-s8.ts` on the test machine, step 5: `the workspace stopped after the killed stop did not happen in 30000 ms`. The end-to-end tests do their host check by hand on a host that is online and do not show it.
+- Status: answered
+
+Answer: a. A new task (m2-s8-fix-first-check) changes `src/controller/hosts/host-service.ts` and its test: the function `reconcile` that the host service gives to `checkHost` only keeps the list; after the status of this check is stored with `setStatus`, the host service calls the `reconcile` of its dependencies with this list and waits for it as before. A check without a known list calls nothing. The test `HST-45: the first check of a controller reconciles with the host online` shows that `status(hostId).state` is `online` at the moment of the call.
