@@ -2,6 +2,7 @@ import { assertNever } from "../../shared/bug";
 import { failure, type Outcome, unknown } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
 import { closeLink } from "./close-link";
+import { runControlled } from "./control";
 import { endFailedStart } from "./failed-start";
 import { readMain } from "./read-before-start";
 import { type LifecycleDeps, runSteps, startWorkspace } from "./start";
@@ -29,7 +30,7 @@ export async function restartWorkspace(
         `A workspace in the state ${record.state} cannot be restarted.`,
       );
     case "running":
-      return await deps.locks.run(workspaceId, "start", async (signal) => {
+      return await runControlled(deps, workspaceId, "start", async (signal) => {
         const currentStored = deps.store.get(workspaceKind, [workspaceId]);
         if (!currentStored.found) {
           return failure("not_permitted", `There is no workspace ${workspaceId}.`);

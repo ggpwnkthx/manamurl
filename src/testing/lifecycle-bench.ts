@@ -11,6 +11,8 @@ import type {
   InspectReply,
   ProgramReply,
 } from "../controller/containers/host-engine";
+import { workspaceLabels } from "../controller/data-model/object-labels";
+import { workspaceNames } from "../controller/data-model/object-names";
 import type { Logger } from "../controller/diagnostics/logger";
 import { createProblems } from "../controller/diagnostics/problems";
 import { createSecretRegistry } from "../controller/diagnostics/redact";
@@ -319,9 +321,15 @@ type BenchContainer = {
   outOfMemory?: boolean;
 };
 
+type BenchVolume = {
+  name: string;
+  labels: Record<string, string>;
+};
+
 type EngineState = {
   nextId: number;
   containers: BenchContainer[];
+  volumes: BenchVolume[];
 };
 
 type HoldEntry = {
@@ -498,11 +506,44 @@ export class BenchEngine implements HostEngine {
     this.ownerState = ownerState ?? { noAnswer: new Set() };
   }
 
+  seedVolume(name: string, labels: Record<string, string>): void {
+    const data = this.readState();
+    if (!data.volumes.some((volume) => volume.name === name)) {
+      data.volumes.push({ name, labels: { ...labels } });
+      this.writeState(data);
+    }
+  }
+
   setOwnerNoAnswer(workspaceId: string, noAnswer: boolean): void {
     if (noAnswer) {
       this.ownerState.noAnswer.add(workspaceId);
     } else {
       this.ownerState.noAnswer.delete(workspaceId);
+    }
+  }
+
+  private recordVolumeMounts(args: readonly string[]): void {
+    const data = this.readState();
+    let changed = false;
+    for (let index = 1; index < args.length; index++) {
+      if (args[index] !== "--volume") {
+        continue;
+      }
+      const mount = args[index + 1];
+      index += 1;
+      if (mount === undefined) {
+        continue;
+      }
+      const separator = mount.indexOf(":");
+      const name = separator === -1 ? mount : mount.slice(0, separator);
+      if (name === "" || data.volumes.some((volume) => volume.name === name)) {
+        continue;
+      }
+      data.volumes.push({ name, labels: {} });
+      changed = true;
+    }
+    if (changed) {
+      this.writeState(data);
     }
   }
 
@@ -520,6 +561,7 @@ export class BenchEngine implements HostEngine {
       if (helper === undefined) {
         return undefined;
       }
+      this.recordVolumeMounts(args);
       await mkdir(this.ownerDirectoryPath(helper.workspaceId), {
         recursive: true,
         mode: 0o700,
@@ -558,6 +600,16 @@ export class BenchEngine implements HostEngine {
       return unknown("no_answer", "the owner directory gave no answer");
     }
     const directory = this.ownerDirectoryPath(helper.workspaceId);
+    const script = helper.command[2];
+    if (script !== undefined && script.includes("printf absent") && script.includes("owner.json")) {
+      const file = join(directory, "owner.json");
+      helper.exitCode = 0;
+      return success({
+        exitCode: 0,
+        stdout: existsSync(file) ? readFileSync(file, "utf8") : "absent",
+        stderr: "",
+      });
+    }
     const ran = await runProgram(ownerCommandWords(helper.command, directory), {
       env: { ...REAL_ENVIRONMENT },
       ...(stdin === undefined ? {} : { stdin }),
@@ -680,7 +732,7 @@ export class BenchEngine implements HostEngine {
 
   private readState(): EngineState {
     if (!existsSync(this.statePath)) {
-      return { nextId: 1, containers: [] };
+      return { nextId: 1, containers: [], volumes: [] };
     }
     const parsed: unknown = JSON.parse(readFileSync(this.statePath, "utf8"));
     if (
@@ -693,7 +745,11 @@ export class BenchEngine implements HostEngine {
     ) {
       throw new Bug("the bench engine object file is not correct");
     }
-    return parsed as EngineState;
+    const state = parsed as Partial<EngineState>;
+    if (!Array.isArray(state.volumes)) {
+      state.volumes = [];
+    }
+    return state as EngineState;
   }
 
   private writeState(data: EngineState): void {
@@ -750,9 +806,54 @@ export class BenchEngine implements HostEngine {
         return this.stopContainer(args);
       case "rm":
         return this.removeContainer(args);
+      case "volume":
+        return this.volumeCommand(args);
       default:
         return success({ stdout: "", stderr: "" });
     }
+  }
+
+  private volumeCommand(
+    args: string[],
+  ): Outcome<{ stdout: string; stderr: string }, HostEngineRefusal> {
+    if (args[1] === "rm") {
+      const data = this.readState();
+      const name = args[args.length - 1];
+      if (name === undefined) {
+        return failure("refused", "the volume rm command has no name");
+      }
+      if (!data.volumes.some((volume) => volume.name === name)) {
+        return failure("absent", `${name}: the engine has no such volume`);
+      }
+      data.volumes = data.volumes.filter((volume) => volume.name !== name);
+      this.writeState(data);
+      return success({ stdout: name, stderr: "" });
+    }
+    if (args[1] !== "create") {
+      return success({ stdout: "", stderr: "" });
+    }
+    const data = this.readState();
+    const name = args[args.length - 1];
+    if (name === undefined) {
+      return failure("refused", "the volume create command has no name");
+    }
+    if (data.volumes.some((volume) => volume.name === name)) {
+      return failure("name_in_use", `${name}: a volume with this name is in use`);
+    }
+    const labels: Record<string, string> = {};
+    for (let index = 2; index < args.length; index++) {
+      if (args[index] !== "--label") {
+        continue;
+      }
+      const pair = args[index + 1];
+      index += 1;
+      if (pair !== undefined) {
+        addLabel(labels, pair);
+      }
+    }
+    data.volumes.push({ name, labels });
+    this.writeState(data);
+    return success({ stdout: name, stderr: "" });
   }
 
   private createContainer(
@@ -797,6 +898,21 @@ export class BenchEngine implements HostEngine {
     }
     if (data.containers.some((container) => container.name === name)) {
       return failure("name_in_use", `${name}: a container with this name is in use`);
+    }
+    for (let index = 1; index < args.length; index++) {
+      if (args[index] !== "--volume") {
+        continue;
+      }
+      const mount = args[index + 1];
+      index += 1;
+      if (mount === undefined) {
+        continue;
+      }
+      const separator = mount.indexOf(":");
+      const volumeName = separator === -1 ? mount : mount.slice(0, separator);
+      if (volumeName !== "" && !data.volumes.some((volume) => volume.name === volumeName)) {
+        data.volumes.push({ name: volumeName, labels: {} });
+      }
     }
     const id = `container-${data.nextId}`;
     data.nextId += 1;
@@ -908,6 +1024,14 @@ export class BenchEngine implements HostEngine {
     const answer = await this.prepare(call);
     if (answer !== undefined) {
       return castOutcome(answer);
+    }
+    if (kind === "volume") {
+      const state = this.readState();
+      const volume = state.volumes.find((entry) => entry.name === name);
+      if (volume === undefined) {
+        return success(ABSENT);
+      }
+      return success(found({ Name: volume.name, Labels: volume.labels }));
     }
     if (kind !== "container") {
       return success(ABSENT);
@@ -1268,12 +1392,18 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       ...change,
       id: workspaceId,
       startSettings: change?.startSettings ?? defaultStartSettings(),
-      lifecycle: change?.lifecycle ?? { ...defaultLifecycle },
+      lifecycle: (() => {
+        const lifecycle = change?.lifecycle ?? { ...defaultLifecycle };
+        if (lifecycle.images !== undefined) {
+          return lifecycle;
+        }
+        return { ...lifecycle, images: { workspace: "w1", helper: "h1" } };
+      })(),
     };
     await putRecord(workspaceKind, record);
-    if (record.agentStartMark !== "none") {
-      await writeOwnerRecord(workspaceId, ownIdentity(store));
-    }
+    await writeOwnerRecord(workspaceId, ownIdentity(store));
+    const ownerLabels = workspaceLabels({ workspaceId, projectId });
+    engine.seedVolume(workspaceNames(workspaceId).ownerVolume, ownerLabels);
     return workspaceId;
   }
 

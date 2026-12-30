@@ -153,7 +153,47 @@ export async function makeOwnerDirectory(directory?: string): Promise<OwnerDirec
   const path = directory === undefined ? mkdtempSync(join(tmpdir(), "manamurl-owner-")) : directory;
   mkdirSync(path, { recursive: true });
   const containers = new Map<string, HelperContainer>();
+  const volumes = new Map<string, Record<string, string>>();
   let lost: "before" | "after" | undefined;
+
+  function optionValues(args: string[], option: string): string[] {
+    const values: string[] = [];
+    for (let index = 0; index < args.length; index++) {
+      if (args[index] !== option) {
+        continue;
+      }
+      const value = args[index + 1];
+      if (value !== undefined) {
+        values.push(value);
+        index += 1;
+      }
+    }
+    return values;
+  }
+
+  function recordMounts(args: string[]): void {
+    for (const mount of optionValues(args, "--volume")) {
+      const name = mount.slice(0, mount.indexOf(":"));
+      if (name !== "" && !volumes.has(name)) {
+        volumes.set(name, {});
+      }
+    }
+  }
+
+  function createVolume(args: string[]): void {
+    const name = args[args.length - 1];
+    if (name === undefined) {
+      return;
+    }
+    const labels: Record<string, string> = {};
+    for (const pair of optionValues(args, "--label")) {
+      const equals = pair.indexOf("=");
+      if (equals !== -1) {
+        labels[pair.slice(0, equals)] = pair.slice(equals + 1);
+      }
+    }
+    volumes.set(name, labels);
+  }
 
   function takeLost(): "before" | "after" | undefined {
     const value = lost;
@@ -162,8 +202,13 @@ export async function makeOwnerDirectory(directory?: string): Promise<OwnerDirec
   }
 
   function answerChange(args: string[]): Promise<Outcome<EngineOutput, HostEngineRefusal>> {
+    if (args[0] === "volume" && args[1] === "create") {
+      createVolume(args);
+      return Promise.resolve(success({ stdout: "", stderr: "" }));
+    }
     const helper = parseHelperCreate(args);
     if (helper !== undefined) {
+      recordMounts(args);
       containers.set(helper.name, { command: helper.command, exitCode: 0 });
       return Promise.resolve(success({ stdout: "", stderr: "" }));
     }
@@ -218,6 +263,13 @@ export async function makeOwnerDirectory(directory?: string): Promise<OwnerDirec
       if (when !== undefined) {
         return Promise.resolve(unknown("no_answer", "the engine gave no answer"));
       }
+      if (kind === "volume") {
+        const labels = volumes.get(name);
+        if (labels === undefined) {
+          return Promise.resolve(success(ABSENT));
+        }
+        return Promise.resolve(success({ found: true, item: { Name: name, Labels: labels } }));
+      }
       if (kind !== "container") {
         return Promise.resolve(success(ABSENT));
       }
@@ -256,6 +308,7 @@ export async function makeOwnerDirectory(directory?: string): Promise<OwnerDirec
     },
     async remove(): Promise<void> {
       containers.clear();
+      volumes.clear();
       rmSync(path, { recursive: true, force: true });
     },
   };

@@ -90,6 +90,21 @@ async function runScript(
 }
 
 export async function readOwnership(place: OwnerPlace): Promise<Outcome<Found<OwnershipRecord>>> {
+  const names = workspaceNames(place.workspaceId);
+  const inspected = await place.engine.inspect("volume", names.ownerVolume);
+  switch (inspected.kind) {
+    case "failure":
+      return unknown("no_answer", inspected.message, inspected.externalText);
+    case "unknown":
+      return unknown(inspected.cause, inspected.message, inspected.externalText);
+    case "success":
+      if (!inspected.value.found) {
+        return success(ABSENT);
+      }
+      break;
+    default:
+      return assertNever(inspected);
+  }
   const ran = await runScript(place, READ_SCRIPT);
   switch (ran.kind) {
     case "failure":
