@@ -35,6 +35,9 @@ export type ShardOptions = {
 
 export type ShardArgumentReason = "bad_argument" | "forbidden_store";
 
+export type E2eRunMode =
+  { readonly kind: "sharded" } | { readonly kind: "serial"; readonly target: string };
+
 export type FileQueue = {
   readonly files: readonly string[];
   readonly next: number;
@@ -53,11 +56,24 @@ function isWithin(path: string, directory: string): boolean {
   return rel === "" || (rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
+function jobCountFailure(name: string, value: string): string | undefined {
+  if (!/^\d+$/.test(value)) {
+    return `${name} must be an integer from ${MINIMUM_JOBS} to ${MAXIMUM_JOBS}: ${value}`;
+  }
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < MINIMUM_JOBS || parsed > MAXIMUM_JOBS) {
+    return `${name} must be an integer from ${MINIMUM_JOBS} to ${MAXIMUM_JOBS}: ${value}`;
+  }
+  return undefined;
+}
+
 export function parseShardArguments(
   arguments_: readonly string[],
   workingDirectory: string,
+  environmentJobs?: string,
 ): Outcome<ShardOptions, ShardArgumentReason> {
   let jobs = DEFAULT_JOBS;
+  let hasJobsArgument = false;
   let store = DEFAULT_STORE;
   let logs: string | undefined;
   let reset = false;
@@ -79,20 +95,12 @@ export function parseShardArguments(
       }
       index++;
       if (argument === "--jobs") {
-        if (!/^\d+$/.test(value)) {
-          return failure(
-            "bad_argument",
-            `--jobs must be an integer from ${MINIMUM_JOBS} to ${MAXIMUM_JOBS}: ${value}`,
-          );
+        const message = jobCountFailure("--jobs", value);
+        if (message !== undefined) {
+          return failure("bad_argument", message);
         }
-        const parsed = Number(value);
-        if (!Number.isInteger(parsed) || parsed < MINIMUM_JOBS || parsed > MAXIMUM_JOBS) {
-          return failure(
-            "bad_argument",
-            `--jobs must be an integer from ${MINIMUM_JOBS} to ${MAXIMUM_JOBS}: ${value}`,
-          );
-        }
-        jobs = parsed;
+        jobs = Number(value);
+        hasJobsArgument = true;
       } else if (argument === "--store") {
         store = resolve(workingDirectory, value);
       } else {
@@ -104,6 +112,14 @@ export function parseShardArguments(
       return failure("bad_argument", `unknown option: ${argument}`);
     }
     files.push(argument);
+  }
+
+  if (!hasJobsArgument && environmentJobs !== undefined) {
+    const message = jobCountFailure("MANAMURL_E2E_JOBS", environmentJobs);
+    if (message !== undefined) {
+      return failure("bad_argument", message);
+    }
+    jobs = Number(environmentJobs);
   }
 
   const resolvedStore = normalizeAbsolute(resolve(workingDirectory, store));
@@ -118,6 +134,22 @@ export function parseShardArguments(
     reset,
     files: files.length === 0 ? undefined : files,
   });
+}
+
+export function chooseE2eRunMode(hostsText: string | undefined): E2eRunMode {
+  if (hostsText === undefined || hostsText.trim() === "") {
+    return { kind: "sharded" };
+  }
+  const entries = hostsText
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "");
+  for (const entry of entries) {
+    if (entry !== "podman@local") {
+      return { kind: "serial", target: entry };
+    }
+  }
+  return { kind: "sharded" };
 }
 
 export function wrapperScript(realPodman: string, store: string, worker: number): string {
@@ -332,18 +364,35 @@ async function runTestFile(
 }
 
 async function main(): Promise<number> {
+  const parsed = parseShardArguments(
+    process.argv.slice(2),
+    process.cwd(),
+    process.env.MANAMURL_E2E_JOBS,
+  );
+  if (parsed.kind !== "success") {
+    console.error(`e2e-shards: ${parsed.message}`);
+    return 2;
+  }
+  const options = parsed.value;
+
+  const runMode = chooseE2eRunMode(process.env.MANAMURL_E2E_HOSTS);
+  if (runMode.kind === "serial") {
+    console.log(
+      `e2e: serial run, because the target ${runMode.target} is not rootless Podman on this machine`,
+    );
+    const command =
+      options.files === undefined
+        ? ["bun", "test", "tests/e2e"]
+        : ["bun", "test", ...options.files];
+    return await runCommand(command);
+  }
+
   const uid = process.getuid?.();
   if (uid === 0) {
     console.error("e2e-shards: refusing to run as root; the containers must be rootless");
     return 2;
   }
 
-  const parsed = parseShardArguments(process.argv.slice(2), process.cwd());
-  if (parsed.kind !== "success") {
-    console.error(`e2e-shards: ${parsed.message}`);
-    return 2;
-  }
-  const options = parsed.value;
   const files = options.files === undefined ? defaultTestFiles() : [...options.files];
   const { parallel, exclusive } = splitExclusive(files);
   const realPodman = chooseRealPodman(process.env.PATH ?? "", options.store, canRunFile);

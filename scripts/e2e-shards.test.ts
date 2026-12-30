@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
+import { resolve } from "node:path";
+import { realEnvironment } from "../src/testing/isolation";
 import {
+  chooseE2eRunMode,
   chooseRealPodman,
   createFileQueue,
   EXCLUSIVE_FILES,
@@ -67,6 +70,28 @@ test("the shard arguments accept options and files", () => {
   expect(defaultsWithStore.jobs).toBe(1);
 });
 
+test("the shard arguments take the job count from the environment when --jobs is absent", () => {
+  expect(requireSuccess(parseShardArguments([], "/repo", "8")).jobs).toBe(8);
+  expect(requireSuccess(parseShardArguments([], "/repo", "1")).jobs).toBe(1);
+  expect(requireSuccess(parseShardArguments([], "/repo", "16")).jobs).toBe(16);
+});
+
+test("the shard arguments give --jobs precedence over the job count environment", () => {
+  expect(requireSuccess(parseShardArguments(["--jobs", "3"], "/repo", "8")).jobs).toBe(3);
+  expect(requireSuccess(parseShardArguments(["--jobs", "3"], "/repo", "invalid")).jobs).toBe(3);
+});
+
+test("the shard arguments refuse an invalid job count in the environment", () => {
+  for (const value of ["0", "17", "-1", "1.5", "many", ""]) {
+    const result = parseShardArguments([], "/repo", value);
+    expect(result.kind).toBe("failure");
+    if (result.kind === "failure") {
+      expect(result.reason).toBe("bad_argument");
+      expect(result.message).toContain("MANAMURL_E2E_JOBS");
+    }
+  }
+});
+
 test("the shard arguments refuse a job count outside 1 to 16", () => {
   for (const value of ["0", "17", "-1", "1.5", "many", ""]) {
     const result = parseShardArguments(["--jobs", value], "/repo");
@@ -96,6 +121,68 @@ test("the shard arguments refuse a store at or below /dev", () => {
   expect(requireSuccess(parseShardArguments(["--store", "/devices/store"], "/repo")).store).toBe(
     "/devices/store",
   );
+});
+
+test("the run mode is sharded for the default target and podman on this machine", () => {
+  expect(chooseE2eRunMode(undefined)).toEqual({ kind: "sharded" });
+  expect(chooseE2eRunMode("")).toEqual({ kind: "sharded" });
+  expect(chooseE2eRunMode("podman@local")).toEqual({ kind: "sharded" });
+  expect(chooseE2eRunMode("podman@local,podman@local")).toEqual({ kind: "sharded" });
+  expect(chooseE2eRunMode(" , podman@local , ")).toEqual({ kind: "sharded" });
+});
+
+test("the run mode is serial for a docker target", () => {
+  expect(chooseE2eRunMode("docker@local")).toEqual({
+    kind: "serial",
+    target: "docker@local",
+  });
+});
+
+test("the run mode is serial for a target with ssh", () => {
+  expect(chooseE2eRunMode("podman@ssh://user@host")).toEqual({
+    kind: "serial",
+    target: "podman@ssh://user@host",
+  });
+});
+
+test("the run mode is serial when a list has a target that is not podman on this machine", () => {
+  expect(chooseE2eRunMode("podman@local,docker@local")).toEqual({
+    kind: "serial",
+    target: "docker@local",
+  });
+  expect(chooseE2eRunMode("podman@local,podman@ssh://user@host")).toEqual({
+    kind: "serial",
+    target: "podman@ssh://user@host",
+  });
+});
+
+test("the run mode is serial for a value that is not a test target", () => {
+  expect(chooseE2eRunMode("container@local")).toEqual({
+    kind: "serial",
+    target: "container@local",
+  });
+  expect(chooseE2eRunMode("podman@local, container@local")).toEqual({
+    kind: "serial",
+    target: "container@local",
+  });
+});
+
+test("the runner starts outside the test runner", async () => {
+  const child = Bun.spawn(["bun", "scripts/e2e-shards.ts", "--jobs", "0"], {
+    cwd: resolve(import.meta.dir, ".."),
+    env: { ...process.env, ...realEnvironment },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  expect(exitCode).toBe(2);
+  expect(stderr).toContain("--jobs");
+  expect(stderr).not.toContain("outside of the test runner");
+  expect(stdout).not.toContain("outside of the test runner");
 });
 
 test("the wrapper script has absolute paths and only the two store options", () => {
