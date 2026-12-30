@@ -419,7 +419,7 @@ export async function startTestWorkspace(
       if (afterCreate !== undefined) {
         await afterCreate(created);
       }
-      return success([{ name: created.name, role: "workspace" as const }]);
+      return success(created.targets);
     },
     audit: async (targets) => {
       if (audit === undefined) {

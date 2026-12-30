@@ -120,4 +120,18 @@ forEachTarget("startup-sequence", (target) => {
     expect(started.audits).toHaveLength(1);
     expect(started.audits[0]?.passed).toBe(true);
   });
+
+  test("EGR-9: the audit examines the main container and the gate", async () => {
+    const started = await startTestWorkspace(target, undefined, async (workspace) => {
+      workspaces.push(workspace);
+    });
+    expect(started.result).toEqual(success(true));
+    expect(started.audits).toHaveLength(1);
+    const containers = started.audits[0]?.containers ?? [];
+    expect(containers.map((container) => container.role).sort()).toEqual(["egress", "workspace"]);
+    for (const container of containers) {
+      const check = container.checks.find((entry) => entry.id === "seccomp-profile");
+      expect(check?.state).toBe("ok");
+    }
+  });
 });
