@@ -1,4 +1,5 @@
 import { AGENT_STATES } from "../../shared/agent-status";
+import { readStatusEvent } from "../../shared/link/event-text";
 import type { HelloAnswer, TerminalDetails } from "../../shared/link/schemas";
 import { terminalDetailsSchema } from "../../shared/link/schemas";
 import type { StateChanges } from "../../shared/link/state-event";
@@ -63,6 +64,7 @@ function parseAgentMessage(raw: string): OutsideText {
 }
 
 export class WorkspaceStatus {
+  private readonly onBadEvent: ((name: string) => void) | undefined;
   private hasBaseline = false;
   private instance = "";
   private revision = 0;
@@ -72,6 +74,10 @@ export class WorkspaceStatus {
   private portSet = new Set<number>();
   private portsKnown = false;
   private cut = false;
+
+  constructor(options?: { onBadEvent?: (name: string) => void }) {
+    this.onBadEvent = options?.onBadEvent;
+  }
 
   baseline(hello: HelloAnswer): void {
     this.hasBaseline = true;
@@ -134,10 +140,18 @@ export class WorkspaceStatus {
   }
 
   apply(event: string, changes: StateChanges): void {
+    const read = readStatusEvent(event, changes);
+    if (read.kind === "failure") {
+      this.onBadEvent?.(event);
+      return;
+    }
+    if (read.kind !== "success") {
+      return;
+    }
     if (!this.hasBaseline) {
       return;
     }
-    switch (event) {
+    switch (read.value.name) {
       case "agent":
         this.applyAgent(changes.set, changes.removed);
         break;
