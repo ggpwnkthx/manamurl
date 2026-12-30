@@ -14,8 +14,11 @@ export type LinkedWorkspace = {
   cleanup(): Promise<void>;
 };
 
-export async function makeLinkedWorkspace(target: E2eTarget): Promise<LinkedWorkspace> {
-  const started = await startTestWorkspace(target);
+export async function makeLinkedWorkspace(
+  target: E2eTarget,
+  options?: { nestedEngine?: boolean },
+): Promise<LinkedWorkspace> {
+  const started = await startTestWorkspace(target, options);
   switch (started.result.kind) {
     case "success":
       break;

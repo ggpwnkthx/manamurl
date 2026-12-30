@@ -230,6 +230,7 @@ async function runContainers(context: StartContext): Promise<Outcome<true>> {
     discovery: discoveryDataOf({ id: record.id, record }, storedProject.item),
     limits: limitsOf(record.startSettings),
     network: network.value,
+    nestedEngine: record.startSettings.nested === true,
   });
   switch (created.kind) {
     case "success":

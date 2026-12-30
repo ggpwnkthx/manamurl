@@ -1,3 +1,4 @@
+import { NESTED_ENGINE_ADDRESS } from "../../shared/nested-engine";
 import { workspaceLabels } from "../data-model/object-labels";
 import { repositoryVolumeName, workspaceNames } from "../data-model/object-names";
 import type { ContainerNetwork, ContainerSpec, ResourceLimits } from "./container-spec";
@@ -10,6 +11,7 @@ export type MainContainerInput = {
   configLabel: Record<string, string>;
   network: ContainerNetwork;
   env: Record<string, string>;
+  nestedEngine?: boolean;
 };
 
 export const RUN_SIZE_MIB = 64; // ISO-15
@@ -24,6 +26,8 @@ export const SUPERVISOR_COMMAND: readonly string[] = [
 
 export function mainContainerSpec(input: MainContainerInput): ContainerSpec {
   const names = workspaceNames(input.workspaceId);
+  const nestedEngine = input.nestedEngine ?? false;
+  const address = `tcp://${NESTED_ENGINE_ADDRESS}`;
   return {
     name: names.main,
     role: "workspace",
@@ -46,6 +50,6 @@ export function mainContainerSpec(input: MainContainerInput): ContainerSpec {
       }),
       ...input.configLabel,
     },
-    env: input.env,
+    env: nestedEngine ? { ...input.env, DOCKER_HOST: address, CONTAINER_HOST: address } : input.env,
   };
 }
