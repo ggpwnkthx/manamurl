@@ -423,7 +423,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. In `addresses.ts`, export `parseIpv4(text: string): number | undefined`. It accepts only four decimal parts from 0 to 255 without a leading zero. `010.0.0.1`, `10.1`, `0x7f.0.0.1` and `999.0.0.1` give `undefined`.
+1. In `addresses.ts`, write the helper `parseIpv4(text: string): number | undefined`. It accepts only four decimal parts from 0 to 255 without a leading zero. `010.0.0.1`, `10.1`, `0x7f.0.0.1` and `999.0.0.1` give `undefined`.
 2. Write the constant `IPV4_EXCLUSION` with the 13 ranges of the IPv4 exclusion table of section 5 and the comment `// EGR-27`.
 3. Export `isPublicIpv4`: `false` for each address in an excluded range. Compare unsigned numbers (`>>> 0`).
 4. Export `checkAddress`. An IPv4 address that is not public gives the reason `private`. A text that is not an address gives `invalid`. IPv6 gives `invalid` until M2-S3-T07.
