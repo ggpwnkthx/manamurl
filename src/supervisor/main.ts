@@ -112,10 +112,6 @@ export async function runSupervisorProgram(
         clock: systemClock,
         terminals: () => terminals.list(),
         readPorts: readPorts,
-        notify: (event, data) => {
-          supervisor?.session()?.notify(event, data);
-        },
-        instance: () => supervisor?.instance ?? "",
       });
       const started = await startSupervisor({
         runDirectory: "/run/manamurl",
