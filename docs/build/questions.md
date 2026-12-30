@@ -1880,3 +1880,18 @@ Answer: a. M2-S6-T01c can change `src/shared/link/schemas.ts`, `src/shared/link/
 - Status: answered
 
 Answer: a. The orchestrator changed the one assertion to `["tcp.confirm"]`. A later card that adds a function to `SUPERVISOR_FUNCTIONS` changes this assertion in the same way and names the file in its last message.
+
+## Q-124 openE2eTarget cannot be imported outside the test runner
+
+- Task: M2-S6-T15
+- Date: 2026-12-30
+- Kind: card fault
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T15 step 1 and Acceptance; src/testing/e2e-target.ts
+- Quote: "with a temporary MANAMURL_HOME and makeLinkedWorkspace on the target of openE2eTarget(\"podman@local\")"
+- Problem: `src/testing/e2e-target.ts` imports `src/testing/isolation.ts`, which calls `beforeAll` at module level. `bun scripts/dev/demo-m2-s6.ts` thus ends before its first step. The card can only create the script.
+- Options: (a) the script makes its `E2eTarget` value itself, as `scripts/dev/demo-m2-s5.ts` does, and imports only the type from `e2e-target.ts` (b) a card that makes `isolation.ts` importable outside the test runner
+- Proposal: a, because each earlier demonstration script does this.
+- Evidence: bun scripts/dev/demo-m2-s6.ts: error: Cannot use beforeAll() outside of the test runner (src/testing/isolation.ts:106:1)
+- Status: answered
+
+Answer: a. The script makes its `E2eTarget` value in the same way as `scripts/dev/demo-m2-s5.ts` and imports only types from `src/testing/e2e-target.ts`. It imports no file that imports `src/testing/isolation.ts` at run time. For each later demonstration card the same holds; the preparation of a sprint writes this into the card.
