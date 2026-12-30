@@ -1,0 +1,163 @@
+import { expect, test } from "bun:test";
+import type { GateRules } from "../../shared/gate-rules";
+import { failure, success } from "../../shared/outcome";
+import { makeObjectModel } from "../../testing/object-model";
+import { makeRecordingEngine } from "../../testing/recording-engine";
+import { TestClock } from "../../testing/test-clock";
+import type { AuditTarget } from "../containers/startup-sequence";
+import { workspaceLabels } from "../data-model/object-labels";
+import { OUT_NETWORK, workspaceNames } from "../data-model/object-names";
+import { NEW_GATE_OFFSET } from "./gate-container";
+import { prepareNewGate, type ReplacementInput, type ReplacementReason } from "./gate-replacement";
+import { readGateState } from "./probe-gate";
+import { addressAt } from "./workspace-network";
+
+const WORKSPACE_ID = "ws123456";
+const PROJECT_ID = "prj123456";
+const SUBNET = "10.213.7.16/28";
+const IMAGE = "localhost/manamurl-test:workspace";
+const OLD_RULES: GateRules = { mode: "allowlist", allow: ["listed.test"] };
+const NEW_RULES: GateRules = { mode: "allowlist", allow: ["unlisted.test"] };
+
+async function flush(): Promise<void> {
+  for (let index = 0; index < 50; index++) {
+    await Promise.resolve();
+  }
+}
+
+async function waitFor(predicate: () => boolean): Promise<void> {
+  for (let index = 0; index < 1000; index++) {
+    if (predicate()) {
+      return;
+    }
+    await Promise.resolve();
+  }
+  throw new Error("the expected call did not happen");
+}
+
+function makeWorkspaceModel(networkName: string) {
+  const names = workspaceNames(WORKSPACE_ID);
+  const model = makeObjectModel();
+  model.objects.push({
+    kind: "network",
+    name: networkName,
+    id: "network-workspace",
+    labels: {},
+    args: ["network", "create", "--driver", "bridge", "--subnet", SUBNET, networkName],
+  });
+  model.objects.push({
+    kind: "network",
+    name: OUT_NETWORK,
+    id: "network-out",
+    labels: {},
+    args: ["network", "create", "--driver", "bridge", "--subnet", "10.213.8.0/28", OUT_NETWORK],
+  });
+  model.objects.push({
+    kind: "container",
+    name: names.gate,
+    id: "old-gate",
+    labels: workspaceLabels({
+      workspaceId: WORKSPACE_ID,
+      projectId: PROJECT_ID,
+      role: "egress",
+    }),
+    image: IMAGE,
+    running: true,
+    args: [
+      "create",
+      "--name",
+      names.gate,
+      "--network",
+      networkName,
+      "--ip",
+      addressAt(SUBNET, 2),
+      IMAGE,
+    ],
+    networks: { [networkName]: addressAt(SUBNET, 2) },
+  });
+  return { model, names };
+}
+
+function inputFor(networkName: string): ReplacementInput {
+  return {
+    workspaceId: WORKSPACE_ID,
+    projectId: PROJECT_ID,
+    network: networkName,
+    subnet: SUBNET,
+    image: IMAGE,
+    newRules: NEW_RULES,
+    oldRules: OLD_RULES,
+  };
+}
+
+test("EGR-49 EGR-50: the old gate stays until the new gate is ready", async () => {
+  const networkName = workspaceNames(WORKSPACE_ID).network;
+  const { model, names } = makeWorkspaceModel(networkName);
+  let gateChecks = 0;
+  const engine = makeRecordingEngine((call) => {
+    if (call.method === "run" && call.args.includes("gate-check")) {
+      gateChecks += 1;
+      if (gateChecks <= 2) {
+        return success({ exitCode: 1, stdout: "no answer in 2 seconds", stderr: "" });
+      }
+    }
+    return model.answer(call);
+  });
+  const clock = new TestClock(0);
+  const pending = prepareNewGate(
+    {
+      engine,
+      clock,
+      audit: async () => success(true),
+    },
+    inputFor(networkName),
+  );
+
+  await waitFor(() => gateChecks >= 1);
+  await flush();
+  clock.advance(500);
+  await waitFor(() => gateChecks >= 2);
+  await flush();
+  clock.advance(500);
+  const result = await pending;
+  expect(result).toEqual(success(true));
+
+  const state = await readGateState(engine, names.newGate, networkName);
+  expect(state.kind).toBe("success");
+  if (state.kind === "success" && state.value.found) {
+    expect(state.value.item.address).toBe(addressAt(SUBNET, NEW_GATE_OFFSET));
+    expect(state.value.item.rules).toBe(JSON.stringify(NEW_RULES));
+  } else {
+    throw new Error("the new gate is not found");
+  }
+  expect(engine.calls.some((call) => call.args.includes(names.gate))).toBe(false);
+});
+
+test("EGR-50: a new gate that fails its audit does not become ready", async () => {
+  const networkName = workspaceNames(WORKSPACE_ID).network;
+  const names = workspaceNames(WORKSPACE_ID);
+  const { model } = makeWorkspaceModel(networkName);
+  const engine = makeRecordingEngine(model.answer);
+  let audited: AuditTarget[] | undefined;
+  const result: Awaited<ReturnType<typeof prepareNewGate>> = await prepareNewGate(
+    {
+      engine,
+      clock: new TestClock(0),
+      audit: async (targets) => {
+        audited = targets;
+        return failure("audit_failed", "the audit failed");
+      },
+    },
+    inputFor(networkName),
+  );
+  const expectedReason: ReplacementReason = "audit_failed";
+  expect(result.kind).toBe("failure");
+  if (result.kind === "failure") {
+    expect(result.reason).toBe(expectedReason);
+  }
+  expect(audited).toEqual([{ name: names.newGate, role: "egress" }]);
+  expect(
+    engine.calls.some((call) => call.method === "run" && call.args.includes("gate-check")),
+  ).toBe(false);
+  expect(engine.calls.some((call) => call.args.includes(names.gate))).toBe(false);
+});
