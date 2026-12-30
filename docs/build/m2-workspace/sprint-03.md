@@ -105,10 +105,10 @@ Expected: `2 pass`, `0 fail` on the target `podman@local`; exit code 0.
   - `HostEngineRefusal` in `src/controller/containers/host-engine.ts`: `type HostEngineRefusal = EngineRefusal | "absent"` (M2-S1-T01)
   - `workspaceLabels` in `src/controller/data-model/object-labels.ts`: `workspaceLabels(input: { workspaceId: string; projectId: string; role?: "workspace" | "engine" | "egress" | "helper" }): Record<string, string>` (M2-S1-T08)
   - `makeObjectModel` in `src/testing/object-model.ts`: `makeObjectModel(): ObjectModel` (M2-S1-T10)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01)
   - `startTestDestination` in `src/testing/test-destination.ts`: `startTestDestination(target: E2eTarget): Promise<TestDestination>` (M2-S3-T01)
   - `TestDestination` in `src/testing/test-destination.ts`: `type TestDestination = { address: string; network: string; attach(container: string): Promise<void>; log(): Promise<string[]>; cleanup(): Promise<void> }` (M2-S3-T01)
-  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `makeTestWorkspace` in `src/testing/workspace-target.ts`: `makeTestWorkspace(target: E2eTarget, change?: TestChange): Promise<TestWorkspace>` (M2-S1-T02)
 
 **Goal.** The controller makes a bridge network with a free `/28` subnet, and a container on an internal network has no direct route out.
@@ -280,6 +280,7 @@ Expected: `5 pass`, `0 fail`; `1 pass`, `0 fail`; `1 pass`, `0 fail` on the targ
   - `OUT_NETWORK` in `src/controller/data-model/object-names.ts`: `const OUT_NETWORK = "manamurl-out"` (M2-S1-T08)
   - `workspaceLabels` in `src/controller/data-model/object-labels.ts`: `workspaceLabels(input: { workspaceId: string; projectId: string; role?: "workspace" | "engine" | "egress" | "helper" }): Record<string, string>` (M2-S1-T08)
   - `makeObjectModel` in `src/testing/object-model.ts`: `makeObjectModel(): ObjectModel` (M2-S1-T10)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `auditReport` in `src/controller/containers/audit-report.ts`: `auditReport(role: ContainerRole, report: EngineReport): AuditCheck[]` (M2-S2-T01)
   - `readAuditReport` in `src/controller/containers/audit-report.ts`: `readAuditReport(engine: HostEngine, name: string): Promise<Outcome<{ report: EngineReport; raw: unknown }, "absent" | "bad_report">>` (M2-S2-T01)
 
@@ -288,10 +289,10 @@ Expected: `5 pass`, `0 fail`; `1 pass`, `0 fail`; `1 pass`, `0 fail` on the targ
 **Steps**
 
 1. In `container-spec.ts`, extend `network` and render `--network <name> --ip <address>` for the kind `network`. An address that is not an IPv4 address, or a name that is not a container name, gives `failure("bad_network", ...)`. Add `env` and render `--env <k>=<v>`. All earlier callers give `env: {}`.
-2. In `gate-container.ts`, export the three offsets with the comments `// EGR-6`, `// EGR-6` and `// EGR-49`. Create `src/shared/gate-rules.ts` with `GateRules`.
-3. Export `ensureOutNetwork`. If `OUT_NETWORK` is absent, make it with `createNetwork`, `internal: false` and the labels `manamurl.managed` = `1`, `manamurl.role` = `egress` and `manamurl.subnet`. After `name_in_use`, read it again: a second controller can make it at the same time, and a network that is there is a `success`.
+2. In `gate-container.ts`, export the three offsets with the comments `// EGR-6`, `// EGR-6` and `// EGR-49`. Create `src/shared/gate-rules.ts` with `GateRules`. Under Q-44, give `env: {}` to each earlier test file that builds a `ContainerSpec`; `container-spec.test.ts` is in Files.
+3. Export `ensureOutNetwork`. Inspect `OUT_NETWORK`: `failure` or `unknown` goes back, found is `success(true)`, absent calls `createNetwork` with `internal: false` and labels `manamurl.managed=1`, `manamurl.role=egress`, `manamurl.subnet`. Its `success` gives `success(true)`; other failure or `unknown` goes back; on `name_in_use` inspect again: found is `success(true)`.
 4. Export `createGate`. Its sequence is `createContainer` with the role `egress` at `addressAt(subnet, offset)`, `network connect manamurl-out <name>` with `engine.change`, and `startContainer`. If a step does not succeed, return its result and do not start the gate.
-5. The command is `tini -- /opt/manamurl/bin/manamurl gate`. `env` has `MANAMURL_GATE_SUBNET` = the subnet and `MANAMURL_GATE_RULES` = the rules as JSON text.
+5. The command is `tini -- /opt/manamurl/bin/manamurl gate`. `env` has `MANAMURL_GATE_SUBNET` = the subnet and `MANAMURL_GATE_RULES` = the rules as JSON text. In `tests/e2e/network.test.ts`, store `target.engine` in a variable from `beforeAll` and use it in `afterAll`, since `forEachTarget` closes the target before the file's `afterAll`; the new test removes the objects it makes.
 6. The gate has the limits of 128 processes and 256 MiB, one `tmpfs` at `/tmp`, no volume, and the labels of the input.
 
 **Tests**

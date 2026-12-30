@@ -48,3 +48,34 @@
 - Options: (a) if `buildContainerProgram` returns a number that is not 0, throw `new Error("the container program did not build")`; if `containerPrograms` gives `failure`, throw `new Error(result.message)` (b) ignore a nonzero build code and only throw on the `not_built` failure
 - Proposal: a, because a stale program file must not become an image input after a failed build, and the existing `testImages` already throws `new Error(result.message)` when an image build is not `success`.
 - Evidence: `src/testing/workspace-target.ts` lines 67-91 throw `new Error(result.message)` for a failed `ensureWorkspaceImages`; T02b step 4 names no result handling for the build or the `Outcome`
+
+
+## M2-S3-T03: the new fields of ContainerSpec break source files that Files does not name
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T03 line Files and step 1
+- Quote: "Add `env` and render `--env <k>=<v>`. All earlier callers give `env: {}`."
+- Problem: `ContainerSpec` gains the required field `env`, so the earlier source files `src/controller/containers/helper-container.ts` (it builds a `ContainerSpec`) and `src/controller/containers/main-container.ts` (it returns a `ContainerSpec`) no longer typecheck. Neither is in the card's line Files, and Q-44 permits changes only to test files. The test files that also need `env: {}` are covered by Q-44.
+- Options: (a) add `src/controller/containers/helper-container.ts` and `src/controller/containers/main-container.ts` to the line Files (b) make `env` optional in `ContainerSpec` with a default of `{}`
+- Proposal: a, because step 1 already says all earlier callers give `env: {}`, and making `env` optional would weaken the Gives signature.
+- Evidence: `grep -rn "ContainerSpec" src/controller/containers` finds object literals in `helper-container.ts` line 38 and `main-container.ts` line 18; `container-spec.ts` line 15 currently has no `env` member
+
+## M2-S3-T03: the message of bad_network is not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T03 step 1
+- Quote: "An address that is not an IPv4 address, or a name that is not a container name, gives `failure(\"bad_network\", ...)`."
+- Problem: The card gives the reason `bad_network` but leaves the message text open. No specification or source file decides it.
+- Options: (a) `failure("bad_network", "<address> is not an IPv4 address")` for the address and `failure("bad_network", "<name> is not a container name")` for the name (b) one text `failure("bad_network", "the network of the container is not valid")`
+- Proposal: a, because `container-spec.ts` uses the form `<value> is not a <thing>` for `bad_name` and `bad_label`.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-03.md --warnings` prints WARNING [failure-text] at M2-S3-T03 step 1
+
+## M2-S3-T03: the result after name_in_use in ensureOutNetwork is not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T03 step 3
+- Quote: "After `name_in_use`, read it again: a second controller can make it at the same time, and a network that is there is a `success`."
+- Problem: The card does not say what result `ensureOutNetwork` gives when the read after `name_in_use` reports that the network is absent, or when that read is a `failure` or `unknown`.
+- Options: (a) a found network gives `success(true)`; `found: false` returns the original `failure("name_in_use", ...)`; a read `failure` or `unknown` goes back unchanged (b) every result that is not a found network returns the original `name_in_use`
+- Proposal: a, because a read that failed cannot confirm the network and an absent network did not appear, while a found network is the case the card calls success.
+- Evidence: step 3 names only the found case; `src/controller/containers/volumes.ts` returns the after-read `failure` or `unknown` in its unknown path
