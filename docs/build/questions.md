@@ -1835,3 +1835,18 @@ Answer: a. M2-S6-T14 can change `tests/e2e/link.test.ts` and `scripts/dev/demo-m
 - Status: answered
 
 Answer: a. The demonstration makes its workspace with `makeLinkedWorkspace`, and for step 5 it makes a second `WorkspaceLink` itself with `new WorkspaceLink({ open, ... })`, where `open` wraps the `ByteProcess` of `engine.openStream(["exec", "-i", <main>, "/opt/manamurl/bin/manamurl", "connect"])` and its `onBytes` drops one state event frame in the way of `makeLinkPair`. It closes the first link before, and closes this link in its `finally` part. `LinkedWorkspace` does not change.
+
+## Q-121 the test of DAT-8 refuses the database of the operation record
+
+- Task: M2-S6-T04
+- Date: 2026-12-30
+- Kind: card fault
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T04 step 2 and line Files; src/controller/data-model/one-writer.test.ts
+- Quote: "In `operation-record.ts`, export `openOperationRecord`. Use `bun:sqlite` with `journal_mode=WAL` and `synchronous=FULL`"
+- Problem: The earlier test `DAT-8: only the controller store opens the database` refuses each import of `bun:sqlite` outside `src/controller/store/`, so `bun run check` fails with the file that the card requires. The card does not name that test file in Files.
+- Options: (a) permit the one file `src/supervisor/operation-record.ts` in the test, because the operation record is a database of the supervisor in the workspace and has no record of tables 2 to 6 (b) keep the operation record in a file format without SQLite
+- Proposal: a, because DAT-8 is about the records of the controller store, and the supervisor still cannot import the controller store.
+- Evidence: bun run check: DAT-8: only the controller store opens the database fails with src/supervisor/operation-record.ts: bun:sqlite
+- Status: answered
+
+Answer: a. The orchestrator changed `src/controller/data-model/one-writer.test.ts`: the one path `src/supervisor/operation-record.ts` can import `bun:sqlite`. Three new assertions: another file of the supervisor is still refused, this file is permitted, and this file still cannot import the controller store. No other file gets this permission; a later card that needs a database outside the controller store asks a question.

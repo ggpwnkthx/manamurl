@@ -23,7 +23,13 @@ function refusedImports(path: string, text: string): string[] {
   const refused: string[] = [];
   const inRestrictedDirectory = restrictedDirectories.some((prefix) => path.startsWith(prefix));
   for (const importPath of importTexts(text)) {
-    if (importPath === "bun:sqlite" && !path.startsWith("src/controller/store/")) {
+    // Q-121: the operation record of the supervisor (LNK-18) is a database of its own in the
+    // workspace. It has no record of tables 2 to 6, so DAT-8 permits this one file.
+    if (
+      importPath === "bun:sqlite" &&
+      !path.startsWith("src/controller/store/") &&
+      path !== "src/supervisor/operation-record.ts"
+    ) {
       refused.push(`${path}: ${importPath}`);
     }
     if (
@@ -71,4 +77,16 @@ test("DAT-8: only the controller store opens the database", () => {
   expect(refusedImports("src/server/a.ts", 'import { Database } from "bun:sqlite"')).toHaveLength(
     1,
   );
+  expect(
+    refusedImports("src/supervisor/terminals.ts", 'import { Database } from "bun:sqlite"'),
+  ).toHaveLength(1);
+  expect(
+    refusedImports("src/supervisor/operation-record.ts", 'import { Database } from "bun:sqlite"'),
+  ).toEqual([]);
+  expect(
+    refusedImports(
+      "src/supervisor/operation-record.ts",
+      'import { openStore } from "../controller/store/store"',
+    ),
+  ).toHaveLength(1);
 });
