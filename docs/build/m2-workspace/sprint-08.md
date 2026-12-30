@@ -47,7 +47,7 @@ Expected: exit code 0; `true`; `0 requirements without a test`.
   - `stopWorkspace` in `src/controller/lifecycle/stop.ts`: `stopWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" }, string>>`
 - Uses:
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `stopContainers` in `src/controller/lifecycle/stop-containers.ts`: `stopContainers(engine: HostEngine, workspaceId: string): Promise<Outcome<{ allStopped: true }, "still_running">>` (M2-S7-T04)
   - `continueStopping` in `src/controller/lifecycle/failed-start.ts`: `continueStopping(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" | "error" }, string>>` (M2-S7-T04)
   - `WorkspaceLocks` in `src/controller/lifecycle/workspace-lock.ts`: `class WorkspaceLocks { run<T>(workspaceId: string, sequence: string, work: (signal: AbortSignal) => Promise<T>): Promise<T>; busy(workspaceId: string): Found<string>; abort(workspaceId: string, cause: string): Promise<void> }` (M2-S7-T02)
@@ -61,20 +61,23 @@ Expected: exit code 0; `true`; `0 requirements without a test`.
 **Goal.** A stop command ends the containers of a workspace, keeps its volumes, and stores `stopped` only after the engine showed it.
 
 **Steps**
-1. In `stop.ts`, export `stopWorkspace`. It runs in the lock with the sequence name `stop`. From `running`, do T7 with `lifecycle: { stopCause: "stop_command" }` before the first engine command.
-2. Then call `links.close`, so that the link does not open again, and `stopContainers`. After its `success`, do T9 and give `success`. After a `failure` or an `unknown`, keep `stopping` and give this result with the text of the engine (LFC-26).
-3. From `stopped`, give `success` and send no command. From `stopping`, call `continueStopping`. From `error` and `removing`, give `failure("not_permitted", "A workspace in the state <state> cannot be stopped.")`. From `creating`, wait for the lock as now; M2-S8-T03 changes this.
-4. Let `archiveWorkspace` set the mark in the lock, leave the lock, and then get its stop from `stopWorkspace`. Remove its own sequence of T7 and T9.
-5. Add the word `stop <id>` to `controller-child.ts`. It calls `stopWorkspace`.
+1. In `stop.ts`, export `stopWorkspace`. It runs in `deps.locks.run` with sequence `stop` and reads the record again inside the lock. From `running`, do T7 with `lifecycle: { stopCause: "stop_command" }` before the first engine command; a `failure` of `changeState` goes back unchanged. Then call `deps.links.close(workspaceId)`.
+2. Get the host with `deps.hostOf(record.hostId)`: a `failure` or `unknown` goes back unchanged and the state stays `stopping`. With the host, call `stopContainers(host.engine, workspaceId)`.
+3. After a `success` of `stopContainers`, do T9 and give `success({ state: "stopped" })`; a `failure` or `unknown` of T9 goes back unchanged. After a `failure` (`still_running` with the engine text as its message) or an `unknown` of `stopContainers`, keep `stopping` and give that result unchanged (LFC-26).
+4. From `stopped`, give `success({ state: "stopped" })` and send no command. From `stopping`, call `continueStopping`: a `failure` or `unknown` goes back unchanged, and a `success` with state `stopped` gives `success({ state: "stopped" })`. From `error` and `removing`, give `failure("not_permitted", "A workspace in the state ${record.state} cannot be stopped.")`.
+5. From `creating`, the lock waits until the start leaves it; read the record again inside the lock and apply these rules to the new state; M2-S8-T03 changes this. In `archiveWorkspace`, set the mark in the lock as now; its `failure` or `unknown` goes back as now.
+6. In `archiveWorkspace`, `deps.hostOf` `failure` or `unknown` gives `success({ archived: true, stopped: unknown("no_answer", "The host does not answer.") })` with no state change (LFC-57); another state than `running` gives `success({ archived: true, stopped: success(true) })`.
+7. Else `archiveWorkspace` leaves the lock, calls `stopWorkspace`, and puts its result as `stopped` in `success({ archived: true, stopped })`: `success` becomes `success(true)`, and `failure` or `unknown` keeps its fields. Remove its `links.close`, T7 and T9. Add `stop <id>` to `controller-child.ts`, calling `stopWorkspace` and keeping `--hold` for both commands.
+8. In `tests/e2e/stop.test.ts`, use the target wrapper with one controller and one workspace `demo` in `beforeAll`; write a file in `/workspace` and one in `/home/agent`, stop and leave `stopped`. `afterAll` stops the controller and removes the workspace containers, network, volumes, repository volume and temporary directory.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `LFC-26: a container that runs keeps the state stopping` | `src/controller/lifecycle/stop.test.ts` | `stop` gives a failure with the text `cannot stop`, and the read shows a container that runs. The state is `stopping`, and the message of the result contains `cannot stop`. |
+| `LFC-26: a container that runs keeps the state stopping` | `src/controller/lifecycle/stop.test.ts` | `stop` gives a `failure` with `message` `cannot stop`, and `bench.engine.inspect("container", names.main)` has `State.Running` `true`. The state is `stopping`, and the message of the result contains `cannot stop`. |
 | `LFC-26 ENG-16: no answer keeps the state stopping` | same | `stop` and `container inspect` give `unknown`. The state is `stopping`, and the result has the kind `unknown`. |
 | `LFC-3: the store has stopping before the first engine command of a stop` | same | The child runs with `--hold stop` and `stop <id>`, and gets `SIGKILL` at `held`. The store of its directory has `stopping`. |
-| `LFC-26: a stop keeps the volumes and the network` | `tests/e2e/stop.test.ts` | A file is in `/workspace` and one in `/home/agent`. After the stop, `ps` shows no container of the workspace that runs, the state is `stopped`, and `volume ls` and `network ls` show the same names as before. |
+| `LFC-26: a stop keeps the volumes and the network` | `tests/e2e/stop.test.ts` | A file is in `/workspace` and one in `/home/agent`. After the stop, `ps --all` has no container of the workspace with `State.Running` `true`, the state is `stopped`, and `volume ls --format '{{.Name}}'` and `network ls --format '{{.Name}}'` list the same workspace names as before. |
 
 **Acceptance**
 
