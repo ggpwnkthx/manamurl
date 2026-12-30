@@ -106,6 +106,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 - Uses:
   - `newLongId` in `src/shared/records/identifiers.ts`: `newLongId(ids: IdSource): string` (M0-S3-T01)
   - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b)
+  - `CONTROLLER_SCHEMA_VERSION` in `src/controller/store/store.ts`: `const CONTROLLER_SCHEMA_VERSION = 1` (M0-S2-T01b, source)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `writePrivateFile` in `src/controller/data-model/private-file.ts`: `writePrivateFile(path: string, data: string | Uint8Array): Promise<Outcome<true, "not_writable">>` (M0-S3-T12)
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
@@ -117,7 +118,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `controller-identity.ts`, export `IdentityFile` with a strict `zod` schema, `readIdentityFile` and `writeIdentityFile`. The path is `controllerFiles(dirs).controllerIdentity`. An absent file is `found: false`; a file that is not readable or not correct gives `not_readable`. The write uses `writePrivateFile`.
 2. Export the pure function `decideIdentity`. Only the store has a value: write the file. Only the file has one: write the store. The two agree: write nothing. None has one: `use` is `newId()`, and write the two. A `failure` of the file gives `stop`, never a new identifier. Two different values throw a `Bug` until M2-S9-T03.
-3. In `startController`, call it after `openStore` and before all other parts. `newId` is `newLongId(ids)` of `src/shared/records/identifiers.ts`. Write the store first, with `controllerIdentityKind`, and then the file with `writeIdentityFile`. `stateDirectory` is the real path. `machine` is the text `not_known` until M2-S9-T02b.
+3. In `startController`, call it after `openStore` and before all other parts. `newId` is `newLongId(ids)` of `src/shared/records/identifiers.ts`. Write the store first with `controllerIdentityKind` and `schemaVersion: CONTROLLER_SCHEMA_VERSION` (M0-S2-T01b), then the file with `writeIdentityFile`. `stateDirectory` is the real path. `machine` is `not_known` until M2-S9-T02b.
 4. A decision `stop` ends the start with `failure("identity", <message>)`. The message has the path of the file and the cause.
 5. Export `ownIdentity`. It reads the identifier from the store; an absent one is a `Bug`. The name is the host name of the machine from `node:os`, at most 100 characters (addition to the specification). The rest of the controller gets the identifier only from this function.
 
@@ -221,13 +222,14 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `createWorkspace` in `src/controller/lifecycle/create-workspace.ts`: `createWorkspace(deps: LifecycleDeps, input: CreateInput): Promise<Outcome<{ workspaceId: string }, string>>` (M2-S7-T02b)
   - `createWorkspaceObjects` in `src/controller/containers/workspace-objects.ts`: `createWorkspaceObjects(engine: HostEngine, ids: IdSource, input: WorkspaceObjectsInput): Promise<Outcome<{ targets: AuditTarget[] }, ObjectReason>>` (M2-S3-T10b)
+  - `workspaceLabels` in `src/controller/data-model/object-labels.ts`: `workspaceLabels(input: { workspaceId: string; projectId: string; role?: "workspace" | "engine" | "egress" | "helper" }): Record<string, string>` (M2-S1-T08, source)
 
 **Goal.** The record of the owner is on the host before the main container of a new workspace is made.
 
 **Steps**
-1. In `owner-place.ts`, export `ownerPlace`. It gets the engine from `hostOf`, the helper image from `lifecycle.images`, and the project from the record. A host that is not online gives its failure.
-2. Export `giveOwner`. Write with `expected: "absent"` and `ownIdentity`. After `changed` or `unknown`, call `readOwnership`: the own identifier is a `success`. A different one gives `failure("other_owner", <name of the owner>)`. A read with `found: false` or without an answer gives `unknown`.
-3. In the step `containers`, for the mark `none`, make the volume `ownerVolume` with `ensureVolume` and call `giveOwner` before `createWorkspaceObjects`. A result other than `success` ends the step. For the other marks, write nothing.
+1. In `owner-place.ts`, export `ownerPlace`. It gets the engine from `hostOf`, the helper image from `record.lifecycle.images.helper` as `runContainers` of `src/controller/lifecycle/start-steps.ts` (M2-S7-T11) reads it, and the project identifier from `record.projectId`. A host that is not online gives its failure.
+2. Export `giveOwner`. Write with `expected: "absent"` and `ownIdentity`. After `changed` or `unknown`, call `readOwnership`: the own identifier is a `success`. A different one gives `failure("other_owner", the controllerName of the owner record from readOwnership)`. A read with `found: false` or without an answer gives `unknown`.
+3. In the step `containers`, for the mark `none`, make the volume `ownerVolume` with `ensureVolume` and the labels of `workspaceLabels({ workspaceId, projectId })` (`src/controller/data-model/object-labels.ts`, M2-S1-T08), and call `giveOwner` before `createWorkspaceObjects`. A result other than `success` ends the step. For the other marks, write nothing.
 4. In the bench, `BenchEngine` gives each helper command for an owner volume to a `makeOwnerDirectory` below the bench directory. `addWorkspace` writes the own identity there, except for the mark `none`. `setBenchOwner` writes a different record, deletes it, or lets each read give no answer.
 
 **Tests**

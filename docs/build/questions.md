@@ -2660,3 +2660,18 @@ Answer: a. A new task (m2-s8-fix-first-check) changes `src/controller/hosts/host
 - Status: answered
 
 Answer: a. The task gate-announce changed `renderCreateArgs`: the role `egress` gets `--sysctl net.ipv4.conf.all.arp_notify=1`, no other role gets a kernel setting. The first gate and the gate of a replacement both use this function. The audit does not read kernel settings and did not change. No text of `docs/specs/` names this setting: it is an assumption of the orchestrator from EGR-51 and EGR-52, and the person asked for the fix on 2026-12-30.
+
+## Q-176 the bench store has no controller identity for ownIdentity
+
+- Task: M2-S9-T02c
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-09.md M2-S9-T02c step 4 and tests
+- Quote: "`addWorkspace` writes the own identity there, except for the mark `none`."
+- Problem: `ownIdentity(store)` reads `controllerIdentityKind` from the store and throws a `Bug` when the record is absent, but `makeLifecycleBench` opens a store with only host, project and workspace records and the card does not say that the bench writes a controller identity record. Therefore `addWorkspace` and `giveOwner` in the bench cannot get the own identity, and the card does not give the identifier or its persistence across `restartController`.
+- Options: (a) after `openBenchStore`, write one `controllerIdentityKind` record when absent, with a fixed 32-hex `controllerId` and `schemaVersion: CONTROLLER_SCHEMA_VERSION`, so `ownIdentity` returns it and a reopened store keeps it (b) add an own-identity field to `LifecycleBench` and use it in the bench helpers
+- Proposal: (a), because `giveOwner` and `ownIdentity` use the real store record and the bench store persists across `restartController`, so one seeded record keeps the bench close to the real controller.
+- Evidence: `src/testing/lifecycle-bench.ts` `makeLifecycleBench` puts `hostKind` and `projectKind` only; T02 step 5 says an absent identity in the store is a `Bug`.
+- Status: open
+
+Answer:
