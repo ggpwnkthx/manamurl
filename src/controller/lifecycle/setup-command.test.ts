@@ -210,6 +210,7 @@ test("PRJ-20: the start continues after 15 minutes", async () => {
       },
       host: host.value,
       before: { main: "absent" },
+      keep: false,
       hello: linked.value,
       targets: [],
     };

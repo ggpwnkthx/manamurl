@@ -45,6 +45,7 @@ export type StartContext = {
   deps: LifecycleDeps;
   host: LifecycleHost;
   before: BeforeStart;
+  keep: boolean;
   hello?: HelloAnswer;
   targets: AuditTarget[];
 };
@@ -121,6 +122,170 @@ function startingTransition(state: WorkspaceRecord["state"]): TransitionId | und
   }
 }
 
+function abortReason(signal: AbortSignal): string {
+  const reason: unknown = signal.reason;
+  if (typeof reason === "string") {
+    return reason;
+  }
+  if (reason instanceof Error) {
+    return reason.message;
+  }
+  return reason === undefined ? "interrupted" : String(reason);
+}
+
+type Interrupted = { readonly kind: "interrupted"; readonly reason: string };
+
+async function runStepWithSignal(
+  step: StartStep,
+  context: StartContext,
+): Promise<Outcome<true> | Interrupted> {
+  if (context.signal.aborted) {
+    return { kind: "interrupted", reason: abortReason(context.signal) };
+  }
+  return await new Promise<Outcome<true> | Interrupted>((resolve, reject) => {
+    let settled = false;
+    const finish = (result: Outcome<true> | Interrupted): void => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      context.signal.removeEventListener("abort", onAbort);
+      resolve(result);
+    };
+    const onAbort = (): void => {
+      finish({ kind: "interrupted", reason: abortReason(context.signal) });
+    };
+    context.signal.addEventListener("abort", onAbort, { once: true });
+    void Promise.resolve()
+      .then(() => step.run(context))
+      .then(
+        (result) => {
+          finish(result);
+        },
+        (error: unknown) => {
+          if (settled) {
+            return;
+          }
+          settled = true;
+          context.signal.removeEventListener("abort", onAbort);
+          reject(error);
+        },
+      );
+  });
+}
+
+export async function runSteps(
+  deps: LifecycleDeps,
+  workspaceId: string,
+  run: {
+    kind: StartKind;
+    before: BeforeStart;
+    keep: boolean;
+    signal: AbortSignal;
+  },
+): Promise<Outcome<{ state: "running" }, string>> {
+  const stored = deps.store.get(workspaceKind, [workspaceId]);
+  if (!stored.found) {
+    return failure("absent", `There is no workspace ${workspaceId}.`);
+  }
+  const hostResult = deps.hostOf(stored.item.hostId);
+  switch (hostResult.kind) {
+    case "failure":
+      return failure(hostResult.reason, hostResult.message, hostResult.externalText);
+    case "unknown":
+      return unknown(hostResult.cause, hostResult.message, hostResult.externalText);
+    case "success":
+      break;
+    default:
+      return assertNever(hostResult);
+  }
+  const context: StartContext = {
+    workspaceId,
+    kind: run.kind,
+    signal: run.signal,
+    deps,
+    host: hostResult.value,
+    before: run.before,
+    keep: run.keep,
+    ...(run.before.main === "running" ? { hello: run.before.hello } : {}),
+    targets: [],
+  };
+  for (const step of deps.steps) {
+    const since = deps.clock.now();
+    const result = await runStepWithSignal(step, context);
+    if (result.kind === "interrupted") {
+      return unknown("interrupted", result.reason);
+    }
+    switch (result.kind) {
+      case "success":
+        break;
+      case "failure": {
+        const version = await context.host.engine.read(["version", "--format", "json"]);
+        if (version.kind === "success") {
+          await endFailedStart(deps, workspaceId, { step: step.name, since, result });
+        }
+        return failure(result.reason, `${step.name}: ${result.message}`, result.externalText);
+      }
+      case "unknown": {
+        const version = await context.host.engine.read(["version", "--format", "json"]);
+        if (version.kind === "success") {
+          await endFailedStart(deps, workspaceId, { step: step.name, since, result });
+        }
+        return unknown(result.cause, `${step.name}: ${result.message}`, result.externalText);
+      }
+      default:
+        return assertNever(result);
+    }
+  }
+  const changed = await changeState(deps, workspaceId, "T4");
+  switch (changed.kind) {
+    case "success":
+      return success({ state: "running" });
+    case "failure":
+      return failure(changed.reason, changed.message, changed.externalText);
+    case "unknown":
+      return unknown(changed.cause, changed.message, changed.externalText);
+    default:
+      return assertNever(changed);
+  }
+}
+
+export async function continueStart(
+  deps: LifecycleDeps,
+  workspaceId: string,
+): Promise<Outcome<{ state: "running" }, string>> {
+  return await deps.locks.run(workspaceId, "start", async (signal) => {
+    const stored = deps.store.get(workspaceKind, [workspaceId]);
+    if (!stored.found) {
+      return failure("not_permitted", `There is no workspace ${workspaceId}.`);
+    }
+    const record = stored.item;
+    if (record.state !== "creating") {
+      if (record.state === "running") {
+        return success({ state: "running" });
+      }
+      return failure("not_permitted", "The workspace is not in a start that can continue.");
+    }
+    const beforeResult = await readBeforeStart(deps, workspaceId);
+    switch (beforeResult.kind) {
+      case "success":
+        break;
+      case "failure":
+        return failure(beforeResult.reason, beforeResult.message, beforeResult.externalText);
+      case "unknown":
+        return unknown(beforeResult.cause, beforeResult.message, beforeResult.externalText);
+      default:
+        return assertNever(beforeResult);
+    }
+    return await runSteps(deps, workspaceId, {
+      kind: "other_start",
+      before: beforeResult.value,
+      keep: true,
+      signal,
+    });
+  });
+}
+
 export async function startWorkspace(
   deps: LifecycleDeps,
   workspaceId: string,
@@ -137,6 +302,9 @@ export async function startWorkspace(
     }
     if (record.state === "removing") {
       return failure("removing", "The workspace is in removal.");
+    }
+    if (kind === "first_start" && record.state === "running") {
+      return success({ state: "running" });
     }
     const hostResult = deps.hostOf(record.hostId);
     switch (hostResult.kind) {
@@ -205,36 +373,11 @@ export async function startWorkspace(
       }
     }
 
-    const context: StartContext = {
-      workspaceId,
+    return await runSteps(deps, workspaceId, {
       kind,
-      signal,
-      deps,
-      host: hostResult.value,
       before,
-      targets: [],
-    };
-    for (const step of deps.steps) {
-      const since = deps.clock.now();
-      const result = await step.run(context);
-      switch (result.kind) {
-        case "success":
-          break;
-        case "failure":
-          await endFailedStart(deps, workspaceId, { step: step.name, since, result });
-          return failure(result.reason, `${step.name}: ${result.message}`, result.externalText);
-        case "unknown":
-          await endFailedStart(deps, workspaceId, { step: step.name, since, result });
-          return unknown(result.cause, `${step.name}: ${result.message}`, result.externalText);
-        default:
-          return assertNever(result);
-      }
-    }
-
-    const running = await applyTransition("T4");
-    if (running !== undefined) {
-      return running;
-    }
-    return success({ state: "running" });
+      keep: false,
+      signal,
+    });
   });
 }

@@ -10,6 +10,7 @@ import type { ResourceLimits } from "../containers/container-spec";
 import { linkKernelReport } from "../containers/kernel-report";
 import { createWorkspaceObjects } from "../containers/workspace-objects";
 import type { DiscoveryData } from "../data-model/object-labels";
+import { workspaceNames } from "../data-model/object-names";
 import { readAuthor } from "../git-flow/author";
 import { updateRepositoryVolume } from "../git-flow/repository-volume";
 import { requestChange } from "../transport/workspace-link";
@@ -165,6 +166,19 @@ async function runContainers(context: StartContext): Promise<Outcome<true>> {
     projectName: storedProject.item.name,
     source: labelSource(storedProject.item.source),
   };
+  if (context.keep && context.before.main === "running") {
+    const names = workspaceNames(context.workspaceId);
+    context.hello = context.before.hello;
+    context.targets =
+      network.value.mode === "open"
+        ? [{ name: names.main, role: "workspace" }]
+        : [
+            { name: names.main, role: "workspace" },
+            { name: names.gate, role: "egress" },
+          ];
+    return success(true);
+  }
+  context.deps.links.close(context.workspaceId);
   const replaced = await replaceContainers(context.host.engine, context.workspaceId, {
     reason: "start",
     before: context.before,

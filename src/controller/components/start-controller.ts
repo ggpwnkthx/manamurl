@@ -29,6 +29,7 @@ import {
 } from "../installation/directories";
 import { examineEngines, firstStartText } from "../installation/machine-programs";
 import type { AgentCommands } from "../lifecycle/agent-start";
+import { continueInterruptedStarts } from "../lifecycle/interrupted-start";
 import { openLifecycle } from "../lifecycle/open-lifecycle";
 import type { LifecycleDeps } from "../lifecycle/start";
 import { openProjectRecords } from "../projects/project-records";
@@ -236,7 +237,10 @@ export async function startController(options: {
           .filter((stored) => stored.value.hostId === hostId && stored.value.state === "running")
           .length,
       canRead: canReadFile,
-      reconcile: async () => {},
+      reconcile: (hostId) => {
+        void continueInterruptedStarts(lifecycle, hostId);
+        return Promise.resolve();
+      },
       problems,
     });
     await removeUnfinishedMirrors(directories);
@@ -310,6 +314,12 @@ export async function startController(options: {
         return lifecycle;
       },
       async stop(): Promise<void> {
+        for (const stored of store.list(workspaceKind)) {
+          const workspaceId = stored.value.id;
+          if (lifecycle.locks.busy(workspaceId).found) {
+            await lifecycle.locks.abort(workspaceId, "controller_end");
+          }
+        }
         for (const stored of store.list(workspaceKind)) {
           lifecycle.links.close(stored.value.id);
         }
