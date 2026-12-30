@@ -353,6 +353,7 @@ async function main(): Promise<void> {
     const supervisor = await startTestSupervisor(script);
     state.supervisors.push(supervisor);
     const refusedLink = new WorkspaceLink({
+      controllerId: systemIdSource.randomId(32),
       open: () => openHostStream(target.engine.route, supervisor.argv),
       clock: systemClock,
     });

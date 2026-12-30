@@ -1,9 +1,18 @@
 import { assertNever } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
+import type { HelloRefused } from "../../shared/link/catalog";
 import type { HelloAnswer } from "../../shared/link/schemas";
 import type { LinkHandlers } from "../../shared/link/session";
 import type { StateChanges } from "../../shared/link/state-event";
-import { ABSENT, type Found, found, type Outcome, success, unknown } from "../../shared/outcome";
+import {
+  ABSENT,
+  type Found,
+  failure,
+  found,
+  type Outcome,
+  success,
+  unknown,
+} from "../../shared/outcome";
 import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import type { ByteProcess } from "../transport/host-command";
 import {
@@ -21,6 +30,7 @@ export type WorkspaceLinksDeps = {
   clock: Clock;
   open: (workspaceId: string) => Outcome<ByteProcess>;
   handle?: SupervisorRequestHandler;
+  controllerId?: string;
 };
 
 type Entry = {
@@ -35,6 +45,11 @@ type StateEventListener = (workspaceId: string, name: string, changes: StateChan
 
 function cleanCause(cause: string): string {
   return stripControlCharacters(outsideText(cause, "service")).slice(0, SERVICE_TEXT_LIMIT);
+}
+
+function ownerText(refused: HelloRefused | undefined): string {
+  const name = refused?.owner?.controllerName;
+  return name === undefined ? "The owner is not known." : cleanCause(name);
 }
 
 function endedProcess(cause: string): ByteProcess {
@@ -63,6 +78,7 @@ export class WorkspaceLinks {
   private readonly endListeners = new Set<EndListener>();
   private readonly statusListeners = new Set<StatusListener>();
   private readonly stateEventListeners = new Set<StateEventListener>();
+  private readonly refusals = new Map<string, HelloRefused>();
 
   constructor(deps: WorkspaceLinksDeps) {
     this.deps = deps;
@@ -73,7 +89,12 @@ export class WorkspaceLinks {
     return entry === undefined ? ABSENT : found(entry.link);
   }
 
-  async connect(workspaceId: string): Promise<Outcome<HelloAnswer>> {
+  refusal(workspaceId: string): Found<HelloRefused> {
+    const refused = this.refusals.get(workspaceId);
+    return refused === undefined ? ABSENT : found(refused);
+  }
+
+  async connect(workspaceId: string): Promise<Outcome<HelloAnswer, "not_owner">> {
     let entry = this.entries.get(workspaceId);
     if (entry === undefined) {
       const opened = this.deps.open(workspaceId);
@@ -92,6 +113,7 @@ export class WorkspaceLinks {
       const link = new WorkspaceLink({
         clock: this.deps.clock,
         handlers,
+        ...(this.deps.controllerId === undefined ? {} : { controllerId: this.deps.controllerId }),
         open: () => {
           if (firstOpen) {
             firstOpen = false;
@@ -119,6 +141,7 @@ export class WorkspaceLinks {
         this.notifyStateEvent(workspaceId, name, changes);
       });
       link.onStatusChange((status) => {
+        this.trackRefusal(workspaceId, status);
         this.handleStatus(workspaceId, created, status);
         this.notifyStatus(workspaceId, status);
       });
@@ -130,12 +153,16 @@ export class WorkspaceLinks {
     if (existing.state === "open" && existing.hello !== undefined) {
       return success(existing.hello);
     }
+    if (existing.state === "refused") {
+      this.close(workspaceId);
+      return failure("not_owner", ownerText(existing.refused ?? this.refusals.get(workspaceId)));
+    }
 
-    const answer = new Promise<Outcome<HelloAnswer>>((resolve) => {
+    const answer = new Promise<Outcome<HelloAnswer, "not_owner">>((resolve) => {
       let settled = false;
       let unsubscribe: () => void = () => {};
       let cancelTimer: () => void = () => {};
-      const finish = (result: Outcome<HelloAnswer>): void => {
+      const finish = (result: Outcome<HelloAnswer, "not_owner">): void => {
         if (settled) {
           return;
         }
@@ -154,9 +181,9 @@ export class WorkspaceLinks {
           return;
         }
         if (status.state === "refused") {
-          const cause = cleanCause(status.cause ?? "");
+          const refused = status.refused ?? this.refusals.get(workspaceId);
           this.close(workspaceId);
-          finish(unknown("no_answer", cause));
+          finish(failure("not_owner", ownerText(refused)));
           return;
         }
         if (status.state === "down") {
@@ -169,7 +196,11 @@ export class WorkspaceLinks {
       const status = current.link.status();
       if (status.state === "open" && status.hello !== undefined) {
         finish(success(status.hello));
-      } else if (status.state === "refused" || status.state === "down") {
+      } else if (status.state === "refused") {
+        const refused = status.refused ?? this.refusals.get(workspaceId);
+        this.close(workspaceId);
+        finish(failure("not_owner", ownerText(refused)));
+      } else if (status.state === "down") {
         const cause = cleanCause(status.cause ?? "");
         this.close(workspaceId);
         finish(unknown("no_answer", cause));
@@ -207,6 +238,16 @@ export class WorkspaceLinks {
     return () => {
       this.stateEventListeners.delete(run);
     };
+  }
+
+  private trackRefusal(workspaceId: string, status: LinkStatus): void {
+    if (status.state === "refused" && status.refused !== undefined) {
+      this.refusals.set(workspaceId, status.refused);
+      return;
+    }
+    if (status.state === "open" && status.hello?.access !== undefined) {
+      this.refusals.delete(workspaceId);
+    }
   }
 
   private notifyStatus(workspaceId: string, status: LinkStatus): void {

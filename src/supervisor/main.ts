@@ -3,6 +3,7 @@ import { networkInterfaces } from "node:os";
 import { systemClock } from "../shared/clock";
 import { systemIdSource } from "../shared/id-source";
 import { failure, type Outcome, success } from "../shared/outcome";
+import { OWNER_FILE } from "../shared/ownership";
 import { runConnect } from "./connect";
 import { runGateCheck } from "./gate/gate-check";
 import { runGate } from "./gate/gate-main";
@@ -116,6 +117,7 @@ export async function runSupervisorProgram(
       const started = await startSupervisor({
         runDirectory: "/run/manamurl",
         recordPath: "/home/agent/.manamurl/operations.db",
+        ownerFile: OWNER_FILE,
         clock: systemClock,
         ids: systemIdSource,
         parts: [

@@ -122,7 +122,7 @@ forEachTarget("ownership", (target) => {
         controllerName: "test controller",
         changedAt: 1_700_000_000_000,
       };
-      const written = await writeOwnership(place, owner, "absent");
+      const written = await writeOwnership(place, owner, 1);
       expect(written.kind).toBe("success");
 
       const printed = await workspace.exec(["cat", OWNER_FILE]);
@@ -130,7 +130,7 @@ forEachTarget("ownership", (target) => {
       expect(JSON.parse(printed.stdout)).toEqual({
         version: 1,
         ...owner,
-        revision: 1,
+        revision: 2,
       });
 
       const touch = await workspace.exec(["touch", "/manamurl/owner/x"]);
@@ -148,7 +148,7 @@ forEachTarget("ownership", (target) => {
           expect(after.value.item).toEqual({
             version: 1,
             ...owner,
-            revision: 1,
+            revision: 2,
           });
         }
       }

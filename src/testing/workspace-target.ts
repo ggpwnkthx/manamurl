@@ -34,6 +34,7 @@ import { createImageBuilder } from "../controller/images/image-builder";
 import { ensureWorkspaceImages } from "../controller/images/image-set";
 import type { ManamurlFiles } from "../controller/images/workspace-image";
 import type { WorkspaceNetworkInput } from "../controller/network-access/workspace-access";
+import { writeOwnership } from "../controller/store/ownership-record";
 import { type WorkspaceLink, workspaceLink } from "../controller/transport/workspace-link";
 import { assertNever, Bug } from "../shared/bug";
 import { systemClock } from "../shared/clock";
@@ -56,6 +57,7 @@ export type TestWorkspace = {
   engine: HostEngine;
   id: string;
   name: string;
+  controllerId: string;
   images: { workspace: string; helper: string };
   volumes: { code: string; home: string };
   targets: AuditTarget[];
@@ -72,6 +74,7 @@ export type StartedWorkspace = {
   link: WorkspaceLink;
 };
 
+const TEST_CONTROLLER_NAME = "test workspace controller";
 const imageBuilder = createImageBuilder();
 const imagesByTarget = new Map<string, Promise<{ workspace: string; helper: string }>>();
 let containerProgramsPromise: Promise<ManamurlFiles> | undefined;
@@ -246,6 +249,7 @@ export async function makeTestWorkspace(
   const images = await testImages(target);
   workspaceCounter += 1;
   const id = change?.id ?? `${target.runId}${String(workspaceCounter).padStart(4, "0")}`;
+  const controllerId = systemIdSource.randomId(32);
   const projectId = change?.projectId ?? `${target.runId}aaaa`;
   const displayName = change?.displayName ?? "test-workspace";
   const names = workspaceNames(id);
@@ -273,6 +277,41 @@ export async function makeTestWorkspace(
     change?.remove === undefined && change?.add === undefined && change?.profile === undefined;
   const makesGate = useObjects && network.mode !== "open";
   let targets: AuditTarget[] = [];
+
+  const ensuredOwnerVolume = await ensureVolume(engine, ownerVolume, volumeLabels);
+  switch (ensuredOwnerVolume.kind) {
+    case "success":
+      break;
+    case "failure":
+    case "unknown":
+      throw new Error(ensuredOwnerVolume.message);
+    default:
+      return assertNever(ensuredOwnerVolume);
+  }
+  const written = await writeOwnership(
+    {
+      engine,
+      ids: systemIdSource,
+      helperImage: images.helper,
+      workspaceId: id,
+      projectId,
+    },
+    {
+      controllerId,
+      controllerName: TEST_CONTROLLER_NAME,
+      changedAt: target.engine.clock.now(),
+    },
+    "absent",
+  );
+  switch (written.kind) {
+    case "success":
+      break;
+    case "failure":
+    case "unknown":
+      throw new Error(written.message);
+    default:
+      return assertNever(written);
+  }
 
   const create = async (): Promise<void> => {
     if (useObjects) {
@@ -354,6 +393,7 @@ export async function makeTestWorkspace(
     engine,
     id,
     name,
+    controllerId,
     images,
     volumes,
     targets,
@@ -392,6 +432,18 @@ export async function makeTestWorkspace(
   };
 }
 
+export type TestWorkspaceLinkDeps = Omit<Parameters<typeof workspaceLink>[3], "controllerId">;
+
+export function testWorkspaceLink(
+  workspace: TestWorkspace,
+  deps: TestWorkspaceLinkDeps,
+): WorkspaceLink {
+  return workspaceLink(workspace.engine, workspace.name, workspace.id, {
+    ...deps,
+    controllerId: workspace.controllerId,
+  });
+}
+
 export async function startTestWorkspace(
   target: E2eTarget,
   change?: TestChange,
@@ -410,9 +462,7 @@ export async function startTestWorkspace(
       if (afterCreate !== undefined) {
         await afterCreate(created);
       }
-      const workspaceLink_ = workspaceLink(created.engine, created.name, created.id, {
-        clock: systemClock,
-      });
+      const workspaceLink_ = testWorkspaceLink(created, { clock: systemClock });
       link = workspaceLink_;
       const cleanup = created.cleanup;
       created.cleanup = async () => {

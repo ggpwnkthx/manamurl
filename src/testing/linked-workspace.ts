@@ -7,6 +7,7 @@ import { startTestWorkspace } from "./workspace-target";
 export type LinkedWorkspace = {
   workspaceId: string;
   main: string;
+  controllerId: string;
   engine: HostEngine;
   link: WorkspaceLink;
   exec(argv: string[]): Promise<ProgramResult>;
@@ -31,6 +32,7 @@ export async function makeLinkedWorkspace(target: E2eTarget): Promise<LinkedWork
   return {
     workspaceId: workspace.id,
     main: workspace.name,
+    controllerId: workspace.controllerId,
     engine: workspace.engine,
     link: started.link,
     exec: (argv: string[]): Promise<ProgramResult> => workspace.exec(argv),
