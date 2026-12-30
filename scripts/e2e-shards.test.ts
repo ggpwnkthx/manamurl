@@ -1,0 +1,208 @@
+import { expect, test } from "bun:test";
+import {
+  chooseRealPodman,
+  createFileQueue,
+  parseShardArguments,
+  resetCommands,
+  runnerCommandTexts,
+  takeNextFile,
+  testCommand,
+  wrapperScript,
+} from "./e2e-shards";
+
+function requireSuccess<T, R extends string>(
+  result:
+    | { readonly kind: "success"; readonly value: T }
+    | { readonly kind: "failure"; readonly reason: R; readonly message: string }
+    | { readonly kind: "unknown"; readonly message: string },
+): T {
+  expect(result.kind).toBe("success");
+  if (result.kind !== "success") {
+    throw new Error(result.message);
+  }
+  return result.value;
+}
+
+test("the shard arguments have their defaults", () => {
+  const options = requireSuccess(parseShardArguments([], "/repo"));
+  expect(options).toEqual({
+    jobs: 4,
+    store: "/tmp/manamurl-e2e-shards",
+    logs: "/tmp/manamurl-e2e-shards/logs",
+    reset: false,
+    files: undefined,
+  });
+});
+
+test("the shard arguments accept options and files", () => {
+  const options = requireSuccess(
+    parseShardArguments(
+      [
+        "--jobs",
+        "16",
+        "--store",
+        "stores",
+        "--logs",
+        "logs",
+        "--reset",
+        "tests/e2e/settings.test.ts",
+        "tests/e2e/forwards.test.ts",
+      ],
+      "/repo",
+    ),
+  );
+  expect(options).toEqual({
+    jobs: 16,
+    store: "/repo/stores",
+    logs: "/repo/logs",
+    reset: true,
+    files: ["tests/e2e/settings.test.ts", "tests/e2e/forwards.test.ts"],
+  });
+  const defaultsWithStore = requireSuccess(
+    parseShardArguments(["--store", "/tmp/a", "--jobs", "1"], "/repo"),
+  );
+  expect(defaultsWithStore.logs).toBe("/tmp/a/logs");
+  expect(defaultsWithStore.jobs).toBe(1);
+});
+
+test("the shard arguments refuse a job count outside 1 to 16", () => {
+  for (const value of ["0", "17", "-1", "1.5", "many", ""]) {
+    const result = parseShardArguments(["--jobs", value], "/repo");
+    expect(result.kind).toBe("failure");
+    if (result.kind === "failure") {
+      expect(result.reason).toBe("bad_argument");
+      expect(result.message).toContain("--jobs");
+    }
+  }
+  expect(parseShardArguments(["--jobs"], "/repo").kind).toBe("failure");
+  expect(parseShardArguments(["--store"], "/repo").kind).toBe("failure");
+  expect(parseShardArguments(["--logs"], "/repo").kind).toBe("failure");
+  expect(parseShardArguments(["--unknown"], "/repo").kind).toBe("failure");
+});
+
+test("the shard arguments refuse a store at or below /dev", () => {
+  for (const store of ["/dev", "/dev/shm/store", "/dev/../dev/store"]) {
+    const result = parseShardArguments(["--store", store], "/repo");
+    expect(result.kind).toBe("failure");
+    if (result.kind === "failure") {
+      expect(result.reason).toBe("forbidden_store");
+      expect(result.message).toContain("/dev");
+    }
+  }
+  const relative = parseShardArguments(["--store", "dev/store"], "/");
+  expect(relative.kind).toBe("failure");
+  expect(requireSuccess(parseShardArguments(["--store", "/devices/store"], "/repo")).store).toBe(
+    "/devices/store",
+  );
+});
+
+test("the wrapper script has absolute paths and only the two store options", () => {
+  const script = wrapperScript("/usr/bin/podman", "/tmp/manamurl-e2e-shards", 2);
+  expect(script).toBe(
+    [
+      "#!/bin/sh",
+      'exec /usr/bin/podman --root /tmp/manamurl-e2e-shards/w2/root --runroot /tmp/manamurl-e2e-shards/w2/run "$@"',
+      "",
+    ].join("\n"),
+  );
+  const lines = script.trimEnd().split("\n");
+  expect(lines).toHaveLength(2);
+  expect(lines[0]).toBe("#!/bin/sh");
+  const execLine = lines[1] ?? "";
+  expect(execLine.startsWith("exec /")).toBe(true);
+  expect(execLine).toContain(" --root /tmp/manamurl-e2e-shards/w2/root ");
+  expect(execLine).toContain(" --runroot /tmp/manamurl-e2e-shards/w2/run ");
+  expect(execLine.endsWith(' "$@"')).toBe(true);
+});
+
+test("the reset commands touch only their own worker store", () => {
+  expect(resetCommands("/usr/bin/podman", "/tmp/manamurl-e2e-shards", 3)).toEqual([
+    [
+      "/usr/bin/podman",
+      "--root",
+      "/tmp/manamurl-e2e-shards/w3/root",
+      "--runroot",
+      "/tmp/manamurl-e2e-shards/w3/run",
+      "rm",
+      "--all",
+      "--force",
+    ],
+    ["/usr/bin/podman", "unshare", "rm", "-rf", "/tmp/manamurl-e2e-shards/w3"],
+  ]);
+});
+
+test("no command of the runner contains system reset or sudo", () => {
+  const texts = runnerCommandTexts("/usr/bin/podman", "/tmp/manamurl-e2e-shards", 4, [
+    "tests/e2e/settings.test.ts",
+    "tests/e2e/forwards.test.ts",
+  ]);
+  expect(texts.length).toBeGreaterThan(0);
+  for (const text of texts) {
+    expect(text.toLowerCase()).not.toContain("system reset");
+    expect(text.toLowerCase()).not.toContain("sudo");
+  }
+  expect(testCommand("tests/e2e/settings.test.ts")).toEqual([
+    "bun",
+    "test",
+    "tests/e2e/settings.test.ts",
+  ]);
+});
+
+test("the real podman is the first one in PATH outside the store", () => {
+  const store = "/tmp/manamurl-e2e-shards";
+  const runnable = new Set([
+    `${store}/w1/bin/podman`,
+    "/opt/another/bin/podman",
+    "/usr/bin/podman",
+  ]);
+  const asked: string[] = [];
+  const chosen = chooseRealPodman(`${store}/w1/bin:/opt/another/bin:/usr/bin`, store, (path) => {
+    asked.push(path);
+    return runnable.has(path);
+  });
+  expect(chosen).toBe("/opt/another/bin/podman");
+  expect(asked).not.toContain(`${store}/w1/bin/podman`);
+
+  const skippedMissing = chooseRealPodman(
+    `/tmp/other/bin:${store}/w1/bin:/usr/bin`,
+    store,
+    (path) => path === "/usr/bin/podman",
+  );
+  expect(skippedMissing).toBe("/usr/bin/podman");
+  expect(
+    chooseRealPodman(`${store}/w1/bin`, store, (path) => path === `${store}/w1/bin/podman`),
+  ).toBeUndefined();
+});
+
+test("the queue gives each file to exactly one worker", () => {
+  const files = ["a.test.ts", "b.test.ts", "c.test.ts", "d.test.ts", "e.test.ts"];
+  const initial = createFileQueue(files);
+  let queue = initial;
+  const perWorker = [[], [], []] as string[][];
+  for (;;) {
+    let tookAny = false;
+    for (let worker = 0; worker < perWorker.length; worker++) {
+      const step = takeNextFile(queue);
+      queue = step.queue;
+      if (step.file === undefined) {
+        break;
+      }
+      tookAny = true;
+      perWorker[worker]?.push(step.file);
+    }
+    if (!tookAny) {
+      break;
+    }
+  }
+  const assigned = perWorker.flat();
+  expect(assigned.slice().sort()).toEqual(files.slice().sort());
+  expect(new Set(assigned).size).toBe(files.length);
+  expect(assigned.length).toBe(files.length);
+  expect(new Set(perWorker.map((entries) => entries.join("\n"))).size).toBe(perWorker.length);
+
+  const untouched = createFileQueue(files);
+  const first = takeNextFile(untouched);
+  expect(first.file).toBe("a.test.ts");
+  expect(untouched.next).toBe(0);
+  expect(takeNextFile(first.queue).file).toBe("b.test.ts");
+});
