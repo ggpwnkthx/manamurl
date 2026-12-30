@@ -89,3 +89,13 @@
 - Options: (a) seconds `Math.round(waitedMs / 1000)`, MiB rounded down by `Math.floor(bytes / 1048576)`, `exit code none` when `exitCode` is null and `Container: stopped` without end, `linkCause` from `links.get(workspaceId)?.status().cause`, cleaned and cut at 64 characters, the newest 40 lines and for each line its last 300 characters with the last 6000 characters kept, clear `pendingExplanation` with T10, and catch log `level: "error", event: "workspace.explanation_failed", code: "internal-error", cause: errorText` (b) another exact set
 - Proposal: a, because the units become integer numbers without inventing an unknown value, the newest data is what explains a failure, and the log entry follows the existing error fields.
 - Evidence: steps 4 to 8 leave these values open; `src/shared/log/log-entry.ts` requires `event`; diagnostics table 1 requires `code` and `cause` for an error entry.
+
+## M2-S7-T06b: the warning log entry and an absent project of updateRepositoryVolume are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T06b steps 6 and 7
+- Quote: "If this gives no `success`, write its message to `deps.logger` with the level `warn`: the result of the update stays the same." / "with the project of the workspace record"
+- Problem: A log entry has required fields `event` and, at level warn, `code` and `cause`, which the card does not give. The card also does not say what the step returns when the workspace project is absent or the project record has no settings.
+- Options: (a) log `{ level: "warn", event: "repository.helper_remove_failed", code: "helper-remove-failed", cause: result.message }`; a missing project gives `failure("project_absent", "There is no project <projectId>.")` (b) another exact set
+- Proposal: a, because it uses the helper removal text as the cause and names the absent project like create.ts does.
+- Evidence: diagnostics table 1 requires `event` and for warn `code` and `cause`; step 7 does not mention an absent project result.

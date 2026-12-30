@@ -680,17 +680,17 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `repository-volume.ts`, export `updateRepositoryVolume`. Two updates of one volume wait for each other: keep a `Map` of the last promise with the key `<host identifier> <project identifier>`.
 2. Call `ensureVolume(host.engine, repositoryVolumeName(projectId), repositoryLabels(projectId))`, then `createContainer`: the name `manamurl-helper-<deps.ids.randomId(10)>`, the role `helper`, `helperImage`, the command `["sleep", "infinity"]`, the network `{ kind: "none" }`, this volume at `/manamurl/repo` with `readOnly: false`, a `tmpfs` at `/tmp`, `limits` `{ processes: 256 }`, `env` `{}`.
-3. Its `labels` are those of `repositoryLabels(projectId)` and `manamurl.role` = `helper`. Then call `startContainer`. A result of one of these calls that is not a `success` goes back to the caller unchanged.
+3. Its `labels` are those of `repositoryLabels(projectId)` and `manamurl.role` = `helper`. Then call `startContainer`. A result of one of these calls that is not a `success` goes back to the caller unchanged. The helper container is made and removed in the same update, so no label check of another call applies to it.
 4. With `host.engine.run(["exec", name, ...])`, run in this sequence `git init --bare --quiet /manamurl/repo`, `git -C /manamurl/repo config gc.auto 0` and `git -C /manamurl/repo config receive.autogc false`: the workspaces use these objects. An exit code that is not 0 gives `failure("git_failed", "The repository volume is not ready.", <its standard error>)`. An `unknown` goes back unchanged.
-5. Then call `enginePush(host.access, { mirror, container: name, directory: "/manamurl/repo", references: REPOSITORY_REFERENCES, prune: true })`, with the mirror `controllerFiles(deps.dirs).mirror(projectId)`, and give its result.
+5. Then call `enginePush(host.access, { mirror, container: name, directory: "/manamurl/repo", references: REPOSITORY_REFERENCES, prune: true })`, with the mirror `controllerFiles(deps.dirs).mirror(projectId)`; its `failure` and `unknown` go back unchanged.
 6. After each result, in a `finally`, call `host.engine.change(["rm", "--force", name])`. If this gives no `success`, write its message to `deps.logger` with the level `warn`: the result of the update stays the same.
-7. In `makeStartSteps`, add the step `repository` between `images` and `containers`. It calls `updateRepositoryVolume(context.deps, { projectId, host: context.host, helperImage })`, with the project of the workspace record and `lifecycle.images.helper`.
+7. In `makeStartSteps`, add the step `repository` between `images` and `containers`. It calls `updateRepositoryVolume(context.deps, { projectId, host: context.host, helperImage })`, with the project of the workspace record and `lifecycle.images.helper`; its `failure` and `unknown` go back unchanged.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-18: the main container cannot write to the repository volume` | `tests/e2e/repository-volume.test.ts` | With the setup of `tests/e2e/start.test.ts` (M2-S7-T02c) and its `createWorkspace`: `engine.run(["exec", <main container>, "touch", "/manamurl/repo/x"])` has an exit code other than 0 and a `stderr` with `Read-only file system`. `git -C /manamurl/repo rev-parse refs/heads/main` in the container prints the head of the local repository, and `git -C /manamurl/repo for-each-ref refs/manamurl` prints nothing. |
+| `GIT-18: the main container cannot write to the repository volume` | `tests/e2e/repository-volume.test.ts` | With the setup of `tests/e2e/start.test.ts` (M2-S7-T02c) and its `createWorkspace`: `engine.run(["exec", <main container>, "touch", "/manamurl/repo/x"])` has an exit code other than 0 and a `stderr` with `Read-only file system`. `git -C /manamurl/repo rev-parse refs/heads/main` in the container prints the head of the local repository, and `git -C /manamurl/repo for-each-ref refs/manamurl` prints nothing. The file uses `forEachTarget`, makes its one workspace in `beforeAll`, removes its objects in `afterAll` before target cleanup, and removes its temporary repository and home. |
 
 **Acceptance**
 
