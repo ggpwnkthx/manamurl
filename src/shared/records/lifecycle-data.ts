@@ -17,6 +17,7 @@ export type LifecycleData = {
   taskPrompt: string;
   attempt: number;
   adopted: boolean;
+  made?: true;
   promptTyped: boolean;
   stopCause?: StopCause;
   pendingExplanation?: string;
@@ -48,6 +49,7 @@ export const lifecycleDataSchema = z.strictObject({
   taskPrompt: z.string(),
   attempt: z.number().int().min(1),
   adopted: z.boolean(),
+  made: z.literal(true).optional(),
   promptTyped: z.boolean(),
   stopCause: stopCauseSchema.optional(),
   pendingExplanation: z.string().optional(),

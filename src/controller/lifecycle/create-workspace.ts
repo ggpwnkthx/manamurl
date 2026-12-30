@@ -196,6 +196,7 @@ export async function makeWorkspaceRecord(
       taskPrompt: input.taskPrompt,
       attempt: 1,
       adopted: false,
+      made: true,
       promptTyped: false,
     },
   };

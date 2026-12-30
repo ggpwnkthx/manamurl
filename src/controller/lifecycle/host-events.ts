@@ -15,6 +15,7 @@ import { resumeReplacement } from "../network-access/resume-replacement";
 import { adoptWorkspaces } from "./adoption";
 import { isControlled } from "./control";
 import { continueInterruptedStarts } from "./interrupted-start";
+import { claimLegacyWorkspace } from "./legacy-owner";
 import { ownershipLost } from "./lost-ownership";
 import { readMain } from "./read-before-start";
 import {
@@ -239,12 +240,41 @@ export function connectLifecycle(
     await Promise.all(workers);
   };
 
+  const checkOwnerMount = (record: WorkspaceRecord, containers: readonly ContainerData[]): void => {
+    const main = containers.find((container) => container.name === workspaceNames(record.id).main);
+    if (main === undefined) {
+      return;
+    }
+    if (main.mounts.some((mount) => mount.target === "/manamurl/owner")) {
+      return;
+    }
+    deps.problems.raise(
+      `owner-mount:${record.id}`,
+      makeError({
+        code: "not-owner",
+        outcome: "failure",
+        what: `The supervisor of workspace ${record.name} cannot see its ownership record.`,
+        cause: { known: true, text: "The main container has no mount at /manamurl/owner." },
+        next: "Start the workspace again.",
+        request: newRequestId(deps.ids),
+      }),
+    );
+  };
+
   const reconcile: ReconcileHost = (hostId, containers) => {
     if (stopped) {
       return Promise.resolve();
     }
     track(
       (async () => {
+        const madeRecords = deps.store
+          .list(workspaceKind)
+          .map((stored) => stored.value)
+          .filter((record) => record.hostId === hostId && record.lifecycle?.made === true);
+        for (const record of madeRecords) {
+          await claimLegacyWorkspace(deps, record.id);
+          checkOwnerMount(record, containers);
+        }
         await reconcileHost(deps, hostId, containers, continueRemoval);
         await adoptWorkspaces(deps, hostId, containers);
         const candidates = await linkCandidates(hostId, containers);
