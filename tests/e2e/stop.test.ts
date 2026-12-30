@@ -16,6 +16,7 @@ import { ensureWorkspaceImages } from "../../src/controller/images/image-set";
 import { productPrograms } from "../../src/controller/images/workspace-image";
 import type { AgentCommands } from "../../src/controller/lifecycle/agent-start";
 import { createWorkspace } from "../../src/controller/lifecycle/create-workspace";
+import { restartWorkspace } from "../../src/controller/lifecycle/restart";
 import { startWorkspace } from "../../src/controller/lifecycle/start";
 import { stopWorkspace } from "../../src/controller/lifecycle/stop";
 import { assertNever } from "../../src/shared/bug";
@@ -322,6 +323,90 @@ forEachTarget("stop", (target) => {
     if (newest !== undefined) {
       const text = readFileSync(join(stateDirectory, newest), "utf8");
       expect(text).toContain('"event":"supervisor.start"');
+    }
+  });
+
+  test("LFC-13: a restart keeps the files", async () => {
+    const current = controller;
+    const made = workspace;
+    expect(current).toBeDefined();
+    expect(made).toBeDefined();
+    if (current === undefined || made === undefined) {
+      return;
+    }
+    if (made.kind !== "success") {
+      throw new Error(made.kind === "failure" ? made.message : `${made.cause}: ${made.message}`);
+    }
+    const id = made.value.workspaceId;
+    const names = workspaceNames(id);
+
+    const started = await startWorkspace(current.lifecycle, id, "other_start");
+    expect(started).toEqual(success({ state: "running" }));
+
+    const wrote = await changeEngine(target.engine, {
+      args: ["exec", names.main, "bash", "-c", "printf restart > /workspace/restart-marker"],
+    });
+    expect(wrote.kind).toBe("success");
+    if (wrote.kind === "success" && wrote.value.found) {
+      expect(wrote.value.item.exitCode).toBe(0);
+    }
+    const committed = await changeEngine(target.engine, {
+      args: [
+        "exec",
+        names.main,
+        "bash",
+        "-c",
+        "cd /workspace && git add restart-marker && git -c user.name=Manamurl -c user.email=manamurl@example.invalid commit -m 'restart marker'",
+      ],
+    });
+    expect(committed.kind).toBe("success");
+    if (committed.kind === "success" && committed.value.found) {
+      expect(committed.value.item.exitCode).toBe(0);
+    }
+
+    const before = await inspectObject(target.engine, { kind: "container", name: names.main });
+    expect(before.kind).toBe("success");
+    let beforeId: string | undefined;
+    if (before.kind === "success" && before.value.found) {
+      beforeId = before.value.item.id;
+    }
+    expect(beforeId).toBeDefined();
+
+    const restarted = await restartWorkspace(current.lifecycle, id);
+    expect(restarted).toEqual(success({ state: "running" }));
+
+    const stored = current.store.get(workspaceKind, [id]);
+    expect(stored.found).toBe(true);
+    if (stored.found) {
+      expect(stored.item.state).toBe("running");
+    }
+
+    const marker = await readEngine(target.engine, {
+      args: ["exec", names.main, "cat", "/workspace/restart-marker"],
+    });
+    expect(marker.kind).toBe("success");
+    if (marker.kind === "success" && marker.value.found) {
+      expect(marker.value.item.exitCode).toBe(0);
+      expect(outputText(marker.value.item).trim()).toBe("restart");
+    }
+    const log = await readEngine(target.engine, {
+      args: ["exec", names.main, "git", "-C", "/workspace", "log", "-1", "--format=%s"],
+    });
+    expect(log.kind).toBe("success");
+    if (log.kind === "success" && log.value.found) {
+      expect(log.value.item.exitCode).toBe(0);
+      expect(outputText(log.value.item).trim()).toBe("restart marker");
+    }
+
+    const after = await inspectObject(target.engine, { kind: "container", name: names.main });
+    expect(after.kind).toBe("success");
+    let afterId: string | undefined;
+    if (after.kind === "success" && after.value.found) {
+      afterId = after.value.item.id;
+    }
+    expect(afterId).toBeDefined();
+    if (beforeId !== undefined && afterId !== undefined) {
+      expect(afterId).not.toBe(beforeId);
     }
   });
 
