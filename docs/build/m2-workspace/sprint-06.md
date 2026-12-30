@@ -1155,6 +1155,9 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `snapshotEventSchema` in `src/shared/link/snapshot-event.ts`: `const snapshotEventSchema: z.ZodType<SnapshotEvent>` (M2-S6-T13)
   - `WorkspaceLink.onStateEvent` in `src/controller/transport/workspace-link.ts`: `onStateEvent(listener: (name: string, changes: StateChanges) => void): () => void` (M2-S6-T08b)
   - `WorkspaceLink.onStatusChange` in `src/controller/transport/workspace-link.ts`: `onStatusChange(listener: (status: LinkStatus) => void): () => void` (M2-S6-T08b)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
 
 **Goal.** The controller tells a slow snapshot from one that stopped.
@@ -1270,10 +1273,10 @@ Expected: `12 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 **Goal.** One script shows the deliveries of the sprint on a real workspace.
 
 **Steps**
-1. Create `demo-m2-s6.ts` with a temporary `MANAMURL_HOME` and `makeLinkedWorkspace` on the target of `openE2eTarget("podman@local")`. Remove all engine objects at the end, also after a failure.
+1. Create `demo-m2-s6.ts` with a temporary `MANAMURL_HOME` and `makeLinkedWorkspace` on the target of `openE2eTarget("podman@local")`. At the end, also after a failure, call the `cleanup()` of the linked workspace and remove the temporary `MANAMURL_HOME`. Leave the shared network `manamurl-out` and volume `manamurl-host` on the engine (fact 20, Q-73).
 2. Step 1 starts `python3 -m http.server 8000` with `exec`, opens a connection with `openForward` and prints the HTTP status `200`.
 3. Step 2 sends the same `term.open` two times with one operation identifier, and prints the number of programs that started: `1`.
-4. Step 3 prints the process identifier of a program in a terminal, ends the program `manamurl connect` with `SIGKILL`, waits for the state `open`, and prints the identifier again.
+4. Step 3 prints the process identifier of a program in a terminal, ends the host process whose command line contains `exec -i <main> /opt/manamurl/bin/manamurl connect` with `SIGKILL` (select it by this full command line that contains the main container name, never by the program name alone; fact 31), waits for the state `open`, and prints the identifier again.
 5. Step 4 makes the symbolic link `/workspace/out` to `/etc/passwd`, sends `fs.read` for it and prints the refusal, which starts with `outside`. Step 5 drops one state event in the function that gives the bytes to the link, and prints that a new link opened and that the port list is complete.
 6. Print `STEP <n> OK: <text>` after each step and `M2-S6 DEMO PASSED` at the end. Exit with 1 at the first step that fails. Wait for events with a time limit, and do not sleep.
 
