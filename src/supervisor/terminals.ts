@@ -1,6 +1,6 @@
 import { SerializeAddon } from "@xterm/addon-serialize";
 import { Terminal as HeadlessTerminal } from "@xterm/headless";
-import { Bug } from "../shared/bug";
+import { assertNever, Bug } from "../shared/bug";
 import type { Clock } from "../shared/clock";
 import type { Frame } from "../shared/link/frames";
 import type { TerminalDetails } from "../shared/link/schemas";
@@ -8,6 +8,7 @@ import type { LinkHandlers, LinkSession } from "../shared/link/session";
 import { ABSENT, type Found, failure, found, type Outcome, success } from "../shared/outcome";
 import type { OperationRecord } from "./operation-record";
 import { runRecordedChange } from "./run-recorded-change";
+import { SessionGuard, type SessionRefusal } from "./session-guard";
 import type { SupervisorPart } from "./supervisor";
 
 const SCROLLBACK_LINES = 2000;
@@ -29,16 +30,19 @@ type OpenParams = {
 
 type AttachParams = {
   terminal: string;
+  generation: number;
   channel: number;
 };
 
 type DetachParams = {
   terminal: string;
+  generation: number;
   channel: number;
 };
 
 type ResizeParams = {
   terminal: string;
+  generation: number;
   cols: number;
   rows: number;
 };
@@ -71,6 +75,7 @@ type Subscription = {
 
 type TerminalRecord = {
   readonly terminal: string;
+  readonly generation: number;
   readonly op: string;
   cols: number;
   rows: number;
@@ -99,6 +104,8 @@ export class Terminals implements SupervisorPart {
   private readonly onChange: (() => void) | undefined;
   private readonly terminals = new Map<string, TerminalRecord>();
   private readonly exits = new Map<string, number>();
+  private readonly generations = new Map<string, number>();
+  private readonly guards = new Map<LinkSession, SessionGuard>();
   private readonly subscriptionsBySession = new Map<LinkSession, Map<number, Subscription>>();
   private record: OperationRecord | undefined;
 
@@ -116,7 +123,7 @@ export class Terminals implements SupervisorPart {
       "term.open": async (params) => this.openChanged(params as OpenParams),
       "term.attach": (params) => this.attach(session, params as AttachParams),
       "term.detach": async (params) => this.detach(session, params as DetachParams),
-      "term.resize": async (params) => this.resize(params as ResizeParams),
+      "term.resize": async (params) => this.resize(session, params as ResizeParams),
       "term.close": async (params) => this.closeChanged(params as CloseParams),
       "term.read": async (params) => this.read(params as ReadParams),
       "term.state": async (params) => this.state(params as StateParams),
@@ -143,6 +150,7 @@ export class Terminals implements SupervisorPart {
   }
 
   onLinkClosed(session: LinkSession): void {
+    this.guards.delete(session);
     const channels = this.subscriptionsBySession.get(session);
     if (channels === undefined) {
       return;
@@ -164,6 +172,7 @@ export class Terminals implements SupervisorPart {
   private details(record: TerminalRecord): TerminalDetails {
     return {
       terminal: record.terminal,
+      generation: record.generation,
       cols: record.cols,
       rows: record.rows,
       state: record.state,
@@ -173,6 +182,34 @@ export class Terminals implements SupervisorPart {
 
   private changed(): void {
     this.onChange?.();
+  }
+
+  private guardFor(session: LinkSession): SessionGuard {
+    let guard = this.guards.get(session);
+    if (guard === undefined) {
+      guard = new SessionGuard((terminal) => {
+        const record = this.terminals.get(terminal);
+        return record === undefined ? ABSENT : found(record.generation);
+      });
+      this.guards.set(session, guard);
+    }
+    return guard;
+  }
+
+  private refused(
+    result: Outcome<true, SessionRefusal>,
+    terminal: string,
+  ): Outcome<true, string> | undefined {
+    switch (result.kind) {
+      case "success":
+        return undefined;
+      case "failure":
+        return failure(result.reason, `${result.reason}: ${terminal}`);
+      case "unknown":
+        throw new Bug(result.message);
+      default:
+        return assertNever(result);
+    }
   }
 
   private requireRecord(): OperationRecord {
@@ -270,8 +307,11 @@ export class Terminals implements SupervisorPart {
     }
 
     const exited = child.exited;
+    const generation = (this.generations.get(params.terminal) ?? 0) + 1;
+    this.generations.set(params.terminal, generation);
     const terminal: TerminalRecord = {
       terminal: params.terminal,
+      generation,
       op: params.op,
       cols: params.cols,
       rows: params.rows,
@@ -312,12 +352,23 @@ export class Terminals implements SupervisorPart {
   }
 
   private attach(session: LinkSession, params: AttachParams): Promise<Outcome<unknown, string>> {
+    const allowed = this.guardFor(session).attach(
+      params.terminal,
+      params.generation,
+      params.channel,
+    );
+    const refused = this.refused(allowed, params.terminal);
+    if (refused !== undefined) {
+      return Promise.resolve(refused);
+    }
     const record = this.terminals.get(params.terminal);
     if (record === undefined) {
+      this.guardFor(session).detach(params.terminal, params.generation);
       return Promise.resolve(absent(params.terminal));
     }
     const existing = this.subscriptionsBySession.get(session);
     if (existing?.has(params.channel) === true) {
+      this.guardFor(session).detach(params.terminal, params.generation);
       return Promise.resolve(failure("in_use", CHANNEL_IN_USE_TEXT));
     }
     const channels = existing ?? new Map<number, Subscription>();
@@ -376,6 +427,11 @@ export class Terminals implements SupervisorPart {
   }
 
   private async detach(session: LinkSession, params: DetachParams): Promise<Outcome<true, string>> {
+    const allowed = this.guardFor(session).detach(params.terminal, params.generation);
+    const refused = this.refused(allowed, params.terminal);
+    if (refused !== undefined) {
+      return refused;
+    }
     const record = this.terminals.get(params.terminal);
     if (record === undefined) {
       return absent(params.terminal);
@@ -423,7 +479,12 @@ export class Terminals implements SupervisorPart {
     }
   }
 
-  private async resize(params: ResizeParams): Promise<Outcome<true, string>> {
+  private async resize(session: LinkSession, params: ResizeParams): Promise<Outcome<true, string>> {
+    const allowed = this.guardFor(session).check(params.terminal, params.generation);
+    const refused = this.refused(allowed, params.terminal);
+    if (refused !== undefined) {
+      return refused;
+    }
     const record = this.terminals.get(params.terminal);
     if (record === undefined) {
       return absent(params.terminal);

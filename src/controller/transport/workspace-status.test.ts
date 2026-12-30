@@ -30,8 +30,8 @@ test("CMP-10: values that are not correct are dropped", () => {
       agent: { state: "happy", message: "a\u0007b\u001b[1m" },
       ports: [0, 70000, "x", 8080],
       terminals: [
-        { terminal: "web", cols: 80, rows: 24, state: "running", exitCode: null },
-        { cols: 80, rows: 24, state: "running", exitCode: null },
+        { terminal: "web", generation: 1, cols: 80, rows: 24, state: "running", exitCode: null },
+        { generation: 1, cols: 80, rows: 24, state: "running", exitCode: null },
       ],
     }),
   );
