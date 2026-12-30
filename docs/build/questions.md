@@ -2807,9 +2807,10 @@ Answer: a. Sent back to the agent of the card: no `OwnerPlace` with an empty hel
 - Options: (a) `the network container belongs only to the engine container` (b) another fixed text
 - Proposal: (a), because it names the refused network kind and the only role that may use it.
 - Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-10.md --warnings` prints `WARNING [failure-text] step 1 gives a failure without the text of its message: bad_name`; `src/controller/containers/container-spec.ts` has only the name text for `bad_name`.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a, by an assumption of the orchestrator for the sentence (no specification text gives it). The message is `the network container belongs only to the engine container`.
+
 
 ## Q-186 Files does not name create-container.ts and workspace-target.ts, which the new renderCreateArgs signature changes
 
@@ -2822,9 +2823,10 @@ Answer:
 - Options: (a) add `src/controller/containers/create-container.ts` and `src/testing/workspace-target.ts` to Files; `createContainer` passes `engine.facts` and adds `fact_not_known` to `CreateReason`, and `workspace-target.ts` passes `engine.facts` (b) another change
 - Proposal: (a), because both call the changed function and the source is the reference.
 - Evidence: `grep -rn 'renderCreateArgs(' src` prints `src/controller/containers/create-container.ts:25: const args = renderCreateArgs(spec);` and `src/testing/workspace-target.ts:369: const rendered = renderCreateArgs(spec);`; `create-container.ts` defines `CreateReason = SpecReason | HostEngineRefusal`.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. T05 can also change `src/controller/containers/create-container.ts` and `src/testing/workspace-target.ts`: `createContainer` passes `engine.facts` and `CreateReason` gets `fact_not_known`; `workspace-target.ts` passes `engine.facts`. Nothing else changes in these two files. If another file calls `renderCreateArgs` by then, it gets the same one change.
+
 
 ## Q-187 Files does not name supervisor.test.ts, whose expectation of the supports list becomes false
 
@@ -2837,9 +2839,10 @@ Answer:
 - Options: (a) add `src/supervisor/supervisor.test.ts` to Files and change the expectation to `["tcp.confirm", "file.version", "engine.details"]` (b) another change
 - Proposal: (a), because the required supports list changes and the test must follow it.
 - Evidence: `src/supervisor/supervisor.test.ts:105` has `expect(answer.supports).toEqual(["tcp.confirm", "file.version"]);`; `src/supervisor/supervisor.ts:60` currently gives that list.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. T08 can also change `src/supervisor/supervisor.test.ts`, only the expectation of `answer.supports`, to `["tcp.confirm", "file.version", "engine.details"]`.
+
 
 ## Q-188 Files does not name workspace-target.ts and the two WorkspaceObjectsInput test files
 
@@ -2852,9 +2855,10 @@ Answer:
 - Options: (a) add `src/testing/workspace-target.ts`, `src/controller/containers/workspace-objects.test.ts` and `src/controller/containers/seccomp-support.test.ts` to Files; workspace-target takes the option and passes `nestedEngine` to `createWorkspaceObjects`, and each test input gives `false` (b) another change
 - Proposal: (a), because step 1 says each other caller gives `false` and step 3 requires workspace-target to forward the option.
 - Evidence: `grep -rn 'WorkspaceObjectsInput' src/controller/containers` shows the test constants; `src/testing/workspace-target.ts:318` calls `createWorkspaceObjects` without the new field, and `src/testing/linked-workspace.ts:18` calls `startTestWorkspace(target)` with no options.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. T08b can also change `src/testing/workspace-target.ts`, `src/controller/containers/workspace-objects.test.ts` and `src/controller/containers/seccomp-support.test.ts`: `workspace-target.ts` takes the option and passes `nestedEngine` to `createWorkspaceObjects`, and each test input gives `false`. No assertion of the two test files changes.
+
 
 ## Q-189 MainContainerInput has no field that tells mainContainerSpec to add the engine address
 
@@ -2867,9 +2871,10 @@ Answer:
 - Options: (a) add `nestedEngine?: boolean` to `MainContainerInput` with default `false` and pass `input.nestedEngine` from `workspace-objects.ts` and `workspace-target.ts` (b) add a required `nestedEngine: boolean` and give it in `workspace-objects.ts`, `workspace-target.ts`, `container-spec.test.ts` and `tests/e2e/volumes.test.ts` (c) pass a second parameter to `mainContainerSpec`
 - Proposal: (a), because existing callers of `mainContainerSpec` keep their meaning without a field and the new required flag stays on `WorkspaceObjectsInput`.
 - Evidence: `MainContainerInput` in `src/controller/containers/main-container.ts` has no flag; its calls are at `src/controller/containers/workspace-objects.ts:164`, `src/testing/workspace-target.ts:354`, `src/controller/containers/container-spec.test.ts:182` and `tests/e2e/volumes.test.ts:77`.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. `MainContainerInput` gets `nestedEngine?: boolean`; an absent value is `false`. `workspace-objects.ts` and `workspace-target.ts` pass it. `container-spec.test.ts` and `tests/e2e/volumes.test.ts` do not change.
+
 
 ## Q-190 start-images gives no exact unknown result when the status has no facts
 
@@ -2882,9 +2887,10 @@ Answer:
 - Options: (a) `unknown("no_answer", "The host facts are not known.")` (b) `unknown("no_answer", "The host was not examined.")` as T10 uses for absent facts (c) another cause and text
 - Proposal: (b), because T10 gives `The host was not examined.` for absent host facts and `no_answer` is the cause for missing answers.
 - Evidence: step 1 of T09; `src/shared/outcome.ts` lists the eight `UnknownCause` values; `src/controller/lifecycle/start-images.ts` currently has no facts read.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: b. Absent facts give `unknown("no_answer", "The host was not examined.")`, the text that T10 uses for the same case.
+
 
 ## Q-191 startNestedEngine has no exact results for a failed main-container read and for a failed or unanswered engine.wait
 
@@ -2897,9 +2903,10 @@ Answer:
 - Options: (a) an `unknown` of the inspect or of `requestRead` goes back unchanged, an inspect `failure` gives `unknown("no_answer", "The main container did not answer.")`, a `failure` of `requestRead` goes back as that failure, and an `unknown` of `engineWaitAnswer` goes back unchanged with its cause and message (b) every such result becomes `unknown("bad_answer", "the answer of engine.wait is not correct")` (c) another exact set
 - Proposal: (a), because `read-before-start.ts` maps an inspect failure to `unknown("no_answer", ...)`, `engineWaitAnswer` already gives `unknown("bad_answer", "the answer of engine.wait is not correct")`, and a refusal of the supervisor is a `failure`.
 - Evidence: `src/controller/lifecycle/read-before-start.ts` has `const NO_ANSWER_TEXT = "The supervisor did not answer."` and maps inspect failure to `unknown("no_answer", NO_ANSWER_TEXT)`; `src/shared/link/functions.ts` returns `unknown("bad_answer", BAD_ANSWER_TEXT)`.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. An `unknown` of the inspect or of `requestRead` goes back unchanged. A `failure` of the inspect gives `unknown("no_answer", "The main container did not answer.")`. A `failure` of `requestRead` goes back as that failure. An `unknown` of `engineWaitAnswer` goes back with its cause and message. The one new sentence is an assumption of the orchestrator, in the form of `read-before-start.ts`.
+
 
 ## Q-192 The failure message with the repair texts of nested_engine_not_possible is not given
 
@@ -2912,9 +2919,10 @@ Answer:
 - Options: (a) join the `repair` texts of `failed` in condition order with `\n`, without condition names (b) join them with `; ` (c) another exact format
 - Proposal: (a), because table 2 gives one sentence for each repair and the HST-25 test only checks that the message contains `Load the kernel module`.
 - Evidence: `docs/specs/hosts/hosts.md` table 2 gives only the repair sentences; the HST-25 test asserts `a failure whose message contains Load the kernel module`.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a, by an assumption of the orchestrator for the form. The message is the `repair` texts of `failed`, in the sequence of the conditions, joined with a line feed, without the names of the conditions.
+
 
 ## Q-193 The warn log entry for a not_known nested-engine answer has no fields
 
@@ -2927,9 +2935,10 @@ Answer:
 - Options: (a) `{ level: "warn", event: "workspace.nested_engine_not_known", message: "The host can run a nested engine not known.", code: "nested-engine-not-known", cause: <the cause>, workspace: <workspaceId when known> }` (b) another exact set
 - Proposal: (a), because it names the event and cause and follows the fields of other warning entries (Q-163).
 - Evidence: `src/shared/log/log-entry.ts` requires `level`, `event` and `message`; `src/controller/lifecycle/adoption.ts` uses an `event` and `code` for a lifecycle warning.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a, by an assumption of the orchestrator for the texts, with a corrected sentence: `{ level: "warn", event: "workspace.nested_engine_not_known", message: "It is not known if the host can run a nested engine.", code: "nested-engine-not-known", cause: <the cause>, workspace: <workspaceId when it is known> }`.
+
 
 ## Q-194 The cause of not_known when remoteClient is not known is not given
 
@@ -2942,9 +2951,10 @@ Answer:
 - Options: (a) the cause of `facts.engine.remoteClient` (`facts.engine.remoteClient.cause`) (b) `The engine remote client is not known.` (c) another fixed text
 - Proposal: (a), because `Known<T>` carries the cause of a value that is not known and step 3 uses the fact's cause for the other conditions.
 - Evidence: `src/shared/known.ts` defines `{ known: false; cause: string }`; step 4 of T10 gives no cause for that case.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. The cause is that of the value: `facts.engine.remoteClient.cause`.
+
 
 ## Q-195 Files does not name demo-controller.ts, which cannot end at the step checkout as the card asks
 
@@ -2957,6 +2967,6 @@ Answer:
 - Options: (a) add `scripts/dev/demo-controller.ts` to Files and let its `start` print the step or end itself in `checkout` (b) change step 4 to end the child when it prints `state creating`, as the M2-S7 demonstration does, and not require the step `checkout`
 - Proposal: (a), because the card and the roadmap ask that the process end during the second workspace start in the step `checkout` and demo-controller is the process that runs the start.
 - Evidence: `scripts/dev/demo-controller.ts` prints only `state ${state}` and has only `start` and `stop`; the M2-S7 demonstration kills at `state creating` in `scripts/dev/demo-m2-s7.ts`.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. T12 can also change `scripts/dev/demo-controller.ts`: its command `start` prints one line `step <name>` when a step of the start begins, in addition to the lines `state <state>`. `scripts/demo/m2.ts` reads the standard output of the child and sends `SIGKILL` at the line `step checkout`, with a limit of 30000 ms and no sleep; if the child ends before that line, the step of the demonstration fails. No command and no existing line of `demo-controller.ts` changes, so the demonstrations of M2-S7 to M2-S9 keep working. How the child learns the step (an existing hook of the start, or the stored record) is decided by the source; if the source has no way without a change of a product file, the agent stops with a question.
