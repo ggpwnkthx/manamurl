@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { failure, type Outcome, success } from "../../shared/outcome";
 
+export type ProjectLabelValues = {
+  mainBranch: string;
+  publication: "ask" | "allow" | "deny";
+  networkMode: "open" | "public" | "allowlist";
+  allow: string[];
+  ports: number[];
+  pids: number;
+  nested: boolean;
+};
+
 export type DiscoveryData = {
   workspaceId: string;
   workspaceName: string;
@@ -10,7 +20,20 @@ export type DiscoveryData = {
   projectId: string;
   projectName: string;
   source: string;
+  role?: "independent" | "orchestrator" | "task";
+  supervisorInstance?: string;
+  values?: ProjectLabelValues;
 };
+
+const PROJECT_LABEL_VALUES_SCHEMA = z.strictObject({
+  mainBranch: z.string(),
+  publication: z.enum(["ask", "allow", "deny"]),
+  networkMode: z.enum(["open", "public", "allowlist"]),
+  allow: z.array(z.string()),
+  ports: z.array(z.number()),
+  pids: z.number(),
+  nested: z.boolean(),
+});
 
 const DISCOVERY_SCHEMA = z.strictObject({
   workspaceId: z.string(),
@@ -21,6 +44,15 @@ const DISCOVERY_SCHEMA = z.strictObject({
   projectId: z.string(),
   projectName: z.string(),
   source: z.string(),
+  role: z.enum(["independent", "orchestrator", "task"]).optional(),
+  supervisorInstance: z
+    .string()
+    .refine((value) => {
+      const length = [...value].length;
+      return length >= 1 && length <= 128;
+    })
+    .optional(),
+  values: PROJECT_LABEL_VALUES_SCHEMA.optional(),
 });
 
 const DISCOVERY_FIELDS = new Set([
@@ -32,7 +64,26 @@ const DISCOVERY_FIELDS = new Set([
   "projectId",
   "projectName",
   "source",
+  "role",
+  "supervisorInstance",
+  "values",
 ]);
+
+function isAllowedSource(source: string): boolean {
+  if (source.startsWith("/")) {
+    return !source.includes("\0") && !source.includes("\n");
+  }
+  if (/^(?:https?|ssh|git):\/\/\S+$/.test(source)) {
+    let url: URL;
+    try {
+      url = new URL(source);
+    } catch {
+      return false;
+    }
+    return url.username === "" && url.password === "";
+  }
+  return /^[^\s@]+@[^\s:]+:\S+$/.test(source);
+}
 
 export function workspaceLabels(input: {
   workspaceId: string;
@@ -76,14 +127,8 @@ export function configLabel(data: DiscoveryData): Outcome<Record<string, string>
     const issue = parsed.error.issues[0];
     return failure("bad_label", issue?.message ?? "the discovery data is not valid");
   }
-  let source: URL;
-  try {
-    source = new URL(parsed.data.source);
-  } catch {
-    return failure("bad_label", "the source address is not a URL");
-  }
-  if (source.username !== "" || source.password !== "") {
-    return failure("bad_label", "the source address has a credential");
+  if (!isAllowedSource(parsed.data.source)) {
+    return failure("bad_label", "the source address is not permitted");
   }
   return success({ "manamurl.config": JSON.stringify(parsed.data) });
 }
