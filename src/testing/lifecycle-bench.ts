@@ -26,14 +26,15 @@ import { makeStartSteps } from "../controller/lifecycle/start-steps";
 import { WorkspaceLinks } from "../controller/lifecycle/workspace-links";
 import { WorkspaceLocks } from "../controller/lifecycle/workspace-lock";
 import { openProjectRecords } from "../controller/projects/project-records";
+import { ownIdentity } from "../controller/store/controller-identity";
 import type { StoreFaults } from "../controller/store/faults";
-import { openStore, type Store } from "../controller/store/store";
+import { CONTROLLER_SCHEMA_VERSION, openStore, type Store } from "../controller/store/store";
 import type { ByteProcess } from "../controller/transport/host-command";
 import { assertNever, Bug } from "../shared/bug";
 import type { Clock } from "../shared/clock";
-import { ABSENT, failure, found, type Outcome, success } from "../shared/outcome";
+import { ABSENT, failure, found, type Outcome, success, unknown } from "../shared/outcome";
 import { ALL_RECORD_KINDS } from "../shared/records/all-kinds";
-import { type HostRecord, hostKind } from "../shared/records/hosts";
+import { controllerIdentityKind, type HostRecord, hostKind } from "../shared/records/hosts";
 import type { LifecycleData } from "../shared/records/lifecycle-data";
 import {
   type ProjectRecord,
@@ -380,6 +381,105 @@ function castOutcome<T, R extends string>(outcome: Outcome<unknown>): Outcome<T,
   return outcome as unknown as Outcome<T, R>;
 }
 
+// The controller child imports this file. It must not import owner-directory, because that
+// imports the isolation preload, which cannot run in a program that bun test does not start.
+type OwnerBenchState = {
+  noAnswer: Set<string>;
+};
+
+type OwnerHelper = {
+  workspaceId: string;
+  command: string[];
+  exitCode: number;
+};
+
+const OWNER_DIRECTORY = "/manamurl/owner";
+
+const OWNER_CREATE_VALUE_OPTIONS = new Set([
+  "--name",
+  "--label",
+  "--env",
+  "--user",
+  "--cap-drop",
+  "--security-opt",
+  "--network",
+  "--ip",
+  "--volume",
+  "--tmpfs",
+  "--pids-limit",
+  "--memory",
+  "--cpus",
+  "--sysctl",
+]);
+
+function ownerHelperCreate(
+  args: readonly string[],
+): { name: string; workspaceId: string; command: string[] } | undefined {
+  if (args[0] !== "create") {
+    return undefined;
+  }
+  let name: string | undefined;
+  let role: string | undefined;
+  let workspaceId: string | undefined;
+  let imageIndex = -1;
+  let index = 1;
+  while (index < args.length) {
+    const argument = args[index];
+    if (argument === undefined) {
+      break;
+    }
+    if (argument.startsWith("--")) {
+      const equals = argument.indexOf("=");
+      const option = equals === -1 ? argument : argument.slice(0, equals);
+      if (OWNER_CREATE_VALUE_OPTIONS.has(option)) {
+        const value = equals === -1 ? args[index + 1] : argument.slice(equals + 1);
+        index += equals === -1 ? 2 : 1;
+        if (option === "--name" && value !== undefined) {
+          name = value;
+        }
+        if (option === "--label" && value !== undefined) {
+          const separator = value.indexOf("=");
+          if (separator !== -1 && value.slice(0, separator) === "manamurl.role") {
+            role = value.slice(separator + 1);
+          }
+        }
+        if (option === "--volume" && value !== undefined) {
+          const match = /^manamurl-([a-z0-9]{6,32})-owner:\/manamurl\/owner(?::ro)?$/.exec(value);
+          if (match !== null && match[1] !== undefined) {
+            workspaceId = match[1];
+          }
+        }
+        continue;
+      }
+      index += 1;
+      continue;
+    }
+    imageIndex = index;
+    break;
+  }
+  if (name === undefined || role !== "helper" || workspaceId === undefined) {
+    return undefined;
+  }
+  return {
+    name,
+    workspaceId,
+    command: imageIndex === -1 ? [] : args.slice(imageIndex + 1),
+  };
+}
+
+function escapedDirectory(directory: string): string {
+  return directory
+    .replaceAll("\\", "\\\\")
+    .replaceAll('"', '\\"')
+    .replaceAll("$", "\\$")
+    .replaceAll("`", "\\`");
+}
+
+function ownerCommandWords(command: string[], directory: string): string[] {
+  const escaped = escapedDirectory(directory);
+  return command.map((word) => word.replaceAll(OWNER_DIRECTORY, escaped));
+}
+
 export class BenchEngine implements HostEngine {
   readonly facts: HostEngineFacts = DEFAULT_FACTS;
   private readonly directory: string;
@@ -387,10 +487,110 @@ export class BenchEngine implements HostEngine {
   private readonly holds: HoldEntry[] = [];
   private readonly answers: AnswerEntry[] = [];
   private readonly timed: { at: number; argv: string[] }[] = [];
+  private readonly ownerRoot: string;
+  private readonly ownerState: OwnerBenchState;
+  private readonly ownerHelpers = new Map<string, OwnerHelper>();
 
-  constructor(directory: string, clock?: Clock) {
+  constructor(directory: string, clock?: Clock, ownerState?: OwnerBenchState) {
     this.directory = directory;
     this.clock = clock;
+    this.ownerRoot = join(directory, "owner");
+    this.ownerState = ownerState ?? { noAnswer: new Set() };
+  }
+
+  setOwnerNoAnswer(workspaceId: string, noAnswer: boolean): void {
+    if (noAnswer) {
+      this.ownerState.noAnswer.add(workspaceId);
+    } else {
+      this.ownerState.noAnswer.delete(workspaceId);
+    }
+  }
+
+  private ownerDirectoryPath(workspaceId: string): string {
+    return join(this.ownerRoot, workspaceId);
+  }
+
+  private async ownerChange(
+    args: string[],
+    stdin?: string,
+  ): Promise<Outcome<{ stdout: string; stderr: string }, HostEngineRefusal> | undefined> {
+    void stdin;
+    if (args[0] === "create") {
+      const helper = ownerHelperCreate(args);
+      if (helper === undefined) {
+        return undefined;
+      }
+      await mkdir(this.ownerDirectoryPath(helper.workspaceId), {
+        recursive: true,
+        mode: 0o700,
+      });
+      this.ownerHelpers.set(helper.name, {
+        workspaceId: helper.workspaceId,
+        command: helper.command,
+        exitCode: 0,
+      });
+      return success({ stdout: "", stderr: "" });
+    }
+    if (args[0] === "rm") {
+      const name = args[args.length - 1];
+      if (name === undefined || !this.ownerHelpers.has(name)) {
+        return undefined;
+      }
+      this.ownerHelpers.delete(name);
+      return success({ stdout: "", stderr: "" });
+    }
+    return undefined;
+  }
+
+  private async ownerRun(args: string[], stdin?: string): Promise<ProgramReply | undefined> {
+    if (args[0] !== "start") {
+      return undefined;
+    }
+    const name = args[args.length - 1];
+    if (name === undefined) {
+      return undefined;
+    }
+    const helper = this.ownerHelpers.get(name);
+    if (helper === undefined) {
+      return undefined;
+    }
+    if (this.ownerState.noAnswer.has(helper.workspaceId)) {
+      return unknown("no_answer", "the owner directory gave no answer");
+    }
+    const directory = this.ownerDirectoryPath(helper.workspaceId);
+    const ran = await runProgram(ownerCommandWords(helper.command, directory), {
+      env: { ...REAL_ENVIRONMENT },
+      ...(stdin === undefined ? {} : { stdin }),
+      cwd: directory,
+    });
+    switch (ran.kind) {
+      case "success":
+        helper.exitCode = ran.value.exitCode;
+        return success(ran.value);
+      case "failure":
+        helper.exitCode = 127;
+        return success({ exitCode: 127, stdout: "", stderr: ran.message });
+      case "unknown":
+        helper.exitCode = 1;
+        return success({ exitCode: 1, stdout: "", stderr: ran.message });
+      default:
+        return assertNever(ran);
+    }
+  }
+
+  private async ownerInspect(kind: ObjectKind, name: string): Promise<InspectReply | undefined> {
+    if (kind !== "container") {
+      return undefined;
+    }
+    const helper = this.ownerHelpers.get(name);
+    if (helper === undefined) {
+      return undefined;
+    }
+    return success(
+      found({
+        State: { Status: "exited", ExitCode: helper.exitCode },
+      }),
+    );
   }
 
   recordedCalls(): { at: number; argv: string[] }[] {
@@ -674,7 +874,10 @@ export class BenchEngine implements HostEngine {
   }
 
   async change(args: string[], stdin?: string): EngineReply {
-    void stdin;
+    const owned = await this.ownerChange(args, stdin);
+    if (owned !== undefined) {
+      return owned;
+    }
     const call = [...args];
     const answer = await this.prepare(call);
     if (answer !== undefined) {
@@ -684,7 +887,10 @@ export class BenchEngine implements HostEngine {
   }
 
   async run(args: string[], stdin?: string): ProgramReply {
-    void stdin;
+    const owned = await this.ownerRun(args, stdin);
+    if (owned !== undefined) {
+      return owned;
+    }
     const call = [...args];
     const answer = await this.prepare(call);
     if (answer !== undefined) {
@@ -694,6 +900,10 @@ export class BenchEngine implements HostEngine {
   }
 
   async inspect(kind: ObjectKind, name: string): InspectReply {
+    const owned = await this.ownerInspect(kind, name);
+    if (owned !== undefined) {
+      return owned;
+    }
     const call = ["inspect", kind, name];
     const answer = await this.prepare(call);
     if (answer !== undefined) {
@@ -804,6 +1014,8 @@ function defaultStartSettings(): Record<string, unknown> {
   };
 }
 
+const BENCH_CONTROLLER_ID = "a".repeat(32);
+
 export async function makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench> {
   const callerDirectory = options?.directory;
   const owned = callerDirectory === undefined;
@@ -860,7 +1072,21 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
     }
   }
 
-  const engine = new BenchEngine(directory, clock);
+  async function ensureControllerIdentity(): Promise<void> {
+    const storedIdentity = store.get(controllerIdentityKind, ["controller"]);
+    if (!storedIdentity.found) {
+      await putRecord(controllerIdentityKind, {
+        controllerId: BENCH_CONTROLLER_ID,
+        schemaVersion: CONTROLLER_SCHEMA_VERSION,
+      });
+    }
+  }
+
+  await ensureControllerIdentity();
+
+  const ownerRoot = join(directory, "owner");
+  const ownerState: OwnerBenchState = { noAnswer: new Set() };
+  const engine = new BenchEngine(directory, clock, ownerState);
   const hostCount = options?.hosts ?? 1;
   const hostId = "local";
   for (let index = 0; index < hostCount; index++) {
@@ -999,6 +1225,27 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
     }
   }
 
+  function ownerFilePath(workspaceId: string): string {
+    return join(ownerRoot, workspaceId, "owner.json");
+  }
+
+  async function writeOwnerRecord(
+    workspaceId: string,
+    owner: { controllerId: string; controllerName: string },
+  ): Promise<void> {
+    await mkdir(join(ownerRoot, workspaceId), { recursive: true, mode: 0o700 });
+    writeFileSync(
+      ownerFilePath(workspaceId),
+      `${JSON.stringify({
+        version: 1,
+        controllerId: owner.controllerId,
+        controllerName: owner.controllerName,
+        revision: 1,
+        changedAt: clock.now(),
+      })}\n`,
+    );
+  }
+
   async function addWorkspace(change?: Partial<WorkspaceRecord>): Promise<string> {
     const workspaceId = nextWorkspaceId();
     const base: WorkspaceRecord = {
@@ -1024,6 +1271,9 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       lifecycle: change?.lifecycle ?? { ...defaultLifecycle },
     };
     await putRecord(workspaceKind, record);
+    if (record.agentStartMark !== "none") {
+      await writeOwnerRecord(workspaceId, ownIdentity(store));
+    }
     return workspaceId;
   }
 
@@ -1112,6 +1362,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       await refresher.stop();
       await store.close();
       store = await openBenchStore();
+      await ensureControllerIdentity();
       records = openProjectRecords(store);
       refresher = createRefresher({
         clock,
@@ -1128,6 +1379,35 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
   };
 
   return bench;
+}
+
+export async function setBenchOwner(
+  bench: LifecycleBench,
+  workspaceId: string,
+  owner: { controllerId: string; controllerName: string } | "absent" | "no_answer",
+): Promise<void> {
+  const root = join(bench.directory, "owner", workspaceId);
+  const file = join(root, "owner.json");
+  if (owner === "no_answer") {
+    bench.engine.setOwnerNoAnswer(workspaceId, true);
+    return;
+  }
+  bench.engine.setOwnerNoAnswer(workspaceId, false);
+  if (owner === "absent") {
+    await rm(file, { force: true });
+    return;
+  }
+  await mkdir(root, { recursive: true, mode: 0o700 });
+  writeFileSync(
+    file,
+    `${JSON.stringify({
+      version: 1,
+      controllerId: owner.controllerId,
+      controllerName: owner.controllerName,
+      revision: 1,
+      changedAt: bench.clock.now(),
+    })}\n`,
+  );
 }
 
 export function runControllerChild(
