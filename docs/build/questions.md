@@ -1085,3 +1085,18 @@ Answer: Option a. The workspace of the test has `remove: ["--network none"]` and
 - Status: answered
 
 Answer: Option a. The test keeps the two `curl` assertions with exit code 7 for the internal network and the `network inspect` assertions. The control with `internal: false` is: `cat /proc/net/route` in a container of that network has a line whose second field is `00000000`; the same command in the container of the internal network has no such line. No assertion needs a packet from one bridge network to a different one; a later card reaches the destination only from a container that `attach` connected (Q-69).
+
+## Q-71 The object model of the tests does not know --env and --ip as options with a value
+
+- Task: M2-S3-T10b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T10b line Files
+- Quote: "Files: change `src/controller/containers/workspace-objects.ts`; change `src/controller/containers/workspace-objects.test.ts`; change `src/controller/containers/main-container.ts`; change `src/controller/containers/seccomp-support.test.ts`; change `src/testing/workspace-target.ts`"
+- Problem: The main container now gets `--env <k>=<v>` and `--ip <address>`. `VALUE_OPTIONS` of `src/testing/object-model.ts` has neither, so the model takes their values for the image, and the unit tests of the card fail. The file is not in the line Files.
+- Options: (a) M2-S3-T10b may add `--env` and `--ip` to `VALUE_OPTIONS` of `src/testing/object-model.ts` (b) the tests avoid the model
+- Proposal: a, because it is an addition to a test double and changes no assertion.
+- Evidence: `src/testing/object-model.ts` line 28: `VALUE_OPTIONS` has `--label`, `--user`, `--network` and others, not `--env` and `--ip`
+- Status: answered
+
+Answer: Option a. M2-S3-T10b may change `src/testing/object-model.ts`, only so that it reads `--env` and `--ip` as options with a value. Its last message names the file.
