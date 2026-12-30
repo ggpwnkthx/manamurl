@@ -62,10 +62,10 @@ async function removeWorkspaceObjects(
 ): Promise<string[]> {
   const names = workspaceNames(workspaceId);
   const objects: EngineObject[] = [
-    { kind: "container", name: names.main },
-    { kind: "container", name: names.gate },
-    { kind: "container", name: names.newGate },
     { kind: "container", name: names.engine },
+    { kind: "container", name: names.main },
+    { kind: "container", name: names.newGate },
+    { kind: "container", name: names.gate },
     { kind: "network", name: names.network },
     { kind: "volume", name: names.codeVolume },
     { kind: "volume", name: names.homeVolume },
