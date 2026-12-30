@@ -103,7 +103,7 @@ test("LNK-2: the supervisor answers hello and ping", async () => {
       expect(answer.protocol).toBe(1);
       expect(answer.instance).toMatch(/^[0-9a-f]{32}$/);
       expect(answer.revision).toBe(0);
-      expect(answer.supports).toEqual(["tcp.confirm"]); // Q-123: M2-S6-T03b adds the first function
+      expect(answer.supports).toEqual(["tcp.confirm", "file.version"]); // Q-123: M2-S6-T11 adds file.version
       expect(answer.needs).toEqual([]);
       for (const field of NOT_KNOWN_FIELDS) {
         expect(answer[field as keyof HelloAnswer]).toBe("not_known");

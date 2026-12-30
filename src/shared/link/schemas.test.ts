@@ -24,6 +24,12 @@ const validParams: Record<string, Record<string, unknown>> = {
   "term.type": { terminal: "shell-1", generation: 1, text: "hello", submit: true },
   "fs.list": { path: "/workspace" },
   "fs.read": { path: "/workspace/notes.txt" },
+  "fs.write": {
+    op: "a".repeat(32),
+    path: "/workspace/notes.txt",
+    contents: "aGVsbG8=",
+    saveVersion: "a".repeat(64),
+  },
   "engine.wait": {},
   "terminal.screen": {
     terminal: "shell-1",
@@ -62,7 +68,7 @@ describe("link schemas", () => {
     const ready = Object.entries(LINK_CATALOG)
       .filter(([, entry]) => entry.params !== notReady)
       .map(([method]) => method);
-    expect(ready.length).toBe(19);
+    expect(ready.length).toBe(20);
 
     for (const method of ready) {
       const entry = entryFor(method);

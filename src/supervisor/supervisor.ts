@@ -49,7 +49,7 @@ export const SUPERVISOR_FUNCTIONS: {
   supports: readonly string[];
   needs: readonly string[];
 } = {
-  supports: ["tcp.confirm"],
+  supports: ["tcp.confirm", "file.version"],
   needs: [],
 };
 
@@ -213,7 +213,7 @@ export async function startSupervisor(
 
   const accept = (socket: Socket): void => {
     const handlers: LinkHandlers = {
-      ...fileHandlers(["/workspace", "/home/agent"]),
+      ...fileHandlers(["/workspace", "/home/agent"], record),
     };
     const forwardTable = new ForwardTable((frame) => {
       const sent = session.sendData(frame);
