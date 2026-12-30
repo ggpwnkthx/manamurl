@@ -18,12 +18,16 @@ const GOOD_KERNEL: KernelStatus = {
   seccomp: "2",
 };
 
-function correctProfileConfig(): string {
+function ociConfig(mounts: unknown[] = []): string {
   const profile = profileFor("workspace", "x86_64");
   if (profile.kind !== "success") {
     throw new Error(profile.message);
   }
-  return JSON.stringify({ linux: { seccomp: profile.value } });
+  return JSON.stringify({ linux: { seccomp: profile.value }, mounts });
+}
+
+function correctProfileConfig(): string {
+  return ociConfig();
 }
 
 function workspaceReport(): Record<string, unknown> {
@@ -41,6 +45,42 @@ function goodEngine() {
     throw new Error(`unexpected engine call ${call.method}`);
   });
 }
+
+test("ISO-34: a device mount fails the audit", async () => {
+  const engine = makeRecordingEngine((call) => {
+    if (call.method === "inspect") {
+      return success(found(workspaceReport()));
+    }
+    if (call.method === "readHostFile") {
+      return success(
+        ociConfig([
+          { destination: "/dev/test", type: "bind", source: "/dev/null", options: ["rbind"] },
+        ]),
+      );
+    }
+    throw new Error(`unexpected engine call ${call.method}`);
+  });
+  const recorded: AuditResult[] = [];
+  const audit = createAudit({
+    engine,
+    kernelReport: async () => success(GOOD_KERNEL),
+    clock: new TestClock(0),
+    record: async (result) => {
+      recorded.push(result);
+      return success(true);
+    },
+  });
+  const result = await audit([m]);
+  expect(result.kind).toBe("failure");
+  if (result.kind === "failure") {
+    expect(result.reason).toBe("audit_failed");
+    expect(result.message).toBe("m: device-mounts");
+  }
+  expect(recorded).toHaveLength(1);
+  const check = recorded[0]?.containers[0]?.checks.find((entry) => entry.id === "device-mounts");
+  expect(check?.state).toBe("fail");
+  expect(check?.found).toBe("/dev/null /dev/test");
+});
 
 test("ISO-36: one kernel value outside the limits fails the audit", async () => {
   const badRecorded: AuditResult[] = [];

@@ -4,6 +4,7 @@ import {
   auditReport,
   readAuditReport,
 } from "../../src/controller/containers/audit-report";
+import { checkDeviceMounts } from "../../src/controller/containers/device-mounts";
 import { auditKernel, execKernelReport } from "../../src/controller/containers/kernel-report";
 import { parseKernelStatus } from "../../src/shared/kernel-status";
 import { forEachTarget } from "../../src/testing/e2e-target";
@@ -23,6 +24,18 @@ async function auditOf(workspace: TestWorkspace): Promise<AuditCheck[]> {
     throw new Error(read.message);
   }
   return auditReport("workspace", read.value.report);
+}
+
+async function deviceCheckOf(workspace: TestWorkspace): Promise<AuditCheck> {
+  const read = await readAuditReport(workspace.engine, workspace.name);
+  if (read.kind !== "success") {
+    throw new Error(read.message);
+  }
+  const result = await checkDeviceMounts(workspace.engine, "workspace", read.value.raw);
+  if (result.kind !== "success") {
+    throw new Error(result.message);
+  }
+  return result.value;
 }
 
 forEachTarget("audit", (target) => {
@@ -94,6 +107,21 @@ forEachTarget("audit", (target) => {
     workspaces.push(writableRoot);
     const writableRootChecks = await auditOf(writableRoot);
     expect(stateOf(writableRootChecks, "read-only-root")).toBe("fail");
+  });
+
+  test("ISO-34: the audit sees a device on the engine", async () => {
+    const workspace = await makeTestWorkspace(target);
+    workspaces.push(workspace);
+    const goodCheck = await deviceCheckOf(workspace);
+    expect(goodCheck.state).toBe("ok");
+
+    const withDevice = await makeTestWorkspace(target, {
+      add: ["--device", "/dev/null:/dev/test"],
+    });
+    workspaces.push(withDevice);
+    const deviceCheck = await deviceCheckOf(withDevice);
+    expect(deviceCheck.state).toBe("fail");
+    expect(deviceCheck.found).toBe("/dev/null /dev/test");
   });
 
   test("ISO-35 ISO-37 ISO-38: the kernel shows a weaker container", async () => {

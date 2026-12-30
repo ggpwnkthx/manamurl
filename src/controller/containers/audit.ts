@@ -4,6 +4,7 @@ import type { KernelStatus } from "../../shared/kernel-status";
 import { failure, type Outcome, success } from "../../shared/outcome";
 import { type AuditCheck, auditReport, readAuditReport } from "./audit-report";
 import type { ContainerRole } from "./container-spec";
+import { checkDeviceMounts } from "./device-mounts";
 import type { HostEngine } from "./host-engine";
 import { auditKernel, type KernelReportSource } from "./kernel-report";
 import { checkProfileIdentity } from "./profile-identity";
@@ -123,6 +124,18 @@ export function createAudit(deps: AuditDeps): Audit {
               break;
             default:
               return assertNever(identity);
+          }
+          const deviceMounts = await checkDeviceMounts(deps.engine, target.role, read.value.raw);
+          switch (deviceMounts.kind) {
+            case "success":
+              checks.push(deviceMounts.value);
+              break;
+            case "failure":
+            case "unknown":
+              checks.push(missingCheck("device-mounts", "ISO-34", deviceMounts));
+              break;
+            default:
+              return assertNever(deviceMounts);
           }
           break;
         }
