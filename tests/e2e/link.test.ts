@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { type LinkStatus, workspaceLink } from "../../src/controller/transport/workspace-link";
+import { WorkspaceStatus } from "../../src/controller/transport/workspace-status";
 import { systemClock } from "../../src/shared/clock";
 import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
 import { realEnvironment } from "../../src/testing/isolation";
@@ -295,6 +296,77 @@ forEachTarget("link", (target: E2eTarget) => {
       await attached.value.detach();
     } finally {
       if (terminal !== undefined) {
+        await link.request("term.close", { terminal });
+      }
+      link.close();
+    }
+  });
+
+  test("CMP-7: a new listener and a new terminal reach the controller", async () => {
+    const started = current();
+    const status = new WorkspaceStatus();
+    const link = workspaceLink(started.engine, started.name, started.name, {
+      clock: target.engine.clock,
+      onEvent(name, data) {
+        status.apply(name, data);
+      },
+    });
+    let terminal: string | undefined;
+    let terminalClosed = false;
+    try {
+      link.start();
+      await waitForCondition(async () => link.status().state === "open", "the open link", 30_000);
+      const hello = link.status().hello;
+      if (hello === undefined) {
+        throw new Error("the open link has no hello answer");
+      }
+      status.baseline(hello);
+      terminal = "web";
+      const opened = await link.request("term.open", {
+        terminal,
+        argv: ["python3", "-m", "http.server", "8123"],
+        env: {},
+        cwd: "/workspace",
+        cols: 100,
+        rows: 30,
+      });
+      expect(opened.kind).toBe("success");
+      if (opened.kind !== "success") {
+        throw new Error(opened.message);
+      }
+      await waitForCondition(
+        async () => {
+          const view = status.view();
+          if (view === undefined || !view.ports.found) {
+            return false;
+          }
+          return (
+            view.terminals.some((entry) => entry.terminal === "web") &&
+            view.ports.item.includes(8123)
+          );
+        },
+        "the new terminal and port",
+        10_000,
+      );
+      const closed = await link.request("term.close", { terminal });
+      expect(closed.kind).toBe("success");
+      terminalClosed = true;
+      await waitForCondition(
+        async () => {
+          const view = status.view();
+          if (view === undefined || !view.ports.found) {
+            return false;
+          }
+          return (
+            !view.terminals.some((entry) => entry.terminal === "web") &&
+            !view.ports.item.includes(8123)
+          );
+        },
+        "the removed terminal and port",
+        10_000,
+      );
+    } finally {
+      if (terminal !== undefined && !terminalClosed) {
         await link.request("term.close", { terminal });
       }
       link.close();
