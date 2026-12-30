@@ -208,10 +208,10 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. In `session.ts`, export the class `LinkSession`. `catalog` is `LINK_CATALOG` without a value. `request` numbers its requests from 1 and does not use a number again. The default of `limit` is `limitFor(method)`, in milliseconds, and 0 means no limit. `encodeFrame` with `too_large` gives this failure and sends nothing.
+1. In `session.ts`, export the class `LinkSession`. `catalog` is `LINK_CATALOG` without a value. `request` numbers its requests from 1 and does not use a number again. The default of `limit` is `limitFor(method)`, in milliseconds, and 0 means no limit. `encodeFrame` with `success` sends its bytes; with `failure` `too_large` it gives this failure and sends nothing.
 2. A response with `ok: false` gives `failure("refused", <e>)`. At the limit, give `unknown("timeout", ...)`. `close()` gives `unknown("connection_lost", ...)` to each open request, and a `request` after `close()` gives it at once and sends nothing.
 3. An answer whose `r` does not match the schema `answer`, and a damaged response with the number of an open request, give `unknown("bad_answer", ...)` (LNK-8). An answer for a number that is not open has no effect (LNK-7).
-4. `receive` uses one `FrameReader`. Its failure calls `drop` with the reason and then `close()`. Frames of the kinds 1 to 5 go to `onData`. `sendData` sends such a frame.
+4. `receive` uses one `FrameReader`. For `success`, frames of the kinds 1 to 5 go to `onData`; a `failure` of `push` calls `drop` with the reason and then `close()`. `sendData` sends a frame of the kinds 1 to 5.
 5. For a request of the other end, examine first (LNK-6). A method that is unknown, that has the wrong sender or `notReady`, or that has no handler gets `ok: false` and `not permitted: <method>`. Bad parameters get `bad parameters: <method>`. Cut the method name at 64 characters, after `stripControlCharacters(outsideText(m, "service"))`.
 6. Then call the handler. `success` gives `ok: true` with its value. `failure` gives its message as the error text (TRN-42). `unknown` gives `not known: <message>`. A handler that throws gives `the operation failed`, and the session continues.
 7. `notify` sends an event. A received event goes to `onEvent` after the check with its schema. An unknown or damaged event is dropped. No answer goes back (LNK-5).
