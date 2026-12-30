@@ -154,4 +154,12 @@ export const terminalScreenSchema = z.object({
   screen: z.string(),
 });
 
+export const tcpOpenParamsSchema = z.object({
+  channel: channelSchema,
+  port: z.number().int().min(1).max(65535),
+});
+export const tcpOpenAnswerSchema = z.object({
+  channel: channelSchema,
+});
+
 export const trueSchema = z.literal(true);
