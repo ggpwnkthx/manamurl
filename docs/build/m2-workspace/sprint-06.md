@@ -230,7 +230,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `linked-workspace.ts`, export `makeLinkedWorkspace`. It calls `startTestWorkspace(target)`, which gives a `StartedWorkspace`. If its `result` is not `success`, call `cleanup()` of its `workspace` and throw an error with the message. `link` comes from the `StartedWorkspace`. `engine` and `exec` come from its `workspace`; `workspaceId` is the `id` and `main` the `name` of it.
 2. `cleanup()` calls `cleanup()` of the `TestWorkspace`, which closes the link first. The test calls it in `afterAll`, thus also after a failed test.
-3. In `forwards.test.ts`, use `forEachTarget("forwards", ...)`. Start the server with `exec(["sh", "-c", "cd /workspace && python3 -m http.server 8000 >/dev/null 2>&1 &"])`.
+3. In `forwards.test.ts`, use `forEachTarget("forwards", ...)`. Make one `LinkedWorkspace` for the whole file in `beforeAll` and call its `cleanup()` in `afterAll` (Q-73, fact 19). Start the server once with `exec(["sh", "-c", "cd /workspace && python3 -m http.server 8000 >/dev/null 2>&1 &"])`.
 4. For the client, use a `ForwardSocket` that keeps the received bytes. Call `openForward(link, 8000, socket)`, send `GET / HTTP/1.0` with two line ends, and wait for `end` of the socket. If the port refuses, open again each 200 ms for at most 20 seconds.
 
 **Tests**
