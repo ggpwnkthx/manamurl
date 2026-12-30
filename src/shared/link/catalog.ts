@@ -38,7 +38,23 @@ export type LinkCatalogEntry = {
 
 export const notReady: z.ZodType = z.never();
 
+export type InputResult = { written: "all" | "part" | "none"; submitted: boolean };
+
 const operationSchema = z.string().regex(/^[0-9a-f]{32}$/);
+const termSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
+const generationSchema = z.number().int().min(1);
+const INPUT_TEXT_LIMIT_BYTES = 1048576; // addition to the specification
+const textEncoder = new TextEncoder();
+const inputResultSchema: z.ZodType<InputResult> = z.object({
+  written: z.enum(["all", "part", "none"]),
+  submitted: z.boolean(),
+});
+const termTypeParamsSchema = z.object({
+  terminal: termSchema,
+  generation: generationSchema,
+  text: z.string().refine((text) => textEncoder.encode(text).byteLength <= INPUT_TEXT_LIMIT_BYTES),
+  submit: z.boolean(),
+});
 
 function makeEntry(
   sender: LinkCatalogEntry["sender"],
@@ -110,7 +126,10 @@ export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
   terminals: makeEntry("supervisor", "event", "state", undefined, {
     params: stateEventSchema,
   }),
-  "term.type": makeEntry("controller", 60, "delivery"),
+  "term.type": makeEntry("controller", 60, "delivery", undefined, {
+    params: termTypeParamsSchema,
+    answer: inputResultSchema,
+  }),
   "agent.tell": makeEntry("controller", 600, "delivery"),
   told: makeEntry("supervisor", "event", "state"),
   "repo.init": makeEntry("controller", 1200, "change"),

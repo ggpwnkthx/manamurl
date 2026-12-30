@@ -1,6 +1,7 @@
 import { chmod, mkdir, unlink } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
+import { assertNever, Bug } from "../shared/bug";
 import type { Clock } from "../shared/clock";
 import { ForwardTable } from "../shared/forward-channel";
 import type { IdSource } from "../shared/id-source";
@@ -9,10 +10,13 @@ import type { Frame } from "../shared/link/frames";
 import { PROTOCOL } from "../shared/link/protocol";
 import type { HelloAnswer } from "../shared/link/schemas";
 import { type LinkHandlers, LinkSession, type RequestReason } from "../shared/link/session";
-import { failure, type Outcome, success, unknown } from "../shared/outcome";
+import { ABSENT, failure, found, type Outcome, success, unknown } from "../shared/outcome";
 import { tcpOpenHandler } from "./forward";
 import { startGuestSocket } from "./guest-socket";
 import { type OperationRecord, openOperationRecord } from "./operation-record";
+import { SessionGuard } from "./session-guard";
+import { typeInput } from "./terminal-input";
+import { Terminals } from "./terminals";
 
 const LISTEN_FAILURE_TEXT = "the supervisor cannot listen on its socket";
 const CONNECTION_LOST_TEXT = "the controller is not connected";
@@ -58,6 +62,13 @@ type Connection = {
   readonly forwardTable: ForwardTable;
   hasHello: boolean;
   closed: boolean;
+};
+
+type TypeParams = {
+  terminal: string;
+  generation: number;
+  text: string;
+  submit: boolean;
 };
 
 function errorCode(error: unknown): string | undefined {
@@ -141,6 +152,7 @@ export async function startSupervisor(
 
   const instance = toHex(deps.ids.randomBytes(16));
   const connections = new Set<Connection>();
+  const terminalsPart = deps.parts.find((part): part is Terminals => part instanceof Terminals);
   let stopped = false;
 
   const closeConnection = (connection: Connection, destroy: boolean): void => {
@@ -252,6 +264,36 @@ export async function startSupervisor(
         }
       }
     }
+    const guard = new SessionGuard((terminal) => {
+      if (terminalsPart === undefined) {
+        return ABSENT;
+      }
+      const details = terminalsPart.list().find((entry) => entry.terminal === terminal);
+      return details === undefined ? ABSENT : found(details.generation);
+    });
+    handlers["term.type"] = async (rawParams) => {
+      const params = rawParams as TypeParams;
+      const checked = guard.check(params.terminal, params.generation);
+      if (checked.kind !== "success") {
+        switch (checked.kind) {
+          case "failure":
+            return failure(checked.reason, `${checked.reason}: ${params.terminal}`);
+          case "unknown":
+            throw new Bug(checked.message);
+          default:
+            return assertNever(checked);
+        }
+      }
+      if (terminalsPart === undefined) {
+        return failure("absent", `absent: ${params.terminal}`);
+      }
+      const target = terminalsPart.input(params.terminal);
+      if (!target.found) {
+        return failure("absent", `absent: ${params.terminal}`);
+      }
+      const result = await typeInput(target.item, params.text, params.submit);
+      return success(result);
+    };
     handlers["tcp.open"] = tcpOpenHandler(forwardTable);
 
     connections.add(connection);
