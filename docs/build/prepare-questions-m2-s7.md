@@ -119,3 +119,13 @@
 - Options: (a) every other failed git command gives `failure("git_failed", "The repository could not be prepared.", <stderr>)`; `examine` calls a read-only check that returns `found({ head, made: false })` only when `.git` exists without the mark, else `ABSENT`; `startSupervisor` reads `/workspace/.git` and `/workspace/.git/manamurl-checkout-open` for the hello field and reports `not_complete` when no git exists (b) another exact mapping and messages
 - Proposal: a, because the stderr stays in externalText, examine never runs a write, and the fixed workspace path is the only place the supervisor has.
 - Evidence: steps 5 to 7 name git commands without failure texts; `supervisor.ts` has no repository part and `main.ts` lists only terminals, status and kernel; step 8 has no root parameter.
+
+## M2-S7-T07b: the warn log entry for an absent author has no event, code or cause
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T07b step 3
+- Quote: "write a log entry with the level `warn` and the message `The git configuration has no name or no address. Commits of the workspace need one.`"
+- Problem: The log entry has required fields `event` and, at level warn, `code` and `cause`; the card gives none of them, and no file in Files can define a new logEvents member.
+- Options: (a) log `{ level: "warn", event: "workspace.git_author_absent", code: "git-author-absent", cause: "The git configuration has no name or no address.", message: "The git configuration has no name or no address. Commits of the workspace need one." }` (b) another exact set
+- Proposal: a, because diagnostics table 1 requires the three fields and the cause repeats the missing fact.
+- Evidence: `src/controller/diagnostics/events.ts` has no member for this warning; `src/shared/log/log-entry.ts` requires `event`; diagnostics table 1 requires `code` and `cause` at level warn.

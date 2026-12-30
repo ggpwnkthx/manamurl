@@ -785,12 +785,16 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01)
   - `createWorkspace` in `src/controller/lifecycle/create-workspace.ts`: `createWorkspace(deps: LifecycleDeps, input: CreateInput): Promise<Outcome<{ workspaceId: string }, string>>` (M2-S7-T02b)
   - `ProjectRecord` in `src/shared/records/projects.ts`: `type ProjectRecord = { id: string; name: string; source: string; settings: Record<string, unknown>; imageDigest?: string; imageDigestAt?: number; approvedAddresses: string[]; refreshedAt?: number; refreshFailure?: string }` (M0-S3-T02b)
+  - `workspaceSchema` in `src/shared/records/projects.ts`: `const workspaceSchema: z.ZodType<WorkspaceRecord> // z.strictObject of the workspace fields` (M0-S3-T02b, source)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** A started workspace has the code of the project on its branch, with the name of the person as the author.
 
 **Steps**
 1. In `author.ts`, export `readAuthor`. It runs `git config --get --default "" user.name` and the same for `user.email` with `runGit(clock, { args })`. An empty output and a result other than `success` omit the value.
-2. In `makeStartSteps`, add the step `checkout` after `audit`. It sends `repo.init` with `requestChange` and a new operation identifier. The values are the branch and the base commit of the record, the main branch of the project, and the result of `readAuthor`.
+2. In `makeStartSteps`, add the step `checkout` after `audit`. It sends `repo.init` with `requestChange` and a new operation identifier. The values are the branch and base commit of the record, the `mainBranch` setting of the project, and the result of `readAuthor`; `success` gives `success(true)`, and `failure` or `unknown` ends the step unchanged.
 3. If one of the two values of the author is absent, write a log entry with the level `warn` and the message `The git configuration has no name or no address. Commits of the workspace need one.`
 4. A `failure` and an `unknown` of the request end the step with this result.
 
@@ -799,7 +803,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `GIT-22: a configuration without an author omits the values` | `src/controller/git-flow/author.test.ts` | With `GIT_CONFIG_GLOBAL=/dev/null` the result is `{}`. With a file that sets `user.name=Ada`, it is `{ authorName: "Ada" }`. |
-| `GIT-21: a started workspace has its branch` | `tests/e2e/start.test.ts` | After `createWorkspace` with the name `demo`, `git -C /workspace branch --show-current` in the main container prints `manamurl/demo`, and `git status --porcelain` prints nothing. |
+| `GIT-21: a started workspace has its branch` | `tests/e2e/start.test.ts` | On the shared workspace `demo` of the file, `git -C /workspace branch --show-current` in the main container prints `manamurl/demo`, and `git status --porcelain` prints nothing. The test makes no second workspace. |
 
 **Acceptance**
 
