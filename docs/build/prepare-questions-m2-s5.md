@@ -77,3 +77,13 @@
 - Options: (a) add `src/controller/network-access/resume-replacement.test.ts` to Files of T06b and add `openStream: (args) => next(() => inner.openStream(args))` to `withThrowAfter` (b) make `openStream` optional on `HostEngine` (not permitted by Gives)
 - Proposal: a, because the wrapper forwards each engine method and the new method belongs there; no assertion or test name changes.
 - Evidence: `grep -rn "readHostFile:" src tests scripts` finds only `src/controller/network-access/resume-replacement.test.ts:122`; `src/testing/recording-engine.ts` is already in T06b Files.
+
+## M2-S5-T07: The message texts of connection_lost and not_open are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T07 step 4
+- Quote: "If the link goes down before that, and in each other state than `open`, give `unknown(\"connection_lost\", ...)` without a send. `sendData` gives `not_open` in each state other than `open`."
+- Problem: The request result and the `sendData` failure need exact message texts. The card gives neither; no requirement or source file decides them.
+- Options: (a) `unknown("connection_lost", "the link is not open")` and `failure("not_open", "the link is not open")` (b) another exact pair from the source owner
+- Proposal: a, because both paths refuse an operation when the link is not in the `open` state, and the message names the state.
+- Evidence: `src/shared/outcome.ts` requires a message on each failure and unknown; step 4 has `...` for `connection_lost` and no text for `not_open`.

@@ -532,7 +532,7 @@ Expected: `2 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
   - `RequestReason` in `src/shared/link/session.ts`: `type RequestReason = "refused" | "too_large" | "function_absent" | "not_in_protocol"` (M2-S5-T03)
   - `HelloAnswer` in `src/shared/link/schemas.ts`: `type HelloAnswer = { protocol: unknown; instance: string; revision: number; supports: string[]; needs: string[]; name?: unknown; kernel?: unknown; limits?: unknown; agent?: unknown; terminals?: unknown; ports?: unknown; engine?: unknown; tests?: unknown; repository?: unknown; prompted?: unknown }` (M2-S5-T02b)
   - `ByteProcess` in `src/controller/transport/host-command.ts`: `type ByteProcess = { write(bytes: Uint8Array): void; onBytes(run: (bytes: Uint8Array) => void): void; onEnd(run: (cause: string) => void): void; kill(): void }` (M2-S5-T06b)
-  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply; openStream(args: string[]): ByteProcess } // also run, facts of M2-S1-T01` (M2-S5-T06b)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
   - `openHostStream` in `src/controller/transport/host-command.ts`: `openHostStream(route: HostRoute, argv: readonly string[]): ByteProcess` (M2-S5-T06b)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
@@ -549,6 +549,7 @@ Expected: `2 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
 4. `request` in the state `opening` waits for `hello` and sends nothing before it (LNK-10). If the link goes down before that, and in each other state than `open`, give `unknown("connection_lost", ...)` without a send. `sendData` gives `not_open` in each state other than `open`.
 5. Export `workspaceLink`. Its `open` is `engine.openStream(["exec", "-i", container, "/opt/manamurl/bin/manamurl", "connect"])`.
 6. The controller never listens for a link, and only `start()` starts a process (CMP-18).
+7. In `tests/e2e/link.test.ts`, share one workspace in `beforeAll` and remove it in `afterAll`; the target closes after the file's `afterAll`. Compare only host `0A` lines whose inode belongs to the test process or its child processes.
 
 **Tests**
 
@@ -557,7 +558,7 @@ Expected: `2 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
 | `LNK-10: no request goes out before hello is complete` | `src/controller/transport/workspace-link.test.ts` | `open` is `openHostStream` with `argv` of a test supervisor whose `hello` answer has `afterMs: 300`. `request("ping", {})` is open while `received()` has only `hello`. Then it gives `pong`, and `received()` is `hello`, `ping`. |
 | `TRN-31: no answer to hello ends the process after 30 seconds` | same | `hello` is `{ silent: true }`. With a `TestClock`: at 29999 ms the state is `opening`. At 30000 ms it is `down`, and `kill` of the `ByteProcess` had one call. An `{ error: "x" }` for `hello` gives `down` with the cause `x`. |
 | `CMP-18: only the controller starts the link` | same | Before `start()`, `open` has no call, and `request` gives `connection_lost`. A test supervisor with `{ exit: 3 }` for `ping` gives `down` with a cause that starts with `exit code 3`. |
-| `TRN-27 TRN-28 CMP-18: the link is an exec process without a port` | `tests/e2e/link.test.ts` | After `start()`, one line of `ps -eo args` contains `exec -i <container> /opt/manamurl/bin/manamurl connect`. `hello.instance` has 32 characters. The lines with the state `0A` in `/proc/net/tcp` and `/proc/net/tcp6` of the host process and of the container are equal before and after `start()`. |
+| `TRN-27 TRN-28 CMP-18: the link is an exec process without a port` | `tests/e2e/link.test.ts` | After `start()`, one line of `ps -eo args` contains `exec -i <container> /opt/manamurl/bin/manamurl connect`. `hello.instance` has 32 characters. For the lines whose inode belongs to the test process or its child processes, the state `0A` lines of `/proc/net/tcp` and `/proc/net/tcp6` of the host and of the container are equal before and after `start()`. |
 
 **Acceptance**
 
