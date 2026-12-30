@@ -376,6 +376,10 @@ Expected: `2 pass`, `0 fail`; `5 pass`, `0 fail`; `1 pass`, `0 fail` on the targ
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `makeObjectModel` in `src/testing/object-model.ts`: `makeObjectModel(): ObjectModel` (M2-S1-T10)
   - `runGate` in `src/supervisor/gate/gate-main.ts`: `runGate(env: Record<string, string | undefined>, deps: GateDeps): Promise<number>` (M2-S3-T02)
+  - `TestDestination` in `src/testing/test-destination.ts`: `type TestDestination = { address: string; network: string; attach(container: string): Promise<void>; log(): Promise<string[]>; cleanup(): Promise<void> }` (M2-S3-T01)
+  - `TestWorkspace` in `src/testing/workspace-target.ts`: `type TestWorkspace = { engine: HostEngine; id: string; name: string; images: { workspace: string; helper: string }; targets: AuditTarget[]; exec(argv: string[], user?: string): Promise<ProgramResult>; replace(): Promise<void>; cleanup(): Promise<void> }` (M2-S3-T10b)
+  - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** The new gate takes offset 2, answers there, and only then the old gate goes away.
 
@@ -383,9 +387,10 @@ Expected: `2 pass`, `0 fail`; `5 pass`, `0 fail`; `1 pass`, `0 fail` on the targ
 
 1. In `gate-replacement.ts`, export `switchGates`. It sends the commands of the next steps in this exact sequence, because an engine cannot give one address to two containers. Each result other than `success` goes to the caller.
 2. Send `network disconnect <network> <gate>`, then `network disconnect <network> <newGate>`, then `network connect --ip <address at GATE_OFFSET> <network> <newGate>`. The proxy of the new gate follows its address by itself: `runGate` reads the addresses each 200 ms.
-3. Call `probeGate` for the new gate at offset 2 each 500 ms of `deps.clock` until it gives `success`.
-4. Then remove the old gate with `stop --time 2 <gate>` and `rm <gate>`. Then send `rename <newGate> <gate>`, so that the name agrees with table 12 of Data model.
+3. Call `probeGate` for the new gate at offset 2 each 500 ms of `deps.clock` until it gives `success`. `failure` `no_answer` leads to the next try; a `failure` with another reason or an `unknown` goes to the caller unchanged. The caller sets the time limit (M2-S4-T08).
+4. Read the old gate and the new gate with `readGateState` before the removal and the rename. Remove the old gate only when its label `manamurl.workspace` is exactly `input.workspaceId`; an absent or different label gives `failure("name_in_use", "<gate>: a container with this name belongs to a different workspace")` and removes nothing (fact 21). Then remove the old gate with `stop --time 2 <gate>` and `rm <gate>`. Then send `rename <newGate> <gate>`, so that the name agrees with table 12 of Data model; the new gate label must also be `manamurl.workspace` `input.workspaceId`, else give `failure("name_in_use", "<newGate>: a container with this name belongs to a different workspace")` and send no rename.
 5. Between the first `disconnect` and the `connect`, the workspace has no route. Do not connect the main container to a different network.
+6. The end-to-end tests use the one shared destination and workspace of `tests/e2e/gate-replacement.test.ts` (`beforeAll`/`afterAll`, with the engine kept from `target.engine`; workspaces removed first, then the destination; `forEachTarget` closes the target after `afterAll`, Q-73). Each test of this card starts from the complete rules the shared workspace has and leaves it with a complete set; the second test uses new rules `listed.test`, so the shared workspace ends with the complete rules `listed.test` for M2-S4-T08.
 
 **Tests**
 
@@ -393,7 +398,7 @@ Expected: `2 pass`, `0 fail`; `5 pass`, `0 fail`; `1 pass`, `0 fail` on the targ
 | --- | --- | --- |
 | `EGR-51 EGR-52: the old gate goes only after the answer at offset 2` | `src/controller/network-access/gate-replacement.test.ts` | After `prepareNewGate`, the `change` calls of `switchGates` are the six commands of steps 2 and 4 in this sequence. While `gate-check` has the exit code 1, `calls` has no `rm`. In the end, the model has one gate with the name `gate`, offset 2 and the new rules. |
 | `EGR-51 EGR-52: the new rules apply at the same address` | `tests/e2e/gate-replacement.test.ts` | From `listed.test` to `unlisted.test`, in the main container: `http://unlisted.test/` prints `destination 80`, and `http://listed.test/` gets `403`. `readGateState` of the name `gate` has offset 2, `newGate` is absent, and `printenv` of the main container is the same as before. |
-| `EGR-51: there is no time with open access` | same | During `prepareNewGate` and `switchGates`, a loop in the main container each 200 ms runs `curl --noproxy '*' --connect-timeout 1` to the address of the destination, and a request to `169.254.169.254` through the gate. No direct request has the exit code 0, and no request through the gate prints a status other than `403` or `000`. |
+| `EGR-51: there is no time with open access` | same | During `prepareNewGate` and `switchGates` (new rules `listed.test`), a loop in the main container each 200 ms runs `curl --noproxy '*' --connect-timeout 1` to the address of the destination, and a request to `169.254.169.254` through the gate. No direct request has the exit code 0, and no request through the gate prints a status other than `403` or `000`. |
 
 **Acceptance**
 
