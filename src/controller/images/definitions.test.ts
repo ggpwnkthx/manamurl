@@ -139,3 +139,18 @@ test("IMG-2: a program outside the directory is refused", () => {
   expect(() => workspaceImageDefinition(DEFAULT_OS_IMAGE, programs, settings)).toThrow(Bug);
   expect(() => helperImageDefinition(DEFAULT_OS_IMAGE, programs, settings)).toThrow(Bug);
 });
+
+test("TST-51: the engine image downloads only through the checked scripts", () => {
+  const file = resolve(import.meta.dir, "../../../images/engine/Containerfile");
+  const text = readFileSync(file, "utf8");
+  const lines = joinedLines(text)
+    .map((line) => line.trimStart())
+    .filter((line) => !line.startsWith("#"));
+  expect(lines.filter((line) => line.includes("install-packages.sh")).length).toBe(1);
+  for (const line of lines) {
+    expect(line).not.toContain("curl");
+    expect(line).not.toContain("wget");
+    expect(line).not.toContain("npm");
+    expect(line).not.toContain("ADD http");
+  }
+});
