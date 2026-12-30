@@ -21,6 +21,7 @@ import type {
 import { workspaceLabels } from "../data-model/object-labels";
 import { OUT_NETWORK, workspaceNames } from "../data-model/object-names";
 import { openStore, type Store } from "../store/store";
+import type { ByteProcess } from "../transport/host-command";
 import { GATE_OFFSET } from "./gate-container";
 import { type ReplacementDeps, type ReplacementInput, replaceGate } from "./gate-replacement";
 import { readGateState } from "./probe-gate";
@@ -113,6 +114,15 @@ function withThrowAfter(inner: HostEngine, targetCall: number): HostEngine {
       return value;
     });
   }
+  function nextStream(run: () => ByteProcess): ByteProcess {
+    count += 1;
+    const current = count;
+    const value = run();
+    if (current === targetCall) {
+      throw new Error("the controller ended");
+    }
+    return value;
+  }
   return {
     facts: inner.facts,
     read: (args): EngineReply => next(() => inner.read(args)),
@@ -120,6 +130,7 @@ function withThrowAfter(inner: HostEngine, targetCall: number): HostEngine {
     run: (args, stdin): ProgramReply => next(() => inner.run(args, stdin)),
     inspect: (kind, name): InspectReply => next(() => inner.inspect(kind, name)),
     readHostFile: (path): FileReply => next(() => inner.readHostFile(path)),
+    openStream: (args): ByteProcess => nextStream(() => inner.openStream(args)),
   };
 }
 

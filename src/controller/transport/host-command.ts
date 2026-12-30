@@ -1,4 +1,4 @@
-import type { Clock } from "../../shared/clock";
+import { type Clock, systemClock } from "../../shared/clock";
 import { CAUSE_TEXT, type Outcome, success, unknown } from "../../shared/outcome";
 import { quoteCommand } from "./quote";
 
@@ -29,6 +29,13 @@ export type CommandOutput = {
   stderr: string;
 };
 
+export type ByteProcess = {
+  write(bytes: Uint8Array): void;
+  onBytes(run: (bytes: Uint8Array) => void): void;
+  onEnd(run: (cause: string) => void): void;
+  kill(): void;
+};
+
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -47,6 +54,161 @@ function joinChunks(chunks: readonly Uint8Array[]): Uint8Array {
   return bytes;
 }
 
+function environmentForRoute(route: HostRoute): Record<string, string | undefined> {
+  const baseEnv: Record<string, string | undefined> = { ...process.env };
+  for (const name of route.withoutEnv ?? []) {
+    delete baseEnv[name];
+  }
+  return {
+    ...baseEnv,
+    LC_ALL: "C",
+    ...(route.env ?? {}),
+  };
+}
+
+function spawnArgvFor(route: HostRoute, argv: readonly string[]): string[] {
+  return route.kind === "shell" ? [...route.prefix, quoteCommand(argv)] : [...argv];
+}
+
+export function openHostStream(route: HostRoute, argv: readonly string[]): ByteProcess {
+  let bytesHandler: ((bytes: Uint8Array) => void) | undefined;
+  let endHandler: ((cause: string) => void) | undefined;
+  const pendingBytes: Uint8Array[] = [];
+  let pendingEnd: string | undefined;
+  let endDelivered = false;
+  let ended = false;
+  let child: Bun.Subprocess<"pipe", "pipe", "pipe"> | undefined;
+  let killTimerCancel: (() => void) | undefined;
+
+  const deliverEnd = (cause: string): void => {
+    if (endDelivered) {
+      return;
+    }
+    if (endHandler === undefined) {
+      pendingEnd = cause;
+      return;
+    }
+    endDelivered = true;
+    endHandler(cause);
+  };
+
+  const finishEnd = (cause: string): void => {
+    if (ended) {
+      return;
+    }
+    ended = true;
+    killTimerCancel?.();
+    killTimerCancel = undefined;
+    deliverEnd(cause);
+  };
+
+  try {
+    child = Bun.spawn({
+      cmd: spawnArgvFor(route, argv),
+      env: environmentForRoute(route),
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+  } catch (error) {
+    finishEnd(errorText(error));
+  }
+
+  if (child !== undefined) {
+    const spawned = child;
+    const stdoutReader = spawned.stdout.getReader();
+    const stderrReader = spawned.stderr.getReader();
+    const stderrChunks: Uint8Array[] = [];
+    let streamError: unknown;
+
+    const readStdout = (async (): Promise<void> => {
+      try {
+        for (;;) {
+          const { done, value } = await stdoutReader.read();
+          if (done) {
+            break;
+          }
+          if (value !== undefined) {
+            if (bytesHandler === undefined) {
+              pendingBytes.push(value);
+            } else {
+              bytesHandler(value);
+            }
+          }
+        }
+      } catch (error) {
+        streamError = error;
+      }
+    })();
+
+    const readStderr = (async (): Promise<void> => {
+      try {
+        for (;;) {
+          const { done, value } = await stderrReader.read();
+          if (done) {
+            break;
+          }
+          if (value !== undefined) {
+            stderrChunks.push(value);
+          }
+        }
+      } catch (error) {
+        streamError = error;
+      }
+    })();
+
+    void Promise.all([readStdout, readStderr, spawned.exited]).then(([, , code]) => {
+      if (streamError !== undefined) {
+        finishEnd(errorText(streamError));
+        return;
+      }
+      const stderrText = new TextDecoder().decode(joinChunks(stderrChunks)).slice(-500).trim();
+      finishEnd(`exit code ${code}: ${stderrText}`);
+    });
+  }
+
+  return {
+    write(bytes: Uint8Array): void {
+      if (ended || child === undefined) {
+        return;
+      }
+      child.stdin.write(bytes);
+      void Promise.resolve(child.stdin.flush()).catch(() => undefined);
+    },
+    onBytes(run: (bytes: Uint8Array) => void): void {
+      bytesHandler = run;
+      while (pendingBytes.length > 0) {
+        const chunk = pendingBytes.shift();
+        if (chunk !== undefined) {
+          run(chunk);
+        }
+      }
+    },
+    onEnd(run: (cause: string) => void): void {
+      endHandler = run;
+      if (pendingEnd !== undefined && !endDelivered) {
+        endDelivered = true;
+        run(pendingEnd);
+      }
+    },
+    kill(): void {
+      if (ended || child === undefined) {
+        return;
+      }
+      child.kill("SIGTERM");
+      if (killTimerCancel !== undefined) {
+        return;
+      }
+      killTimerCancel = systemClock.after(KILL_DELAY_MS, () => {
+        killTimerCancel = undefined;
+        if (!ended && child !== undefined && child.exitCode === null && child.signalCode === null) {
+          child.kill("SIGKILL");
+        }
+      });
+    },
+  };
+}
+
 export async function runHostCommand(
   route: HostRoute,
   command: HostCommand,
@@ -56,18 +218,8 @@ export async function runHostCommand(
     return unknown("interrupted", CAUSE_TEXT.interrupted, "");
   }
 
-  const baseEnv: Record<string, string | undefined> = { ...process.env };
-  for (const name of route.withoutEnv ?? []) {
-    delete baseEnv[name];
-  }
-  const env: Record<string, string | undefined> = {
-    ...baseEnv,
-    LC_ALL: "C",
-    ...(route.env ?? {}),
-  };
-
-  const spawnArgv =
-    route.kind === "shell" ? [...route.prefix, quoteCommand(command.argv)] : [...command.argv];
+  const env = environmentForRoute(route);
+  const spawnArgv = spawnArgvFor(route, command.argv);
 
   let process_: Bun.Subprocess<"ignore" | Uint8Array, "pipe", "pipe">;
   try {
