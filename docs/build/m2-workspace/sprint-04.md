@@ -96,6 +96,9 @@ Expected: `6 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `startProxy` in `src/supervisor/gate/proxy.ts`: `startProxy(deps: { rules: GateRules; resolve: (name: string) => Promise<Outcome<string[]>>; connect: (address: string, port: number) => Promise<Outcome<Socket>>; log: (line: GateLogLine) => void; clock: Clock }): ProxyServer` (M2-S3-T08)
   - `startTestDestination` in `src/testing/test-destination.ts`: `startTestDestination(target: E2eTarget): Promise<TestDestination>` (M2-S3-T01)
   - `makeTestWorkspace` in `src/testing/workspace-target.ts`: `makeTestWorkspace(target: E2eTarget, change?: TestChange): Promise<TestWorkspace>` (M2-S1-T02)
+  - `TestDestination` in `src/testing/test-destination.ts`: `type TestDestination = { address: string; network: string; attach(container: string): Promise<void>; log(): Promise<string[]>; cleanup(): Promise<void> }` (M2-S3-T01)
+  - `TestWorkspace` in `src/testing/workspace-target.ts`: `type TestWorkspace = { engine: HostEngine; id: string; name: string; images: { workspace: string; helper: string }; targets: AuditTarget[]; exec(argv: string[], user?: string): Promise<ProgramResult>; replace(): Promise<void>; cleanup(): Promise<void> }` (M2-S3-T10b)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** A permitted HTTP request goes to the checked address with safe headers.
 
@@ -103,9 +106,10 @@ Expected: `6 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 
 1. Create `forward-request.ts` with `forwardHead`. It writes `<method> <path> HTTP/1.1`, `Host` from the target (with the port if it is not 80), the other headers, and `Connection: close`.
 2. Leave out the headers `Host`, `Proxy-Authorization`, `Proxy-Connection`, `Connection`, `Keep-Alive`, `TE` and `Upgrade` of the client, in capital or small letters. Also leave out each header that the `Connection` header of the client names.
-3. In `proxy.ts`, for a method other than `CONNECT`, use the same decision, lookup and address check as for `CONNECT`. Then send the new head, and copy the body and the response. Remove the answer `501`.
+3. In `proxy.ts`, for a method other than `CONNECT`, use the same decision, lookup and address check as for `CONNECT`. A refused destination gives `403` and the same log line as for `CONNECT`; a failed or unknown lookup or connection gives `502`; a bad request gives `400`. Then send the new head, and copy the body and the response. Remove the answer `501`; for a valid plain request the former `501` path is now this forwarding path.
 4. Forward one request for each client connection. Copy the body by `Content-Length` or by chunks and ignore each later byte, so that a second request does not go to the first destination. Close the client connection when the destination closes.
 5. In `parseRequestHead`, a request with `Content-Length` and `Transfer-Encoding` together, with two different lengths, or with a length that is not a decimal number gives `bad_request`.
+6. In `tests/e2e/network-modes.test.ts`, keep the one shared destination and the two shared workspaces made in `beforeAll`; the destination is attached to the public gate and to the open main container there. In `afterAll`, remove each workspace first and then the destination, and keep the target engine in a variable set in `beforeAll` for direct cleanup. `forEachTarget` closes the target after the file's `afterAll` (Q-73), so the shared objects can be removed there; each test removes only objects it makes itself.
 
 **Tests**
 
