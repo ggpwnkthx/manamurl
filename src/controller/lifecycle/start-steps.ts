@@ -13,6 +13,7 @@ import type { DiscoveryData } from "../data-model/object-labels";
 import { readAuthor } from "../git-flow/author";
 import { updateRepositoryVolume } from "../git-flow/repository-volume";
 import { requestChange } from "../transport/workspace-link";
+import { type AgentCommands, runAgentStep } from "./agent-start";
 import { replaceContainers } from "./read-before-start";
 import { runSetupCommand } from "./setup-command";
 import { networkInputOf, type StartContext, type StartStep } from "./start";
@@ -275,7 +276,7 @@ async function runCheckout(context: StartContext): Promise<Outcome<true>> {
   }
 }
 
-export function makeStartSteps(images: StartImages): StartStep[] {
+export function makeStartSteps(images: StartImages, agent: AgentCommands): StartStep[] {
   return [
     {
       name: "images",
@@ -301,6 +302,11 @@ export function makeStartSteps(images: StartImages): StartStep[] {
     {
       name: "setup",
       run: async (context: StartContext): Promise<Outcome<true>> => await runSetupCommand(context),
+    },
+    {
+      name: "agent",
+      run: async (context: StartContext): Promise<Outcome<true>> =>
+        await runAgentStep(context, agent),
     },
   ];
 }

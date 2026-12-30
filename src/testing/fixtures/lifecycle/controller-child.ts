@@ -1,6 +1,6 @@
 import { startWorkspace } from "../../../controller/lifecycle/start";
 import { makeLifecycleBench } from "../../lifecycle-bench";
-import { defaultScript } from "../../test-supervisor";
+import { defaultScript, type ScriptedAnswer } from "../../test-supervisor";
 
 const argv = process.argv.slice(2);
 const directory = argv[0];
@@ -25,7 +25,20 @@ if (command !== "start" || workspaceId === undefined) {
 const bench = await makeLifecycleBench({ directory });
 
 if (holdWord !== undefined) {
-  bench.setSupervisor(defaultScript({ answers: { [holdWord]: [{ silent: true }] } }));
+  const defaultAnswers: Record<string, ScriptedAnswer[]> = {
+    "repo.init": [
+      {
+        ok: {
+          state: "done",
+          result: { head: "0".repeat(40), made: true },
+        },
+      },
+    ],
+    "term.open": [{ ok: { state: "done", result: true } }],
+  };
+  bench.setSupervisor(
+    defaultScript({ answers: { ...defaultAnswers, [holdWord]: [{ silent: true }] } }),
+  );
   bench.engine.hold([holdWord]);
 }
 

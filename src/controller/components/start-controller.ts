@@ -28,6 +28,7 @@ import {
   resolveDirectories,
 } from "../installation/directories";
 import { examineEngines, firstStartText } from "../installation/machine-programs";
+import type { AgentCommands } from "../lifecycle/agent-start";
 import { openLifecycle } from "../lifecycle/open-lifecycle";
 import type { LifecycleDeps } from "../lifecycle/start";
 import { openProjectRecords } from "../projects/project-records";
@@ -111,7 +112,8 @@ export async function startController(options: {
   clock: Clock;
   ids: IdSource;
   programs?: EnginePrograms;
-}): Promise<Outcome<Controller, "start_failed">> {
+  agent?: AgentCommands;
+}): Promise<Outcome<Controller, string>> {
   const getuid = process.getuid;
   if (getuid === undefined) {
     return failure("start_failed", "This platform does not give a user identifier.");
@@ -342,6 +344,12 @@ export async function startController(options: {
         ],
       }),
       accessOf,
+      agent: options.agent ?? {
+        first: () => ["bash"],
+        resume: () => ["bash"],
+        env: {},
+        promptRoute: "terminal",
+      },
     });
     logger.log(logEvents.controllerStart(PRODUCT_VERSION));
     if (store.migration !== undefined) {

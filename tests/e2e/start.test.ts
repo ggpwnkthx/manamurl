@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -15,6 +16,7 @@ import {
 import type { EngineObject } from "../../src/controller/engine-results/objects";
 import { inspectObject } from "../../src/controller/engine-results/objects";
 import type { EnginePrograms } from "../../src/controller/hosts/select-engine";
+import type { AgentCommands } from "../../src/controller/lifecycle/agent-start";
 import { createWorkspace } from "../../src/controller/lifecycle/create-workspace";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
@@ -91,6 +93,13 @@ forEachTarget("start", (target) => {
   let projectId: string | undefined;
   let workspace: Outcome<{ workspaceId: string }, string> | undefined;
   const workspaceIds = new Set<string>();
+  const taskPrompt = "Start the demo workspace";
+  const agent: AgentCommands = {
+    first: (text) => ["/home/agent/test-agent.sh", text],
+    resume: () => ["/home/agent/test-agent.sh", "--continue"],
+    env: {},
+    promptRoute: "argument",
+  };
 
   beforeAll(async () => {
     if (process.arch !== "x64" && process.arch !== "arm64") {
@@ -117,6 +126,7 @@ forEachTarget("start", (target) => {
       clock: systemClock,
       ids: systemIdSource,
       programs,
+      agent,
     });
     if (started.kind !== "success") {
       throw new Error(started.message);
@@ -133,11 +143,17 @@ forEachTarget("start", (target) => {
       throw new Error(added.message);
     }
     projectId = added.value.id;
+    const script = readFileSync(join(import.meta.dir, "../../src/testing/test-agent.sh"), "utf8");
+    const setup = `cat > /home/agent/test-agent.sh <<'MANAMURL_TEST_AGENT_SCRIPT'\n${script}\nMANAMURL_TEST_AGENT_SCRIPT\nchmod 0755 /home/agent/test-agent.sh`;
+    const configured = await running.projects.set({ kind: "person" }, projectId, { setup });
+    if (configured.kind !== "success") {
+      throw new Error(configured.message);
+    }
     workspace = await createWorkspace(running.lifecycle, {
       projectId,
       hostId: "local",
       name: "demo",
-      taskPrompt: "Start the demo workspace",
+      taskPrompt,
     });
     if (workspace.kind === "success") {
       workspaceIds.add(workspace.value.workspaceId);
@@ -211,6 +227,41 @@ forEachTarget("start", (target) => {
     }
     expect(status.value.item.exitCode).toBe(0);
     expect(new TextDecoder().decode(status.value.item.stdout)).toBe("");
+  });
+
+  test("LFC-15: a full start on a real engine gives started", async () => {
+    const current = controller;
+    const made = workspace;
+    expect(current).toBeDefined();
+    expect(made).toBeDefined();
+    if (current === undefined || made === undefined) {
+      return;
+    }
+    if (made.kind !== "success") {
+      throw new Error(made.kind === "failure" ? made.message : `${made.cause}: ${made.message}`);
+    }
+    const id = made.value.workspaceId;
+    const stored = current.store.get(workspaceKind, [id]);
+    expect(stored.found).toBe(true);
+    if (!stored.found) {
+      return;
+    }
+    expect(stored.item.agentStartMark).toBe("started");
+    expect(stored.item.state).toBe("running");
+    const names = workspaceNames(id);
+    const log = await readEngine(target.engine, {
+      args: ["exec", names.main, "cat", "/home/agent/test-agent.log"],
+    });
+    expect(log.kind).toBe("success");
+    if (log.kind !== "success" || !log.value.found) {
+      return;
+    }
+    expect(log.value.item.exitCode).toBe(0);
+    const lines = new TextDecoder()
+      .decode(log.value.item.stdout)
+      .split("\n")
+      .filter((line) => line !== "");
+    expect(lines).toEqual([taskPrompt]);
   });
 
   afterAll(async () => {
