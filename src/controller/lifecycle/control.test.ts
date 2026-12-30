@@ -346,3 +346,20 @@ test("STO-33: a first start reads no ownership record before its images are know
     await bench.stop();
   }
 });
+
+test("STO-33: a first start that is tried again passes the containers step", async () => {
+  const bench = await makeLifecycleBench();
+  try {
+    const workspaceId = await bench.addWorkspace({
+      state: "creating",
+      agentStartMark: "none",
+      lifecycle: LIFECYCLE_WITH_IMAGES,
+    });
+    await setBenchOwner(bench, workspaceId, "absent");
+    await bench.engine.change(["volume", "rm", workspaceNames(workspaceId).ownerVolume]);
+    const result = await startWorkspace(bench.deps, workspaceId, "first_start");
+    expect(result).toEqual(success({ state: "running" }));
+  } finally {
+    await bench.stop();
+  }
+});

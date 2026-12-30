@@ -337,6 +337,16 @@ export async function startWorkspace(
   workspaceId: string,
   kind: StartKind,
 ): Promise<Outcome<{ state: "running" }, string>> {
+  const beforeLock = deps.store.get(workspaceKind, [workspaceId]);
+  if (!beforeLock.found) {
+    return failure("absent", `There is no workspace ${workspaceId}.`);
+  }
+  if (beforeLock.item.archived) {
+    return failure("archived", "The workspace is archived. Remove the archived mark first.");
+  }
+  if (beforeLock.item.state === "removing") {
+    return failure("removing", "The workspace is in removal.");
+  }
   return await runControlled(deps, workspaceId, "start", async (signal) => {
     const stored = deps.store.get(workspaceKind, [workspaceId]);
     if (!stored.found) {

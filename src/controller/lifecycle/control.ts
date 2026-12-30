@@ -28,7 +28,7 @@ export async function checkControl(
   const placeResult = ownerPlace(deps, workspaceId);
   switch (placeResult.kind) {
     case "failure":
-      return failure("no_record", placeResult.message, placeResult.externalText);
+      return unknown("no_answer", placeResult.message, placeResult.externalText);
     case "unknown":
       return unknown(placeResult.cause, placeResult.message, placeResult.externalText);
     case "success":

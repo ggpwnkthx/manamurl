@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { systemIdSource } from "../../shared/id-source";
+import { ABSENT, success } from "../../shared/outcome";
 import { makeOwnerDirectory } from "../../testing/owner-directory";
+import type { HostEngine } from "../containers/host-engine";
+import { workspaceNames } from "../data-model/object-names";
 import { type OwnerPlace, readOwnership, writeOwnership } from "./ownership-record";
 
 function placeFor(engine: Awaited<ReturnType<typeof makeOwnerDirectory>>["engine"]): OwnerPlace {
@@ -44,6 +47,7 @@ test("STO-31: a damaged record is not known", async () => {
   const empty = await makeOwnerDirectory();
   try {
     writeFileSync(join(made.directory, "owner.json"), "{");
+    await made.engine.change(["volume", "create", workspaceNames("aaaaaa").ownerVolume]);
     const damaged = await readOwnership(placeFor(made.engine));
     expect(damaged.kind).toBe("unknown");
     if (damaged.kind === "unknown") {
@@ -78,6 +82,36 @@ test("STO-31: a value with shell characters stays data", async () => {
       expect(read.value.item.controllerName).toBe(controllerName);
     }
     expect(existsSync(join(made.directory, "x"))).toBe(false);
+  } finally {
+    await made.remove();
+  }
+});
+
+test("STO-31: a read makes no owner volume", async () => {
+  const made = await makeOwnerDirectory();
+  try {
+    const calls: string[][] = [];
+    const engine: HostEngine = {
+      ...made.engine,
+      async change(args, stdin) {
+        calls.push(args);
+        return await made.engine.change(args, stdin);
+      },
+      async run(args, stdin) {
+        calls.push(args);
+        return await made.engine.run(args, stdin);
+      },
+      async inspect(kind, name) {
+        calls.push(["inspect", kind, name]);
+        if (kind === "volume") {
+          return success(ABSENT);
+        }
+        return await made.engine.inspect(kind, name);
+      },
+    };
+    const read = await readOwnership(placeFor(engine));
+    expect(read).toEqual(success(ABSENT));
+    expect(calls.filter((call) => call[0] === "create" || call[0] === "run")).toEqual([]);
   } finally {
     await made.remove();
   }
