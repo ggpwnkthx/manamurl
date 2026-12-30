@@ -43,7 +43,7 @@ Write what is done, what is left, and the command that fails now. The session th
 - [x] M2-S7 Workspace start
 - [x] M2-S8 Stop, restart and reconciliation
 - [x] M2-S9 Ownership and takeover
-- [ ] M2-S10 Nested engine
+- [x] M2-S10 Nested engine
 - [ ] M2-S11 Carried parts of the workspace
 - [ ] M3-S1 Server core
 - [ ] M3-S2 Command line basics
