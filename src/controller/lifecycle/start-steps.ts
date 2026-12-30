@@ -8,6 +8,7 @@ import type { ResourceLimits } from "../containers/container-spec";
 import { linkKernelReport } from "../containers/kernel-report";
 import { createWorkspaceObjects } from "../containers/workspace-objects";
 import type { DiscoveryData } from "../data-model/object-labels";
+import { updateRepositoryVolume } from "../git-flow/repository-volume";
 import { replaceContainers } from "./read-before-start";
 import { networkInputOf, type StartContext, type StartStep } from "./start";
 import type { StartImages } from "./start-images";
@@ -87,6 +88,37 @@ async function runImages(images: StartImages, context: StartContext): Promise<Ou
       return result;
     case "unknown":
       return result;
+    default:
+      return assertNever(result);
+  }
+}
+
+async function runRepository(context: StartContext): Promise<Outcome<true>> {
+  const stored = context.deps.store.get(workspaceKind, [context.workspaceId]);
+  if (!stored.found) {
+    return failure("absent", `There is no workspace ${context.workspaceId}.`);
+  }
+  const record = stored.item;
+  const storedProject = context.deps.projects.get(record.projectId);
+  if (!storedProject.found) {
+    return failure("project_absent", `There is no project ${record.projectId}.`);
+  }
+  const images = record.lifecycle?.images;
+  if (images === undefined) {
+    throw new Bug(`The workspace ${context.workspaceId} has no images before the repository step.`);
+  }
+  const result = await updateRepositoryVolume(context.deps, {
+    projectId: record.projectId,
+    host: context.host,
+    helperImage: images.helper,
+  });
+  switch (result.kind) {
+    case "success":
+      return success(true);
+    case "failure":
+      return failure(result.reason, result.message, result.externalText);
+    case "unknown":
+      return unknown(result.cause, result.message, result.externalText);
     default:
       return assertNever(result);
   }
@@ -194,6 +226,10 @@ export function makeStartSteps(images: StartImages): StartStep[] {
       name: "images",
       run: async (context: StartContext): Promise<Outcome<true>> =>
         await runImages(images, context),
+    },
+    {
+      name: "repository",
+      run: async (context: StartContext): Promise<Outcome<true>> => await runRepository(context),
     },
     {
       name: "containers",
