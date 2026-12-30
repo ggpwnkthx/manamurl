@@ -101,3 +101,14 @@
 - Options: (a) `failure("address_in_use", "the gate address <address> is in use")`; `runGate` keeps no listener and tries again on the next 200 ms address read (b) `failure("address_in_use", "port 3128 is in use at <address>")`; `runGate` returns 1
 - Proposal: a, because T02 step 4 already re-reads the addresses each 200 ms, and a temporary address conflict must not end the gate process.
 - Evidence: T08 step 1 and step 7 name no message for `address_in_use` and no result handling for `listen`; `ProxyServer` in Gives has that failure reason
+
+
+## M2-S3-T10: the message of name_in_use is not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T10 step 2
+- Quote: "A different `manamurl.workspace` label gives `failure(\"name_in_use\", ...)` and removes nothing."
+- Problem: The card gives the reason `name_in_use` but leaves the message text open, for a gate container and for a network. No specification or source file decides it for this function.
+- Options: (a) one text for both: `"<name>: the object belongs to a different workspace"` (b) by kind, following `src/controller/containers/workspace-objects.ts`: `"<name>: a container with this name belongs to a different workspace"` for the gate and `"<name>: a network with this name belongs to a different workspace"` for the network
+- Proposal: b, because it keeps the exact wording that `workspace-objects.ts` already uses for a container.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-03.md --warnings` prints WARNING [failure-text] at M2-S3-T10 step 2; `workspace-objects.ts` line 73 has `the name: a container with this name belongs to a different workspace`

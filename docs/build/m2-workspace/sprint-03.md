@@ -624,8 +624,8 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 **Steps**
 
 1. In `workspace-access.ts`, export `proxyVariables`. With an address, `HTTP_PROXY`, `HTTPS_PROXY`, `http_proxy` and `https_proxy` are `http://<address>:3128`, and `NO_PROXY` and `no_proxy` are `localhost,127.0.0.1,::1`. Without an address, it gives `{}`.
-2. Export `ensureWorkspaceAccess`. It reads the network and the gate of `workspaceNames`. A gate or a network of an earlier start that is there, with the label of this workspace, goes away first: `stop` and `rm` of the gate, then `network rm`. M2-S4-T04 replaces this by the comparison and the reuse of the network. A different label gives `failure("name_in_use", ...)`.
-3. Then make the network with `createNetwork` and `networkLabels`, `internal: true` for `public` and `allowlist`, `false` for `open`. For the two first modes, call `ensureOutNetwork` and `createGate` at `GATE_OFFSET` with the helper image and the labels of the role `egress`.
+2. Export `ensureWorkspaceAccess`. Inspect the network and gate of `workspaceNames`; a read `failure` or `unknown` goes back. A different `manamurl.workspace` label gives `failure("name_in_use", ...)` and removes nothing. Remove a found gate with `stop` and `rm`, then a found network with `network rm`; a removal that is not `success` goes back. M2-S4-T04 replaces this with network reuse.
+3. Then make the network with `createNetwork` and `networkLabels`, `internal: true` for `public` and `allowlist`, `false` for `open`. For the two first modes, call `ensureOutNetwork` and `createGate` at `GATE_OFFSET` with the helper image and the labels of the role `egress`. Any result that is not `success` goes back unchanged and returns no access.
 4. The result has the address at `MAIN_OFFSET` in `network`, and `proxyVariables` of the address at `GATE_OFFSET`. In the mode `open`, `gate` is `undefined` and `variables` is `{}`.
 
 **Tests**
