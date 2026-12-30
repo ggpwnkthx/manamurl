@@ -2,6 +2,7 @@ import { chmod, mkdir, unlink } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
 import type { Clock } from "../shared/clock";
+import { ForwardTable } from "../shared/forward-channel";
 import type { IdSource } from "../shared/id-source";
 import type { LinkCatalogEntry } from "../shared/link/catalog";
 import type { Frame } from "../shared/link/frames";
@@ -9,6 +10,7 @@ import { PROTOCOL } from "../shared/link/protocol";
 import type { HelloAnswer } from "../shared/link/schemas";
 import { type LinkHandlers, LinkSession, type RequestReason } from "../shared/link/session";
 import { failure, type Outcome, success, unknown } from "../shared/outcome";
+import { tcpOpenHandler } from "./forward";
 import { startGuestSocket } from "./guest-socket";
 
 const LISTEN_FAILURE_TEXT = "the supervisor cannot listen on its socket";
@@ -51,6 +53,7 @@ export type Supervisor = {
 type Connection = {
   readonly socket: Socket;
   readonly session: LinkSession;
+  readonly forwardTable: ForwardTable;
   hasHello: boolean;
   closed: boolean;
 };
@@ -137,6 +140,7 @@ export async function startSupervisor(
         reportError(error);
       }
     }
+    connection.forwardTable.closeAll();
     if (destroy) {
       connection.socket.destroy();
     } else if (!connection.socket.destroyed) {
@@ -163,6 +167,12 @@ export async function startSupervisor(
 
   const accept = (socket: Socket): void => {
     const handlers: LinkHandlers = {};
+    const forwardTable = new ForwardTable((frame) => {
+      const sent = session.sendData(frame);
+      if (sent.kind === "failure") {
+        reportError(sent.message);
+      }
+    });
     let session: LinkSession;
     session = new LinkSession({
       side: "supervisor",
@@ -184,6 +194,9 @@ export async function startSupervisor(
       handlers,
       onEvent() {},
       onData(frame) {
+        if (frame.kind === 3 || frame.kind === 4 || frame.kind === 5) {
+          forwardTable.receive(frame);
+        }
         for (const part of deps.parts) {
           part.onData?.(session, frame);
         }
@@ -194,6 +207,7 @@ export async function startSupervisor(
     const connection: Connection = {
       socket,
       session,
+      forwardTable,
       hasHello: false,
       closed: false,
     };
@@ -216,6 +230,7 @@ export async function startSupervisor(
         }
       }
     }
+    handlers["tcp.open"] = tcpOpenHandler(forwardTable);
 
     connections.add(connection);
     socket.on("data", (chunk: Buffer) => {
