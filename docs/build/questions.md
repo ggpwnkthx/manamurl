@@ -1865,3 +1865,18 @@ Answer: a. The orchestrator changed `src/controller/data-model/one-writer.test.t
 - Status: answered
 
 Answer: a. M2-S6-T01c can change `src/shared/link/schemas.ts`, `src/shared/link/catalog.ts` and `src/shared/link/schemas.test.ts`. The parameters of `tcp.open` are `z.object({ channel, port })` with `channel` a whole number from 1 to 4294967295 and `port` a whole number from 1 to 65535; the answer is `z.object({ channel })` with the same limits of `channel`. The handler of the supervisor keeps its own narrower check (channel at most 2147483647). In the schema test, add a correct value for `tcp.open` and raise the count of ready entries by 1; no other assertion changes.
+
+## Q-123 the earlier supervisor test expects an empty list of functions
+
+- Task: M2-S6-T03b
+- Date: 2026-12-30
+- Kind: card fault
+- Where: docs/build/m2-workspace/sprint-06.md M2-S6-T03b line Files; src/supervisor/supervisor.test.ts line 106
+- Quote: "expect(answer.supports).toEqual([]);"
+- Problem: M2-S6-T03b adds `tcp.confirm` to `SUPERVISOR_FUNCTIONS`, so the answer to `hello` has this name. The earlier test `LNK-2: the supervisor answers hello and ping` compares the list with an empty list, and the card does not name that file.
+- Options: (a) the test expects `["tcp.confirm"]` (b) the test gives its own empty `functions` to `startSupervisor`
+- Proposal: a, because the test is about the default answer of the supervisor, and the default now has the function.
+- Evidence: bun run check: src/supervisor/supervisor.test.ts:106 expected [] received ["tcp.confirm"]
+- Status: answered
+
+Answer: a. The orchestrator changed the one assertion to `["tcp.confirm"]`. A later card that adds a function to `SUPERVISOR_FUNCTIONS` changes this assertion in the same way and names the file in its last message.
