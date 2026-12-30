@@ -2705,3 +2705,48 @@ Answer:
 - Status: open
 
 Answer:
+
+## Q-179 the owner for ownershipLost is missing on the checkControl result
+
+- Task: M2-S9-T08b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-09.md M2-S9-T08b steps 1, 2 and 4
+- Quote: "In `runControlled` and `isControlled`, call it for the result `not_owner` of `checkControl`."
+- Problem: `checkControl` returns only `failure("not_owner", message)` and no owner object, but `ownershipLost` takes `owner: { controllerId; controllerName } | null` and does nothing when the owner is `null`. Therefore `runControlled` and `isControlled` cannot call `ownershipLost` with the owner that `checkControl` saw, without a second ownership read or a change of the result.
+- Options: (a) `checkControl` calls `ownershipLost` with `{ controllerId, controllerName }` from the record it just read before it returns `failure("not_owner", ...)`, and `runControlled` and `isControlled` only propagate the result (b) `runControlled` and `isControlled` call `readOwnership` again on `not_owner` and pass that owner to `ownershipLost` (c) give the failure of `checkControl` an owner field
+- Proposal: (a), because `checkControl` already has the owner record in hand and needs no second engine command; the step text changes to call `ownershipLost` there.
+- Evidence: T05 gives `checkControl(deps, workspaceId): Promise<Outcome<true, "adopted" | "not_owner" | "no_record">>`; T08b gives `ownershipLost(deps, workspaceId, owner: {...} | null): Promise<void>` and step 2 says a `null` owner does nothing.
+- Status: open
+
+Answer:
+
+## Q-180 the rename catalog row is a stand-in and catalog.ts is not in Files
+
+- Task: M2-S9-T08c
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-09.md M2-S9-T08c Files and step 4
+- Quote: "The row `rename` of `LINK_CATALOG` is there already. If its parameters are still a stand-in, write them in this form there."
+- Problem: The `rename` row in `src/shared/link/catalog.ts` is `makeEntry("controller", 60, "change")`, so its `params` and `answer` are both `notReady`, and a `WorkspaceLink.request("rename", ...)` would be refused by `LinkSession` before the new handler runs. Step 4 says to write the parameters in `catalog.ts`, but T08c Files does not include `src/shared/link/catalog.ts`.
+- Options: (a) add `src/shared/link/catalog.ts` to T08c Files and give `rename` `params: z.object({ op: operationSchema, name: WorkspaceName })` and `answer: changeAnswerSchema`, as `repo.init` and `term.open` do (b) let another card change the catalog row
+- Proposal: (a), because step 1 gives the request `{ op, name }` and handler answer `ChangeAnswer` from `runRecordedChange`, and only the catalog row makes them valid on the link.
+- Evidence: `src/shared/link/catalog.ts` line 137 has `rename: makeEntry("controller", 60, "change")`; `src/shared/link/session.ts` rejects a catalog row whose `params` or `answer` is `notReady` with `not permitted: rename`; T08c Files lists only workspace-name.ts, workspace-name.test.ts and supervisor.ts.
+- Status: open
+
+Answer:
+
+## Q-181 the project problem of recovery has no what, next or request text
+
+- Task: M2-S9-T09
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-09.md M2-S9-T09 step 4
+- Quote: "If the origin gives no answer, keep the ownership and the records, and raise the problem `project:<projectId>` with `makeError`, the code `origin-no-answer` and the cause."
+- Problem: `makeError` requires `what`, `cause`, `next` and `request` (none may be empty), but the card gives only the code `origin-no-answer` and does not say which text `what` and `next` have, whether `cause` is `{ known: true, text }` or `{ known: false }`, or how `request` is made. `recoverRecords` returns `failure("origin_not_available", message)` and that message is also not given.
+- Options: (a) `what` is `The origin of project <projectId> did not give an answer.`, cause is `{ known: true, text: <message of makeMirror, refresher.refresh or keepBase> }` (or `{ known: false }` for an unknown result), `next` is `The next refresh tries again.`, `request` is `newRequestId(deps.ids)`, and `recoverRecords` gives `failure("origin_not_available", what)` (b) another set of exact texts
+- Proposal: (a), because a person reads the problem and the next host refresh is the stated repair, and the existing `host-events.ts` problems use `newRequestId(deps.ids)`.
+- Evidence: `src/shared/errors/error-message.ts` `makeError` throws a `Bug` for empty `what`, `cause` or `next`; `src/controller/git-flow/run-git.ts` gives `GitRefusal` failures with a message; no source file raises `origin-no-answer`.
+- Status: open
+
+Answer:

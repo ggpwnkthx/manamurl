@@ -645,6 +645,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps, continueRemoval?: ContinueRemoval): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }` (M2-S8-T05)
   - `stopWorkspace` in `src/controller/lifecycle/stop.ts`: `stopWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" }, string>>` (M2-S8-T01)
   - `makeError` in `src/shared/errors/error-message.ts`: `makeError(input: Omit<ErrorBody, "cause"> & { cause: ErrorCause }): ErrorBody` (M0-S4-T06)
+  - `newRequestId` in `src/controller/diagnostics/request-errors.ts`: `newRequestId(ids: IdSource): string` (M0-S4-T07, source)
   - `setBenchOwner` in `src/testing/lifecycle-bench.ts`: `setBenchOwner(bench: LifecycleBench, workspaceId: string, owner: { controllerId: string; controllerName: string } | "absent" | "no_answer"): Promise<void>` (M2-S9-T02c)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
 
@@ -653,14 +654,14 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `workspace-links.ts`, add `onRefusal`. It runs for the event `ownership` of a link and for a `hello` with `access: "none"`. `connectLifecycle` calls `ownershipLost` for it.
 2. In `lost-ownership.ts`, export `ownershipLost`. If the record is already adopted, or the owner is `null` or has the own identifier, do nothing (STO-51). Else set `adopted: true` with `updateWorkspace`, and close the link. It stops no container.
-3. After the change was stored, raise the problem `ownership:<workspaceId>` with `makeError`, the code `not-owner`, the outcome `failure`, and as `what` the text `The controller <name> took over the workspace <workspace name>.` The cause is `A person gave this command there.` The next step is `Take over the workspace again, or remove it from the list of your work.`
+3. After the change was stored, raise the problem `ownership:<workspaceId>` with `makeError`: code `not-owner`, outcome `failure`, `what` `The controller <name> took over the workspace <workspace name>.`, cause `A person gave this command there.`, next `Take over the workspace again, or remove it from the list of your work.`, and `request` `newRequestId(deps.ids)` (`host-events.ts`).
 4. In `runControlled` and `isControlled`, call it for the result `not_owner` of `checkControl`.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `STO-51: the person gets one message` | `src/controller/lifecycle/lost-ownership.test.ts` | The event `ownership`, a new `hello` with `access: "none"` and a `reconcile` all tell the loss. A listener of `problems.onChange` saw the key `ownership:<id>` begin one time, and its text contains the names of the workspace and the owner. A new bench on the same directory raises none. |
+| `STO-51: the person gets one message` | `src/controller/lifecycle/lost-ownership.test.ts` | The event `ownership`, a new `hello` with `access: "none"` and a `reconcile` all tell the loss. A listener of `problems.onChange` saw the key `ownership:<id>` begin one time, and its `what` is `The controller <name> took over the workspace <workspace name>.`. A new bench on the same directory raises none. |
 | `STO-51: the earlier owner sends no command` | same | After the event, `stopWorkspace` gives `failure` with `adopted`, and `engine.calls()` has no call that changes an object. |
 
 **Acceptance**
