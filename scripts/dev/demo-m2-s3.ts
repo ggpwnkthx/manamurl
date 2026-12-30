@@ -170,20 +170,17 @@ async function gateLogLines(engine: HostEngine, gateName: string): Promise<strin
   }
 }
 
-function reasonCount(lines: readonly string[]): number {
-  let count = 0;
-  for (const line of lines) {
-    try {
-      const parsed = JSON.parse(line) as { reason?: unknown };
-      if (typeof parsed.reason === "string" && parsed.reason.length > 0) {
-        count++;
-      }
-    } catch {
-      // A line that is not a gate record has no reason.
-      continue;
-    }
+function hasReason(line: string): boolean {
+  try {
+    const parsed = JSON.parse(line) as { reason?: unknown };
+    return typeof parsed.reason === "string" && parsed.reason.length > 0;
+  } catch {
+    return false;
   }
-  return count;
+}
+
+function reasonCount(lines: readonly string[]): number {
+  return lines.filter(hasReason).length;
 }
 
 async function cleanUp(state: DemoState): Promise<void> {
@@ -366,9 +363,23 @@ async function runStep5(state: DemoState, destination: TestDestination): Promise
   if (workspace === undefined) {
     return false;
   }
+  await destination.attach(workspace.name);
   const body = await directRequest(workspace, `http://${destination.address}/`);
   if (!body.includes("destination 80")) {
     console.error("STEP 5: the open workspace did not reach destination 80");
+    return false;
+  }
+  const routes = await workspace.exec(["cat", "/proc/net/route"]);
+  console.log(`routes exit ${routes.exitCode}\n${routes.stdout.trimEnd()}`);
+  if (routes.exitCode !== 0) {
+    console.error(`STEP 5: cat /proc/net/route exited with ${routes.exitCode}`);
+    return false;
+  }
+  const hasDefaultRoute = routes.stdout
+    .split(/\r?\n/)
+    .some((line) => line.split(/\s+/)[1] === "00000000");
+  if (!hasDefaultRoute) {
+    console.error("STEP 5: the open workspace has no default route");
     return false;
   }
   const selected = selectNetworkMode({
