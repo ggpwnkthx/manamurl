@@ -781,3 +781,63 @@ test("HST-49: a refused removal changes nothing", async () => {
     () => podman.calls().filter((call) => call.argv[0] === "version").length === versionsBefore + 1,
   );
 });
+
+test("HST-45: the first check of a controller reconciles with the host online", async () => {
+  const fixture = await openFixture();
+  const podman = await makeFakeEngine("podman");
+  const docker = await makeFakeEngine("docker");
+  cleanup.push(() => {
+    podman.remove();
+    docker.remove();
+  });
+  podman.setRules([
+    { match: ["info"], answer: { stdout: PODMAN_INFO } },
+    { match: ["volume", "inspect", "manamurl-host"], answer: { stdout: MARK_VOLUME } },
+    { match: ["version"], answer: { stdout: JSON.stringify({ Version: "5.2.0" }) } },
+    { match: ["ps"], answer: { stdout: "" } },
+    { match: [], answer: { stdout: "", stderr: "unexpected", exitCode: 125 } },
+  ]);
+  const route = { kind: "local" as const };
+  const programs: EnginePrograms = {
+    podman: { kind: "podman", program: podman.program, route, clock: fixture.clock },
+    docker: { kind: "docker", program: docker.program, route, clock: fixture.clock },
+  };
+  const access: HostAccess = {
+    route,
+    programs,
+    clock: fixture.clock,
+    ids: fixture.ids,
+  };
+  const recordedStates: string[] = [];
+  const service = createHostService({
+    store: fixture.store,
+    records: fixture.records,
+    clock: fixture.clock,
+    ids: fixture.ids,
+    accessOf: () => success(access),
+    countWorkspaces: () => 0,
+    canRead: () => true,
+    reconcile: async (hostId) => {
+      recordedStates.push(service.status(hostId).state);
+    },
+  });
+  cleanup.push(() => {
+    service.stopChecks();
+  });
+  const added = await service.add({
+    target: "a@build.example",
+    name: "build",
+    engine: "podman",
+  });
+  expect(added.kind).toBe("success");
+  if (added.kind !== "success") {
+    return;
+  }
+  const hostId = added.value.host.id;
+
+  service.startChecks();
+  await waitFor(() => recordedStates.length > 0);
+
+  expect(recordedStates).toEqual(["online"]);
+  expect(service.status(hostId).state).toBe("online");
+});
