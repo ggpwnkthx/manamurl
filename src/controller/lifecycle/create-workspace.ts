@@ -9,6 +9,7 @@ import { uniqueWorkspaceName } from "../data-model/names";
 import { runGit } from "../git-flow/run-git";
 import { keepBase } from "../git-flow/workspace-refs";
 import { mayStartOn } from "../hosts/start-permission";
+import { decideNestedEngine } from "../nested-engine/host-conditions";
 import { mayStartProject } from "../projects/setting-problems";
 import { valuesForWorkspace, type WorkspaceValues } from "../projects/workspace-values";
 import { type LifecycleDeps, startWorkspace } from "./start";
@@ -107,6 +108,31 @@ export async function makeWorkspaceRecord(
     }
   }
 
+  const startSettings = valuesForWorkspace(input.values ?? {}, project);
+  if (startSettings.nested === true) {
+    const answer = decideNestedEngine(host.status().facts);
+    switch (answer.value) {
+      case "not_possible":
+        return failure(
+          "nested_engine_not_possible",
+          answer.failed.map((item) => item.repair).join("\n"),
+        );
+      case "not_known":
+        deps.logger.log({
+          level: "warn",
+          event: "workspace.nested_engine_not_known",
+          message: "It is not known if the host can run a nested engine.",
+          code: "nested-engine-not-known",
+          cause: answer.cause,
+        });
+        break;
+      case "possible":
+        break;
+      default:
+        return assertNever(answer);
+    }
+  }
+
   const mirror = controllerFiles(deps.dirs).mirror(input.projectId);
   let baseCommit: string;
   let stale: { cause: string; at: number } | undefined;
@@ -189,7 +215,7 @@ export async function makeWorkspaceRecord(
     branch: `manamurl/${name}`,
     baseCommit,
     ...(input.parentId === undefined ? {} : { parentId: input.parentId }),
-    startSettings: valuesForWorkspace(input.values ?? {}, project),
+    startSettings,
     archived: false,
     pinned: false,
     lifecycle: {
