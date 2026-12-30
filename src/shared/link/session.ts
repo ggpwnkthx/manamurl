@@ -4,6 +4,7 @@ import { failure, type Outcome, success, unknown } from "../outcome";
 import { outsideText, stripControlCharacters } from "../outside-text";
 import { LINK_CATALOG, type LinkCatalogEntry, limitFor, notReady } from "./catalog";
 import { encodeFrame, type Frame, FrameReader } from "./frames";
+import { functionFor, type LinkFunction } from "./functions";
 import { type LinkMessage, parseMessage } from "./messages";
 import type { ProtocolRules } from "./protocol";
 
@@ -25,6 +26,16 @@ export type LinkSessionDeps = {
 const TIMEOUT_TEXT = "the request has no answer before its time limit";
 const CONNECTION_LOST_TEXT = "the link is closed before the answer";
 const BAD_ANSWER_TEXT = "the answer does not have the fields of its operation";
+const LINK_FUNCTIONS: readonly LinkFunction[] = [
+  "tcp.confirm",
+  "devices",
+  "engine.details",
+  "file.version",
+];
+
+function isLinkFunction(name: string): name is LinkFunction {
+  return (LINK_FUNCTIONS as readonly string[]).includes(name);
+}
 
 type PendingRequest = {
   readonly method: string;
@@ -44,6 +55,7 @@ export class LinkSession {
   private nextId = 1;
   private closed = false;
   private rules: ProtocolRules | undefined;
+  private readonly peerFunctions = new Set<LinkFunction>();
 
   constructor(deps: LinkSessionDeps) {
     this.deps = deps;
@@ -54,11 +66,28 @@ export class LinkSession {
     this.rules = rules;
   }
 
+  setPeerFunctions(names: readonly string[]): void {
+    this.peerFunctions.clear();
+    for (const name of names) {
+      if (isLinkFunction(name)) {
+        this.peerFunctions.add(name);
+      }
+    }
+  }
+
+  peerSupports(name: LinkFunction): boolean {
+    return this.peerFunctions.has(name);
+  }
+
   request(
     method: string,
     params: unknown,
     limit?: number,
   ): Promise<Outcome<unknown, RequestReason>> {
+    const required = functionFor(method);
+    if (required !== undefined && !this.peerFunctions.has(required)) {
+      return Promise.resolve(failure("function_absent", required));
+    }
     if (this.closed) {
       return Promise.resolve(unknown("connection_lost", CONNECTION_LOST_TEXT));
     }
