@@ -185,6 +185,8 @@ test("ISO-14 ISO-15 ISO-16 ISO-17: each tmpfs has its options", () => {
       image: "localhost/manamurl-test:workspace",
       limits: { processes: 1 },
       configLabel: {},
+      network: { kind: "none" },
+      env: {},
     }),
   );
   expect(result.kind).toBe("success");

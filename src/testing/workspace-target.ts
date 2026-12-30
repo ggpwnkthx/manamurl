@@ -11,7 +11,11 @@ import {
 import { execKernelReport } from "../controller/containers/kernel-report";
 import { mainContainerSpec } from "../controller/containers/main-container";
 import { profileFor } from "../controller/containers/seccomp-profile";
-import { type Audit, runStartup } from "../controller/containers/startup-sequence";
+import {
+  type Audit,
+  type AuditTarget,
+  runStartup,
+} from "../controller/containers/startup-sequence";
 import { ensureVolume } from "../controller/containers/volumes";
 import {
   createWorkspaceObjects,
@@ -29,8 +33,10 @@ import { containerPrograms } from "../controller/images/container-programs";
 import { createImageBuilder } from "../controller/images/image-builder";
 import { ensureWorkspaceImages } from "../controller/images/image-set";
 import type { ManamurlFiles } from "../controller/images/workspace-image";
+import type { WorkspaceNetworkInput } from "../controller/network-access/workspace-access";
 import { assertNever, Bug } from "../shared/bug";
 import { systemClock } from "../shared/clock";
+import { systemIdSource } from "../shared/id-source";
 import { type Outcome, success } from "../shared/outcome";
 import type { E2eTarget } from "./e2e-target";
 import { targetBuildSettings } from "./target-images";
@@ -42,6 +48,7 @@ export type TestChange = {
   id?: string;
   projectId?: string;
   displayName?: string;
+  network?: WorkspaceNetworkInput;
 };
 
 export type TestWorkspace = {
@@ -50,6 +57,7 @@ export type TestWorkspace = {
   name: string;
   images: { workspace: string; helper: string };
   volumes: { code: string; home: string };
+  targets: AuditTarget[];
   exec(argv: string[], user?: string): Promise<ProgramResult>;
   replace(): Promise<void>;
   cleanup(): Promise<void>;
@@ -190,6 +198,23 @@ async function removeContainer(engine: HostEngine, name: string): Promise<void> 
   }
 }
 
+async function removeNetwork(engine: HostEngine, name: string): Promise<void> {
+  const result = await engine.change(["network", "rm", name]);
+  switch (result.kind) {
+    case "success":
+      return;
+    case "failure":
+      if (result.reason === "absent") {
+        return;
+      }
+      throw new Error(result.message);
+    case "unknown":
+      throw new Error(result.message);
+    default:
+      return assertNever(result);
+  }
+}
+
 async function removeVolume(
   engine: HostEngine,
   name: string,
@@ -238,21 +263,29 @@ export async function makeTestWorkspace(
     source: "https://example.invalid/repo",
   };
   const limits = { processes: 512, memoryMiB: 1024, processors: 1.5 };
+  const network: WorkspaceNetworkInput = change?.network ?? {
+    mode: "public",
+    rules: { mode: "public" },
+  };
   const useObjects =
     change?.remove === undefined && change?.add === undefined && change?.profile === undefined;
+  const makesGate = useObjects && network.mode !== "open";
+  let targets: AuditTarget[] = [];
 
   const create = async (): Promise<void> => {
     if (useObjects) {
-      const created = await createWorkspaceObjects(engine, {
+      const created = await createWorkspaceObjects(engine, systemIdSource, {
         workspaceId: id,
         projectId,
         images,
         discovery,
         limits,
+        network,
       });
       if (created.kind !== "success") {
         throw new Error(created.message);
       }
+      targets = created.value.targets;
       return;
     }
     const volumeRequests = [
@@ -283,6 +316,8 @@ export async function makeTestWorkspace(
       image: images.workspace,
       limits,
       configLabel: config.value,
+      network: { kind: "none" },
+      env: {},
     });
     if (change === undefined) {
       const created = await createContainer(engine, spec);
@@ -309,6 +344,7 @@ export async function makeTestWorkspace(
     if (started.kind !== "success") {
       throw new Error(started.message);
     }
+    targets = [{ name, role: "workspace" }];
   };
 
   await create();
@@ -318,6 +354,7 @@ export async function makeTestWorkspace(
     name,
     images,
     volumes,
+    targets,
     async exec(argv: string[], user?: string): Promise<ProgramResult> {
       const result = await engine.run(["exec", "--user", user ?? "59000:59000", name, ...argv]);
       switch (result.kind) {
@@ -335,10 +372,19 @@ export async function makeTestWorkspace(
       if (removed.kind !== "success") {
         throw new Error(removed.message);
       }
+      if (useObjects) {
+        await removeNetwork(engine, names.network);
+      }
       await create();
     },
     async cleanup(): Promise<void> {
       await removeContainer(engine, name);
+      if (makesGate) {
+        await removeContainer(engine, names.gate);
+      }
+      if (useObjects) {
+        await removeNetwork(engine, names.network);
+      }
       await removeVolume(engine, volumes.code);
       await removeVolume(engine, volumes.home);
       await removeVolume(engine, ownerVolume);
