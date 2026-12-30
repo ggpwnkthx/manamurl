@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseRule, permitsAllowlist } from "./gate-rules";
+import { decideDestination, type GateRules, parseRule, permitsAllowlist } from "./gate-rules";
 
 const EXAMPLE_RULES = ["example.org", "*.example.org", "api.example.org:8443"];
 
@@ -66,5 +66,39 @@ describe("gate rules", () => {
     }
     expect(permitsAllowlist([], "x", 80)).toBe(false);
     expect(permitsAllowlist([], "a.x", 443)).toBe(false);
+  });
+});
+
+describe("destination decisions", () => {
+  test("EGR-12 EGR-13: each port from 1 to 65535 for two names", () => {
+    const publicPorts = [
+      22,
+      80,
+      443,
+      ...Array.from({ length: 65535 - 1024 + 1 }, (_, i) => 1024 + i),
+    ];
+    const allowed = new Set(publicPorts);
+    for (const name of ["example.org", "a.test"]) {
+      for (let port = 1; port <= 65535; port += 1) {
+        const expected: { permitted: true } | { permitted: false; reason: "port" } = allowed.has(
+          port,
+        )
+          ? { permitted: true }
+          : { permitted: false, reason: "port" };
+        expect(decideDestination({ mode: "public" }, name, port)).toEqual(expected);
+      }
+    }
+  });
+
+  test("EGR-13: a port that is not a number in the range is refused", () => {
+    const modes: GateRules[] = [{ mode: "public" }, { mode: "allowlist", allow: ["example.org"] }];
+    for (const rules of modes) {
+      for (const port of [0, 65536, -1, 1.5, Number.NaN]) {
+        expect(decideDestination(rules, "example.org", port)).toEqual({
+          permitted: false,
+          reason: "port",
+        });
+      }
+    }
   });
 });
