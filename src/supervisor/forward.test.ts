@@ -153,4 +153,38 @@ test("TRN-44: a port without a server is refused", async () => {
     expect(result.message).toBe(`No server answers on port ${port}.`);
   }
   expect(table.reserve(1)).toEqual({ kind: "success", value: true });
+
+  let resolveServerEnd!: () => void;
+  const serverEnded = new Promise<void>((resolve) => {
+    resolveServerEnd = resolve;
+  });
+  const endingServer = createServer((socket) => {
+    const markEnded = (): void => {
+      resolveServerEnd();
+    };
+    socket.on("end", markEnded);
+    socket.on("close", markEnded);
+  });
+  const endingPort = await listen(endingServer);
+  let uncaught: unknown;
+  const onUncaught = (error: unknown): void => {
+    uncaught = error;
+  };
+  process.on("uncaughtException", onUncaught);
+  try {
+    const endingTable = new ForwardTable(() => {});
+    const pending = tcpOpenHandler(endingTable)({ channel: 1, port: endingPort });
+    endingTable.closeAll();
+    const refused = await pending;
+    expect(refused.kind).toBe("failure");
+    if (refused.kind === "failure") {
+      expect(refused.reason).toBe("refused");
+      expect(refused.message).toBe("The link ended before the connection opened.");
+    }
+    await serverEnded;
+    expect(uncaught).toBeUndefined();
+  } finally {
+    process.off("uncaughtException", onUncaught);
+    await closeServer(endingServer);
+  }
 });

@@ -1,6 +1,6 @@
 import { createConnection } from "node:net";
 import { z } from "zod";
-import type { ForwardSocket, ForwardTable } from "../shared/forward-channel";
+import type { ForwardChannel, ForwardSocket, ForwardTable } from "../shared/forward-channel";
 import { failure, type Outcome, success } from "../shared/outcome";
 
 const BAD_PARAMETERS_TEXT = "The parameters of tcp.open are not correct.";
@@ -62,7 +62,15 @@ export function tcpOpenHandler(
             socket.resume();
           },
         };
-        const forwardChannel = table.open(channel, forwardSocket);
+        let forwardChannel: ForwardChannel;
+        try {
+          forwardChannel = table.open(channel, forwardSocket);
+        } catch {
+          socket.on("error", () => {});
+          socket.destroy();
+          resolve(failure("refused", "The link ended before the connection opened."));
+          return;
+        }
         socket.on("data", (chunk: Buffer) => {
           forwardChannel.fromSocket(new Uint8Array(chunk));
         });
