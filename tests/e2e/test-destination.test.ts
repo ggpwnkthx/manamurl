@@ -10,7 +10,10 @@ forEachTarget("test destination", (target) => {
     let workspace: TestWorkspace | undefined;
     try {
       destination = await startTestDestination(target);
-      workspace = await makeTestWorkspace(target, { remove: ["--network none"] });
+      workspace = await makeTestWorkspace(target, {
+        remove: ["--network none"],
+        add: ["--network", "bridge"],
+      });
       await destination.attach(workspace.name);
       for (const port of [80, 443, 8443, 25]) {
         const result = await workspace.exec([
