@@ -1,6 +1,6 @@
 import { chmod, lstat, mkdir, unlink } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { assertNever, Bug } from "../shared/bug";
 import type { Clock } from "../shared/clock";
 import { ForwardTable } from "../shared/forward-channel";
@@ -23,6 +23,7 @@ import { StateEvents } from "./state-events";
 import { supervisorLog } from "./supervisor-log";
 import { typeInput } from "./terminal-input";
 import { Terminals } from "./terminals";
+import { nameHandlers } from "./workspace-name";
 
 const LISTEN_FAILURE_TEXT = "the supervisor cannot listen on its socket";
 const CONNECTION_LOST_TEXT = "the controller is not connected";
@@ -115,7 +116,6 @@ function baseHello(instance: string): HelloAnswer {
     revision: 0,
     supports: [],
     needs: [],
-    name: UNKNOWN_FIELD_TEXT,
     kernel: UNKNOWN_FIELD_TEXT,
     limits: UNKNOWN_FIELD_TEXT,
     agent: UNKNOWN_FIELD_TEXT,
@@ -163,6 +163,7 @@ export async function startSupervisor(
     return openedRecord;
   }
   const record = openedRecord.value;
+  const names = nameHandlers(join(dirname(recordPath), "workspace-name"), record);
   for (const part of deps.parts) {
     if (isRecordUser(part)) {
       part.useRecord(record);
@@ -306,6 +307,10 @@ export async function startSupervisor(
         Object.assign(answer, extra);
       }
     }
+    const workspaceName = names.name();
+    if (workspaceName !== undefined) {
+      answer.name = workspaceName;
+    }
     const functions = deps.functions ?? SUPERVISOR_FUNCTIONS;
     answer.protocol = PROTOCOL.newest.version;
     answer.instance = instance;
@@ -326,6 +331,7 @@ export async function startSupervisor(
     const handlers: LinkHandlers = {
       ...fileHandlers(["/workspace", "/home/agent"], record),
       ...supervisorLogHandlers,
+      ...names.handlers,
     };
     const forwardTable = new ForwardTable((frame) => {
       const sent = session.sendData(frame);
