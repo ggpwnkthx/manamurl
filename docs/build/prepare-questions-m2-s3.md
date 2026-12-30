@@ -90,3 +90,14 @@
 - Options: (a) `failure("bad_rule", "<text> is not a rule")` for any damaged rule text (b) one text `failure("bad_rule", "the rule is not valid")`
 - Proposal: a, because T09 uses the form `<source>: <rule> is not a rule` and this message gives the same wording for one rule.
 - Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-03.md --warnings` prints WARNING [failure-text] at M2-S3-T04 step 1
+
+
+## M2-S3-T08: the message and handling of listen address_in_use are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T08 Gives `ProxyServer` and step 7
+- Quote: "`listen(address: string, port: number): Promise<Outcome<{ port: number }, \"address_in_use\">>`" and "In `gate-main.ts`, use `startProxy` in the place of the fixed `403`."
+- Problem: `ProxyServer.listen` returns a `failure` with reason `address_in_use`, but the card gives no exact message for that failure. It also does not say what `runGate` in `gate-main.ts` does when `listen` returns that failure: return 1, keep listening nowhere, or try again when the 200 ms address read runs again.
+- Options: (a) `failure("address_in_use", "the gate address <address> is in use")`; `runGate` keeps no listener and tries again on the next 200 ms address read (b) `failure("address_in_use", "port 3128 is in use at <address>")`; `runGate` returns 1
+- Proposal: a, because T02 step 4 already re-reads the addresses each 200 ms, and a temporary address conflict must not end the gate process.
+- Evidence: T08 step 1 and step 7 name no message for `address_in_use` and no result handling for `listen`; `ProxyServer` in Gives has that failure reason

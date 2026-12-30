@@ -530,7 +530,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
 | `EGR-22 EGR-24: one lookup, and the connection goes to the first public address` | same | `resolve` gives `10.0.0.1`, `11.0.0.1`, `11.0.0.2` at the first call and `10.0.0.1` at a second one. There is one call, and `connect` gets `("11.0.0.1", 443)`. The client gets `200`, and bytes go in both directions. |
 | `EGR-23: a numeric destination needs no lookup` | same | In the mode `public`: `127.0.0.1:80` and `[::1]:443` get `403`. `11.0.0.1:80` gives `connect("11.0.0.1", 80)`. `resolve` has no call. |
 | `EGR-25: a name with only private addresses is refused` | same | The answers `["10.0.0.1", "fd00::1"]` and `[]` give `403`. A lookup with `failure` or `unknown` gives `502`. `connect` has no call. A `connect` that stays open gives `502` after `advance(10000)`. |
-| `EGR-26: each refusal is in the log` | same | `CONNECT other.org:443` gives one entry `{ time, destination: "other.org:443", reason: "no_rule" }`, port 25 gives `port`, `127.0.0.1:80` gives `private`. The host `a<U+001B>b` has `ab` in `destination`. |
+| `EGR-26: each refusal is in the log` | same | In `allowlist` with `example.org`: `CONNECT other.org:443` gives one entry `{ time, destination: "other.org:443", reason: "no_rule" }`. In `public`: `CONNECT example.org:25` gives `port`, and `CONNECT 127.0.0.1:80` gives `private`. The host `a<U+001B>b` has `ab` in `destination`. |
 | `EGR-26: the gate program writes the refusal as one line` | `src/supervisor/gate/gate-main.test.ts` | `runGate` in a child process with the mode `public` and the subnet `127.0.0.0/8`: `CONNECT 127.0.0.1:80` gets `403`, and standard output has one JSON line with `destination` `127.0.0.1:80` and `reason` `private`. |
 
 **Acceptance**
