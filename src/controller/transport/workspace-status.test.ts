@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import type { HelloAnswer, StateEvent } from "../../shared/link/schemas";
+import type { HelloAnswer } from "../../shared/link/schemas";
+import type { StateChanges } from "../../shared/link/state-event";
 import { WorkspaceStatus } from "./workspace-status";
 
 const INSTANCE = "a".repeat(32);
@@ -15,12 +16,8 @@ function hello(change: Partial<HelloAnswer> = {}): HelloAnswer {
   };
 }
 
-function stateEvent(revision: number, set: Record<string, unknown>, removed: string[]): StateEvent {
-  return {
-    instance: INSTANCE,
-    revision,
-    changes: { set, removed },
-  };
+function stateChanges(set: Record<string, unknown>, removed: string[]): StateChanges {
+  return { set, removed };
 }
 
 test("CMP-10: values that are not correct are dropped", () => {
@@ -73,8 +70,10 @@ test("CMP-10: a list above its limit is cut and marked", () => {
 test("CMP-7 CMP-10: an event changes only its items", () => {
   const status = new WorkspaceStatus();
   status.baseline(hello({ ports: [80] }));
-  status.apply("ports", stateEvent(1, { "8080": true, "0": true }, ["80"]));
+  status.apply("ports", stateChanges({ "8080": true, "0": true }, ["80"]));
   expect(status.view()?.ports).toEqual({ found: true, item: [8080] });
-  status.apply("ports", 5);
+  expect(status.ports()).toEqual({ found: true, item: [8080] });
+  status.apply("ports", stateChanges({ "70000": true, x: true }, ["70000"]));
   expect(status.view()?.ports).toEqual({ found: true, item: [8080] });
+  expect(status.terminals().size).toBe(0);
 });

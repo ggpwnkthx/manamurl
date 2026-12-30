@@ -514,7 +514,9 @@ test("TRN-32 TRN-33: ping each 30 seconds, and the end 20 seconds after no answe
       }
     },
   });
+  let syncRevision = 0;
   const sync = async (): Promise<void> => {
+    syncRevision += 1;
     const done = new Promise<void>((resolve) => {
       resolveSync = resolve;
     });
@@ -522,7 +524,7 @@ test("TRN-32 TRN-33: ping each 30 seconds, and the end 20 seconds after no answe
       event: "terminals",
       data: {
         instance: "a".repeat(32),
-        revision: 0,
+        revision: syncRevision,
         changes: { set: {}, removed: [] },
       },
     });

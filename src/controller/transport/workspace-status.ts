@@ -1,11 +1,7 @@
 import { AGENT_STATES } from "../../shared/agent-status";
-import {
-  type HelloAnswer,
-  type StateEvent,
-  stateEventSchema,
-  type TerminalDetails,
-  terminalDetailsSchema,
-} from "../../shared/link/schemas";
+import type { HelloAnswer, TerminalDetails } from "../../shared/link/schemas";
+import { terminalDetailsSchema } from "../../shared/link/schemas";
+import type { StateChanges } from "../../shared/link/state-event";
 import { ABSENT, type Found, found } from "../../shared/outcome";
 import { type OutsideText, outsideText, stripControlCharacters } from "../../shared/outside-text";
 
@@ -72,8 +68,8 @@ export class WorkspaceStatus {
   private revision = 0;
   private agentState: AgentState = "unknown";
   private agentMessage: OutsideText | undefined;
-  private terminals = new Map<string, TerminalDetails>();
-  private ports = new Set<number>();
+  private terminalMap = new Map<string, TerminalDetails>();
+  private portSet = new Set<number>();
   private portsKnown = false;
   private cut = false;
 
@@ -84,8 +80,8 @@ export class WorkspaceStatus {
     this.cut = false;
     this.agentState = "unknown";
     this.agentMessage = undefined;
-    this.terminals = new Map();
-    this.ports = new Set();
+    this.terminalMap = new Map();
+    this.portSet = new Set();
     this.portsKnown = false;
 
     if (isRecord(hello.agent)) {
@@ -137,29 +133,34 @@ export class WorkspaceStatus {
     }
   }
 
-  apply(event: string, data: unknown): void {
+  apply(event: string, changes: StateChanges): void {
     if (!this.hasBaseline) {
       return;
     }
-    const parsed = stateEventSchema.safeParse(data);
-    if (!parsed.success) {
-      return;
-    }
-    const state: StateEvent = parsed.data;
     switch (event) {
       case "agent":
-        this.applyAgent(state.changes.set, state.changes.removed);
+        this.applyAgent(changes.set, changes.removed);
         break;
       case "terminals":
-        this.applyTerminals(state.changes.set, state.changes.removed);
+        this.applyTerminals(changes.set, changes.removed);
         break;
       case "ports":
-        this.applyPorts(state.changes.set, state.changes.removed);
+        this.applyPorts(changes.set, changes.removed);
         break;
       default:
         return;
     }
-    this.revision = state.revision;
+  }
+
+  terminals(): ReadonlyMap<string, TerminalDetails> {
+    return this.terminalMap;
+  }
+
+  ports(): Found<readonly number[]> {
+    if (!this.portsKnown) {
+      return ABSENT;
+    }
+    return found(Array.from(this.portSet).sort((left, right) => left - right));
   }
 
   view(): LinkStatusView | undefined {
@@ -170,40 +171,38 @@ export class WorkspaceStatus {
       this.agentMessage === undefined
         ? { state: this.agentState }
         : { state: this.agentState, message: this.agentMessage };
-    const ports: Found<number[]> = this.portsKnown
-      ? found(Array.from(this.ports).sort((left, right) => left - right))
-      : ABSENT;
+    const ports = this.ports();
     return {
       instance: this.instance,
       revision: this.revision,
       agent,
-      terminals: Array.from(this.terminals.values(), (terminal) => ({ ...terminal })),
-      ports,
+      terminals: Array.from(this.terminalMap.values(), (terminal) => ({ ...terminal })),
+      ports: ports.found ? found([...ports.item]) : ABSENT,
       cut: this.cut,
     };
   }
 
   private addTerminal(terminal: TerminalDetails): void {
-    if (this.terminals.has(terminal.terminal)) {
-      this.terminals.set(terminal.terminal, terminal);
+    if (this.terminalMap.has(terminal.terminal)) {
+      this.terminalMap.set(terminal.terminal, terminal);
       return;
     }
-    if (this.terminals.size >= MAX_TERMINALS) {
+    if (this.terminalMap.size >= MAX_TERMINALS) {
       this.cut = true;
       return;
     }
-    this.terminals.set(terminal.terminal, terminal);
+    this.terminalMap.set(terminal.terminal, terminal);
   }
 
   private addPort(port: number): void {
-    if (this.ports.has(port)) {
+    if (this.portSet.has(port)) {
       return;
     }
-    if (this.ports.size >= MAX_PORTS) {
+    if (this.portSet.size >= MAX_PORTS) {
       this.cut = true;
       return;
     }
-    this.ports.add(port);
+    this.portSet.add(port);
   }
 
   private applyAgent(set: Record<string, unknown>, removed: string[]): void {
@@ -232,7 +231,7 @@ export class WorkspaceStatus {
       }
     }
     for (const key of removed) {
-      this.terminals.delete(key);
+      this.terminalMap.delete(key);
     }
   }
 
@@ -246,7 +245,7 @@ export class WorkspaceStatus {
     for (const key of removed) {
       const port = parsePortKey(key);
       if (port !== undefined) {
-        this.ports.delete(port);
+        this.portSet.delete(port);
       }
     }
   }
