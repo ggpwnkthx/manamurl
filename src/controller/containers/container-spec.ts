@@ -40,6 +40,10 @@ export type SpecReason =
 
 const CONTAINER_USER = "59000:59000"; // ISO-1
 
+// A newer network backend sets arp_notify on a container interface, so a replacement gate announces its address at once.
+// An older backend such as netavark 1.4.0 does not, so each gate sets arp_notify in its own network namespace instead of depending on the backend.
+const GATE_ARP_NOTIFY = "net.ipv4.conf.all.arp_notify=1";
+
 const CONTAINER_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/;
 
 const VOLUME_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$/;
@@ -141,6 +145,7 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
       `${mount.at}:rw,exec,nosuid,nodev,mode=1777${mount.sizeMiB !== undefined ? `,size=${mount.sizeMiB}m` : ""}`,
     ]),
     ...limitArgs,
+    ...(spec.role === "egress" ? ["--sysctl", GATE_ARP_NOTIFY] : []),
     spec.image,
     ...spec.command,
   ]);

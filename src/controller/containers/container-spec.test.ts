@@ -294,3 +294,51 @@ test("EGR-6: a network address that is not valid makes no container", () => {
     ]);
   }
 });
+
+test("EGR-51 EGR-52: a gate announces its address in its own network namespace", () => {
+  const image = "localhost/manamurl-test:workspace";
+  const gate = renderCreateArgs({
+    name: "test-egress",
+    role: "egress",
+    image,
+    command: ["tini", "--", "sleep", "1"],
+    network: { kind: "network", name: "n", address: "10.213.7.18" },
+    volumes: [],
+    tmpfs: [],
+    limits: { processes: 1 },
+    labels: {},
+    env: {},
+  });
+  expect(gate.kind).toBe("success");
+  if (gate.kind !== "success") {
+    throw new Error(gate.message);
+  }
+  const sysctlAt = gate.value.indexOf("--sysctl");
+  expect(sysctlAt).toBeGreaterThanOrEqual(0);
+  expect(gate.value.slice(sysctlAt, sysctlAt + 2)).toEqual([
+    "--sysctl",
+    "net.ipv4.conf.all.arp_notify=1",
+  ]);
+  expect(gate.value.filter((arg) => arg === "--sysctl")).toHaveLength(1);
+  expect(sysctlAt).toBeLessThan(gate.value.indexOf(image));
+
+  for (const role of ["workspace", "helper", "room"] as const) {
+    const result = renderCreateArgs({
+      name: `test-${role}`,
+      role,
+      image,
+      command: ["tini", "--", "sleep", "1"],
+      network: { kind: "network", name: "n", address: "10.213.7.19" },
+      volumes: [],
+      tmpfs: [],
+      limits: { processes: 1 },
+      labels: {},
+      env: {},
+    });
+    expect(result.kind).toBe("success");
+    if (result.kind !== "success") {
+      throw new Error(result.message);
+    }
+    expect(result.value).not.toContain("--sysctl");
+  }
+});
