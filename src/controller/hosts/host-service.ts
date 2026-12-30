@@ -10,6 +10,7 @@ import type { HostRecord } from "../../shared/records/hosts";
 import { projectKind } from "../../shared/records/projects";
 import { removeHostRecords } from "../data-model/remove-others";
 import type { Problems } from "../diagnostics/problems";
+import type { ContainerData } from "../engine-results/container-list";
 import type { Store } from "../store/store";
 import { startCheckLoop } from "./check-loop";
 import { examineHost, type HostAccess } from "./examination";
@@ -224,7 +225,11 @@ export function createHostService(
 ): HostService {
   const statuses = new Map<string, HostStatus>();
   const loops = new Map<string, { stop(): void }>();
-  const reconcile: ReconcileHost = deps.reconcile ?? (async () => {});
+  const reconcileHost: ReconcileHost = deps.reconcile ?? (async () => {});
+  const keptContainers = new Map<string, readonly ContainerData[]>();
+  const keepContainers: ReconcileHost = async (hostId, containers) => {
+    keptContainers.set(hostId, containers);
+  };
   const countRunning = deps.countRunning ?? (() => 0);
   let checksStarted = false;
 
@@ -253,6 +258,16 @@ export function createHostService(
         countRunning(host.id),
       );
     }
+  }
+
+  async function storeCheckedStatus(host: HostRecord, status: HostStatus): Promise<void> {
+    setStatus(host, status);
+    const containers = keptContainers.get(host.id);
+    if (containers === undefined) {
+      return;
+    }
+    keptContainers.delete(host.id);
+    await reconcileHost(host.id, containers);
   }
 
   function stopLoop(hostId: string): void {
@@ -346,7 +361,7 @@ export function createHostService(
       {
         records: deps.records,
         clock: deps.clock,
-        reconcile,
+        reconcile: keepContainers,
         starts: () => ({ inProgress: 0, failedInLastHour: 0 }),
       },
       hostId,
@@ -360,6 +375,7 @@ export function createHostService(
       return;
     }
     let stopRequested = false;
+    let checkedStatus: HostStatus | undefined;
     const stopThis = (): void => {
       statuses.delete(hostId);
       stopRequested = true;
@@ -377,7 +393,15 @@ export function createHostService(
           stopThis();
           return startingStatus();
         }
-        return checkStatus(hostId);
+        const status = await checkStatus(hostId);
+        const current = deps.records.get(hostId);
+        if (!current.found) {
+          keptContainers.delete(hostId);
+          return status;
+        }
+        await storeCheckedStatus(current.item, status);
+        checkedStatus = status;
+        return status;
       },
       examine: async () => {
         const existing = deps.records.get(hostId);
@@ -388,6 +412,10 @@ export function createHostService(
         return examineStatus(hostId);
       },
       onStatus: (status) => {
+        if (checkedStatus === status) {
+          checkedStatus = undefined;
+          return;
+        }
         const existing = deps.records.get(hostId);
         if (!existing.found) {
           statuses.delete(hostId);
