@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import { ForwardTable } from "../../shared/forward-channel";
@@ -10,12 +11,18 @@ import {
   type ProtocolSupport,
   selectProtocol,
 } from "../../shared/link/protocol";
-import { type HelloAnswer, helloAnswerSchema } from "../../shared/link/schemas";
+import {
+  type HelloAnswer,
+  helloAnswerSchema,
+  stateEventSchema as legacyStateEventSchema,
+} from "../../shared/link/schemas";
 import { type LinkHandlers, LinkSession, type RequestReason } from "../../shared/link/session";
+import { type StateChanges, stateEventSchema } from "../../shared/link/state-event";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import type { HostEngine } from "../containers/host-engine";
 import type { ByteProcess } from "./host-command";
+import { StateEventReader } from "./state-events";
 import {
   notAvailable,
   type SupervisorRequestHandler,
@@ -69,11 +76,34 @@ const PING_FAILED_TEXT = "no answer to ping";
 const BAD_CHANGE_ANSWER_TEXT =
   "The answer of the change does not have the fields of its operation.";
 const SERVICE_TEXT_LIMIT = 64;
+const MISSED_EVENT_CAUSE = "missed_event";
+const RAW_STATE_EVENT_SCHEMA = z.unknown();
+
+type StateListener = (name: string, changes: StateChanges) => void;
+type StatusListener = (status: LinkStatus) => void;
+
+function withRawStateEvents(
+  base: Record<string, LinkCatalogEntry>,
+): Record<string, LinkCatalogEntry> {
+  const result: Record<string, LinkCatalogEntry> = {};
+  for (const [name, entry] of Object.entries(base)) {
+    result[name] =
+      entry.params === legacyStateEventSchema
+        ? { ...entry, params: RAW_STATE_EVENT_SCHEMA }
+        : entry;
+  }
+  return result;
+}
 
 export class WorkspaceLink {
   private readonly deps: LinkDeps;
   readonly terminals = new TerminalClients();
   readonly forwards: ForwardTable;
+  private readonly baseCatalog: Record<string, LinkCatalogEntry>;
+  private readonly sessionCatalog: Record<string, LinkCatalogEntry>;
+  private readonly stateEvents = new StateEventReader();
+  private readonly stateListeners = new Set<StateListener>();
+  private readonly statusListeners = new Set<StatusListener>();
   private currentStatus: LinkStatus = { state: "closed" };
   private session: LinkSession | undefined;
   private process_: ByteProcess | undefined;
@@ -85,6 +115,8 @@ export class WorkspaceLink {
 
   constructor(deps: LinkDeps) {
     this.deps = deps;
+    this.baseCatalog = deps.catalog ?? LINK_CATALOG;
+    this.sessionCatalog = withRawStateEvents(this.baseCatalog);
     this.forwards = new ForwardTable((frame) => {
       void this.sendData(frame);
     });
@@ -121,7 +153,10 @@ export class WorkspaceLink {
       clock: this.deps.clock,
       handlers: this.deps.handlers ?? {},
       onEvent: (name, data) => {
-        this.deps.onEvent?.(name, data);
+        if (attempt !== this.attempt || this.session === undefined) {
+          return;
+        }
+        this.handleEvent(name, data, this.session, process, attempt);
       },
       onData: (frame) => {
         if (frame.kind === 1) {
@@ -133,7 +168,7 @@ export class WorkspaceLink {
         }
         this.deps.onData?.(frame);
       },
-      ...(this.deps.catalog === undefined ? {} : { catalog: this.deps.catalog }),
+      catalog: this.sessionCatalog,
     });
     session = created;
     this.session = created;
@@ -197,6 +232,20 @@ export class WorkspaceLink {
 
   status(): LinkStatus {
     return this.currentStatus;
+  }
+
+  onStateEvent(listener: StateListener): () => void {
+    this.stateListeners.add(listener);
+    return () => {
+      this.stateListeners.delete(listener);
+    };
+  }
+
+  onStatusChange(listener: StatusListener): () => void {
+    this.statusListeners.add(listener);
+    return () => {
+      this.statusListeners.delete(listener);
+    };
   }
 
   request(
@@ -282,6 +331,7 @@ export class WorkspaceLink {
         }
         session.setPeerFunctions(parsed.data.supports);
         this.forwards.setConfirms(parsed.data.supports.includes("tcp.confirm"));
+        this.stateEvents.baseline(parsed.data.instance, parsed.data.revision);
         this.pauseMs = FIRST_PAUSE_MS;
         this.updateStatus({ state: "open", hello: parsed.data });
         this.schedulePing(attempt);
@@ -447,6 +497,48 @@ export class WorkspaceLink {
     }
   }
 
+  private handleEvent(
+    name: string,
+    data: unknown,
+    session: LinkSession,
+    process: ByteProcess,
+    attempt: number,
+  ): void {
+    const entry = this.baseCatalog[name];
+    if (entry === undefined || entry.params !== legacyStateEventSchema) {
+      this.deps.onEvent?.(name, data);
+      return;
+    }
+    const parsed = stateEventSchema.safeParse(data);
+    if (!parsed.success) {
+      const legacy = legacyStateEventSchema.safeParse(data);
+      if (legacy.success && legacy.data.revision === 0) {
+        this.deps.onEvent?.(name, legacy.data);
+        return;
+      }
+      this.goDown(session, process, MISSED_EVENT_CAUSE, true, attempt);
+      return;
+    }
+    const verdict = this.stateEvents.read(parsed.data);
+    switch (verdict) {
+      case "ignore":
+        this.deps.onEvent?.(name, parsed.data);
+        return;
+      case "gap":
+        this.goDown(session, process, MISSED_EVENT_CAUSE, true, attempt);
+        return;
+      case "apply": {
+        for (const listener of [...this.stateListeners]) {
+          listener(name, parsed.data.changes);
+        }
+        this.deps.onEvent?.(name, parsed.data);
+        return;
+      }
+      default:
+        assertNever(verdict);
+    }
+  }
+
   private updateStatus(status: LinkStatus): void {
     const previous = this.currentStatus.state;
     this.currentStatus = status;
@@ -454,6 +546,9 @@ export class WorkspaceLink {
       this.terminals.linkClosed();
     }
     this.deps.onStatus?.(status);
+    for (const listener of [...this.statusListeners]) {
+      listener(status);
+    }
   }
 }
 
