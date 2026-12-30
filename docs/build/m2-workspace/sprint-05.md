@@ -1125,6 +1125,10 @@ Expected: `3 pass`, `0 fail`; `4 pass`, `0 fail` on the target `podman@local`; e
   - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen">>` (M2-S5-T05)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
+  - `openHostStream` in `src/controller/transport/host-command.ts`: `openHostStream(route: HostRoute, argv: readonly string[]): ByteProcess` (M2-S5-T06b)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
 
 **Goal.** The audit uses the report of the supervisor about itself, and the stand-in of M2-S2 goes away.
 
@@ -1132,10 +1136,12 @@ Expected: `3 pass`, `0 fail`; `4 pass`, `0 fail` on the target `podman@local`; e
 
 1. In `kernel-part.ts`, export `kernelPart` with the handler `supervisor.report`. It calls `read` and `parseKernelStatus` at each request and keeps no value between two requests. A read that throws and a bad text give a `failure`, not zeros.
 2. In `src/supervisor/main.ts`, add this part with a `read` of `/proc/self/status`: the status of the supervisor process itself (ISO-35).
-3. In `kernel-report.ts`, export `linkKernelReport`. It calls `link.request("supervisor.report", {})` and ignores the name of the container, because the link belongs to one container. A refused, unanswered or damaged answer is not a `success`.
+3. In `kernel-report.ts`, export `linkKernelReport`. It calls `link.request("supervisor.report", {})` and ignores the name of the container, because the link belongs to one container. A `success` gives `success` with its value as `KernelStatus`; a `failure` goes back as `failure` with its reason and message; an `unknown` goes back as `unknown` with its cause, message and external text.
 4. In `startTestWorkspace`, make a `workspaceLink` after `afterCreate`, call `start()`, and give `linkKernelReport(link)` to `createAudit`. The audit keeps its limit of 10 seconds, also for the wait for `hello`. `workspace.cleanup()` calls `link.close()` first.
 5. Delete `execKernelReport`. The unit test `ISO-35: a status that nobody can read is not known` keeps its name and uses `linkKernelReport` with the answers `{ silent: true }`, `{ exit: 1 }` and `{ raw: "00000004" }`: each gives `unknown`.
-6. In "tests/e2e/audit.test.ts" and "tests/e2e/startup-sequence.test.ts", use `linkKernelReport` in its place. In the test of ISO-35, compare with `/proc/<process number of the supervisor>/status`.
+6. In `tests/e2e/audit.test.ts` and `tests/e2e/startup-sequence.test.ts`, use `linkKernelReport` in its place. Make each link with `workspaceLink(workspace.engine, workspace.name, workspace.id, { clock: systemClock })`, call `start()`, and close it before `workspace.cleanup()`. In the ISO-35 test of `audit.test.ts`, compare with `/proc/<pid>/status`, with `<pid>` from `ps -o pid= -C manamurl`.
+7. In `kernel-report.test.ts`, build each `WorkspaceLink` with `new WorkspaceLink({ open: () => openHostStream({ kind: "local" }, supervisor.argv), clock })`; advance the `TestClock` by 10000 ms for the silent answer; stop each test supervisor and close each link in a `finally` part.
+8. The new test in `tests/e2e/isolation.test.ts` cleans both workspaces in a `finally` part; its links close through `workspace.cleanup()`.
 
 **Tests**
 

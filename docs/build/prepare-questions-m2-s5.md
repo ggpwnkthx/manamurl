@@ -147,3 +147,23 @@
 - Options: (a) `parseListeners` gives `failure("bad_table", "the port table has no head line")`; `readPorts` reads both files, gives `failure("read_failed", "the port table could not be read")` with the file error as external text when a read fails, and passes a `failure` of `parseListeners` back unchanged (b) another exact mapping from the source owner
 - Proposal: a, because the reason distinguishes a read fault from a malformed table and the message says which table failed; `SupervisorStatus` treats every failure and unknown as no change.
 - Evidence: `src/shared/outcome.ts` requires a message; T13 step 1 has only the reason `bad_table`; step 6 does not say how a failed read of `/proc/net/tcp` or `/proc/net/tcp6` is returned.
+
+## M2-S5-T14: The failure reasons and message texts of kernelPart are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T14 step 1
+- Quote: "A read that throws and a bad text give a `failure`, not zeros."
+- Problem: `kernelPart` returns a `SupervisorPart` handler whose failure is `Outcome<unknown, string>`; the card does not give the failure reason or message for a read that throws, and for `parseKernelStatus` it does not say whether the failure's reason and message go back unchanged. Fact 9 requires exact texts and fact 10 requires the result of each kind.
+- Options: (a) a `parseKernelStatus` failure goes back unchanged as `failure("bad_status", <its message>)`; a `read` that throws gives `failure("bad_status", "the kernel status could not be read")` (b) another exact mapping from the source owner
+- Proposal: a, because `parseKernelStatus` already gives two exact `bad_status` messages (Q-49) and a read fault can use the same reason with one sentence for a person.
+- Evidence: `parseKernelStatus` in `src/shared/kernel-status.ts` returns `failure("bad_status", ...)`; step 1 names only `failure` without a reason or message; `src/shared/outcome.ts` requires both.
+
+## M2-S5-T14: Acceptance expects 10 passes but the two end-to-end files have 11 tests
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T14 line Acceptance
+- Quote: "Expected: `1 pass`, `0 fail`; `3 pass`, `0 fail`; `3 pass`, `0 fail` on the target `podman@local`; `0`; `10 pass`, `0 fail`; exit code 0."
+- Problem: The fifth Acceptance command is `bun test tests/e2e/audit.test.ts tests/e2e/startup-sequence.test.ts`. `tests/e2e/audit.test.ts` has 7 tests (6 in `audit` and 1 in `audit-capabilities`) and `tests/e2e/startup-sequence.test.ts` has 4 tests, so the two files have 11 tests. T14 changes both files to use `linkKernelReport` but adds no test and removes none, so the result cannot be `10 pass`. Acceptance cannot be changed in preparation.
+- Options: (a) change Expected to `11 pass`, `0 fail` for that command (b) remove or merge one test in one of the files before T14
+- Proposal: a, because all 11 existing tests still test their earlier assertions and T14 adds its new e2e assertion in `tests/e2e/isolation.test.ts`, not in these files.
+- Evidence: `grep -c '^\\s*test(' tests/e2e/audit.test.ts tests/e2e/startup-sequence.test.ts` prints 7 and 4; T14 Files changes these files only for `linkKernelReport`.
