@@ -327,17 +327,21 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `keepBase` in `src/controller/git-flow/workspace-refs.ts`: `keepBase(clock: Clock, mirror: string, workspaceId: string, commit: string): Promise<Outcome<true, GitRefusal | "base_is_different">>` (M1-S5-T10)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `valuesForWorkspace` in `src/controller/projects/workspace-values.ts`: `valuesForWorkspace(request: Partial<WorkspaceValues>, project: ProjectRecord): WorkspaceValues` (M1-S5-T06)
+  - `workspaceSchema` in `src/shared/records/projects.ts`: `const workspaceSchema: z.ZodType<WorkspaceRecord> // z.strictObject of the workspace fields` (M0-S3-T02b, source)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** A new workspace has a record with the base commit of a fresh mirror before the first engine command.
 
 **Steps**
-1. In `create-workspace.ts`, export `makeWorkspaceRecord`. First call `mayStartOn` with the host of `hostOf` and its `status()`, and `mayStartProject` with the project record and `values`, if `known` is there. A failure of one ends the call.
-2. Then call `refresher.baseForStart(projectId, branch)`, which does the refresh of the mirror (GIT-1). `branch` is that of the input, else the main branch of the project. Its failure ends the call, and no record is there. Its `stale` goes into the result. With `base` in the input, a commit that the mirror has already, do not call it: `base` is the base commit.
+1. In `create-workspace.ts`, export `makeWorkspaceRecord`. First call `mayStartOn` with the host of `hostOf` and its `status()`, and `mayStartProject` with the project record and `input.values ?? {}`, if `known` is there. A failure of `hostOf`, `mayStartOn` or `mayStartProject` ends the call with that result.
+2. Then call `refresher.baseForStart(projectId, branch)`, which does the refresh of the mirror (GIT-1). `branch` is that of the input, else the `mainBranch` setting of the project. Its `failure` and its `unknown` end the call unchanged, and no record is there. Its `stale` goes into the result. With `base` in the input, a commit that the mirror has already, do not call it: `base` is the base commit.
 3. The name is `uniqueWorkspaceName` of `name`, else of the first line of `taskPrompt`, else of the text `workspace`. A result `empty` leads to the next one of these texts. `taken` has the names of all workspaces of the store.
-4. Store the record with `createWorkspaceRecord(deps.store, deps.ids, ...)`, which makes the identifier: give no `id`, and read it from the result.
-5. The fields are the base commit, the branch `manamurl/<name>`, the values of `valuesForWorkspace` as `startSettings`, the state `creating`, the role (default `independent`), the mark `none`, `archived` and `pinned` `false`, and `lifecycle` with the task prompt, `attempt: 1`, `adopted: false` and `promptTyped: false`.
+4. Store the record with `createWorkspaceRecord(deps.store, deps.ids, ...)`, which makes the identifier: give no `id`, and read it from the result. A `failure` or `unknown` of `createWorkspaceRecord` goes back unchanged and makes no git reference.
+5. The fields are the base commit, the branch `manamurl/<name>`, the values of `valuesForWorkspace` as `startSettings`, the state `creating`, the role (default `independent`), `parentId` if the input has one, the mark `none`, `archived` and `pinned` `false`, and `lifecycle` with the task prompt, `attempt: 1`, `adopted: false` and `promptTyped: false`.
 6. Then write the git reference of the base commit with `keepBase(deps.clock, controllerFiles(deps.dirs).mirror(projectId), id, baseCommit)` (GIT-5). If it does not succeed, delete the record in a `transact` with the key `{ kind: "workspace", parts: [id] }`, and give its result.
-7. Export `createWorkspace`: `makeWorkspaceRecord`, then `startWorkspace` with the kind `first_start`. A start that fails keeps the record.
+7. Export `createWorkspace`: `makeWorkspaceRecord`, then `startWorkspace` with the kind `first_start`. A start that fails keeps the record. On success it gives `{ workspaceId }`; a `failure` or `unknown` of `startWorkspace` goes back unchanged.
 
 **Tests**
 
