@@ -15,11 +15,33 @@ export type AgentCommands = {
   promptRoute: "argument" | "terminal";
 };
 
+function abortReason(signal: AbortSignal): string {
+  const reason: unknown = signal.reason;
+  if (typeof reason === "string") {
+    return reason;
+  }
+  if (reason instanceof Error) {
+    return reason.message;
+  }
+  return reason === undefined ? "interrupted" : String(reason);
+}
+
+function interrupted(signal: AbortSignal): Outcome<never> | undefined {
+  if (!signal.aborted) {
+    return undefined;
+  }
+  return unknown("interrupted", abortReason(signal));
+}
+
 async function storeStartMark(
   context: StartContext,
   mark: "asked" | "started",
   more?: { instance: string; operation: string },
 ): Promise<Outcome<true>> {
+  const stop = interrupted(context.signal);
+  if (stop !== undefined) {
+    return stop;
+  }
   const result = await setAgentStartMark(context.deps, context.workspaceId, mark, more);
   switch (result.kind) {
     case "success":
@@ -84,6 +106,10 @@ export async function openAgentTerminal(
   commands: AgentCommands,
   argv: string[],
 ): Promise<Outcome<true>> {
+  const initialStop = interrupted(context.signal);
+  if (initialStop !== undefined) {
+    return initialStop;
+  }
   const instance = context.hello?.instance;
   if (instance === undefined) {
     throw new Bug(
@@ -110,6 +136,10 @@ export async function openAgentTerminal(
   if (!link.found) {
     return failure("absent", `There is no link for workspace ${context.workspaceId}.`);
   }
+  const stopBeforeOpen = interrupted(context.signal);
+  if (stopBeforeOpen !== undefined) {
+    return stopBeforeOpen;
+  }
   const opened = await requestChange(
     link.item,
     "term.open",
@@ -123,6 +153,10 @@ export async function openAgentTerminal(
     },
     operation,
   );
+  const stopAfterOpen = interrupted(context.signal);
+  if (stopAfterOpen !== undefined) {
+    return stopAfterOpen;
+  }
   switch (opened.kind) {
     case "success":
       break;
@@ -156,13 +190,22 @@ function hasRunningAgentTerminal(context: StartContext): boolean {
 
 const NO_CONVERSATION_LIMIT_MS = 10000;
 
-type TerminalStateRead = { kind: "ended"; exitCode: number } | { kind: "wait" };
+type TerminalStateRead =
+  { kind: "ended"; exitCode: number } | { kind: "wait" } | { kind: "interrupted"; reason: string };
 
 async function readTerminalState(
   context: StartContext,
   link: WorkspaceLink,
 ): Promise<TerminalStateRead> {
+  const stopBeforeRead = interrupted(context.signal);
+  if (stopBeforeRead !== undefined) {
+    return { kind: "interrupted", reason: abortReason(context.signal) };
+  }
   const read = await requestRead(link, "term.state", { terminal: AGENT_TERMINAL }, 1);
+  const stopAfterRead = interrupted(context.signal);
+  if (stopAfterRead !== undefined) {
+    return { kind: "interrupted", reason: abortReason(context.signal) };
+  }
   switch (read.kind) {
     case "success": {
       const parsed = termStateAnswerSchema.safeParse(read.value);
@@ -183,28 +226,62 @@ async function readTerminalState(
   }
 }
 
-function waitTick(context: StartContext): Promise<void> {
-  return new Promise<void>((resolve) => {
-    context.deps.clock.after(500, resolve);
+function waitTick(context: StartContext): Promise<boolean> {
+  const signal = context.signal;
+  if (signal.aborted) {
+    return Promise.resolve(false);
+  }
+  return new Promise<boolean>((resolve) => {
+    let finished = false;
+    let cancel: () => void = () => {};
+    const finish = (completed: boolean): void => {
+      if (finished) {
+        return;
+      }
+      finished = true;
+      cancel();
+      signal.removeEventListener("abort", onAbort);
+      resolve(completed);
+    };
+    const onAbort = (): void => {
+      finish(false);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    cancel = context.deps.clock.after(500, () => {
+      finish(true);
+    });
+    if (signal.aborted) {
+      finish(false);
+    }
   });
 }
 
 async function waitForAgentEnd(
   context: StartContext,
   link: WorkspaceLink,
-): Promise<"limit" | "zero" | number> {
+): Promise<Outcome<"limit" | "zero" | number>> {
   const deadline = context.deps.clock.now() + NO_CONVERSATION_LIMIT_MS;
   for (;;) {
     const state = await readTerminalState(context, link);
-    if (state.kind === "ended") {
-      return state.exitCode === 0 ? "zero" : state.exitCode;
+    switch (state.kind) {
+      case "interrupted":
+        return unknown("interrupted", state.reason);
+      case "ended":
+        return success(state.exitCode === 0 ? "zero" : state.exitCode);
+      case "wait":
+        break;
+      default:
+        return assertNever(state);
     }
     if (context.deps.clock.now() >= deadline) {
-      return "limit";
+      return success("limit");
     }
-    await waitTick(context);
+    const waited = await waitTick(context);
+    if (!waited) {
+      return unknown("interrupted", abortReason(context.signal));
+    }
     if (context.deps.clock.now() >= deadline) {
-      return "limit";
+      return success("limit");
     }
   }
 }
@@ -225,6 +302,10 @@ async function closeAgentTerminal(context: StartContext): Promise<Outcome<true>>
   if (!link.found) {
     return failure("absent", `There is no link for workspace ${context.workspaceId}.`);
   }
+  const stopBeforeClose = interrupted(context.signal);
+  if (stopBeforeClose !== undefined) {
+    return stopBeforeClose;
+  }
   const operation = newOperationId(context.deps.ids, context.deps.clock);
   const closed = await requestChange(
     link.item,
@@ -232,6 +313,10 @@ async function closeAgentTerminal(context: StartContext): Promise<Outcome<true>>
     { terminal: AGENT_TERMINAL },
     operation,
   );
+  const stopAfterClose = interrupted(context.signal);
+  if (stopAfterClose !== undefined) {
+    return stopAfterClose;
+  }
   switch (closed.kind) {
     case "success":
       return success(true);
@@ -264,7 +349,18 @@ async function runResumeAgentStep(
   if (!link.found) {
     return failure("absent", `There is no link for workspace ${context.workspaceId}.`);
   }
-  const firstEnd = await waitForAgentEnd(context, link.item);
+  const firstWait = await waitForAgentEnd(context, link.item);
+  switch (firstWait.kind) {
+    case "success":
+      break;
+    case "failure":
+      return failure(firstWait.reason, firstWait.message, firstWait.externalText);
+    case "unknown":
+      return unknown(firstWait.cause, firstWait.message, firstWait.externalText);
+    default:
+      return assertNever(firstWait);
+  }
+  const firstEnd = firstWait.value;
   if (firstEnd === "zero" || firstEnd === "limit") {
     return success(true);
   }
@@ -289,7 +385,18 @@ async function runResumeAgentStep(
     default:
       return assertNever(reopened);
   }
-  const secondEnd = await waitForAgentEnd(context, link.item);
+  const secondWait = await waitForAgentEnd(context, link.item);
+  switch (secondWait.kind) {
+    case "success":
+      break;
+    case "failure":
+      return failure(secondWait.reason, secondWait.message, secondWait.externalText);
+    case "unknown":
+      return unknown(secondWait.cause, secondWait.message, secondWait.externalText);
+    default:
+      return assertNever(secondWait);
+  }
+  const secondEnd = secondWait.value;
   if (secondEnd === "zero" || secondEnd === "limit") {
     return success(true);
   }
@@ -300,6 +407,10 @@ export async function runAgentStep(
   context: StartContext,
   commands: AgentCommands,
 ): Promise<Outcome<true>> {
+  const initialStop = interrupted(context.signal);
+  if (initialStop !== undefined) {
+    return initialStop;
+  }
   const stored = context.deps.store.get(workspaceKind, [context.workspaceId]);
   if (!stored.found) {
     return failure("absent", `There is no workspace ${context.workspaceId}.`);

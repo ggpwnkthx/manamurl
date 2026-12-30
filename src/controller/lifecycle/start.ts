@@ -19,8 +19,11 @@ import { gateRules } from "../network-access/rule-sources";
 import type { WorkspaceNetworkInput } from "../network-access/workspace-access";
 import type { ProjectRecords } from "../projects/project-records";
 import type { Store } from "../store/store";
+import { abortableEngine } from "./abortable-engine";
+import { closeLink } from "./close-link";
 import { endFailedStart } from "./failed-start";
 import { type BeforeStart, readBeforeStart } from "./read-before-start";
+import { stopContainers } from "./stop-containers";
 import { changeState, type TransitionId } from "./transitions";
 import type { WorkspaceLinks } from "./workspace-links";
 import type { WorkspaceLocks } from "./workspace-lock";
@@ -199,12 +202,13 @@ export async function runSteps(
     default:
       return assertNever(hostResult);
   }
+  const abortable = abortableEngine(hostResult.value.engine, run.signal);
   const context: StartContext = {
     workspaceId,
     kind: run.kind,
     signal: run.signal,
     deps,
-    host: hostResult.value,
+    host: { ...hostResult.value, engine: abortable.engine },
     before: run.before,
     keep: run.keep,
     ...(run.before.main === "running" ? { hello: run.before.hello } : {}),
@@ -214,7 +218,37 @@ export async function runSteps(
     const since = deps.clock.now();
     const result = await runStepWithSignal(step, context);
     if (result.kind === "interrupted") {
-      return unknown("interrupted", result.reason);
+      const reason = result.reason;
+      if (reason === "stop_command" || reason === "removal_command") {
+        const changed = await changeState(deps, workspaceId, "T5", {
+          lifecycle: { stopCause: reason },
+        });
+        switch (changed.kind) {
+          case "success":
+            break;
+          case "failure":
+            await abortable.settled();
+            return failure(changed.reason, changed.message, changed.externalText);
+          case "unknown":
+            await abortable.settled();
+            return unknown(changed.cause, changed.message, changed.externalText);
+          default:
+            return assertNever(changed);
+        }
+        await closeLink(deps, workspaceId);
+        const stopped = await stopContainers(hostResult.value.engine, workspaceId);
+        switch (stopped.kind) {
+          case "success":
+          case "failure":
+          case "unknown":
+            break;
+          default:
+            return assertNever(stopped);
+        }
+        await abortable.settled();
+        return failure("ended_by_command", "A command ended the start.");
+      }
+      return unknown("interrupted", reason);
     }
     switch (result.kind) {
       case "success":
@@ -247,6 +281,17 @@ export async function runSteps(
       return unknown(changed.cause, changed.message, changed.externalText);
     default:
       return assertNever(changed);
+  }
+}
+
+export async function endStart(
+  deps: LifecycleDeps,
+  workspaceId: string,
+  cause: "stop_command" | "removal_command",
+): Promise<void> {
+  const busy = deps.locks.busy(workspaceId);
+  if (busy.found && busy.item === "start") {
+    await deps.locks.abort(workspaceId, cause);
   }
 }
 
