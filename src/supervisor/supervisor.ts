@@ -40,7 +40,7 @@ export const SUPERVISOR_FUNCTIONS: {
   supports: readonly string[];
   needs: readonly string[];
 } = {
-  supports: [],
+  supports: ["tcp.confirm"],
   needs: [],
 };
 
@@ -218,6 +218,7 @@ export async function startSupervisor(
         ? hello.supports.filter((name): name is string => typeof name === "string")
         : [];
       session.setPeerFunctions(supports);
+      forwardTable.setConfirms(supports.includes("tcp.confirm"));
       connection.hasHello = true;
       return success(buildHello());
     };

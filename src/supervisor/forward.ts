@@ -49,6 +49,12 @@ export function tcpOpenHandler(
           write(data: Uint8Array): boolean {
             return socket.write(data);
           },
+          waiting(): number {
+            return socket.writableLength;
+          },
+          onDrain(run: () => void): void {
+            socket.once("drain", run);
+          },
           end(): void {
             socket.end();
           },
