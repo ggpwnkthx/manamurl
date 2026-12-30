@@ -702,7 +702,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `terminal-input.ts`, export `typeIntoTerminal`. It calls `link.request("term.type", input)` exactly one time. It does not use the functions for reads and changes of `workspace-link.ts`.
-2. A `success` gives the `InputResult`. An error response gives `failure("refused", <error text>)`.
+2. A `success` gives the `InputResult`. An error response gives `failure("refused", <clean error text>)`, where the text of the supervisor is cleaned with `stripControlCharacters(outsideText(text, "service"))` and cut at a fixed length (conventions section 5.3).
 3. Each `unknown`, also `bad_answer` for an answer without `written`, gives `unknown` with the same cause and the message `It is not known if the terminal got the input. Look at the terminal.`
 
 **Tests**
