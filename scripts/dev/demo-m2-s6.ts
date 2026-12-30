@@ -1,4 +1,6 @@
-import { rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { openForward } from "../../src/controller/transport/forward";
 import type { ByteProcess } from "../../src/controller/transport/host-command";
 import {
@@ -14,7 +16,7 @@ import { systemIdSource } from "../../src/shared/id-source";
 import { encodeFrame, type Frame, FrameReader } from "../../src/shared/link/frames";
 import type { Outcome } from "../../src/shared/outcome";
 import { newOperationId } from "../../src/shared/records/identifiers";
-import { type E2eTarget, openE2eTarget } from "../../src/testing/e2e-target";
+import type { E2eTarget } from "../../src/testing/e2e-target";
 import { type LinkedWorkspace, makeLinkedWorkspace } from "../../src/testing/linked-workspace";
 
 const encoder = new TextEncoder();
@@ -617,13 +619,32 @@ async function cleanUp(state: DemoState): Promise<void> {
   }
 }
 
+function makeRunId(): string {
+  const bytes = new Uint8Array(5);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 async function main(): Promise<void> {
   const state: DemoState = {};
+  const home = mkdtempSync(join(tmpdir(), "manamurl-demo-m2-s6-"));
+  process.env.MANAMURL_HOME = home;
+  state.home = home;
+  const target: E2eTarget = {
+    name: "podman@local",
+    engine: {
+      kind: "podman",
+      program: "podman",
+      route: { kind: "local" },
+      clock: systemClock,
+    },
+    home,
+    settings: {},
+    runId: makeRunId(),
+    async cleanup() {},
+  };
   let passed = false;
   try {
-    const target: E2eTarget = await openE2eTarget("podman@local");
-    state.home = target.home;
-    process.env.MANAMURL_HOME = target.home;
     const linked = await makeLinkedWorkspace(target);
     state.linked = linked;
     await step1(linked);
