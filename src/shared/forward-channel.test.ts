@@ -6,6 +6,8 @@ type TestSocket = ForwardSocket & {
   readonly writes: Uint8Array[];
   endCalls: number;
   resetCalls: number;
+  pauseCalls: number;
+  resumeCalls: number;
 };
 
 function makeSocket(): TestSocket {
@@ -14,6 +16,8 @@ function makeSocket(): TestSocket {
     writes,
     endCalls: 0,
     resetCalls: 0,
+    pauseCalls: 0,
+    resumeCalls: 0,
     write(data: Uint8Array): boolean {
       writes.push(data);
       return true;
@@ -24,8 +28,12 @@ function makeSocket(): TestSocket {
     reset(): void {
       socket.resetCalls += 1;
     },
-    pause(): void {},
-    resume(): void {},
+    pause(): void {
+      socket.pauseCalls += 1;
+    },
+    resume(): void {
+      socket.resumeCalls += 1;
+    },
   };
   return socket;
 }
@@ -119,5 +127,86 @@ describe("forward channel", () => {
     expect(firstSocket.resetCalls).toBe(1);
     expect(secondSocket.resetCalls).toBe(1);
     expect(sent.length).toBe(0);
+  });
+
+  test("TRN-47: a channel that nobody reads leaves the others free", () => {
+    const sent: Frame[] = [];
+    const table = new ForwardTable((frame) => sent.push(frame));
+    table.setConfirms(true);
+    const firstSocket = makeSocket();
+    const firstChannel = openChannel(table, 1, firstSocket);
+
+    const piece = new Uint8Array(65536);
+    const pieces = (50 * 1024 * 1024) / piece.length;
+    for (let index = 0; index < pieces; index += 1) {
+      firstChannel.fromSocket(piece);
+    }
+    expect(firstSocket.pauseCalls).toBe(1);
+
+    const secondSocket = makeSocket();
+    const secondChannel = openChannel(table, 2, secondSocket);
+    sent.length = 0;
+    secondChannel.fromSocket(new Uint8Array(1024));
+    expect(sent.length).toBe(1);
+    expect(sent[0]?.kind).toBe(3);
+    expect(sent[0]?.channel).toBe(2);
+    expect(sent[0]?.payload.length).toBe(1024);
+  });
+
+  test("TRN-48: more than 4 MiB for one socket break only its connection", () => {
+    const sent: Frame[] = [];
+    const table = new ForwardTable((frame) => sent.push(frame));
+    table.setConfirms(true);
+
+    let written = 0;
+    let resetCalls = 0;
+    const firstSocket: ForwardSocket = {
+      write(data: Uint8Array): boolean {
+        written += data.length;
+        return true;
+      },
+      waiting(): number {
+        return written;
+      },
+      end(): void {},
+      reset(): void {
+        resetCalls += 1;
+      },
+      pause(): void {},
+      resume(): void {},
+    };
+    const firstChannel = openChannel(table, 1, firstSocket);
+
+    const frameBytes = 32768;
+    const frameCount = (5 * 1024 * 1024) / frameBytes;
+    for (let index = 0; index < frameCount; index += 1) {
+      table.receive({ kind: 3, channel: 1, payload: new Uint8Array(frameBytes) });
+    }
+    expect(firstChannel.isClosed()).toBe(true);
+    expect(resetCalls).toBe(1);
+    const firstFrames = sent.filter((frame) => frame.channel === 1);
+    const last = firstFrames[firstFrames.length - 1];
+    expect(last?.kind).toBe(4);
+    expect(last?.payload).toEqual(new Uint8Array([1]));
+
+    const secondSocket = makeSocket();
+    openChannel(table, 2, secondSocket);
+    table.receive({ kind: 3, channel: 2, payload: new TextEncoder().encode("abc") });
+    expect(secondSocket.writes.length).toBe(1);
+    expect(new TextDecoder().decode(secondSocket.writes[0])).toBe("abc");
+  });
+
+  test("TRN-46: a confirmation of too many bytes breaks the connection", () => {
+    const sent: Frame[] = [];
+    const table = new ForwardTable((frame) => sent.push(frame));
+    table.setConfirms(true);
+    const socket = makeSocket();
+    const channel = openChannel(table, 1, socket);
+
+    channel.fromSocket(new Uint8Array(1000));
+    const payload = new Uint8Array(4);
+    new DataView(payload.buffer).setUint32(0, 1001);
+    table.receive({ kind: 5, channel: 1, payload });
+    expect(socket.resetCalls).toBe(1);
   });
 });
