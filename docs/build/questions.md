@@ -1100,3 +1100,18 @@ Answer: Option a. The test keeps the two `curl` assertions with exit code 7 for 
 - Status: answered
 
 Answer: Option a. M2-S3-T10b may change `src/testing/object-model.ts`, only so that it reads `--env` and `--ip` as options with a value. Its last message names the file.
+
+## Q-72 The gate test asks for example.org, which the real proxy of M2-S3-T08 permits
+
+- Task: M2-S3-T03
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T03 table Tests, `EGR-6 EGR-7 EGR-8: a container reaches the proxy and nothing else`; M2-S3-T08 line Files
+- Quote: "`curl --proxytunnel --proxy http://<address>:3128 http://example.org/` prints an error with `403`."
+- Problem: The gate of M2-S3-T02 refused each request. M2-S3-T08 replaced it with the proxy, which permits `example.org:80` in the mode `public`. The test then gets the page of the public server `example.org` and fails; a test must not contact a public server (conventions section 6.7). M2-S3-T08 does not have `tests/e2e/network.test.ts` in its line Files.
+- Options: (a) the test asks for `http://unlisted.test:25/`: the mode `public` refuses port 25 before a name resolution (EGR-21), so the answer is `403` and no packet leaves the gate (b) use rules that permit nothing
+- Proposal: a, because it keeps the mode of the test and shows the refusal of the real proxy without a lookup.
+- Evidence: `bun test tests/e2e/network.test.ts` on podman 6.2.1 after M2-S3-T08: `Expected to contain: "403"`, `Received: "<!doctype html>...<title>Example Domain</title>"`
+- Status: answered
+
+Answer: Option a, done by the orchestrator in `tests/e2e/network.test.ts`: the request is `http://unlisted.test:25/`, the assertion with `403` stays. No end-to-end test and no demonstration names a public host; a destination of a test is the test destination (`listed.test`, `unlisted.test`, its address) or a destination that the gate refuses before a name resolution.

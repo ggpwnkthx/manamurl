@@ -337,7 +337,7 @@ forEachTarget("workspace network", (target) => {
         "--retry-connrefused",
         "--max-time",
         "20",
-        "http://example.org/",
+        "http://unlisted.test:25/",
       ]);
       expect(`${proxied.stdout}\n${proxied.stderr}`).toContain("403");
 
