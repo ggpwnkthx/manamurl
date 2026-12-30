@@ -12,6 +12,7 @@ import { type LinkHandlers, LinkSession, type RequestReason } from "../shared/li
 import { failure, type Outcome, success, unknown } from "../shared/outcome";
 import { tcpOpenHandler } from "./forward";
 import { startGuestSocket } from "./guest-socket";
+import { type OperationRecord, openOperationRecord } from "./operation-record";
 
 const LISTEN_FAILURE_TEXT = "the supervisor cannot listen on its socket";
 const CONNECTION_LOST_TEXT = "the controller is not connected";
@@ -34,6 +35,7 @@ export type SupervisorDeps = {
     supports: readonly string[];
     needs: readonly string[];
   };
+  recordPath?: string;
 };
 
 export const SUPERVISOR_FUNCTIONS: {
@@ -98,9 +100,15 @@ function baseHello(instance: string): HelloAnswer {
   };
 }
 
+type RecordUser = { useRecord(record: OperationRecord): void };
+
+function isRecordUser(part: SupervisorPart): part is SupervisorPart & RecordUser {
+  return "useRecord" in part && typeof (part as RecordUser).useRecord === "function";
+}
+
 export async function startSupervisor(
   deps: SupervisorDeps,
-): Promise<Outcome<Supervisor, "cannot_listen">> {
+): Promise<Outcome<Supervisor, "cannot_listen" | "not_readable">> {
   const socketPath = join(deps.runDirectory, "control.sock");
 
   try {
@@ -110,10 +118,23 @@ export async function startSupervisor(
     return failure("cannot_listen", LISTEN_FAILURE_TEXT);
   }
 
+  const recordPath = deps.recordPath ?? join(deps.runDirectory, "operations.db");
+  const openedRecord = openOperationRecord(recordPath, deps.clock);
+  if (openedRecord.kind !== "success") {
+    return openedRecord;
+  }
+  const record = openedRecord.value;
+  for (const part of deps.parts) {
+    if (isRecordUser(part)) {
+      part.useRecord(record);
+    }
+  }
+
   try {
     await unlink(socketPath);
   } catch (error) {
     if (errorCode(error) !== "ENOENT") {
+      record.close();
       return failure("cannot_listen", LISTEN_FAILURE_TEXT);
     }
   }
@@ -278,6 +299,7 @@ export async function startSupervisor(
         server.close(() => resolve());
       });
     }
+    record.close();
     return failure("cannot_listen", LISTEN_FAILURE_TEXT);
   }
 
@@ -294,6 +316,7 @@ export async function startSupervisor(
         reportError(unlinkError);
       }
     }
+    record.close();
     return failure("cannot_listen", LISTEN_FAILURE_TEXT);
   }
 
@@ -311,6 +334,7 @@ export async function startSupervisor(
         reportError(error);
       }
     }
+    record.close();
     return failure("cannot_listen", LISTEN_FAILURE_TEXT);
   }
   const guest = guestStarted.value;
@@ -344,6 +368,7 @@ export async function startSupervisor(
     }
     await closed;
     await guest.stop();
+    record.close();
     try {
       await unlink(socketPath);
     } catch (error) {

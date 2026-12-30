@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Bug } from "../bug";
+import { changeAnswerSchema } from "./change-answer";
 import {
   engineWaitAnswerSchema,
   engineWaitParamsSchema,
@@ -16,7 +17,6 @@ import {
   termAttachParamsSchema,
   termCloseParamsSchema,
   termDetachParamsSchema,
-  terminalDetailsSchema,
   terminalScreenSchema,
   termOpenParamsSchema,
   termReadAnswerSchema,
@@ -37,6 +37,8 @@ export type LinkCatalogEntry = {
 };
 
 export const notReady: z.ZodType = z.never();
+
+const operationSchema = z.string().regex(/^[0-9a-f]{32}$/);
 
 function makeEntry(
   sender: LinkCatalogEntry["sender"],
@@ -74,8 +76,8 @@ export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
   "supervisor.log": makeEntry("controller", 5, "read"),
   others: makeEntry("controller", 10, "read"),
   "term.open": makeEntry("controller", 60, "change", undefined, {
-    params: termOpenParamsSchema,
-    answer: terminalDetailsSchema,
+    params: termOpenParamsSchema.extend({ op: operationSchema }),
+    answer: changeAnswerSchema,
   }),
   "term.attach": makeEntry("controller", 60, "session", undefined, {
     params: termAttachParamsSchema,
@@ -90,8 +92,8 @@ export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
     answer: trueSchema,
   }),
   "term.close": makeEntry("controller", 60, "change", undefined, {
-    params: termCloseParamsSchema,
-    answer: trueSchema,
+    params: termCloseParamsSchema.extend({ op: operationSchema }),
+    answer: changeAnswerSchema,
   }),
   "term.read": makeEntry("controller", 60, "read", undefined, {
     params: termReadParamsSchema,

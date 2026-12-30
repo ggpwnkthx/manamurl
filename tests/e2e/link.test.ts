@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readdirSync, readFileSync, readlinkSync } from "node:fs";
-import { type LinkStatus, workspaceLink } from "../../src/controller/transport/workspace-link";
+import {
+  type LinkStatus,
+  requestChange,
+  workspaceLink,
+} from "../../src/controller/transport/workspace-link";
 import { WorkspaceStatus } from "../../src/controller/transport/workspace-status";
 import { systemClock } from "../../src/shared/clock";
+import { systemIdSource } from "../../src/shared/id-source";
+import { newOperationId } from "../../src/shared/records/identifiers";
 import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
 import { realEnvironment } from "../../src/testing/isolation";
 import { makeTestWorkspace, type TestWorkspace } from "../../src/testing/workspace-target";
@@ -257,14 +263,19 @@ forEachTarget("link", (target: E2eTarget) => {
       link.start();
       await waitForCondition(async () => link.status().state === "open", "the open link", 30_000);
       terminal = "link-term";
-      const opened = await link.request("term.open", {
-        terminal,
-        argv: ["bash"],
-        env: {},
-        cwd: "/workspace",
-        cols: 100,
-        rows: 30,
-      });
+      const opened = await requestChange(
+        link,
+        "term.open",
+        {
+          terminal,
+          argv: ["bash"],
+          env: {},
+          cwd: "/workspace",
+          cols: 100,
+          rows: 30,
+        },
+        newOperationId(systemIdSource, systemClock),
+      );
       expect(opened.kind).toBe("success");
       if (opened.kind !== "success") {
         throw new Error(opened.message);
@@ -296,7 +307,12 @@ forEachTarget("link", (target: E2eTarget) => {
       await attached.value.detach();
     } finally {
       if (terminal !== undefined) {
-        await link.request("term.close", { terminal });
+        await requestChange(
+          link,
+          "term.close",
+          { terminal },
+          newOperationId(systemIdSource, systemClock),
+        );
       }
       link.close();
     }
@@ -322,14 +338,19 @@ forEachTarget("link", (target: E2eTarget) => {
       }
       status.baseline(hello);
       terminal = "web";
-      const opened = await link.request("term.open", {
-        terminal,
-        argv: ["python3", "-m", "http.server", "8123"],
-        env: {},
-        cwd: "/workspace",
-        cols: 100,
-        rows: 30,
-      });
+      const opened = await requestChange(
+        link,
+        "term.open",
+        {
+          terminal,
+          argv: ["python3", "-m", "http.server", "8123"],
+          env: {},
+          cwd: "/workspace",
+          cols: 100,
+          rows: 30,
+        },
+        newOperationId(systemIdSource, systemClock),
+      );
       expect(opened.kind).toBe("success");
       if (opened.kind !== "success") {
         throw new Error(opened.message);
@@ -348,7 +369,12 @@ forEachTarget("link", (target: E2eTarget) => {
         "the new terminal and port",
         10_000,
       );
-      const closed = await link.request("term.close", { terminal });
+      const closed = await requestChange(
+        link,
+        "term.close",
+        { terminal },
+        newOperationId(systemIdSource, systemClock),
+      );
       expect(closed.kind).toBe("success");
       terminalClosed = true;
       await waitForCondition(
@@ -367,7 +393,12 @@ forEachTarget("link", (target: E2eTarget) => {
       );
     } finally {
       if (terminal !== undefined && !terminalClosed) {
-        await link.request("term.close", { terminal });
+        await requestChange(
+          link,
+          "term.close",
+          { terminal },
+          newOperationId(systemIdSource, systemClock),
+        );
       }
       link.close();
     }

@@ -7,6 +7,7 @@ import { WorkspaceLink } from "../controller/transport/workspace-link";
 import { Bug } from "../shared/bug";
 import { encodeFrame, type Frame, FrameReader } from "../shared/link/frames";
 import { type Supervisor, startSupervisor } from "../supervisor/supervisor";
+import { Terminals } from "../supervisor/terminals";
 import { SequenceIdSource, TestClock } from "./test-clock";
 
 const DEFAULT_CUT_AT = 1000;
@@ -18,8 +19,10 @@ type FrameFilter = (frame: Frame, to: "controller" | "supervisor") => Frame | un
 export type LinkPair = {
   link: WorkspaceLink;
   supervisor: Supervisor;
+  terminals: Terminals;
   clock: TestClock;
   runDirectory: string;
+  recordPath: string;
   filter(change: FrameFilter): void;
   breakLink(): void;
   stop(): Promise<void>;
@@ -36,9 +39,17 @@ export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPa
   }
 
   const runDirectory = await mkdtemp(join(tmpdir(), "manamurl-link-"));
+  const recordPath = join(runDirectory, "operations.db");
   const clock = new TestClock(0);
   const ids = new SequenceIdSource();
-  const started = await startSupervisor({ runDirectory, clock, ids, parts: [] });
+  const terminals = new Terminals({ clock });
+  const started = await startSupervisor({
+    runDirectory,
+    clock,
+    ids,
+    parts: [terminals],
+    recordPath,
+  });
   if (started.kind !== "success") {
     await rm(runDirectory, { recursive: true, force: true });
     throw new Bug(`the test supervisor did not start: ${started.message}`);
@@ -239,6 +250,7 @@ export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPa
   } catch (error) {
     link.close();
     await supervisor.stop();
+    await terminals.stop();
     await rm(runDirectory, { recursive: true, force: true });
     throw error;
   }
@@ -246,8 +258,10 @@ export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPa
   return {
     link,
     supervisor,
+    terminals,
     clock,
     runDirectory,
+    recordPath,
     filter(change: FrameFilter): void {
       filterChange = change;
     },
@@ -256,6 +270,7 @@ export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPa
     },
     async stop(): Promise<void> {
       link.close();
+      await terminals.stop();
       await supervisor.stop();
       await rm(runDirectory, { recursive: true, force: true });
     },
