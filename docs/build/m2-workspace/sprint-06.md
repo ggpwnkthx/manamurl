@@ -857,7 +857,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 2. If the queue passes the limit, delete it, call `lagged()` one time, and drop each later byte of this subscription. Other terminals keep their queues.
 3. In `supervisor.ts`, `lagged` calls `announce("terminal.lagged", { terminal, channel })` of `StateEvents` and removes the terminal from the `SessionGuard` of the link. `write` gives `false` while the control socket has data that waits, and its event `drain` calls `drained()`.
 4. The supervisor sends output of this terminal on this link again only after a new `term.attach` with a new channel. Its answer has a new screen, as for each `term.attach`.
-5. In `catalog.ts`, the answer of `term.read` is `{ lines: string[]; cut: boolean }`. In `terminals.ts`, `read` gives the last 60 lines without a number, and at most 2000, with `cut: true` if the request asked for more than 2000.
+5. In `catalog.ts`, change the parameters of `term.read` so that a line count of 2001 is permitted (LNK-27), and the answer is `{ lines: string[]; cut: boolean }`. In `terminals.ts`, `read` gives the last 60 lines without a number, and at most 2000, with `cut: true` if the request asked for more than 2000; the answer always has at most 2000 lines.
 6. Set the scrollback of the headless terminal to 2000 lines or more.
 
 **Tests**
