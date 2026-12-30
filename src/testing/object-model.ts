@@ -32,6 +32,8 @@ const VALUE_OPTIONS = new Set([
   "--cap-drop",
   "--security-opt",
   "--network",
+  "--env",
+  "--ip",
   "--volume",
   "--tmpfs",
   "--pids-limit",

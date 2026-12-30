@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
-import { systemIdSource } from "../../shared/id-source";
 import { failure, unknown } from "../../shared/outcome";
 import { type ModelObject, makeObjectModel } from "../../testing/object-model";
 import { makeRecordingEngine } from "../../testing/recording-engine";
+import { SequenceIdSource } from "../../testing/test-clock";
 import { workspaceNames } from "../data-model/object-names";
 import { MAIN_OFFSET } from "../network-access/gate-container";
 import { addressAt } from "../network-access/workspace-network";
@@ -49,7 +49,7 @@ function createdName(call: { method: string; args: string[] }): string | undefin
 test("DAT-27: a repeat of the creation makes nothing twice", async () => {
   const model = makeObjectModel();
   const firstEngine = makeRecordingEngine(model.answer);
-  const first = await createWorkspaceObjects(firstEngine, systemIdSource, INPUT);
+  const first = await createWorkspaceObjects(firstEngine, new SequenceIdSource(), INPUT);
   expect(first.kind).toBe("success");
   const changes = firstEngine.calls.filter((call) => call.method === "change");
   expect(changes).toHaveLength(11);
@@ -67,7 +67,7 @@ test("DAT-27: a repeat of the creation makes nothing twice", async () => {
   expect(model.objects).toHaveLength(8);
 
   const secondEngine = makeRecordingEngine(model.answer);
-  const second = await createWorkspaceObjects(secondEngine, systemIdSource, INPUT);
+  const second = await createWorkspaceObjects(secondEngine, new SequenceIdSource(), INPUT);
   expect(second.kind).toBe("success");
   expect(secondEngine.calls.length).toBeGreaterThan(0);
   expect(secondEngine.calls.every((call) => call.method === "inspect")).toBe(true);
@@ -77,14 +77,14 @@ test("DAT-27: a repeat of the creation makes nothing twice", async () => {
     const interrupted = makeObjectModel();
     interrupted.fault(text, failure("refused", "x"));
     const firstTry = makeRecordingEngine(interrupted.answer);
-    const interruptedResult = await createWorkspaceObjects(firstTry, systemIdSource, INPUT);
+    const interruptedResult = await createWorkspaceObjects(firstTry, new SequenceIdSource(), INPUT);
     expect(interruptedResult.kind).toBe("failure");
     if (interruptedResult.kind === "failure") {
       expect(interruptedResult.reason).toBe("refused");
     }
 
     const nextEngine = makeRecordingEngine(interrupted.answer);
-    const next = await createWorkspaceObjects(nextEngine, systemIdSource, INPUT);
+    const next = await createWorkspaceObjects(nextEngine, new SequenceIdSource(), INPUT);
     expect(next.kind).toBe("success");
     expect(interrupted.objects).toHaveLength(8);
   }
@@ -94,7 +94,7 @@ test("DAT-27: an unknown read stops the creation", async () => {
   const model = makeObjectModel();
   model.fault("inspect container", unknown("timeout", "x"));
   const engine = makeRecordingEngine(model.answer);
-  const result = await createWorkspaceObjects(engine, systemIdSource, INPUT);
+  const result = await createWorkspaceObjects(engine, new SequenceIdSource(), INPUT);
   expect(result.kind).toBe("unknown");
   expect(engine.calls.some((call) => isRmCall(call))).toBe(false);
   expect(engine.calls.some((call) => isCreateContainer(call))).toBe(false);
@@ -119,7 +119,7 @@ test("DAT-26: a container of a different workspace keeps its place", async () =>
     };
     model.objects.push(foreign);
     const engine = makeRecordingEngine(model.answer);
-    const result = await createWorkspaceObjects(engine, systemIdSource, INPUT);
+    const result = await createWorkspaceObjects(engine, new SequenceIdSource(), INPUT);
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
       expect(result.reason).toBe("name_in_use");
@@ -131,7 +131,7 @@ test("DAT-26: a container of a different workspace keeps its place", async () =>
 test("DAT-27: a removal of the containers keeps the volumes", async () => {
   const model = makeObjectModel();
   const engine = makeRecordingEngine(model.answer);
-  const created = await createWorkspaceObjects(engine, systemIdSource, INPUT);
+  const created = await createWorkspaceObjects(engine, new SequenceIdSource(), INPUT);
   expect(created.kind).toBe("success");
   const removalEngine = makeRecordingEngine(model.answer);
   const removed = await removeWorkspaceContainers(removalEngine, INPUT.workspaceId);
@@ -152,7 +152,7 @@ test("DAT-27: a removal of the containers keeps the volumes", async () => {
 test("DAT-27: an end that is not known stops the removal", async () => {
   const model = makeObjectModel();
   const createdEngine = makeRecordingEngine(model.answer);
-  const created = await createWorkspaceObjects(createdEngine, systemIdSource, INPUT);
+  const created = await createWorkspaceObjects(createdEngine, new SequenceIdSource(), INPUT);
   expect(created.kind).toBe("success");
   model.fault("rm manamurl-", unknown("timeout", "x"));
   const engine = makeRecordingEngine(model.answer);
@@ -165,7 +165,7 @@ test("DAT-27: an end that is not known stops the removal", async () => {
 test("EGR-6 EGR-7 EGR-11: the network and the gate come before the main container", async () => {
   const model = makeObjectModel();
   const engine = makeRecordingEngine(model.answer);
-  const result = await createWorkspaceObjects(engine, systemIdSource, INPUT);
+  const result = await createWorkspaceObjects(engine, new SequenceIdSource(), INPUT);
   expect(result.kind).toBe("success");
   if (result.kind !== "success") {
     throw new Error(result.message);
@@ -201,7 +201,7 @@ test("EGR-6 EGR-7 EGR-11: the network and the gate come before the main containe
 
   const openModel = makeObjectModel();
   const openEngine = makeRecordingEngine(openModel.answer);
-  const openResult = await createWorkspaceObjects(openEngine, systemIdSource, {
+  const openResult = await createWorkspaceObjects(openEngine, new SequenceIdSource(), {
     ...INPUT,
     network: { mode: "open" },
   });
@@ -241,7 +241,7 @@ test("EGR-7: a network without a gate starts no main container", async () => {
         }
         return answer;
       });
-      const result = await createWorkspaceObjects(engine, systemIdSource, INPUT);
+      const result = await createWorkspaceObjects(engine, new SequenceIdSource(), INPUT);
       expect(result.kind).toBe(fault.label);
       const mainCreated = engine.calls.some(
         (call) =>
