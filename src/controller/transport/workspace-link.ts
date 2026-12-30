@@ -115,7 +115,11 @@ export class WorkspaceLink {
         this.deps.onEvent?.(name, data);
       },
       onData: (frame) => {
-        this.deps.onData?.(frame);
+        if (frame.kind === 1) {
+          this.terminals.onData(frame);
+        } else {
+          this.deps.onData?.(frame);
+        }
       },
       ...(this.deps.catalog === undefined ? {} : { catalog: this.deps.catalog }),
     });
@@ -339,6 +343,7 @@ export class WorkspaceLink {
     this.process_ = undefined;
     session.close();
     this.rejectWaiters();
+    this.terminals.sessionEnded();
     this.updateStatus({ state: "down", cause });
     if (kill) {
       process.kill();

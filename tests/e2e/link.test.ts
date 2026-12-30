@@ -246,6 +246,61 @@ forEachTarget("link", (target: E2eTarget) => {
     );
   });
 
+  test("CMP-5 CMP-6: a terminal works through the link", async () => {
+    const started = current();
+    const link = workspaceLink(started.engine, started.name, started.name, {
+      clock: target.engine.clock,
+    });
+    let terminal: string | undefined;
+    try {
+      link.start();
+      await waitForCondition(async () => link.status().state === "open", "the open link", 30_000);
+      terminal = "link-term";
+      const opened = await link.request("term.open", {
+        terminal,
+        argv: ["bash"],
+        env: {},
+        cwd: "/workspace",
+        cols: 100,
+        rows: 30,
+      });
+      expect(opened.kind).toBe("success");
+      if (opened.kind !== "success") {
+        throw new Error(opened.message);
+      }
+      const decoder = new TextDecoder();
+      let output = "";
+      const client = {
+        onScreen(screen: string): void {
+          output += screen;
+        },
+        onOutput(bytes: Uint8Array): void {
+          output += decoder.decode(bytes, { stream: true });
+        },
+        onLinkClosed(): void {},
+      };
+      const attached = await link.terminals.attach(link, terminal, client);
+      expect(attached.kind).toBe("success");
+      if (attached.kind !== "success") {
+        throw new Error(attached.message);
+      }
+      attached.value.input(new TextEncoder().encode("id; ps -o comm= -p $PPID\n"));
+      await waitForCondition(
+        async () =>
+          output.includes("uid=59000(agent)") &&
+          output.split("\n").some((line) => line.trim() === "manamurl"),
+        "the terminal answer",
+        10_000,
+      );
+      await attached.value.detach();
+    } finally {
+      if (terminal !== undefined) {
+        await link.request("term.close", { terminal });
+      }
+      link.close();
+    }
+  });
+
   test("TRN-34: the link comes back after its process ends", async () => {
     const started = current();
     const expectedLine = `exec -i ${started.name} /opt/manamurl/bin/manamurl connect`;
