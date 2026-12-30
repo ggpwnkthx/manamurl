@@ -483,3 +483,173 @@ test("LNK-37: a function that one end needs and the other lacks refuses the link
     await dirtySupervisor.stop();
   }
 });
+
+test("TRN-32 TRN-33: ping each 30 seconds, and the end 20 seconds after no answer", async () => {
+  const clock = new TestClock(0);
+  const supervisor = await startTestSupervisor(
+    defaultScript({
+      answers: {
+        ping: [{ ok: "pong" }, { ok: "pong" }, { silent: true }],
+      },
+    }),
+  );
+  let resolveSync: (() => void) | undefined;
+  let resolveOpen!: (status: LinkStatus) => void;
+  const opened = new Promise<LinkStatus>((resolve) => {
+    resolveOpen = resolve;
+  });
+  const link = new WorkspaceLink({
+    open: () => openHostStream({ kind: "local", env: realEnvironment }, supervisor.argv),
+    clock,
+    onStatus(status) {
+      if (status.state === "open") {
+        resolveOpen(status);
+      }
+    },
+    onEvent(name) {
+      if (name === "terminals" && resolveSync !== undefined) {
+        const run = resolveSync;
+        resolveSync = undefined;
+        run();
+      }
+    },
+  });
+  const sync = async (): Promise<void> => {
+    const done = new Promise<void>((resolve) => {
+      resolveSync = resolve;
+    });
+    await supervisor.send({
+      event: "terminals",
+      data: {
+        instance: "a".repeat(32),
+        revision: 0,
+        changes: { set: {}, removed: [] },
+      },
+    });
+    await withTimeout(done, 5000, "the sync event");
+    await flushMicrotasks();
+  };
+  const pingCount = async (): Promise<number> =>
+    (await supervisor.received()).filter((entry) => entry.method === "ping").length;
+  try {
+    link.start();
+    await withTimeout(opened, 5000, "the open link");
+    clock.advance(30000);
+    await waitForReceived(supervisor, 2);
+    expect(await pingCount()).toBe(1);
+    await sync();
+    clock.advance(30000);
+    await waitForReceived(supervisor, 3);
+    expect(await pingCount()).toBe(2);
+    await sync();
+    clock.advance(30000);
+    await waitForReceived(supervisor, 4);
+    expect(await pingCount()).toBe(3);
+    clock.advance(19999);
+    await flushMicrotasks();
+    expect(link.status().state).toBe("open");
+    clock.advance(1);
+    await flushMicrotasks();
+    expect(link.status().state).toBe("down");
+    expect(link.status().cause).toBe("no answer to ping");
+  } finally {
+    link.close();
+    await supervisor.stop();
+  }
+});
+
+test("TRN-34 TRN-35: the pauses double up to 30 seconds", async () => {
+  const clock = new TestClock(0);
+  const openTimes: number[] = [];
+  const link = new WorkspaceLink({
+    clock,
+    open: () => {
+      openTimes.push(clock.now());
+      return {
+        write(): void {},
+        onBytes(): void {},
+        onEnd(run) {
+          run("ended");
+        },
+        kill(): void {},
+      };
+    },
+  });
+  try {
+    link.start();
+    clock.advance(91500);
+    expect(openTimes).toHaveLength(9);
+    const pauses: number[] = [];
+    for (let index = 1; index < openTimes.length; index++) {
+      const current = openTimes[index];
+      const previous = openTimes[index - 1];
+      if (current !== undefined && previous !== undefined) {
+        pauses.push(current - previous);
+      }
+    }
+    expect(pauses).toEqual([500, 1000, 2000, 4000, 8000, 16000, 30000, 30000]);
+    link.close();
+    clock.advance(600000);
+    expect(openTimes).toHaveLength(9);
+  } finally {
+    link.close();
+  }
+});
+
+test("TRN-56: a good hello starts with 500 ms again", async () => {
+  const clock = new TestClock(0);
+  const supervisor = await startTestSupervisor(defaultScript());
+  const openTimes: number[] = [];
+  let armed = false;
+  let resolveOpen!: (status: LinkStatus) => void;
+  const opened = new Promise<LinkStatus>((resolve) => {
+    resolveOpen = resolve;
+  });
+  let resolveDown!: (status: LinkStatus) => void;
+  const down = new Promise<LinkStatus>((resolve) => {
+    resolveDown = resolve;
+  });
+  const link = new WorkspaceLink({
+    clock,
+    open: () => {
+      openTimes.push(clock.now());
+      if (openTimes.length === 5) {
+        return openHostStream({ kind: "local", env: realEnvironment }, supervisor.argv);
+      }
+      return {
+        write(): void {},
+        onBytes(): void {},
+        onEnd(run) {
+          run("ended");
+        },
+        kill(): void {},
+      };
+    },
+    onStatus(status) {
+      if (status.state === "open") {
+        resolveOpen(status);
+      }
+      if (armed && status.state === "down") {
+        resolveDown(status);
+      }
+    },
+  });
+  try {
+    link.start();
+    clock.advance(7500);
+    expect(openTimes).toEqual([0, 500, 1500, 3500, 7500]);
+    await withTimeout(opened, 5000, "the good hello");
+    armed = true;
+    await supervisor.stop();
+    await withTimeout(down, 5000, "the end after the good hello");
+    const endedAt = clock.now();
+    clock.advance(499);
+    expect(openTimes).toHaveLength(5);
+    clock.advance(1);
+    expect(openTimes).toHaveLength(6);
+    expect(openTimes[5]).toBe(endedAt + 500);
+  } finally {
+    link.close();
+    await supervisor.stop();
+  }
+});

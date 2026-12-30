@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readdirSync, readFileSync, readlinkSync } from "node:fs";
-import { workspaceLink } from "../../src/controller/transport/workspace-link";
+import { type LinkStatus, workspaceLink } from "../../src/controller/transport/workspace-link";
 import { systemClock } from "../../src/shared/clock";
 import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
 import { realEnvironment } from "../../src/testing/isolation";
@@ -118,7 +118,7 @@ async function containerPorts(workspace: TestWorkspace): Promise<PortLines> {
 }
 
 async function hostProcessList(): Promise<string[]> {
-  const child = Bun.spawn(["ps", "-eo", "args"], {
+  const child = Bun.spawn(["ps", "-eo", "pid=,args="], {
     stdin: "ignore",
     stdout: "pipe",
     stderr: "pipe",
@@ -127,6 +127,38 @@ async function hostProcessList(): Promise<string[]> {
   const [code, stdout] = await Promise.all([child.exited, new Response(child.stdout).text()]);
   expect(code).toBe(0);
   return stdout.split("\n");
+}
+
+function processIdOf(line: string): number | undefined {
+  const match = /^\s*(\d+)\s/.exec(line);
+  if (match === null || match[1] === undefined) {
+    return undefined;
+  }
+  const pid = Number(match[1]);
+  return Number.isInteger(pid) ? pid : undefined;
+}
+
+async function containerStartedAt(workspace: TestWorkspace): Promise<string> {
+  const inspected = await workspace.engine.inspect("container", workspace.name);
+  if (inspected.kind !== "success") {
+    throw new Error(inspected.message);
+  }
+  if (!inspected.value.found) {
+    throw new Error(`the container ${workspace.name} is absent`);
+  }
+  const raw = inspected.value.item;
+  if (typeof raw !== "object" || raw === null || !("State" in raw)) {
+    throw new Error("the container report has no State");
+  }
+  const state = raw.State;
+  if (typeof state !== "object" || state === null || !("StartedAt" in state)) {
+    throw new Error("the container report has no State.StartedAt");
+  }
+  const value = state.StartedAt;
+  if (typeof value !== "string") {
+    throw new Error("State.StartedAt is not a string");
+  }
+  return value;
 }
 
 async function waitForCondition(
@@ -212,5 +244,56 @@ forEachTarget("link", (target: E2eTarget) => {
       "the end of the exec process",
       5_000,
     );
+  });
+
+  test("TRN-34: the link comes back after its process ends", async () => {
+    const started = current();
+    const expectedLine = `exec -i ${started.name} /opt/manamurl/bin/manamurl connect`;
+    const statuses: LinkStatus[] = [];
+    const link = workspaceLink(started.engine, started.name, {
+      clock: target.engine.clock,
+      onStatus(status) {
+        statuses.push(status);
+      },
+    });
+    try {
+      link.start();
+      await waitForCondition(async () => link.status().state === "open", "the open link", 30_000);
+      const instance = link.status().hello?.instance;
+      expect(instance).toHaveLength(32);
+      const startedAtBefore = await containerStartedAt(started);
+      await waitForCondition(
+        async () => (await hostProcessList()).some((line) => line.includes(expectedLine)),
+        "the exec process in ps",
+        10_000,
+      );
+      const beforeEventCount = statuses.length;
+      const line = (await hostProcessList()).find((entry) => entry.includes(expectedLine));
+      if (line === undefined) {
+        throw new Error("the exec process is not in ps");
+      }
+      const pid = processIdOf(line);
+      if (pid === undefined) {
+        throw new Error(`the exec process line has no pid: ${line}`);
+      }
+      process.kill(pid, "SIGKILL");
+      await waitForCondition(
+        async () => {
+          if (link.status().state !== "open") {
+            return false;
+          }
+          const after = statuses.slice(beforeEventCount).map((status) => status.state);
+          const downIndex = after.indexOf("down");
+          return downIndex !== -1 && after.lastIndexOf("open") > downIndex;
+        },
+        "the link open again",
+        10_000,
+      );
+      expect(link.status().hello?.instance).toBe(instance);
+      const startedAtAfter = await containerStartedAt(started);
+      expect(startedAtAfter).toBe(startedAtBefore);
+    } finally {
+      link.close();
+    }
   });
 });
