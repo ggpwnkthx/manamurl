@@ -452,7 +452,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }` (M2-S8-T04)
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
   - `MainEnd` in `src/shared/records/lifecycle-data.ts`: `type MainEnd = { exitCode: number | null; outOfMemory: boolean; endedAt: number }` (M2-S7-T01)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `stopContainers` in `src/controller/lifecycle/stop-containers.ts`: `stopContainers(engine: HostEngine, workspaceId: string): Promise<Outcome<{ allStopped: true }, "still_running">>` (M2-S7-T04)
   - `continueStopping` in `src/controller/lifecycle/failed-start.ts`: `continueStopping(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" | "error" }, string>>` (M2-S7-T04)
   - `archiveWorkspace` in `src/controller/lifecycle/marks.ts`: `archiveWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ archived: true; stopped: Outcome<true> }, string>>` (M2-S7-T15)
@@ -462,11 +462,12 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** A stop that did not end continues without a command, and a container without permission to run gets a stop.
 
 **Steps**
-1. Add the four new kinds to `ReconcileAction`. The state `stopping` gives `continue_stopping`, with and without a container that runs. Its action calls `continueStopping`, which does T9 or T10 by the stored cause.
-2. The state `error` with a container of the workspace that runs gives `stop_after_error`: T13 with the cause `failed_start`, `stopContainers`, then T10. The `explanation` of the record stays: let `continueStopping` write a new one only if `pendingExplanation` is there (LFC-32).
-3. The archived mark with a container that runs gives `stop_archived`. For the state `running`: T7, `stopContainers`, T9. For `stopped`: `stopContainers` without a transition. In the plan, this rule comes before all rules for a container that runs (LFC-33).
-4. The state `removing` gives `continue_removal`. It calls `continueRemoval`; its default gives `failure("not_available", "The removal comes in a later version.")`. M3-S12 gives the function. The state does not change.
-5. A new controller needs no other code: its first host check calls `reconcile` with the first list, and this continues a stop that the last controller did not end.
+1. Add the four new kinds to `ReconcileAction`. The state `stopping` gives `continue_stopping`, with and without a container that runs. Its action calls `continueStopping` and ignores its `success` (`stopped` or `error`), `failure` and `unknown`; `reconcileHost` gives void.
+2. The state `error` with a container of the workspace that runs gives `stop_after_error`: do T13 with `lifecycle: { stopCause: "failed_start" }`; if that is not success stop. Else call `continueStopping`, which calls `stopContainers` and then T10 by `pendingExplanation` (LFC-32).
+3. The `explanation` of the record stays: `continueStopping` writes a new one only if `pendingExplanation` is there, and a `stopped` or `error` result of it is ignored as in step 1. When T10 writes that `pendingExplanation` as `explanation`, clear `pendingExplanation` (Q-133).
+4. The archived mark with a container that runs gives `stop_archived`; this rule comes before all rules for a container that runs (LFC-33). For state `running`, do T7 with `lifecycle: { stopCause: "stop_command" }` as `archiveWorkspace` does, then `stopContainers`, then T9 on success; for state `stopped`, call `stopContainers` without a transition. Ignore each result.
+5. The state `removing` gives `continue_removal`. It calls `continueRemoval(deps, workspaceId)` and ignores its result; the default gives `failure("not_available", "The removal comes in a later version.")`. M3-S12 gives the function. The state does not change.
+6. A new controller needs no other code: its first host check calls `reconcile` with the first list, and this continues a stop that the last controller did not end.
 
 **Tests**
 
