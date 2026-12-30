@@ -1189,12 +1189,14 @@ Expected: `1 pass`, `0 fail`; `3 pass`, `0 fail`; `3 pass`, `0 fail` on the targ
   - `WorkspaceLink` in `src/controller/transport/workspace-link.ts`: `class WorkspaceLink { start(): void; close(): void; status(): LinkStatus; request(method: string, params: unknown, limitMs?: number): Promise<Outcome<unknown, RequestReason>>; readonly terminals: TerminalClients } // also constructor, sendData of M2-S5-T07` (M2-S5-T10b)
   - `TerminalClients` in `src/controller/transport/terminal-clients.ts`: `class TerminalClients { add(terminal: string, client: TerminalClient): () => void; linkClosed(): void; attach(link: WorkspaceLink, terminal: string, client: TerminalClient): Promise<Outcome<TerminalConnection, string>>; onData(frame: Frame): void }` (M2-S5-T12b)
   - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
+  - `StartedWorkspace` in `src/testing/workspace-target.ts`: `type StartedWorkspace = { result: Outcome<true, string>; stages: string[]; audits: AuditResult[]; workspace: TestWorkspace }` (M2-S5-T14, source)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
 
 **Goal.** One script shows the supervisor, the link and a terminal.
 
 **Steps**
 
-1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts". Remove all objects in a `finally` part.
+1. Create the script. It makes an `E2eTarget` value in the same way as the script "scripts/dev/demo-m2-s1.ts". In a `finally` part close every link, stop every test supervisor, remove every workspace and the temporary directory, so no `exec -i` process stays.
 2. Step 1: call `startTestWorkspace(target)`. Print `protocol`, `instance`, `supports` and `needs` of `link.status().hello`.
 3. Step 2: print the checks `kernel-capabilities`, `kernel-no-new-privileges` and `kernel-seccomp` of `audits[0]`. Each state must be `ok`.
 4. Step 3: open `bash` with `term.open` and attach a client. Send `id`, `touch /usr/x` and `curl --max-time 3 http://169.254.169.254/`. Print the screen. It must contain `uid=59000`, `Read-only file system` and `curl: (`.

@@ -167,3 +167,13 @@
 - Options: (a) change Expected to `11 pass`, `0 fail` for that command (b) remove or merge one test in one of the files before T14
 - Proposal: a, because all 11 existing tests still test their earlier assertions and T14 adds its new e2e assertion in `tests/e2e/isolation.test.ts`, not in these files.
 - Evidence: `grep -c '^\\s*test(' tests/e2e/audit.test.ts tests/e2e/startup-sequence.test.ts` prints 7 and 4; T14 Files changes these files only for `linkKernelReport`.
+
+## M2-S5-T15: The curl command of step 3 does not print curl: ( for a 403 answer
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T15 step 3; src/supervisor/gate/proxy.ts
+- Quote: "Send `id`, `touch /usr/x` and `curl --max-time 3 http://169.254.169.254/`. Print the screen. It must contain `uid=59000`, `Read-only file system` and `curl: (`."
+- Problem: The default workspace has the gate in public mode and sets the proxy variables. `curl` sends the request through the gate; `src/supervisor/gate/proxy.ts` checks the metadata address and answers `HTTP/1.1 403 Forbidden` with an empty body and closes. Without `--fail`, curl exits 0 and prints no `curl: (` line, so the screen does not contain the expected text. The card's step also does not say how the expected text should arise; no source or requirement makes curl print an error for a 403 response without an option.
+- Options: (a) use `curl --fail --max-time 3 http://169.254.169.254/` so curl exits 22 and prints `curl: (22) The requested URL returned error: 403` (the gate still refuses before a connection; destination is gate-refused metadata, not a public host) (b) replace the check with another command and exact expected text, for example the exit code of the proxied curl or a curl with `--noproxy '*'`
+- Proposal: a, because it keeps the gate refusal and the metadata destination, adds only the `--fail` option that turns the 403 into the expected `curl: (` text, and names no public host (Q-72).
+- Evidence: `src/supervisor/gate/proxy.ts` sends `FORBIDDEN_RESPONSE` with `Content-Length: 0` for `checkAddress("169.254.169.254")` returning `private`; `src/controller/network-access/workspace-access.ts` sets `HTTP_PROXY` and `http_proxy` to the gate; `tests/e2e/network-modes.test.ts` shows the same proxied request gets `403` and no body.
