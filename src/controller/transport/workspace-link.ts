@@ -2,6 +2,7 @@ import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import type { LinkCatalogEntry } from "../../shared/link/catalog";
 import type { Frame } from "../../shared/link/frames";
+import { PROTOCOL, type ProtocolSupport, selectProtocol } from "../../shared/link/protocol";
 import { type HelloAnswer, helloAnswerSchema } from "../../shared/link/schemas";
 import { type LinkHandlers, LinkSession, type RequestReason } from "../../shared/link/session";
 import { failure, type Outcome, unknown } from "../../shared/outcome";
@@ -22,6 +23,7 @@ export type LinkDeps = {
   onData?: (frame: Frame) => void;
   handlers?: LinkHandlers;
   catalog?: Record<string, LinkCatalogEntry>;
+  protocol?: ProtocolSupport;
 };
 
 type Waiter = {
@@ -32,7 +34,6 @@ type Waiter = {
 };
 
 const HELLO_LIMIT_MS = 30_000; // TRN-31
-const HELLO_PARAMS = { protocols: [1], supports: [], needs: [] };
 const NOT_OPEN_TEXT = "the link is not open";
 
 export class WorkspaceLink {
@@ -83,8 +84,14 @@ export class WorkspaceLink {
     process.onEnd((cause) => {
       this.handleEnd(cause, created, process);
     });
-    void created.request("hello", HELLO_PARAMS, HELLO_LIMIT_MS).then((result) => {
-      this.handleHello(result, created, process);
+    const support = this.deps.protocol ?? PROTOCOL;
+    const protocols = [
+      support.newest.version,
+      ...(support.previous === undefined ? [] : [support.previous.version]),
+    ];
+    const helloParams = { protocols, supports: [], needs: [] };
+    void created.request("hello", helloParams, HELLO_LIMIT_MS).then((result) => {
+      this.handleHello(result, created, process, support);
     });
   }
 
@@ -138,6 +145,7 @@ export class WorkspaceLink {
     result: Outcome<unknown, RequestReason>,
     session: LinkSession,
     process: ByteProcess,
+    support: ProtocolSupport,
   ): void {
     if (this.session !== session) {
       return;
@@ -150,6 +158,20 @@ export class WorkspaceLink {
         const parsed = helloAnswerSchema.safeParse(result.value);
         if (!parsed.success) {
           throw new Bug("the hello answer does not have the fields of its operation");
+        }
+        const selected = selectProtocol(support, parsed.data.protocol);
+        switch (selected.kind) {
+          case "success":
+            session.setRules(selected.value);
+            break;
+          case "failure":
+            this.refuse(session, process, selected.message);
+            return;
+          case "unknown":
+            throw new Bug("selectProtocol gave an unknown result");
+          default:
+            assertNever(selected);
+            return;
         }
         this.updateStatus({ state: "open", hello: parsed.data });
         const waiters = this.waiters;
@@ -168,6 +190,21 @@ export class WorkspaceLink {
         assertNever(result);
         return;
     }
+  }
+
+  private refuse(session: LinkSession, process: ByteProcess, cause: string): void {
+    if (this.session !== session) {
+      return;
+    }
+    if (this.currentStatus.state !== "opening") {
+      return;
+    }
+    this.session = undefined;
+    this.process_ = undefined;
+    session.close();
+    this.rejectWaiters();
+    this.updateStatus({ state: "refused", cause });
+    process.kill();
   }
 
   private handleEnd(cause: string, session: LinkSession, process: ByteProcess): void {
