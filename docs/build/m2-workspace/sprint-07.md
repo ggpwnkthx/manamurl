@@ -1139,7 +1139,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 1. In `lost-answer.ts`, export the pure function `decideAgentStart`. Rules in sequence: an agent terminal gives `already_started`. The mark `none` gives `first`. The mark `asked` with the stored instance equal to `instance` gives `first`, or `resume_then_lost_text` if `promptTyped`.
 2. Each other case (the mark `asked` with a new or an absent stored instance, and the mark `started`) gives `resume_then_first`, or `resume_then_lost_text` if `promptTyped`.
 3. Export `LOST_CONVERSATION_TEXT` with the value `Your conversation is lost. Read the history of your branch with "git log" to see your work. If the rest of the work is not clear, ask a question.`
-4. In `agent-start.ts`, let `runAgentStep` use the decision and write it into the log entry of the start. `already_started` stores `started` and opens nothing. An agent terminal is one with the state `running`.
+4. In `agent-start.ts`, let `runAgentStep` use the decision and write it into the log entry of the start. `already_started` stores `started` and opens nothing. An agent terminal is one with state `running`. When the controller ends the main container keeps its terminals and `/home/agent/.manamurl/operations.db`; a restart ends the terminals and the home volume keeps the conversation and record.
 5. For the two `resume` decisions, open the terminal with `resume()`. Define `NO_CONVERSATION_LIMIT_MS = 10000` (addition to the specification). Read `term.state` each 500 ms up to this limit. An exit code other than 0 before it means that there is no conversation (LFC-22).
 6. Then send `term.close` for the ended terminal, and open it again: with `first(taskPrompt)` for `resume_then_first`, and with `first(LOST_CONVERSATION_TEXT)` for `resume_then_lost_text` (LFC-23). The new request has a new operation identifier.
 7. An exit code of 0, and an end after the limit, open nothing more and end the step with `success`. If the second program also ends before the limit with a code other than 0, give `failure("agent_ended", "The agent ended with the exit code <n>.")`.
@@ -1153,7 +1153,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | `LFC-21: a new instance first gets the command to continue` | same | The stored instance differs. The first `term.open` has `argv` equal to `resume()`. |
 | `LFC-22: a program without a conversation then gets the task prompt` | same | `term.state` gives the exit code 1 after 2 seconds. The second `term.open` has `first(taskPrompt)`. With an exit after 11 seconds, there is one `term.open`. |
 | `LFC-23: a typed task prompt is not given again` | same | With `promptTyped: true`, the second `term.open` has `first(LOST_CONVERSATION_TEXT)`. |
-| `LFC-22: a real container without a conversation gets the task prompt` | `tests/e2e/start.test.ts` | The test sets the mark `asked` with a different instance, removes `/home/agent/test-agent.conversation` and starts the workspace. The log of the test agent ends with the lines `--continue` and the task prompt. |
+| `LFC-22: a real container without a conversation gets the task prompt` | `tests/e2e/start.test.ts` | On the shared workspace `demo`, the test removes `/home/agent/test-agent.conversation` in its running main container, stops that container with the engine, stores state `stopped` with T8, sets mark `asked` with a different instance, and calls `startWorkspace` with `other_start`. The log of the test agent ends with the lines `--continue` and the task prompt. The test makes no second workspace. |
 
 **Acceptance**
 

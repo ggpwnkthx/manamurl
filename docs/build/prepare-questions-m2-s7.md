@@ -189,3 +189,13 @@
 - Options: (a) `failure("not_permitted", "The workspace is not in a start that can continue.")`; an absent record gives `failure("not_permitted", "There is no workspace <id>.")`; each abort reason gives `unknown("interrupted", <reason>)` and calls no endFailedStart; the catch logs `{ level: "error", event: "start.continue_failed", code: "internal-error", cause: errorText }` (b) another exact set
 - Proposal: a, because every non-creating state is refused with one sentence, and an abort other than controller_end is still an interruption that must not record a failed start.
 - Evidence: step 2 has `...`; step 4 names only controller_end; diagnostics requires event and code/cause for an error entry.
+
+## M2-S7-T13: the decision log entry and the term.state, term.close and operation handling are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T13 steps 4 to 7
+- Quote: "write it into the log entry of the start" / "Read `term.state` each 500 ms up to this limit." / "Then send `term.close` for the ended terminal, and open it again"
+- Problem: The card does not give the event, code or cause of the decision log entry, the `requestRead` tries value and handling of failed or unknown `term.state` reads, whether a failed or unknown `term.close` stops the second start, or which operation identifiers the close and second open use. It also leaves an ended terminal with null exit code open.
+- Options: (a) log `{ level: "info", event: "workspace.agent_start_decision", message: "The agent-start decision is <decision>." }`; one try per term.state read, failure/unknown or ended-with-null waits for the next 500 ms tick and at the limit gives success; a failed or unknown term.close goes back and ends the step; close and second open each get a new operation identifier (b) another exact set
+- Proposal: a, because the decision is recorded once per step, the poll loop is not held by a read problem, and a close that did not happen cannot be followed by a second terminal of the same identifier.
+- Evidence: steps 4 to 6 name these calls without result texts; `requestRead` requires tries; `term.close` and `term.open` are catalog change methods with `op`.
