@@ -148,6 +148,28 @@ function hasControlCharacter(text: string): boolean {
   return false;
 }
 
+function hasInvalidBodyHeaders(headers: [string, string][]): boolean {
+  let hasTransferEncoding = false;
+  let contentLength: bigint | undefined;
+  for (const [name, value] of headers) {
+    const lower = name.toLowerCase();
+    if (lower === "transfer-encoding") {
+      hasTransferEncoding = true;
+    }
+    if (lower === "content-length") {
+      if (!/^[0-9]+$/.test(value)) {
+        return true;
+      }
+      const parsed = BigInt(value);
+      if (contentLength !== undefined && contentLength !== parsed) {
+        return true;
+      }
+      contentLength = parsed;
+    }
+  }
+  return hasTransferEncoding && contentLength !== undefined;
+}
+
 function hasOnlyCrlfEnds(head: string): boolean {
   if (!head.endsWith("\r\n")) {
     return false;
@@ -202,6 +224,10 @@ export function parseRequestHead(head: string): Outcome<RequestHead, "bad_reques
       return badRequest();
     }
     headers.push([line.slice(0, colon), line.slice(colon + 1).trim()]);
+  }
+
+  if (hasInvalidBodyHeaders(headers)) {
+    return badRequest();
   }
 
   if (method === "CONNECT") {

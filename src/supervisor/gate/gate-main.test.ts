@@ -143,9 +143,9 @@ test("the first gate refuses each request", async () => {
     const getResponse = await requestAndRead(
       "127.0.0.2",
       3128,
-      "GET http://example.org/ HTTP/1.1\r\nHost: example.org\r\n\r\n",
+      "GET http://unlisted.test:25/ HTTP/1.1\r\nHost: unlisted.test:25\r\n\r\n",
     );
-    expect(getResponse.split("\r\n")[0]).toBe("HTTP/1.1 501 Not Implemented");
+    expect(getResponse.split("\r\n")[0]).toBe("HTTP/1.1 403 Forbidden");
   } finally {
     controller.abort();
     expect(await done).toBe(0);

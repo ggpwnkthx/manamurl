@@ -4,7 +4,8 @@ import { decideDestination, type GateRules } from "../../shared/gate-rules";
 import { failure, type Outcome, success } from "../../shared/outcome";
 import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import { checkAddress } from "./addresses";
-import { parseRequestHead } from "./request-head";
+import { forwardHead } from "./forward-request";
+import { parseRequestHead, type RequestHead } from "./request-head";
 
 const HEAD_LIMIT_BYTES = 65536;
 const HEAD_LIMIT_MS = 30_000;
@@ -14,8 +15,6 @@ const BAD_REQUEST_RESPONSE =
   "HTTP/1.1 400 Bad Request\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
 const FORBIDDEN_RESPONSE =
   "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
-const NOT_IMPLEMENTED_RESPONSE =
-  "HTTP/1.1 501 Not Implemented\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
 const BAD_GATEWAY_RESPONSE =
   "HTTP/1.1 502 Bad Gateway\r\nConnection: close\r\nContent-Length: 0\r\n\r\n";
 const ESTABLISHED_RESPONSE = "HTTP/1.1 200 Connection Established\r\n\r\n";
@@ -74,6 +73,105 @@ function limitOutcome<T>(
   });
 }
 
+type BodyWriter = { push(chunk: Buffer): void };
+
+function headerValue(headers: [string, string][], name: string): string | undefined {
+  const lower = name.toLowerCase();
+  for (const [headerName, value] of headers) {
+    if (headerName.toLowerCase() === lower) {
+      return value;
+    }
+  }
+  return undefined;
+}
+
+function makeChunkedWriter(write: (data: Buffer) => void): BodyWriter {
+  let state: "size" | "data" | "data_crlf" | "trailers" | "done" = "size";
+  let remaining = 0;
+  let buffered: Buffer = Buffer.alloc(0);
+  return {
+    push(chunk: Buffer) {
+      if (state === "done") {
+        return;
+      }
+      buffered = buffered.length === 0 ? chunk : Buffer.concat([buffered, chunk]);
+      let progress = true;
+      while (progress) {
+        progress = false;
+        if (state === "data") {
+          if (buffered.length === 0) {
+            break;
+          }
+          const take = Math.min(remaining, buffered.length);
+          write(buffered.subarray(0, take));
+          buffered = buffered.subarray(take);
+          remaining -= take;
+          progress = true;
+          if (remaining === 0) {
+            state = "data_crlf";
+          }
+          continue;
+        }
+        if (state === "data_crlf") {
+          if (buffered.length < 2) {
+            break;
+          }
+          write(buffered.subarray(0, 2));
+          buffered = buffered.subarray(2);
+          state = "size";
+          progress = true;
+          continue;
+        }
+        const lineEnd = buffered.indexOf("\r\n");
+        if (lineEnd === -1) {
+          break;
+        }
+        const lineBytes = buffered.subarray(0, lineEnd + 2);
+        const lineText = buffered.subarray(0, lineEnd).toString("latin1");
+        write(lineBytes);
+        buffered = buffered.subarray(lineEnd + 2);
+        progress = true;
+        if (state === "size") {
+          const sizeText = (lineText.split(";")[0] ?? "").trim();
+          if (!/^[0-9a-fA-F]+$/.test(sizeText)) {
+            state = "done";
+            break;
+          }
+          remaining = Number.parseInt(sizeText, 16);
+          state = remaining === 0 ? "trailers" : "data";
+        } else if (state === "trailers" && lineText.length === 0) {
+          state = "done";
+          break;
+        }
+      }
+    },
+  };
+}
+
+function makeRequestBodyWriter(request: RequestHead, write: (data: Buffer) => void): BodyWriter {
+  const transferEncoding = headerValue(request.headers, "transfer-encoding");
+  if (transferEncoding !== undefined) {
+    return makeChunkedWriter(write);
+  }
+  const contentLength = headerValue(request.headers, "content-length");
+  if (contentLength === undefined) {
+    return { push() {} };
+  }
+  let remaining = Number(contentLength);
+  return {
+    push(chunk: Buffer) {
+      if (remaining <= 0) {
+        return;
+      }
+      const take = Math.min(remaining, chunk.length);
+      if (take > 0) {
+        write(chunk.subarray(0, take));
+        remaining -= take;
+      }
+    },
+  };
+}
+
 export function startProxy(deps: ProxyDeps): ProxyServer {
   const servers = new Set<Server>();
   const sockets = new Set<Socket>();
@@ -89,6 +187,7 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
     let finished = false;
     let activeDestination: Socket | undefined;
     let pending: Buffer[] = [];
+    let forwardBody: ((chunk: Buffer) => void) | undefined;
     let headTimer: (() => void) | undefined;
 
     const clearHeadTimer = () => {
@@ -133,12 +232,8 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
         respond(BAD_REQUEST_RESPONSE);
         return;
       }
-      const { method, destination } = head.value;
-
-      if (method !== "CONNECT") {
-        respond(NOT_IMPLEMENTED_RESPONSE);
-        return;
-      }
+      const request = head.value;
+      const { destination } = request;
       const decision = decideDestination(deps.rules, destination.host, destination.port);
       if (!decision.permitted) {
         logRefusal(destination.host, destination.port, decision.reason);
@@ -217,12 +312,30 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
       });
 
       clearHeadTimer();
-      client.write(ESTABLISHED_RESPONSE);
-      for (const chunk of pending) {
-        remote.write(chunk);
+      activeDestination = remote;
+      if (request.tunnel) {
+        forwardBody = (chunk: Buffer) => {
+          if (!remote.destroyed) {
+            remote.write(chunk);
+          }
+        };
+        client.write(ESTABLISHED_RESPONSE);
+        for (const chunk of pending) {
+          remote.write(chunk);
+        }
+      } else {
+        const writer = makeRequestBodyWriter(request, (data) => {
+          if (!remote.destroyed) {
+            remote.write(data);
+          }
+        });
+        forwardBody = (chunk: Buffer) => writer.push(chunk);
+        remote.write(forwardHead(request));
+        for (const chunk of pending) {
+          writer.push(chunk);
+        }
       }
       pending = [];
-      activeDestination = remote;
     };
 
     client.on("data", (chunk: Buffer) => {
@@ -230,8 +343,8 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
         return;
       }
       if (headDone) {
-        if (activeDestination !== undefined) {
-          activeDestination.write(chunk);
+        if (forwardBody !== undefined) {
+          forwardBody(chunk);
         } else {
           pending.push(chunk);
         }
