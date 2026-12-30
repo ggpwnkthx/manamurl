@@ -33,7 +33,7 @@ async function request(
     "--output",
     "/dev/null",
     "--write-out",
-    "%{http_code}",
+    "%{http_code} %{http_connect}",
     "--connect-timeout",
     "5",
     ...(direct ? ["--noproxy", "*"] : []),
@@ -41,12 +41,12 @@ async function request(
     url,
   ];
   const result = await workspace.exec(args);
-  const code = result.stdout.trim();
+  const [code = "", connect = ""] = result.stdout.trim().split(/\s+/);
   const output = `exit code ${result.exitCode}, stdout ${JSON.stringify(result.stdout)}, stderr ${JSON.stringify(result.stderr)}`;
   if (code === "200") {
     return "permitted";
   }
-  if (code === "403") {
+  if (code === "403" || connect === "403") {
     return "refused";
   }
   if (direct && result.exitCode === 7) {
