@@ -19,7 +19,9 @@ import { productPrograms } from "../../src/controller/images/workspace-image";
 import type { AgentCommands } from "../../src/controller/lifecycle/agent-start";
 import { createWorkspace } from "../../src/controller/lifecycle/create-workspace";
 import { connectLifecycle } from "../../src/controller/lifecycle/host-events";
+import { startWorkspace } from "../../src/controller/lifecycle/start";
 import { stopWorkspace } from "../../src/controller/lifecycle/stop";
+import { readWorkspaceViews } from "../../src/controller/lifecycle/workspace-view";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
 import { systemIdSource } from "../../src/shared/id-source";
@@ -94,11 +96,11 @@ async function removeWorkspaceObjects(
   return failures;
 }
 
-async function hostCheckOnce(controller: Controller, target: E2eTarget): Promise<void> {
+async function hostCheckOnce(controller: Controller, target: E2eTarget) {
   const records = openHostRecords(controller.store, controller.ids);
   const events = connectLifecycle(controller.lifecycle);
   try {
-    await checkHost(
+    const status = await checkHost(
       {
         records,
         clock: controller.clock,
@@ -110,6 +112,7 @@ async function hostCheckOnce(controller: Controller, target: E2eTarget): Promise
       controller.hosts.status("local"),
     );
     await events.settled();
+    return status;
   } finally {
     events.stop();
   }
@@ -283,6 +286,42 @@ forEachTarget("reconcile", (target) => {
     expect(inspected.kind).toBe("success");
     if (inspected.kind === "success" && inspected.value.found) {
       expect(inspected.value.item.running).toBe(false);
+    }
+  });
+
+  test("HST-45: a container that ended outside Manamurl shows stopped", async () => {
+    const current = controller;
+    const made = workspace;
+    expect(current).toBeDefined();
+    expect(made).toBeDefined();
+    if (current === undefined || made === undefined) {
+      return;
+    }
+    if (made.kind !== "success") {
+      throw new Error(made.kind === "failure" ? made.message : `${made.cause}: ${made.message}`);
+    }
+    const id = made.value.workspaceId;
+    const names = workspaceNames(id);
+    const started = await startWorkspace(current.lifecycle, id, "other_start");
+    expect(started).toEqual(success({ state: "running" }));
+
+    const killed = await changeEngine(target.engine, { args: ["kill", names.main] });
+    expect(killed.kind).toBe("success");
+    const status = await hostCheckOnce(current, target);
+    const views = readWorkspaceViews(
+      current.lifecycle,
+      new Map([
+        ["local", { containers: status.containers, lastAnswerAt: status.lastGoodCheck ?? null }],
+      ]),
+    );
+    const view = views.find((entry) => entry.workspaceId === id);
+    expect(view).toBeDefined();
+    expect(view?.shown.state).toBe("stopped");
+    expect(view?.mainEnd?.exitCode).toBe(137);
+    const record = current.store.get(workspaceKind, [id]);
+    expect(record.found).toBe(true);
+    if (record.found) {
+      expect(record.item.state).toBe("stopped");
     }
   });
 

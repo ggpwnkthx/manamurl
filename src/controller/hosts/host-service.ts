@@ -36,6 +36,7 @@ export type HostServiceDeps = {
   accessOf: (host: HostRecord) => Outcome<HostAccess, "not_supported">;
   countWorkspaces: (hostId: string) => number;
   canRead: (path: string) => boolean;
+  onOnline?: (hostId: string) => void;
 };
 
 export interface HostService {
@@ -240,6 +241,9 @@ export function createHostService(
   function setStatus(host: HostRecord, status: HostStatus): void {
     const before = statuses.get(host.id) ?? startingStatus(host);
     statuses.set(host.id, status);
+    if (before.state !== "online" && status.state === "online") {
+      deps.onOnline?.(host.id);
+    }
     if (deps.problems !== undefined) {
       noticeStatusChange(
         { problems: deps.problems, ids: deps.ids },
