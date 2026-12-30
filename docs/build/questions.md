@@ -2225,3 +2225,33 @@ Answer: a. A record without a link, or with a link that is not `open`, has the l
 - Status: answered
 
 Answer: a. A failed write of the mark, and a non-success of T7 or T9, is the result of the archive. `unarchiveWorkspace` gives `failure("absent", "There is no workspace <id>.")` for an absent record and `success(true)` for a record without the mark. The route check omits a workspace with `bad_rule` or without `lifecycle.images` and writes `{ level: "warn", event: "workspace.route_check_skipped", code: "route-check-skipped", cause: <message> }`. After a `failure` or an `unknown` of `repairGate` it still calls `checkRoute`. A non-success of `updateNetworkFault` is logged with `{ level: "warn", event: "workspace.route_fault_not_saved", code: "not-saved", cause: <result.message> }`.
+
+## Q-147 a lost push of one commit is taken for done
+
+- Task: M2-S7-T08
+- Date: 2026-12-30
+- Kind: fault in a card that is done
+- Where: src/controller/git-flow/engine-push.ts (M2-S7-T06), function referencesMatch; docs/build/m2-workspace/sprint-07.md M2-S7-T06 step 5
+- Quote: "For each reference `+<left>:<right>` (the `+` can be absent), the names of the mirror that match `<left>` must have the same commit below the name that `<right>` gives."
+- Problem: The handover of M2-S7-T08 pushes `+<commit>:refs/remotes/manamurl/<name>`. Its left side is a commit and not a name, so no name of the mirror matches, nothing is compared, and a push that was lost before it ran gives `success`. The files of M2-S7-T06 are not in the line Files of M2-S7-T08.
+- Options: (a) M2-S7-T08 corrects `engine-push.ts` and adds tests to `engine-push.test.ts` and `handover.test.ts` (b) a new card
+- Proposal: a, because the agent of M2-S7-T08 has the case in its tests.
+- Evidence: review of the diff of m2-s7-t08 by the orchestrator: the test `GIT-19: a lost answer is examined` passes only because its second receiver has no repository.
+- Status: answered
+
+Answer: a. M2-S7-T08 can change `src/controller/git-flow/engine-push.ts` and `src/controller/git-flow/engine-push.test.ts`. A left side without `*` that is 40 hexadecimal digits is an object name: the other side must have this object name below the right side. A left side without `*` that is no object name and that no name of the mirror equals gives no match. The step 5 of M2-S7-T06 is read with this addition.
+
+## Q-148 the bench has no answer for repo.init
+
+- Task: M2-S7-T07b
+- Date: 2026-12-30
+- Kind: card fault
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T07b line Files; src/testing/lifecycle-bench.ts
+- Quote: "The default script answers each start request with success" (M2-S7-T01b step 4)
+- Problem: The step `checkout` sends `repo.init`. The default script of the bench has no answer for it, so three earlier tests that use the default steps fail with `checkout: not in the script`. The line Files of M2-S7-T07b does not name `src/testing/lifecycle-bench.ts`.
+- Options: (a) the card adds an answer for `repo.init` to the default script of the bench (b) the bench replaces the step `checkout` by a step that gives success
+- Proposal: a, because the step then runs in the tests, and M2-S7-T01b says that the default script answers each start request.
+- Evidence: bun test src/controller/lifecycle/start.test.ts on the branch of the task: `checkout: not in the script`
+- Status: answered
+
+Answer: a. M2-S7-T07b can change `src/testing/lifecycle-bench.ts`, only to add an answer for `repo.init` to the default script: a success in the form of `changeAnswerSchema` with `head` and `made: true`. Each later card that adds a request to the start does the same for its request.

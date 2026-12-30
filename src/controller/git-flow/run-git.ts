@@ -16,6 +16,7 @@ export type GitCall = {
   stdin?: Uint8Array;
   signal?: AbortSignal;
   transfer?: boolean;
+  ext?: { env?: Readonly<Record<string, string>> };
 };
 
 // GIT-8: the variables that `git rev-parse --local-env-vars` prints.
@@ -149,10 +150,17 @@ export async function runGit(
   call: GitCall,
 ): Promise<Outcome<CommandOutput, GitRefusal>> {
   const sshCommand = await gitSshCommandFor(clock);
+  const environment = gitEnvironment(sshCommand);
+  if (call.ext !== undefined) {
+    environment.GIT_ALLOW_PROTOCOL = "ext";
+    if (call.ext.env !== undefined) {
+      Object.assign(environment, call.ext.env);
+    }
+  }
   const route: HostRoute = {
     kind: "local",
     withoutEnv: GIT_LOCAL_ENV_VARS,
-    env: gitEnvironment(sshCommand),
+    env: environment,
   };
   const argv = [
     "git",

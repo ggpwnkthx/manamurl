@@ -1,8 +1,9 @@
-import { accessSync, constants } from "node:fs";
+import { accessSync, constants, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { assertNever } from "../../shared/bug";
+import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import { makeError, renderError } from "../../shared/errors/error-message";
+import { DEFAULT_GLOBAL_SETTINGS } from "../../shared/global-settings";
 import type { IdSource } from "../../shared/id-source";
 import { failure, type Outcome, success } from "../../shared/outcome";
 import { ALL_RECORD_KINDS } from "../../shared/records/all-kinds";
@@ -19,12 +20,18 @@ import { createRefresher, type Refresher } from "../git-flow/refresh";
 import { ensureLocalHost, LOCAL_HOST_ID, openHostRecords } from "../hosts/host-records";
 import { createHostService, type HostService, localAccess } from "../hosts/host-service";
 import { type EnginePrograms, enginePrograms } from "../hosts/select-engine";
+import { createImageBuilder } from "../images/image-builder";
+import { DEFAULT_OS_IMAGE } from "../images/pins";
 import {
   type ManamurlDirectories,
   makeDirectories,
   resolveDirectories,
 } from "../installation/directories";
 import { examineEngines, firstStartText } from "../installation/machine-programs";
+import type { AgentCommands } from "../lifecycle/agent-start";
+import { continueInterruptedStarts } from "../lifecycle/interrupted-start";
+import { openLifecycle } from "../lifecycle/open-lifecycle";
+import type { LifecycleDeps } from "../lifecycle/start";
 import { openProjectRecords } from "../projects/project-records";
 import {
   createProjectService,
@@ -49,6 +56,7 @@ export type Controller = {
   projects: ProjectService;
   refresher: Refresher;
   stop(): Promise<void>;
+  lifecycle: LifecycleDeps;
 };
 
 function canReadFile(path: string): boolean {
@@ -89,12 +97,24 @@ function nextStepForRefusal(refusal: OpenRefusal, stateDirectory: string): strin
   }
 }
 
+function processorType(): "x86_64" | "arm64" {
+  switch (process.arch) {
+    case "x64":
+      return "x86_64";
+    case "arm64":
+      return "arm64";
+    default:
+      throw new Bug(`the processor architecture ${process.arch} is not supported`);
+  }
+}
+
 export async function startController(options: {
   env: Record<string, string | undefined>;
   clock: Clock;
   ids: IdSource;
   programs?: EnginePrograms;
-}): Promise<Outcome<Controller, "start_failed">> {
+  agent?: AgentCommands;
+}): Promise<Outcome<Controller, string>> {
   const getuid = process.getuid;
   if (getuid === undefined) {
     return failure("start_failed", "This platform does not give a user identifier.");
@@ -202,12 +222,13 @@ export async function startController(options: {
     reportSettings(settings.state());
     const engineProgramsForLocal =
       options.programs ?? enginePrograms({ kind: "local" }, options.clock);
+    const accessOf = localAccess(engineProgramsForLocal, options.clock, options.ids);
     const hosts = createHostService({
       store,
       records,
       clock: options.clock,
       ids: options.ids,
-      accessOf: localAccess(engineProgramsForLocal, options.clock, options.ids),
+      accessOf,
       countWorkspaces: (hostId) =>
         store.list(workspaceKind).filter((stored) => stored.value.hostId === hostId).length,
       countRunning: (hostId) =>
@@ -216,7 +237,10 @@ export async function startController(options: {
           .filter((stored) => stored.value.hostId === hostId && stored.value.state === "running")
           .length,
       canRead: canReadFile,
-      reconcile: async () => {},
+      reconcile: (hostId) => {
+        void continueInterruptedStarts(lifecycle, hostId);
+        return Promise.resolve();
+      },
       problems,
     });
     await removeUnfinishedMirrors(directories);
@@ -272,6 +296,8 @@ export async function startController(options: {
         }),
       );
     });
+    const builder = createImageBuilder();
+    let lifecycle: LifecycleDeps;
     const controller: Controller = {
       directories,
       store,
@@ -284,7 +310,19 @@ export async function startController(options: {
       settings,
       projects,
       refresher,
+      get lifecycle(): LifecycleDeps {
+        return lifecycle;
+      },
       async stop(): Promise<void> {
+        for (const stored of store.list(workspaceKind)) {
+          const workspaceId = stored.value.id;
+          if (lifecycle.locks.busy(workspaceId).found) {
+            await lifecycle.locks.abort(workspaceId, "controller_end");
+          }
+        }
+        for (const stored of store.list(workspaceKind)) {
+          lifecycle.links.close(stored.value.id);
+        }
         await refresher.stop();
         settings.close();
         hosts.stopChecks();
@@ -293,6 +331,36 @@ export async function startController(options: {
         await store.close();
       },
     };
+    lifecycle = openLifecycle(controller, {
+      clock: options.clock,
+      ids: options.ids,
+      hosts,
+      projects: projectRecords,
+      refresher,
+      builder,
+      images: () => ({
+        settings: {
+          osImage: DEFAULT_OS_IMAGE,
+          registry: DEFAULT_GLOBAL_SETTINGS.build.registry,
+          certificates: [],
+          processor: processorType(),
+        },
+        programs: [
+          {
+            path: "/opt/manamurl/bin/manamurl",
+            mode: 0o755,
+            contents: new Uint8Array(readFileSync("dist/manamurl-container")),
+          },
+        ],
+      }),
+      accessOf,
+      agent: options.agent ?? {
+        first: () => ["bash"],
+        resume: () => ["bash"],
+        env: {},
+        promptRoute: "terminal",
+      },
+    });
     logger.log(logEvents.controllerStart(PRODUCT_VERSION));
     if (store.migration !== undefined) {
       logger.log(logEvents.storeMigration(store.migration.from, store.migration.to));
