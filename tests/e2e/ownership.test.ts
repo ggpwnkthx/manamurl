@@ -93,6 +93,44 @@ async function removeWorkspaceObjects(
   return failures;
 }
 
+async function removeAllWorkspaceObjects(
+  engine: EngineAccess,
+  workspaceIds: readonly string[],
+  projectId: string | undefined,
+): Promise<string[]> {
+  const ids = [...new Set(workspaceIds)];
+  const containers: EngineObject[] = [];
+  const networks: EngineObject[] = [];
+  const volumes: EngineObject[] = [];
+  for (const workspaceId of ids) {
+    const names = workspaceNames(workspaceId);
+    containers.push(
+      { kind: "container", name: names.main },
+      { kind: "container", name: names.gate },
+      { kind: "container", name: names.newGate },
+      { kind: "container", name: names.engine },
+    );
+    networks.push({ kind: "network", name: names.network });
+    volumes.push(
+      { kind: "volume", name: names.codeVolume },
+      { kind: "volume", name: names.homeVolume },
+      { kind: "volume", name: names.engineVolume },
+      { kind: "volume", name: names.ownerVolume },
+    );
+  }
+  if (projectId !== undefined) {
+    volumes.push({ kind: "volume", name: repositoryVolumeName(projectId) });
+  }
+  const failures: string[] = [];
+  for (const object of [...containers, ...networks, ...volumes]) {
+    const failure = await removeOne(engine, object);
+    if (failure !== undefined) {
+      failures.push(failure);
+    }
+  }
+  return failures;
+}
+
 async function runInContainer(
   engine: HostEngine,
   container: string,
@@ -576,7 +614,10 @@ forEachTarget("ownership", (target) => {
       }
       projectId = added.value.id;
       const script = readFileSync(join(import.meta.dir, "../../src/testing/test-agent.sh"), "utf8");
-      const setup = `cat > /home/agent/test-agent.sh <<'MANAMURL_TEST_AGENT_SCRIPT'\necho $$ > /tmp/manamurl-agent.pid\n${script}\nMANAMURL_TEST_AGENT_SCRIPT\nchmod 0755 /home/agent/test-agent.sh`;
+      const firstLineEnd = script.indexOf("\n");
+      const firstLine = firstLineEnd === -1 ? `${script}\n` : script.slice(0, firstLineEnd + 1);
+      const rest = firstLineEnd === -1 ? "" : script.slice(firstLineEnd + 1);
+      const setup = `cat > /home/agent/test-agent.sh <<'MANAMURL_TEST_AGENT_SCRIPT'\n${firstLine}echo $$ > /tmp/manamurl-agent.pid\n${rest}MANAMURL_TEST_AGENT_SCRIPT\nchmod 0755 /home/agent/test-agent.sh`;
       const configured = await running.projects.set({ kind: "person" }, projectId, { setup });
       if (configured.kind !== "success") {
         throw new Error(configured.message);
@@ -679,18 +720,12 @@ forEachTarget("ownership", (target) => {
       expect(await hasTestAgent(engine, secondNames.main)).toBe(true);
     } finally {
       if (controller !== undefined) {
+        for (const stored of controller.store.list(workspaceKind)) {
+          workspaceIds.push(stored.value.id);
+        }
         await controller.stop();
       }
-      cleanupFailures =
-        projectId === undefined
-          ? []
-          : (
-              await Promise.all(
-                workspaceIds.map(async (workspaceId) =>
-                  removeWorkspaceObjects(target.engine, workspaceId, projectId),
-                ),
-              )
-            ).flat();
+      cleanupFailures = await removeAllWorkspaceObjects(target.engine, workspaceIds, projectId);
       await rm(repositoryPath, { recursive: true, force: true });
       await rm(directory, { recursive: true, force: true });
     }
