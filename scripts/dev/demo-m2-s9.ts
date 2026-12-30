@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildContainerProgram } from "../../scripts/build";
 import type { Controller } from "../../src/controller/components/start-controller";
+import type { HostEngine, ProgramResult } from "../../src/controller/containers/host-engine";
 import { repositoryVolumeName, workspaceNames } from "../../src/controller/data-model/object-names";
 import type { ObjectKind } from "../../src/controller/engine-results/classify";
 import {
@@ -19,6 +20,7 @@ import { ownerReadingsOf, readWorkspaceViews } from "../../src/controller/lifecy
 import { ownIdentity } from "../../src/controller/store/controller-identity";
 import { planTakeover, takeOver } from "../../src/controller/store/takeover";
 import { planTakeoverAll, takeOverAll } from "../../src/controller/store/takeover-all";
+import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
 import { OWNER_FILE, ownershipSchema } from "../../src/shared/ownership";
 import { newOperationId } from "../../src/shared/records/identifiers";
@@ -40,8 +42,6 @@ const AGENT: AgentCommands = {
 };
 
 type OwnerRecord = ReturnType<typeof ownershipSchema.parse>;
-
-type ExecResult = { exitCode: number; stdout: string; stderr: string };
 
 type DemoState = {
   target: E2eTarget;
@@ -183,24 +183,24 @@ async function readImageIds(engine: EngineAccess): Promise<Set<string> | undefin
 }
 
 async function execInMain(
-  engine: EngineAccess,
+  engine: HostEngine,
   workspaceId: string,
   argv: string[],
-): Promise<ExecResult> {
+): Promise<ProgramResult> {
   const names = workspaceNames(workspaceId);
-  const result = await readEngine(engine, { args: ["exec", names.main, ...argv] });
-  if (result.kind !== "success" || !result.value.found) {
-    throw new Error(`exec ${argv.join(" ")} failed: ${outcomeMessage(result)}`);
+  const result = await engine.run(["exec", names.main, ...argv]);
+  switch (result.kind) {
+    case "success":
+      return result.value;
+    case "failure":
+    case "unknown":
+      throw new Error(`exec ${argv.join(" ")} failed: ${outcomeMessage(result)}`);
+    default:
+      return assertNever(result);
   }
-  const item = result.value.item;
-  return {
-    exitCode: item.exitCode,
-    stdout: new TextDecoder().decode(item.stdout),
-    stderr: item.stderr,
-  };
 }
 
-async function readOwner(engine: EngineAccess, workspaceId: string): Promise<OwnerRecord> {
+async function readOwner(engine: HostEngine, workspaceId: string): Promise<OwnerRecord> {
   const result = await execInMain(engine, workspaceId, ["cat", OWNER_FILE]);
   if (result.exitCode !== 0) {
     throw new Error(`cat ${OWNER_FILE} exited ${result.exitCode}: ${result.stderr.trim()}`);
@@ -219,7 +219,7 @@ async function readOwner(engine: EngineAccess, workspaceId: string): Promise<Own
 }
 
 async function agentPidOrUndefined(
-  engine: EngineAccess,
+  engine: HostEngine,
   workspaceId: string,
 ): Promise<string | undefined> {
   const result = await execInMain(engine, workspaceId, ["cat", "/tmp/manamurl-agent.pid"]);
@@ -230,7 +230,7 @@ async function agentPidOrUndefined(
   return text === "" ? undefined : text;
 }
 
-async function readAgentPid(engine: EngineAccess, workspaceId: string): Promise<string> {
+async function readAgentPid(engine: HostEngine, workspaceId: string): Promise<string> {
   let pid: string | undefined;
   await waitFor(async () => {
     pid = await agentPidOrUndefined(engine, workspaceId);
@@ -370,6 +370,11 @@ async function main(): Promise<void> {
     state.repository = await makeRepository();
     const a = await openDemoController({ home: homeA, agent: AGENT, engine });
     state.controllers.add(a);
+    const hostResult = a.lifecycle.hostOf(LOCAL_HOST_ID);
+    if (hostResult.kind !== "success") {
+      fail(1, `hostOf failed: ${outcomeMessage(hostResult)}`);
+    }
+    const hostEngine = hostResult.value.engine;
     const added = await a.projects.add({ kind: "person" }, { source: state.repository });
     if (added.kind !== "success") {
       fail(1, `projects.add failed: ${outcomeMessage(added)}`);
@@ -410,15 +415,15 @@ async function main(): Promise<void> {
     }
     const secondId = second.value.workspaceId;
     addWorkspaceId(state, secondId);
-    await readAgentPid(engine, firstId);
-    await readAgentPid(engine, secondId);
+    await readAgentPid(hostEngine, firstId);
+    await readAgentPid(hostEngine, secondId);
     await waitFor(
       () => linkIsOpen(a, firstId) && linkIsOpen(a, secondId),
       "the first controller to open both links",
     );
     const aId = ownIdentity(a.store).controllerId;
-    const firstOwner = await readOwner(engine, firstId);
-    const secondOwner = await readOwner(engine, secondId);
+    const firstOwner = await readOwner(hostEngine, firstId);
+    const secondOwner = await readOwner(hostEngine, secondId);
     console.log(`ownership ${firstId} ${JSON.stringify(firstOwner)}`);
     console.log(`ownership ${secondId} ${JSON.stringify(secondOwner)}`);
     if (firstOwner.controllerId !== aId || secondOwner.controllerId !== aId) {
@@ -426,8 +431,8 @@ async function main(): Promise<void> {
     }
     console.log("STEP 1 OK: the first controller made two workspaces with its ownership record");
 
-    const beforeChange = await readOwner(engine, firstId);
-    const overwrite = await execInMain(engine, firstId, [
+    const beforeChange = await readOwner(hostEngine, firstId);
+    const overwrite = await execInMain(hostEngine, firstId, [
       "sh",
       "-c",
       `printf 'changed\\n' > ${OWNER_FILE}`,
@@ -440,7 +445,7 @@ async function main(): Promise<void> {
       fail(2, "the failed change gave no error text");
     }
     console.log(`change error ${errorText}`);
-    const afterChange = await readOwner(engine, firstId);
+    const afterChange = await readOwner(hostEngine, firstId);
     if (
       afterChange.controllerId !== beforeChange.controllerId ||
       afterChange.revision !== beforeChange.revision
@@ -475,7 +480,7 @@ async function main(): Promise<void> {
     if (!firstLinkBefore.found) {
       fail(4, "the first controller has no link before the takeover");
     }
-    const pidBefore = await readAgentPid(engine, firstId);
+    const pidBefore = await readAgentPid(hostEngine, firstId);
     const takenFirst = await takeOver(b.lifecycle, {
       operationId: newOperationId(b.ids, b.clock),
       workspaceId: firstId,
@@ -486,12 +491,12 @@ async function main(): Promise<void> {
       fail(4, `takeOver failed: ${outcomeMessage(takenFirst)}`);
     }
     const bId = ownIdentity(b.store).controllerId;
-    const ownerAfterFirst = await readOwner(engine, firstId);
+    const ownerAfterFirst = await readOwner(hostEngine, firstId);
     console.log(`owner ${ownerAfterFirst.controllerId} ${ownerAfterFirst.controllerName}`);
     if (ownerAfterFirst.controllerId !== bId) {
       fail(4, "the ownership record does not name the second controller after the takeover");
     }
-    const pidAfter = await readAgentPid(engine, firstId);
+    const pidAfter = await readAgentPid(hostEngine, firstId);
     console.log(`agent pid ${pidAfter}`);
     if (pidAfter !== pidBefore) {
       fail(4, `the process identifier of the agent changed from ${pidBefore} to ${pidAfter}`);
@@ -536,7 +541,7 @@ async function main(): Promise<void> {
     if (takenSecond.kind !== "success") {
       fail(5, `takeOver failed for the second workspace: ${outcomeMessage(takenSecond)}`);
     }
-    const ownerAfterSecond = await readOwner(engine, secondId);
+    const ownerAfterSecond = await readOwner(hostEngine, secondId);
     if (ownerAfterSecond.controllerId !== bId) {
       fail(5, "the ownership record does not name the second controller for the second workspace");
     }
@@ -613,8 +618,8 @@ async function main(): Promise<void> {
         `result ${entry.workspaceId} success earlier owner ${entry.result.value.earlierOwner ?? "none"}`,
       );
     }
-    const firstFinalOwner = await readOwner(engine, firstId);
-    const secondFinalOwner = await readOwner(engine, secondId);
+    const firstFinalOwner = await readOwner(hostEngine, firstId);
+    const secondFinalOwner = await readOwner(hostEngine, secondId);
     if (firstFinalOwner.controllerId !== bIdAgain || secondFinalOwner.controllerId !== bIdAgain) {
       fail(6, "the final ownership records do not name the restarted controller");
     }
