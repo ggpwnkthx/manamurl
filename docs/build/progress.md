@@ -37,7 +37,7 @@ Write what is done, what is left, and the command that fails now. The session th
 - [x] M2-S1 Workspace containers
 - [x] M2-S2 Audit
 - [x] M2-S3 Network gate
-- [ ] M2-S4 Gate HTTP rules and gate replacement
+- [x] M2-S4 Gate HTTP rules and gate replacement
 - [ ] M2-S5 Supervisor and link
 - [ ] M2-S6 Link reliability and forwards
 - [ ] M2-S7 Workspace start
