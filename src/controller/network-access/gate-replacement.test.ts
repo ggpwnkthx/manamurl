@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { GateRules } from "../../shared/gate-rules";
-import { failure, success } from "../../shared/outcome";
+import { failure, success, unknown } from "../../shared/outcome";
 import { makeObjectModel } from "../../testing/object-model";
 import { makeRecordingEngine } from "../../testing/recording-engine";
 import { TestClock } from "../../testing/test-clock";
@@ -646,4 +646,134 @@ test("EGR-43: the person gets one notice", async () => {
     const containers = model.objects.filter((object) => object.kind === "container");
     expect(containers.map((container) => container.name)).toEqual([names.gate, names.newGate]);
   }
+});
+
+async function rulesOfRemainingGate(
+  model: ReturnType<typeof makeWorkspaceModel>["model"],
+  names: ReturnType<typeof workspaceNames>,
+  networkName: string,
+): Promise<string | undefined> {
+  const containers = model.objects.filter((object) => object.kind === "container");
+  expect(containers).toHaveLength(1);
+  const gate = containers[0];
+  expect(gate?.name).toBe(names.gate);
+  expect(gate?.networks?.[networkName]).toBe(addressAt(SUBNET, GATE_OFFSET));
+  const entry = gate?.args.find((arg) => arg.startsWith("MANAMURL_GATE_RULES="));
+  return entry?.slice("MANAMURL_GATE_RULES=".length);
+}
+
+test("EGR-55: no gate goes away before a read of the two gates", async () => {
+  const networkName = workspaceNames(WORKSPACE_ID).network;
+
+  const baseline = makeWorkspaceModel(networkName);
+  const baselineEngine = makeRecordingEngine(baseline.model.answer);
+  expect(
+    await replaceGate(
+      {
+        engine: baselineEngine,
+        clock: new TestClock(0),
+        audit: async () => success(true),
+        notify: async () => success(true),
+      },
+      inputFor(networkName),
+    ),
+  ).toEqual(success(true));
+  const commands = baselineEngine.calls
+    .filter((call) => call.method === "change")
+    .map((call) => call.args.join(" "));
+  expect(commands.length).toBeGreaterThan(0);
+
+  for (const command of commands) {
+    for (const effect of [true, false]) {
+      const { model, names } = makeWorkspaceModel(networkName);
+      const engine = makeRecordingEngine(model.answer);
+      model.fault(command, unknown("timeout", "x"), 1, effect);
+      await replaceGate(
+        {
+          engine,
+          clock: new TestClock(0),
+          audit: async () => success(true),
+          notify: async () => success(true),
+        },
+        inputFor(networkName),
+      );
+
+      const lostIndex = engine.calls.findIndex((call) => callText(call).includes(command));
+      expect(lostIndex).toBeGreaterThanOrEqual(0);
+      const rmIndex = engine.calls.findIndex(
+        (call, index) =>
+          index > lostIndex &&
+          call.method === "change" &&
+          call.args[0] === "rm" &&
+          (call.args.includes(names.gate) || call.args.includes(names.newGate)),
+      );
+      if (rmIndex !== -1) {
+        const namesRead = new Set(
+          engine.calls
+            .slice(lostIndex + 1, rmIndex)
+            .filter(
+              (call) =>
+                call.method === "inspect" &&
+                call.args[0] === "container" &&
+                (call.args[1] === names.gate || call.args[1] === names.newGate),
+            )
+            .map((call) => call.args[1]),
+        );
+        expect(namesRead.size).toBe(2);
+      }
+
+      const rules = await rulesOfRemainingGate(model, names, networkName);
+      expect([JSON.stringify(OLD_RULES), JSON.stringify(NEW_RULES)]).toContain(rules ?? "");
+    }
+  }
+});
+
+test("EGR-55: a host that does not answer loses no gate", async () => {
+  const networkName = workspaceNames(WORKSPACE_ID).network;
+  const { model, names } = makeWorkspaceModel(networkName);
+  let lost = false;
+  const engine = makeRecordingEngine((call) => {
+    if (lost) {
+      return unknown("timeout", "x");
+    }
+    if (call.method === "change" && call.args[0] === "network" && call.args[1] === "disconnect") {
+      lost = true;
+      return unknown("timeout", "x");
+    }
+    return model.answer(call);
+  });
+  const clock = new TestClock(0);
+  let settled = false;
+  const pending = replaceGate(
+    {
+      engine,
+      clock,
+      audit: async () => success(true),
+      notify: async () => success(true),
+    },
+    inputFor(networkName),
+  ).then((result) => {
+    settled = true;
+    return result;
+  });
+
+  await waitFor(() => lost);
+  await flush();
+  for (let elapsed = 0; elapsed < 60_000; elapsed += 2000) {
+    if (!settled) {
+      clock.advance(2000);
+    } else {
+      clock.advance(2000);
+    }
+    await flush();
+  }
+  const result = await pending;
+  expect(result.kind).toBe("unknown");
+  const removed = engine.calls.some(
+    (call) =>
+      call.method === "change" &&
+      call.args[0] === "rm" &&
+      (call.args.includes(names.gate) || call.args.includes(names.newGate)),
+  );
+  expect(removed).toBe(false);
 });

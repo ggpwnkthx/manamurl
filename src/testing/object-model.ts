@@ -16,13 +16,14 @@ export type ModelObject = {
 export type ObjectModel = {
   objects: ModelObject[];
   answer(call: RecordedCall): Outcome<unknown, string>;
-  fault(match: string, result: Outcome<never, string>, times?: number): void;
+  fault(match: string, result: Outcome<never, string>, times?: number, effect?: boolean): void;
 };
 
 type Fault = {
   match: string;
   result: Outcome<never, string>;
   remaining: number;
+  effect: boolean;
 };
 
 const VALUE_OPTIONS = new Set([
@@ -603,14 +604,7 @@ export function makeObjectModel(): ObjectModel {
     });
   }
 
-  function answer(call: RecordedCall): Outcome<unknown, string> {
-    const text = callText(call);
-    for (const fault of faults) {
-      if (fault.remaining > 0 && text.includes(fault.match)) {
-        fault.remaining -= 1;
-        return fault.result;
-      }
-    }
+  function applyCall(call: RecordedCall): Outcome<unknown, string> {
     if (call.method === "inspect") {
       return inspectObject(call.args[0], call.args[1]);
     }
@@ -660,11 +654,25 @@ export function makeObjectModel(): ObjectModel {
     if (command === "network" && call.args[1] === "disconnect") {
       return disconnectNetwork(call.args);
     }
-    return failure("refused", `the object model does not handle ${text}`);
+    return failure("refused", `the object model does not handle ${callText(call)}`);
   }
 
-  function fault(match: string, result: Outcome<never, string>, times = 1): void {
-    faults.push({ match, result, remaining: times });
+  function answer(call: RecordedCall): Outcome<unknown, string> {
+    const text = callText(call);
+    for (const fault of faults) {
+      if (fault.remaining > 0 && text.includes(fault.match)) {
+        fault.remaining -= 1;
+        if (fault.effect) {
+          applyCall(call);
+        }
+        return fault.result;
+      }
+    }
+    return applyCall(call);
+  }
+
+  function fault(match: string, result: Outcome<never, string>, times = 1, effect = false): void {
+    faults.push({ match, result, remaining: times, effect });
   }
 
   return { objects, answer, fault };
