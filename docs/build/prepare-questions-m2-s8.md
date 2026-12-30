@@ -217,3 +217,23 @@
 - Options: (a) `reconcile` starts a tracked task that awaits `reconcileHost`, then `adoptWorkspaces`, then launches at most 8 `links.connect` attempts at once without waiting for their answers, and `reconcile` returns at once; `settled()` waits for that task and for all connect attempts; `mainRuns` is true when the container list has a container with the main container name of the workspace and `running: true` (b) `reconcile` awaits the sequence including connects (contrary to T04 step 5) (c) another ordering and wait rule
 - Proposal: (a), because T04's host check must not wait for a start and the 60-second connect limit of one silent supervisor must not hold the other links or the host check.
 - Evidence: T04 step 5 and its test assert `reconcile` returns without waiting; `WorkspaceLinks.connect` waits up to 60000 ms on a silent supervisor (`CONNECT_LIMIT_MS` in `src/controller/lifecycle/workspace-links.ts`); T10 tests quote `received()` after `reconcile`.
+
+## M2-S8-T11: the demonstration needs a local git repository and the host has no git program
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T11 step 1
+- Quote: "Create `demo-m2-s8.ts` with a temporary `MANAMURL_HOME` and a local git project"
+- Problem: Fact 44 says the test machine has no git program on the host of the engine, and a card that needs a git program there must ask. The demonstration needs a local repository as the project source, as `demo-m2-s7.ts` did with `git` child processes on the host. `makeGitRepository` in `src/testing/git-repository.ts` also runs the host `git` program.
+- Options: (a) the demonstration uses the host `git` program as `demo-m2-s7.ts` and `makeGitRepository` do, on the test machine where those already run (b) the demonstration makes the repository through a container or another suite helper that provides git, on a path the controller can read (c) another owner decision
+- Proposal: (a), because the earlier M2-S7 demonstration and the bench already use the host git program on the test machine, so this card needs no new mechanism.
+- Evidence: `scripts/dev/demo-m2-s7.ts` `makeRepository` runs `git` child processes; `src/testing/git-repository.ts` runs `git`; fact 44 says to ask.
+
+## M2-S8-T11: Step 5 expects the stop to show state stopping long enough to kill the child
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T11 steps 4 and 5
+- Quote: "run these words, end the child with `SIGKILL` at `state stopping`, open a new controller, and print `stopped`."
+- Problem: Fact 26 says a card that depends on a real engine or process must say what was measured or ask. The card does not give a measurement that `demo-controller.ts` sees and prints `state stopping` before `stopWorkspace` reaches `stopped`, nor what happens if the stop of all containers finishes between two reads; the kill must come after `state stopping` is printed and before the stop ends. `demo-controller.ts` prints state changes with a `setImmediate` poll while a start runs; the card does not say the same loop works for a stop on the real engine.
+- Options: (a) `demo-controller.ts` prints each stored state with a `setImmediate` poll during `stopWorkspace`; the parent reads its standard output and sends `SIGKILL` at the line `state stopping` with a time limit of 30000 ms; if the child exits before that line the step fails (b) measure on the test machine that a real stop always leaves enough time, and record the measurement in the card (c) another controlled way to end the process in state stopping
+- Proposal: (a), because it uses the same event loop and time limit pattern as `demo-m2-s7.ts` and does not sleep; the measurement of the real stop belongs to the answer of the owner.
+- Evidence: `scripts/dev/demo-controller.ts` currently polls with `setImmediate` for `startWorkspace`; `scripts/dev/demo-m2-s7.ts` waits for `state creating` the same way; no file gives a measured duration for `stopWorkspace`.

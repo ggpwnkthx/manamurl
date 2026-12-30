@@ -864,16 +864,17 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `readWorkspaceViews` in `src/controller/lifecycle/workspace-view.ts`: `readWorkspaceViews(deps: LifecycleDeps, lists: ReadonlyMap<string, { containers: Known<ContainerData[]>; lastAnswerAt: number | null }>): WorkspaceView[]` (M2-S7-T14)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps, continueRemoval?: ContinueRemoval): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }` (M2-S8-T05)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `buildContainerProgram` in `scripts/build.ts`: `buildContainerProgram(processor: "x64" | "arm64"): Promise<number>` (M2-S3-T02b)
 
 **Goal.** One script shows the deliveries of the sprint with two controllers on one engine.
 
 **Steps**
-1. Create `demo-m2-s8.ts` with a temporary `MANAMURL_HOME` and a local git repository. Step 1 starts a workspace, writes a file, stops it, and prints `stopped` and the volume names. Step 2 restarts it and prints the file and the line `--continue` of the test agent.
-2. Step 3 sends a stop during a start, and prints the states and the number of failed starts, `0`. Step 4 starts the main container of a stopped workspace with the engine, does one host check, and prints that no container runs.
-3. Add the words `<home> stop <workspaceId>` to `demo-controller.ts`. Step 5 runs them, ends this process with `SIGKILL` at `state stopping`, opens a new controller, and prints `stopped`.
-4. Step 6 opens a second controller with an empty `MANAMURL_HOME` on the same engine. It prints the adopted workspace, its state and the publication setting `ask`, and that this controller sent only reads.
-5. Print `STEP <n> OK: <text>` for each step and `M2-S8 DEMO PASSED` at the end. Exit with 1 at the first step that fails. Remove all engine objects in each case.
+1. Create `demo-m2-s8.ts` with temporary `MANAMURL_HOME` and a local git project (setting `networkMode: "open"`; setup writes `/home/agent/test-agent.sh`, mode 0755). Make the target value itself as the M2-S6 demonstration does; import only its type. Build the container program first with `buildContainerProgram(process.arch)`, keep state history, and add identifiers to cleanup before a step fails.
+2. Step 1 starts a workspace, writes a file in `/workspace`, stops it, and prints `stopped` and the three volume names of `workspaceNames`. Step 2 restarts it with `restartWorkspace`, prints the file's text and the last line of `/home/agent/test-agent.log`, `--continue`.
+3. Step 3 restarts the running workspace without awaiting, waits by state change with a time limit for stored `creating`, calls `stopWorkspace`, waits for both, and prints the state history and `0` failed start records. Step 4 starts the main container of the stopped workspace with the engine, does one host check with `connectLifecycle` and its `settled()`, and prints that no container runs.
+4. Add the words `<home> stop <workspaceId>` to `demo-controller.ts`; it calls `stopWorkspace` and prints `state <state>` on each change. In Step 5 stop the first controller, bring the workspace to `running` with `startWorkspace`, run these words, end the child with `SIGKILL` at `state stopping`, open a new controller, and print `stopped`.
+5. Step 6 opens a second controller with an empty `MANAMURL_HOME` on the same engine. It waits by state change with a time limit for the adopted workspace, prints it, its state, the publication setting `ask`, and that this controller sent only reads; with `readWorkspaceViews` it checks the view and with `observe` on the target engine it checks each command is a read.
+6. Print `STEP <n> OK: <text>` for each step and `M2-S8 DEMO PASSED` last; exit with 1 at the first failed step. Remove in each case all engine objects the demo made (containers, networks, volumes, images) and all temporary directories; leave `manamurl-out` and `manamurl-host` if they existed before.
 
 **Tests**
 
