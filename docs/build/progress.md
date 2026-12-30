@@ -39,7 +39,7 @@ Write what is done, what is left, and the command that fails now. The session th
 - [x] M2-S3 Network gate
 - [x] M2-S4 Gate HTTP rules and gate replacement
 - [x] M2-S5 Supervisor and link
-- [ ] M2-S6 Link reliability and forwards
+- [x] M2-S6 Link reliability and forwards
 - [ ] M2-S7 Workspace start
 - [ ] M2-S8 Stop, restart and reconciliation
 - [ ] M2-S9 Ownership and takeover
