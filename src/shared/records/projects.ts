@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Timestamp } from "./common";
 import { BranchName, DiscoveryId, HostId, ProjectName, WorkspaceName } from "./identifiers";
+import { lifecycleDataSchema } from "./lifecycle-data";
 import { defineKind, type RecordKind } from "./record-kind";
 
 export const projectSchema = z.strictObject({
@@ -57,6 +58,7 @@ export const workspaceSchema = z.strictObject({
       at: Timestamp,
     })
     .optional(),
+  lifecycle: lifecycleDataSchema.optional(),
 });
 
 export type WorkspaceRecord = z.infer<typeof workspaceSchema>;
