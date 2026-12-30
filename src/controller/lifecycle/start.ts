@@ -236,7 +236,7 @@ export async function runSteps(
             return assertNever(changed);
         }
         await closeLink(deps, workspaceId);
-        const stopped = await stopContainers(context.host.engine, workspaceId);
+        const stopped = await stopContainers(hostResult.value.engine, workspaceId);
         switch (stopped.kind) {
           case "success":
           case "failure":
