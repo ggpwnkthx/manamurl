@@ -18,7 +18,7 @@ export type IdentityFile = z.infer<typeof identityFileSchema>;
 
 export type IdentityDecision =
   | { use: string; writeStore: boolean; writeFile: boolean }
-  | { stop: "file_not_readable"; cause: string };
+  | { stop: "file_not_readable" | "identifiers_differ" | "copied"; cause: string };
 
 export async function readIdentityFile(
   dirs: ManamurlDirectories,
@@ -66,6 +66,7 @@ export function decideIdentity(
   store: Found<string>,
   file: Outcome<Found<IdentityFile>>,
   newId: () => string,
+  present: { machine: string; stateDirectory: string },
 ): IdentityDecision {
   switch (file.kind) {
     case "failure":
@@ -82,15 +83,29 @@ export function decideIdentity(
     }
     return { use: newId(), writeStore: true, writeFile: true };
   }
+  const identity = file.value.item;
+  if (store.found && store.item !== identity.controllerId) {
+    return {
+      stop: "identifiers_differ",
+      cause: `${store.item} and ${identity.controllerId}`,
+    };
+  }
+  const differences: string[] = [];
+  if (identity.machine !== present.machine) {
+    differences.push("different machine");
+  }
+  if (identity.stateDirectory !== present.stateDirectory) {
+    differences.push(
+      `different state directory: ${identity.stateDirectory} and ${present.stateDirectory}`,
+    );
+  }
+  if (differences.length > 0) {
+    return { stop: "copied", cause: differences.join("; ") };
+  }
   if (!store.found) {
-    return { use: file.value.item.controllerId, writeStore: true, writeFile: false };
+    return { use: identity.controllerId, writeStore: true, writeFile: false };
   }
-  if (store.item === file.value.item.controllerId) {
-    return { use: store.item, writeStore: false, writeFile: false };
-  }
-  throw new Bug(
-    `the store and the controller identity file have different controller identifiers: ${store.item} and ${file.value.item.controllerId}`,
-  );
+  return { use: store.item, writeStore: false, writeFile: false };
 }
 
 export function ownIdentity(store: Store): { controllerId: string; controllerName: string } {

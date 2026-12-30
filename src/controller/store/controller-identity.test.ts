@@ -1,8 +1,9 @@
 import { expect, onTestFinished, test } from "bun:test";
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
+import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { Bug } from "../../shared/bug";
+import { dirname, join } from "node:path";
 import { systemIdSource } from "../../shared/id-source";
 import { ABSENT, failure, found, success } from "../../shared/outcome";
 import { controllerIdentityKind } from "../../shared/records/hosts";
@@ -47,6 +48,43 @@ async function startAt(home: string): Promise<Controller> {
     throw new Error(started.message);
   }
   return started.value;
+}
+
+function envAt(
+  home: string,
+  extra: Record<string, string> = {},
+): Record<string, string | undefined> {
+  return {
+    ...process.env,
+    MANAMURL_HOME: home,
+    XDG_RUNTIME_DIR: join(home, "runtime"),
+    ...extra,
+  };
+}
+
+async function startOutcomeAt(
+  home: string,
+  extra: Record<string, string> = {},
+): Promise<ReturnType<typeof startController>> {
+  return startController({
+    env: envAt(home, extra),
+    clock: new TestClock(Date.UTC(2025, 0, 2, 3, 4, 5, 678)),
+    ids: systemIdSource,
+  });
+}
+
+async function copyHome(from: string, to: string): Promise<void> {
+  for (const name of await readdir(from)) {
+    await cp(join(from, name), join(to, name), { recursive: true });
+  }
+}
+
+function isolationEngineLogPath(): string {
+  const home = process.env.MANAMURL_HOME;
+  if (home === undefined) {
+    throw new Error("the test isolation did not set MANAMURL_HOME");
+  }
+  return join(dirname(home), "engine-calls.log");
 }
 
 async function withControllerAt<T>(
@@ -218,37 +256,120 @@ test("STO-44: a written identity file gives the same values", async () => {
     ...identity,
     controllerId: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
   };
+  const present = {
+    machine: identity.machine,
+    stateDirectory: identity.stateDirectory,
+  };
 
-  expect(decideIdentity(ABSENT, success(ABSENT), newId)).toEqual({
+  expect(decideIdentity(ABSENT, success(ABSENT), newId, present)).toEqual({
     use: generated,
     writeStore: true,
     writeFile: true,
   });
   expect(newIdCalls).toBe(1);
-  expect(decideIdentity(found(other.controllerId), success(ABSENT), newId)).toEqual({
+  expect(decideIdentity(found(other.controllerId), success(ABSENT), newId, present)).toEqual({
     use: other.controllerId,
     writeStore: false,
     writeFile: true,
   });
-  expect(decideIdentity(ABSENT, success(found(identity)), newId)).toEqual({
+  expect(decideIdentity(ABSENT, success(found(identity)), newId, present)).toEqual({
     use: identity.controllerId,
     writeStore: true,
     writeFile: false,
   });
-  expect(decideIdentity(found(identity.controllerId), success(found(identity)), newId)).toEqual({
+  expect(
+    decideIdentity(found(identity.controllerId), success(found(identity)), newId, present),
+  ).toEqual({
     use: identity.controllerId,
     writeStore: false,
     writeFile: false,
   });
 
   const callsBeforeFailure = newIdCalls;
-  expect(decideIdentity(ABSENT, failure("not_readable", "bad file"), newId)).toEqual({
+  expect(decideIdentity(ABSENT, failure("not_readable", "bad file"), newId, present)).toEqual({
     stop: "file_not_readable",
     cause: "bad file",
   });
   expect(newIdCalls).toBe(callsBeforeFailure);
 
-  expect(() => decideIdentity(found(other.controllerId), success(found(identity)), newId)).toThrow(
-    Bug,
-  );
+  expect(
+    decideIdentity(found(other.controllerId), success(found(identity)), newId, present),
+  ).toEqual({
+    stop: "identifiers_differ",
+    cause: `${other.controllerId} and ${identity.controllerId}`,
+  });
+});
+
+test("STO-46 STO-56: a copy in a different directory stops", async () => {
+  const homeA = await temporaryHome();
+  await withControllerAt(homeA, async () => {});
+  const homeB = await temporaryHome();
+  await copyHome(homeA, homeB);
+
+  const started = await startOutcomeAt(homeB);
+  expect(started.kind).toBe("failure");
+  if (started.kind !== "failure") {
+    return;
+  }
+  expect(started.message).toContain("machine move");
+  expect(started.message).toContain("new controller identifier");
+  expect(existsSync(isolationEngineLogPath())).toBe(false);
+});
+
+test("STO-46: a copy on a different machine stops", async () => {
+  const homeA = await temporaryHome();
+  await withControllerAt(homeA, async () => {});
+  const homeB = await temporaryHome();
+  await copyHome(homeA, homeB);
+
+  const started = await startOutcomeAt(homeB, {
+    MANAMURL_MACHINE_VALUE: randomBytes(16).toString("hex"),
+  });
+  expect(started.kind).toBe("failure");
+  if (started.kind !== "failure") {
+    return;
+  }
+  expect(started.message).toContain("different machine");
+});
+
+test("STO-47: two different identifiers stop the controller", async () => {
+  const home = await temporaryHome();
+  const controller = await startAt(home);
+  const originalId = ownIdentity(controller.store).controllerId;
+  const directories = controller.directories;
+  await controller.stop();
+
+  const identityPath = controllerFiles(directories).controllerIdentity;
+  const identity = JSON.parse(await readFile(identityPath, "utf8")) as IdentityFile;
+  const otherId = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  await writeFile(identityPath, JSON.stringify({ ...identity, controllerId: otherId }));
+  const storePath = controllerFiles(directories).store;
+  const storeBefore = await readFile(storePath);
+  const fileBefore = await readFile(identityPath);
+
+  const started = await startOutcomeAt(home);
+  expect(started.kind).toBe("failure");
+  if (started.kind !== "failure") {
+    return;
+  }
+  expect(started.message).toContain(originalId);
+  expect(started.message).toContain(otherId);
+  expect((await readFile(storePath)).equals(storeBefore)).toBe(true);
+  expect((await readFile(identityPath)).equals(fileBefore)).toBe(true);
+});
+
+test("STO-46: a machine identifier that is not readable stops the controller", async () => {
+  const home = await temporaryHome();
+  const directories = directoriesOf(home);
+  await mkdir(directories.state, { recursive: true, mode: 0o700 });
+  const randomPath = join(directories.state, "machine-random");
+  await writeFile(randomPath, "x");
+
+  const started = await startOutcomeAt(home);
+  expect(started.kind).toBe("failure");
+  if (started.kind !== "failure") {
+    return;
+  }
+  expect(started.message).toContain(randomPath);
+  expect(existsSync(isolationEngineLogPath())).toBe(false);
 });
