@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { systemIdSource } from "../../shared/id-source";
 import { ABSENT, failure, found, success } from "../../shared/outcome";
 import { controllerIdentityKind } from "../../shared/records/hosts";
@@ -318,13 +318,21 @@ test("STO-46 STO-56: a copy in a different directory stops", async () => {
 
 test("STO-46: a copy on a different machine stops", async () => {
   const homeA = await temporaryHome();
-  await withControllerAt(homeA, async () => {});
+  const identityOfA = await withControllerAt(homeA, async (controller) =>
+    relative(homeA, controllerFiles(controller.directories).controllerIdentity),
+  );
   const homeB = await temporaryHome();
   await copyHome(homeA, homeB);
+  // The file of the copy names the machine of the original. A machine with a value in
+  // /etc/machine-id does not read MANAMURL_MACHINE_VALUE, so the test changes the file.
+  const identityPath = join(homeB, identityOfA);
+  const identity = JSON.parse(await readFile(identityPath, "utf8")) as IdentityFile;
+  await writeFile(
+    identityPath,
+    JSON.stringify({ ...identity, machine: randomBytes(32).toString("hex") }),
+  );
 
-  const started = await startOutcomeAt(homeB, {
-    MANAMURL_MACHINE_VALUE: randomBytes(16).toString("hex"),
-  });
+  const started = await startOutcomeAt(homeB);
   expect(started.kind).toBe("failure");
   if (started.kind !== "failure") {
     return;
