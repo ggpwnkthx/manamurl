@@ -106,6 +106,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 - Uses:
   - `newLongId` in `src/shared/records/identifiers.ts`: `newLongId(ids: IdSource): string` (M0-S3-T01)
   - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b)
+  - `CONTROLLER_SCHEMA_VERSION` in `src/controller/store/store.ts`: `const CONTROLLER_SCHEMA_VERSION = 1` (M0-S2-T01b, source)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `writePrivateFile` in `src/controller/data-model/private-file.ts`: `writePrivateFile(path: string, data: string | Uint8Array): Promise<Outcome<true, "not_writable">>` (M0-S3-T12)
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
@@ -117,7 +118,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `controller-identity.ts`, export `IdentityFile` with a strict `zod` schema, `readIdentityFile` and `writeIdentityFile`. The path is `controllerFiles(dirs).controllerIdentity`. An absent file is `found: false`; a file that is not readable or not correct gives `not_readable`. The write uses `writePrivateFile`.
 2. Export the pure function `decideIdentity`. Only the store has a value: write the file. Only the file has one: write the store. The two agree: write nothing. None has one: `use` is `newId()`, and write the two. A `failure` of the file gives `stop`, never a new identifier. Two different values throw a `Bug` until M2-S9-T03.
-3. In `startController`, call it after `openStore` and before all other parts. `newId` is `newLongId(ids)` of `src/shared/records/identifiers.ts`. Write the store first, with `controllerIdentityKind`, and then the file with `writeIdentityFile`. `stateDirectory` is the real path. `machine` is the text `not_known` until M2-S9-T02b.
+3. In `startController`, call it after `openStore` and before all other parts. `newId` is `newLongId(ids)` of `src/shared/records/identifiers.ts`. Write the store first with `controllerIdentityKind` and `schemaVersion: CONTROLLER_SCHEMA_VERSION` (M0-S2-T01b), then the file with `writeIdentityFile`. `stateDirectory` is the real path. `machine` is `not_known` until M2-S9-T02b.
 4. A decision `stop` ends the start with `failure("identity", <message>)`. The message has the path of the file and the cause.
 5. Export `ownIdentity`. It reads the identifier from the store; an absent one is a `Bug`. The name is the host name of the machine from `node:os`, at most 100 characters (addition to the specification). The rest of the controller gets the identifier only from this function.
 
@@ -221,13 +222,14 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `createWorkspace` in `src/controller/lifecycle/create-workspace.ts`: `createWorkspace(deps: LifecycleDeps, input: CreateInput): Promise<Outcome<{ workspaceId: string }, string>>` (M2-S7-T02b)
   - `createWorkspaceObjects` in `src/controller/containers/workspace-objects.ts`: `createWorkspaceObjects(engine: HostEngine, ids: IdSource, input: WorkspaceObjectsInput): Promise<Outcome<{ targets: AuditTarget[] }, ObjectReason>>` (M2-S3-T10b)
+  - `workspaceLabels` in `src/controller/data-model/object-labels.ts`: `workspaceLabels(input: { workspaceId: string; projectId: string; role?: "workspace" | "engine" | "egress" | "helper" }): Record<string, string>` (M2-S1-T08, source)
 
 **Goal.** The record of the owner is on the host before the main container of a new workspace is made.
 
 **Steps**
-1. In `owner-place.ts`, export `ownerPlace`. It gets the engine from `hostOf`, the helper image from `lifecycle.images`, and the project from the record. A host that is not online gives its failure.
-2. Export `giveOwner`. Write with `expected: "absent"` and `ownIdentity`. After `changed` or `unknown`, call `readOwnership`: the own identifier is a `success`. A different one gives `failure("other_owner", <name of the owner>)`. A read with `found: false` or without an answer gives `unknown`.
-3. In the step `containers`, for the mark `none`, make the volume `ownerVolume` with `ensureVolume` and call `giveOwner` before `createWorkspaceObjects`. A result other than `success` ends the step. For the other marks, write nothing.
+1. In `owner-place.ts`, export `ownerPlace`. It gets the engine from `hostOf`, the helper image from `record.lifecycle.images.helper` as `runContainers` of `src/controller/lifecycle/start-steps.ts` (M2-S7-T11) reads it, and the project identifier from `record.projectId`. A host that is not online gives its failure.
+2. Export `giveOwner`. Write with `expected: "absent"` and `ownIdentity`. After `changed` or `unknown`, call `readOwnership`: the own identifier is a `success`. A different one gives `failure("other_owner", the controllerName of the owner record from readOwnership)`. A read with `found: false` or without an answer gives `unknown`.
+3. In the step `containers`, for the mark `none`, make the volume `ownerVolume` with `ensureVolume` and the labels of `workspaceLabels({ workspaceId, projectId })` (`src/controller/data-model/object-labels.ts`, M2-S1-T08), and call `giveOwner` before `createWorkspaceObjects`. A result other than `success` ends the step. For the other marks, write nothing.
 4. In the bench, `BenchEngine` gives each helper command for an owner volume to a `makeOwnerDirectory` below the bench directory. `addWorkspace` writes the own identity there, except for the mark `none`. `setBenchOwner` writes a different record, deletes it, or lets each read give no answer.
 
 **Tests**
@@ -425,7 +427,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `runControlled` in `src/controller/lifecycle/control.ts`: `runControlled<T>(deps: LifecycleDeps, workspaceId: string, sequence: string, work: (signal: AbortSignal) => Promise<Outcome<T, string>>): Promise<Outcome<T, string>>`
 - Uses:
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">>` (M2-S8-T09)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">>` (M2-S8-T09, source)
   - `WorkspaceLocks` in `src/controller/lifecycle/workspace-lock.ts`: `class WorkspaceLocks { run<T>(workspaceId: string, sequence: string, work: (signal: AbortSignal) => Promise<T>): Promise<T>; busy(workspaceId: string): Found<string>; abort(workspaceId: string, cause: string): Promise<void> }` (M2-S7-T02)
   - `isControlled` in `src/controller/lifecycle/control.ts`: `isControlled(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<boolean>>` (M2-S8-T10)
   - `ownerPlace` in `src/controller/lifecycle/owner-place.ts`: `ownerPlace(deps: LifecycleDeps, workspaceId: string): Outcome<OwnerPlace, string>` (M2-S9-T02c)
@@ -643,6 +645,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps, continueRemoval?: ContinueRemoval): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }` (M2-S8-T05)
   - `stopWorkspace` in `src/controller/lifecycle/stop.ts`: `stopWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" }, string>>` (M2-S8-T01)
   - `makeError` in `src/shared/errors/error-message.ts`: `makeError(input: Omit<ErrorBody, "cause"> & { cause: ErrorCause }): ErrorBody` (M0-S4-T06)
+  - `newRequestId` in `src/controller/diagnostics/request-errors.ts`: `newRequestId(ids: IdSource): string` (M0-S4-T07, source)
   - `setBenchOwner` in `src/testing/lifecycle-bench.ts`: `setBenchOwner(bench: LifecycleBench, workspaceId: string, owner: { controllerId: string; controllerName: string } | "absent" | "no_answer"): Promise<void>` (M2-S9-T02c)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
 
@@ -651,14 +654,14 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `workspace-links.ts`, add `onRefusal`. It runs for the event `ownership` of a link and for a `hello` with `access: "none"`. `connectLifecycle` calls `ownershipLost` for it.
 2. In `lost-ownership.ts`, export `ownershipLost`. If the record is already adopted, or the owner is `null` or has the own identifier, do nothing (STO-51). Else set `adopted: true` with `updateWorkspace`, and close the link. It stops no container.
-3. After the change was stored, raise the problem `ownership:<workspaceId>` with `makeError`, the code `not-owner`, the outcome `failure`, and as `what` the text `The controller <name> took over the workspace <workspace name>.` The cause is `A person gave this command there.` The next step is `Take over the workspace again, or remove it from the list of your work.`
+3. After the change was stored, raise the problem `ownership:<workspaceId>` with `makeError`: code `not-owner`, outcome `failure`, `what` `The controller <name> took over the workspace <workspace name>.`, cause `A person gave this command there.`, next `Take over the workspace again, or remove it from the list of your work.`, and `request` `newRequestId(deps.ids)` (`host-events.ts`).
 4. In `runControlled` and `isControlled`, call it for the result `not_owner` of `checkControl`.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `STO-51: the person gets one message` | `src/controller/lifecycle/lost-ownership.test.ts` | The event `ownership`, a new `hello` with `access: "none"` and a `reconcile` all tell the loss. A listener of `problems.onChange` saw the key `ownership:<id>` begin one time, and its text contains the names of the workspace and the owner. A new bench on the same directory raises none. |
+| `STO-51: the person gets one message` | `src/controller/lifecycle/lost-ownership.test.ts` | The event `ownership`, a new `hello` with `access: "none"` and a `reconcile` all tell the loss. A listener of `problems.onChange` saw the key `ownership:<id>` begin one time, and its `what` is `The controller <name> took over the workspace <workspace name>.`. A new bench on the same directory raises none. |
 | `STO-51: the earlier owner sends no command` | same | After the event, `stopWorkspace` gives `failure` with `adopted`, and `engine.calls()` has no call that changes an object. |
 
 **Acceptance**
@@ -809,7 +812,7 @@ Expected: `4 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Add `made` to `LifecycleData`. `makeWorkspaceRecord` writes `made: true`, and the adoption does not write it. The value never changes, also not after a takeover. A record without it counts as adopted at some time.
-2. In `legacy-owner.ts`, export `claimLegacyWorkspace`. It claims only if `readOwnership` gave `success` with `found: false`, `made` is `true`, `adopted` is `false`, and the mark is not `none`. It writes the record with `expected: "absent"`. In each other case, it gives `claimed: false` and writes nothing.
+2. In `legacy-owner.ts`, export `claimLegacyWorkspace`. It claims only if `readOwnership` gave `success` with `found: false`, `made` is `true`, `adopted` is `false`, and the agent-start mark is not `none`. It writes with `expected: "absent"` and `{ ...ownIdentity(deps.store), changedAt: deps.clock.now() }`. In each other case, it gives `claimed: false` and writes nothing.
 3. A `failure` and an `unknown` of the read give this result and no write. `changed` of the write means that a different controller was faster: read the record and call `ownershipLost` with its owner.
 4. `reconcile` of `connectLifecycle` calls it before `reconcileHost`, for each workspace of the host with `made: true`, one time for each time the host becomes `online`.
 5. If the main container has no mount at `/manamurl/owner`, it keeps running, and its supervisor refuses each request. Raise the problem `owner-mount:<workspaceId>` with an error value in the form of `ownershipLost`: the code `not-owner`, the outcome `failure` and the next step `Start the workspace again.`
