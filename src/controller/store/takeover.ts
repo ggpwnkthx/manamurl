@@ -5,10 +5,11 @@ import type { OwnershipRecord } from "../../shared/ownership";
 import { type WorkspaceRecord, workspaceKind } from "../../shared/records/projects";
 import { firstContact } from "../lifecycle/after-takeover";
 import { ownerPlace } from "../lifecycle/owner-place";
+import { readMain } from "../lifecycle/read-before-start";
 import type { LifecycleDeps } from "../lifecycle/start";
 import { updateWorkspace } from "../lifecycle/transitions";
 import { ownIdentity } from "./controller-identity";
-import { readOwnership, writeOwnership } from "./ownership-record";
+import { type OwnerPlace, readOwnership, writeOwnership } from "./ownership-record";
 import { runOperation } from "./run-operation";
 
 export type TakeoverCommand = {
@@ -16,6 +17,14 @@ export type TakeoverCommand = {
   workspaceId: string;
   by: "person";
   expected: { controllerId: string; revision: number } | "absent";
+};
+
+export type TakeoverPlan = {
+  workspaceId: string;
+  owner: { controllerId: string; controllerName: string } | null;
+  expected: TakeoverCommand["expected"];
+  ownerConnected: Outcome<boolean>;
+  effect: string;
 };
 
 type TakeoverReason = "owner_changed" | "not_adopted" | "no_workspace";
@@ -161,6 +170,125 @@ async function performTakeover(
     default:
       return assertNever(written);
   }
+}
+
+function planEffect(
+  workspaceName: string,
+  owner: { controllerId: string; controllerName: string } | null,
+  ownerConnected: Outcome<boolean>,
+): string {
+  if (owner === null) {
+    return `The workspace ${workspaceName} has no owner.`;
+  }
+  const head = `The controller ${owner.controllerName} loses the workspace ${workspaceName}.`;
+  switch (ownerConnected.kind) {
+    case "success":
+      return ownerConnected.value
+        ? `${head} This controller has a link to it now.`
+        : `${head} This controller has no link to it now.`;
+    case "unknown":
+      return `${head} It is not known if this controller has a link.`;
+    case "failure":
+      return `${head} This controller has no link to it now.`;
+    default:
+      return assertNever(ownerConnected);
+  }
+}
+
+export async function planTakeover(
+  deps: LifecycleDeps,
+  workspaceId: string,
+): Promise<Outcome<TakeoverPlan, string>> {
+  const stored = deps.store.get(workspaceKind, [workspaceId]);
+  if (!stored.found) {
+    return failure("absent", `There is no workspace ${workspaceId}.`);
+  }
+  const placeResult = ownerPlace(deps, workspaceId);
+  switch (placeResult.kind) {
+    case "failure":
+      return failure(placeResult.reason, placeResult.message, placeResult.externalText);
+    case "unknown":
+      return unknown(placeResult.cause, placeResult.message, placeResult.externalText);
+    case "success":
+      break;
+    default:
+      return assertNever(placeResult);
+  }
+  const place: OwnerPlace = placeResult.value;
+
+  const read = await readOwnership(place);
+  let owner: { controllerId: string; controllerName: string } | null;
+  let expected: TakeoverCommand["expected"];
+  switch (read.kind) {
+    case "failure":
+      return unknown("no_answer", read.message, read.externalText);
+    case "unknown":
+      return unknown(read.cause, read.message, read.externalText);
+    case "success":
+      if (read.value.found) {
+        const record = read.value.item;
+        owner = {
+          controllerId: record.controllerId,
+          controllerName: record.controllerName,
+        };
+        expected = {
+          controllerId: record.controllerId,
+          revision: record.revision,
+        };
+      } else {
+        owner = null;
+        expected = "absent";
+      }
+      break;
+    default:
+      return assertNever(read);
+  }
+
+  const main = await readMain(place.engine, workspaceId);
+  let ownerConnected: Outcome<boolean>;
+  switch (main.kind) {
+    case "failure":
+      ownerConnected = unknown("no_answer", main.message, main.externalText);
+      break;
+    case "unknown":
+      ownerConnected = unknown(main.cause, main.message, main.externalText);
+      break;
+    case "success":
+      if (main.value.state !== "running") {
+        ownerConnected = success(false);
+      } else {
+        const connected = await deps.links.connect(workspaceId);
+        deps.links.close(workspaceId);
+        switch (connected.kind) {
+          case "success":
+            ownerConnected = success(false);
+            break;
+          case "failure": {
+            const refusal = deps.links.refusal(workspaceId);
+            ownerConnected = refusal.found
+              ? success(refusal.item.ownerConnected)
+              : unknown("no_answer", connected.message);
+            break;
+          }
+          case "unknown":
+            ownerConnected = unknown(connected.cause, connected.message, connected.externalText);
+            break;
+          default:
+            return assertNever(connected);
+        }
+      }
+      break;
+    default:
+      return assertNever(main);
+  }
+
+  return success({
+    workspaceId,
+    owner,
+    expected,
+    ownerConnected,
+    effect: planEffect(stored.item.name, owner, ownerConnected),
+  });
 }
 
 export function takeOver(
