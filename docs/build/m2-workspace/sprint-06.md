@@ -327,6 +327,9 @@ Expected: `9 pass`, `0 fail`; exit code 0.
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
   - `makeLinkedWorkspace` in `src/testing/linked-workspace.ts`: `makeLinkedWorkspace(target: E2eTarget): Promise<LinkedWorkspace>` (M2-S6-T02)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
   - `CONTROLLER_FUNCTIONS` in `src/controller/transport/workspace-link.ts`: `const CONTROLLER_FUNCTIONS: FunctionLists` (M2-S5-T09b)
   - `SUPERVISOR_FUNCTIONS` in `src/supervisor/supervisor.ts`: `const SUPERVISOR_FUNCTIONS: { supports: readonly string[]; needs: readonly string[] }` (M2-S5-T09b)
 
@@ -342,7 +345,7 @@ Expected: `9 pass`, `0 fail`; exit code 0.
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `TRN-47: a download that nobody reads does not stop a second connection` | `src/controller/transport/forward.test.ts` | With `makeLinkPair()`, the socket of the first client gives `false` for each write and never drains, during a transfer of 50 MiB. A request and an answer of 1024 bytes on a second connection arrive complete. |
-| `TRN-48: the controller breaks a connection above 4 MiB` | same | A test supervisor sends frames of kind 3 with 5 MiB to a client socket that never drains. The socket gets 1 call of `reset`, and `received()` of a `ping` after it shows that the link is open. |
+| `TRN-48: the controller breaks a connection above 4 MiB` | same | A test supervisor sends frames of kind 3 with 5 MiB to a client socket that never drains. The socket gets 1 call of `reset`, and a `ping` request after it gives `success` with `pong`. |
 | `TRN-49: a supervisor without confirmations still forwards` | same | `makeLinkPair()` with a filter that removes `tcp.confirm` from `supports` in the answer of `hello`. An answer of 200 KiB arrives complete, and the filter saw 0 frames of kind 5 to the supervisor. |
 
 **Acceptance**
