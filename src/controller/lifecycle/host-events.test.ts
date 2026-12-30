@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { makeLifecycleBench } from "../../testing/lifecycle-bench";
+import { makeLifecycleBench, setBenchOwner } from "../../testing/lifecycle-bench";
 import { defaultScript } from "../../testing/test-supervisor";
 import { workspaceNames } from "../data-model/object-names";
 import type { ContainerData } from "../engine-results/container-list";
@@ -139,6 +139,49 @@ test("CMP-36: a list that is not known opens no link", async () => {
     if (link.found) {
       expect(link.item.status().state).toBe("open");
     }
+  } finally {
+    lifecycle.stop();
+    await bench.stop();
+  }
+});
+
+test("CMP-36: the controller connects only to its own workspaces on a shared host", async () => {
+  const bench = await makeLifecycleBench();
+  const lifecycle = connectLifecycle(bench.deps);
+  try {
+    const ownRunning = await bench.addWorkspace({ state: "running" });
+    const ownArchived = await bench.addWorkspace({ state: "running", archived: true });
+    const ownStopped = await bench.addWorkspace({ state: "stopped" });
+    const otherRunning = await bench.addWorkspace({ state: "running" });
+    const otherArchived = await bench.addWorkspace({ state: "running", archived: true });
+    const otherStopped = await bench.addWorkspace({ state: "stopped" });
+    const otherOwner = { controllerId: "b".repeat(32), controllerName: "other-controller" };
+    await setBenchOwner(bench, otherRunning, otherOwner);
+    await setBenchOwner(bench, otherArchived, otherOwner);
+    await setBenchOwner(bench, otherStopped, otherOwner);
+
+    await lifecycle.reconcile(bench.hostId, [
+      containerOf(ownRunning, true),
+      containerOf(ownArchived, true),
+      containerOf(ownStopped, true),
+      containerOf(otherRunning, true),
+      containerOf(otherArchived, true),
+      containerOf(otherStopped, true),
+    ]);
+    await lifecycle.settled();
+
+    const hellos = (await bench.received()).filter((call) => call.method === "hello");
+    expect(hellos).toHaveLength(1);
+    const ownHellos = (await bench.supervisor(ownRunning).received()).filter(
+      (call) => call.method === "hello",
+    );
+    expect(ownHellos).toEqual(hellos);
+    expect(bench.deps.links.get(ownRunning).found).toBe(true);
+    expect(bench.deps.links.get(ownArchived).found).toBe(false);
+    expect(bench.deps.links.get(ownStopped).found).toBe(false);
+    expect(bench.deps.links.get(otherRunning).found).toBe(false);
+    expect(bench.deps.links.get(otherArchived).found).toBe(false);
+    expect(bench.deps.links.get(otherStopped).found).toBe(false);
   } finally {
     lifecycle.stop();
     await bench.stop();
