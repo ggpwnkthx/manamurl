@@ -30,6 +30,7 @@ import {
   makeDirectories,
   resolveDirectories,
 } from "../installation/directories";
+import { machineIdentifier, readMachineValue } from "../installation/machine-id";
 import { examineEngines, firstStartText } from "../installation/machine-programs";
 import type { AgentCommands } from "../lifecycle/agent-start";
 import { connectLifecycle, onHostOnline } from "../lifecycle/host-events";
@@ -181,6 +182,31 @@ export async function startController(options: {
     }
     const store = openedStore.value;
     openStoreForCleanup = store;
+    const machine = await machineIdentifier({
+      stateDir: directories.state,
+      ids: options.ids,
+      readValue: () => readMachineValue(options.env),
+    });
+    switch (machine.kind) {
+      case "success":
+        break;
+      case "failure": {
+        await store.close();
+        openStoreForCleanup = undefined;
+        const message =
+          machine.reason === "no_machine_value"
+            ? 'Manamurl cannot read the machine value in /etc/machine-id. Next step: give this machine a value, for example with "systemd-machine-id-setup", or set MANAMURL_MACHINE_VALUE to 32 hexadecimal digits.'
+            : machine.message;
+        return failure("identity", message);
+      }
+      case "unknown": {
+        await store.close();
+        openStoreForCleanup = undefined;
+        return failure("identity", machine.message);
+      }
+      default:
+        return assertNever(machine);
+    }
     const fileOutcome = await readIdentityFile(directories);
     const storedIdentity = store.get(controllerIdentityKind, ["controller"]);
     const storeIdentity: Found<string> = storedIdentity.found
@@ -215,7 +241,7 @@ export async function startController(options: {
     if (identityDecision.writeFile) {
       const written = await writeIdentityFile(directories, {
         controllerId: identityDecision.use,
-        machine: "not_known",
+        machine: machine.value,
         stateDirectory: await realpath(directories.state),
       });
       if (written.kind !== "success") {

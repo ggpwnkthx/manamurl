@@ -57,7 +57,7 @@ async function filesWithValue(directory: string, value: string): Promise<string[
 test("CMP-2: a secret is only in the private file of the configuration directory", async () => {
   await withTemporaryDirectory(async (home) => {
     const started = await startController({
-      env: { MANAMURL_HOME: home },
+      env: { ...process.env, MANAMURL_HOME: home },
       clock: systemClock,
       ids: systemIdSource,
     });
