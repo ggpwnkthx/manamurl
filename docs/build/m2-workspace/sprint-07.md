@@ -1017,12 +1017,12 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** The store shows at each moment if the command that starts the agent went out, and the agent gets its task prompt one time.
 
 **Steps**
-1. In `agent-start.ts`, export `AgentCommands`. A later sprint makes it from a harness definition. The tests use `test-agent.sh` with the text as its argument and `--continue` for `resume()`; `start.test.ts` first writes the script to `/home/agent/test-agent.sh`. Add `agent` to `LifecycleParts` and to `makeStartSteps`.
+1. In `agent-start.ts`, export `AgentCommands`; a later sprint makes it from a harness definition. Tests use `test-agent.sh` with the text as argument and `--continue` for `resume()`. In `start.test.ts`, the project setup command writes it to `/home/agent/test-agent.sh`, mode 0755, before the agent step; `AgentCommands` uses that path. Add `agent` to `LifecycleParts` and `makeStartSteps`.
 2. Give `startController` the option `agent`, which goes to `openLifecycle`, and keep its other options, also `programs`. Without it, `first` and `resume` give `["bash"]`, `env` is empty and `promptRoute` is `terminal`, until M3-S3 gives the commands of a harness.
 3. Export `setAgentStartMark`, the only writer of the mark after the record was made. `asked` after `started` throws a `Bug`. Its type has no `none` (LFC-42). `more` goes into `supervisorInstance` and `lifecycle.agentOp` in the same transaction.
 4. Export `openAgentTerminal`. Make a new operation identifier. Before the request, store the instance of `context.hello`, the identifier and the mark `asked`; with the mark `started`, store only the first two (LFC-14). If this write fails, give its result and send no request.
-5. Then send `term.open` with `requestChange` for the terminal `AGENT_TERMINAL`, `argv`, `env`, the directory `/workspace`, 80 columns and 24 rows. After `success`, store `started` (LFC-15). A `failure` and an `unknown` end the start, and the mark stays as it is.
-6. Export `runAgentStep`. If `context.hello` has the terminal `AGENT_TERMINAL` with the state `running`, store only `started`. Else open it with `first(taskPrompt)` for the mark `none`, and with `resume()` for the other two marks (LFC-16). M2-S7-T13 makes the decision for `asked` exact.
+5. Then send `term.open` with `requestChange` for `AGENT_TERMINAL`, `argv`, `env`, `/workspace`, 80 columns and 24 rows. After `success`, store `started` (LFC-15). A `failure` and an `unknown` go back and end the start, and the mark stays. The main container keeps its terminals and `/home/agent/.manamurl/operations.db` when the controller ends.
+6. Export `runAgentStep`. If `context.hello` has `AGENT_TERMINAL` in state `running`, store only `started`. Else open it with `first(taskPrompt)` for mark `none`, and `resume()` for the other two (LFC-16). M2-S7-T13 makes the decision for `asked` exact.
 7. Add the step `agent` as the last one in `makeStartSteps`.
 
 **Tests**
@@ -1033,7 +1033,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | `LFC-16: a later start tells the program to continue` | same | With the mark `started`, `argv` of `term.open` is equal to `resume()` and does not contain the task prompt. |
 | `LFC-42: the mark never goes back to none` | same | A first start, a start that fails in the step `audit`, and a further start. After each one, the mark is `asked` or `started`. `setAgentStartMark(..., "asked")` after `started` throws. |
 | `LFC-14: a mark that the store refuses stops the start` | same | The store refuses the write with its fault `refuseCommit`. `received()` has no `term.open` for `agent`, and the result is not `success`. |
-| `LFC-15: a full start on a real engine gives started` | `tests/e2e/start.test.ts` | The mark is `started` and the state `running`. `cat /home/agent/test-agent.log` prints one line, the task prompt. |
+| `LFC-15: a full start on a real engine gives started` | `tests/e2e/start.test.ts` | On the shared workspace `demo` of the file, the mark is `started` and the state `running`. `cat /home/agent/test-agent.log` prints one line, the task prompt. The test makes no second workspace. |
 
 **Acceptance**
 

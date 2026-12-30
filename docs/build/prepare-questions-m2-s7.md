@@ -159,3 +159,23 @@
 - Options: (a) one try per read; failure or unknown of a read waits until the next 1000 ms tick and at the limit stores `still_running` and gives success; a `started` mark without the terminal opens a new terminal and sends `term.open`; an ended terminal with null exit code counts as not ended; `what: "The setup command failed."`, `request: newRequestId(deps.ids)` (b) another exact set
 - Proposal: a, because a read problem is not a finished setup command, a lost setup terminal is started again, and the problem text follows the makeError example.
 - Evidence: uses requestRead which has a `tries` parameter; `ErrorBody` requires `what` and `request`; step 2 mentions only the terminal present case.
+
+## M2-S7-T11: the change of makeStartSteps needs src/testing/lifecycle-bench.ts which Files does not name
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T11 line Files and Gives makeStartSteps
+- Quote: "`makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands): StartStep[]`"
+- Problem: M2-S7-T01c made `src/testing/lifecycle-bench.ts` call `makeStartSteps(images)` when no steps are given. The new mandatory `agent` parameter breaks that call and the tests of this card use the bench child to reach `term.open`; Files does not name lifecycle-bench.ts, so the type check and the tests cannot pass.
+- Options: (a) add `src/testing/lifecycle-bench.ts` to Files, only to call `makeStartSteps(images, defaultAgent)` and to keep the stand-in images/agent for tests (b) make `agent` optional in makeStartSteps
+- Proposal: a, because the Gives signature requires the parameter and the bench must supply the default commands that startController uses without an agent.
+- Evidence: M2-S7-T01c step 8 says the bench uses makeStartSteps if no steps are given; `src/testing/lifecycle-bench.ts` is absent from Files; the test LFC-14 needs the child to reach agent `term.open`.
+
+## M2-S7-T11: setAgentStartMark has no failure messages and the result of a refused started write after term.open is not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T11 steps 3 to 5
+- Quote: "`asked` after `started` throws a `Bug`." / "After `success`, store `started` (LFC-15)."
+- Problem: setAgentStartMark returns `Outcome<true, string>` but the card gives no failure message for a refused store write or for an absent record, and no Bug message for the backwards mark. It also does not say what openAgentTerminal returns when the write of `started` fails after the supervisor answered success to `term.open`.
+- Options: (a) `Bug("The agent-start mark cannot go back to asked after started.")`; an absent record gives `failure("absent", "There is no workspace <id>.")`; store refusal or unknown gives `failure("not_saved", <result.message>)`; a failed write of `started` after term.open success returns that failure and ends the step as failed (b) another exact set
+- Proposal: a, because fact 4 of conventions says a state is stored only when the write succeeded, and the agent is already running so a failed start is visible to a person.
+- Evidence: step 3 names no messages; step 5 says only "store `started`"; `setAgentStartMark` output has reason string.
