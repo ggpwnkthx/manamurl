@@ -1,9 +1,10 @@
 import { assertNever, Bug } from "../../shared/bug";
-import { terminalDetailsSchema } from "../../shared/link/schemas";
+import { terminalDetailsSchema, termStateAnswerSchema } from "../../shared/link/schemas";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { newOperationId } from "../../shared/records/identifiers";
 import { type WorkspaceRecord, workspaceKind } from "../../shared/records/projects";
-import { requestChange } from "../transport/workspace-link";
+import { requestChange, requestRead, type WorkspaceLink } from "../transport/workspace-link";
+import { type AgentStartDecision, decideAgentStart, LOST_CONVERSATION_TEXT } from "./lost-answer";
 import { AGENT_TERMINAL } from "./read-before-start";
 import type { LifecycleDeps, StartContext } from "./start";
 
@@ -153,13 +154,152 @@ function hasRunningAgentTerminal(context: StartContext): boolean {
   return false;
 }
 
+const NO_CONVERSATION_LIMIT_MS = 10000;
+
+type TerminalStateRead = { kind: "ended"; exitCode: number } | { kind: "wait" };
+
+async function readTerminalState(
+  context: StartContext,
+  link: WorkspaceLink,
+): Promise<TerminalStateRead> {
+  const read = await requestRead(link, "term.state", { terminal: AGENT_TERMINAL }, 1);
+  switch (read.kind) {
+    case "success": {
+      const parsed = termStateAnswerSchema.safeParse(read.value);
+      if (!parsed.success) {
+        return { kind: "wait" };
+      }
+      if (parsed.data.state !== "ended" || parsed.data.exitCode === null) {
+        return { kind: "wait" };
+      }
+      return { kind: "ended", exitCode: parsed.data.exitCode };
+    }
+    case "failure":
+      return { kind: "wait" };
+    case "unknown":
+      return { kind: "wait" };
+    default:
+      return assertNever(read);
+  }
+}
+
+function waitTick(context: StartContext): Promise<void> {
+  return new Promise<void>((resolve) => {
+    context.deps.clock.after(500, resolve);
+  });
+}
+
+async function waitForAgentEnd(
+  context: StartContext,
+  link: WorkspaceLink,
+): Promise<"limit" | "zero" | number> {
+  const deadline = context.deps.clock.now() + NO_CONVERSATION_LIMIT_MS;
+  for (;;) {
+    const state = await readTerminalState(context, link);
+    if (state.kind === "ended") {
+      return state.exitCode === 0 ? "zero" : state.exitCode;
+    }
+    if (context.deps.clock.now() >= deadline) {
+      return "limit";
+    }
+    await waitTick(context);
+    if (context.deps.clock.now() >= deadline) {
+      return "limit";
+    }
+  }
+}
+
+async function logAgentStartDecision(
+  context: StartContext,
+  decision: AgentStartDecision,
+): Promise<void> {
+  context.deps.logger.log({
+    level: "info",
+    event: "workspace.agent_start_decision",
+    message: `The agent-start decision is ${decision}.`,
+  });
+}
+
+async function closeAgentTerminal(context: StartContext): Promise<Outcome<true>> {
+  const link = context.deps.links.get(context.workspaceId);
+  if (!link.found) {
+    return failure("absent", `There is no link for workspace ${context.workspaceId}.`);
+  }
+  const operation = newOperationId(context.deps.ids, context.deps.clock);
+  const closed = await requestChange(
+    link.item,
+    "term.close",
+    { terminal: AGENT_TERMINAL },
+    operation,
+  );
+  switch (closed.kind) {
+    case "success":
+      return success(true);
+    case "failure":
+      return failure(closed.reason, closed.message, closed.externalText);
+    case "unknown":
+      return unknown(closed.cause, closed.message, closed.externalText);
+    default:
+      return assertNever(closed);
+  }
+}
+
+async function runResumeAgentStep(
+  context: StartContext,
+  commands: AgentCommands,
+  decision: "resume_then_first" | "resume_then_lost_text",
+  taskPrompt: string,
+): Promise<Outcome<true>> {
+  const resumed = await openAgentTerminal(context, commands, commands.resume());
+  switch (resumed.kind) {
+    case "success":
+      break;
+    case "failure":
+    case "unknown":
+      return resumed;
+    default:
+      return assertNever(resumed);
+  }
+  const link = context.deps.links.get(context.workspaceId);
+  if (!link.found) {
+    return failure("absent", `There is no link for workspace ${context.workspaceId}.`);
+  }
+  const firstEnd = await waitForAgentEnd(context, link.item);
+  if (firstEnd === "zero" || firstEnd === "limit") {
+    return success(true);
+  }
+  const closed = await closeAgentTerminal(context);
+  switch (closed.kind) {
+    case "success":
+      break;
+    case "failure":
+    case "unknown":
+      return closed;
+    default:
+      return assertNever(closed);
+  }
+  const text = decision === "resume_then_lost_text" ? LOST_CONVERSATION_TEXT : taskPrompt;
+  const reopened = await openAgentTerminal(context, commands, commands.first(text));
+  switch (reopened.kind) {
+    case "success":
+      break;
+    case "failure":
+    case "unknown":
+      return reopened;
+    default:
+      return assertNever(reopened);
+  }
+  const secondEnd = await waitForAgentEnd(context, link.item);
+  if (secondEnd === "zero" || secondEnd === "limit") {
+    return success(true);
+  }
+  return failure("agent_ended", `The agent ended with the exit code ${secondEnd}.`);
+}
+
 export async function runAgentStep(
   context: StartContext,
   commands: AgentCommands,
 ): Promise<Outcome<true>> {
-  if (hasRunningAgentTerminal(context)) {
-    return await storeStartMark(context, "started");
-  }
   const stored = context.deps.store.get(workspaceKind, [context.workspaceId]);
   if (!stored.found) {
     return failure("absent", `There is no workspace ${context.workspaceId}.`);
@@ -169,7 +309,29 @@ export async function runAgentStep(
   if (lifecycle === undefined) {
     throw new Bug(`The workspace ${context.workspaceId} has no lifecycle data.`);
   }
-  const taskPrompt = lifecycle.taskPrompt;
-  const argv = record.agentStartMark === "none" ? commands.first(taskPrompt) : commands.resume();
-  return await openAgentTerminal(context, commands, argv);
+  const instance = context.hello?.instance;
+  if (instance === undefined) {
+    throw new Bug(
+      `The workspace ${context.workspaceId} has no supervisor instance before the agent starts.`,
+    );
+  }
+  const decision = decideAgentStart({
+    mark: record.agentStartMark,
+    storedInstance: record.supervisorInstance,
+    instance,
+    agentTerminal: hasRunningAgentTerminal(context),
+    promptTyped: lifecycle.promptTyped,
+  });
+  await logAgentStartDecision(context, decision);
+  switch (decision) {
+    case "already_started":
+      return await storeStartMark(context, "started");
+    case "first":
+      return await openAgentTerminal(context, commands, commands.first(lifecycle.taskPrompt));
+    case "resume_then_first":
+    case "resume_then_lost_text":
+      return await runResumeAgentStep(context, commands, decision, lifecycle.taskPrompt);
+    default:
+      return assertNever(decision);
+  }
 }
