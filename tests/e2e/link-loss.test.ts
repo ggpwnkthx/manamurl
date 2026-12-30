@@ -155,12 +155,15 @@ forEachTarget("link loss", (target: E2eTarget) => {
     const linked = current();
     const lines = await containerId(linked);
     const pid = await sleepProcessId(linked);
-    const child = Bun.spawn([process.execPath, CHILD_PATH, target.engine.program, linked.main], {
-      stdin: "ignore",
-      stdout: "pipe",
-      stderr: "pipe",
-      env: { ...process.env, ...realEnvironment },
-    });
+    const child = Bun.spawn(
+      [process.execPath, CHILD_PATH, target.engine.program, linked.main, linked.controllerId],
+      {
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+        env: { ...process.env, ...realEnvironment },
+      },
+    );
     try {
       await waitForOpenChild(child, 20_000);
       child.kill("SIGKILL");
