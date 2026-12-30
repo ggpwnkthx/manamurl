@@ -16,6 +16,7 @@ import type { StartKind } from "../images/select-image";
 import type { ManamurlDirectories } from "../installation/directories";
 import type { ProjectRecords } from "../projects/project-records";
 import type { Store } from "../store/store";
+import type { WorkspaceLinks } from "./workspace-links";
 
 export type StartStep = {
   name:
@@ -58,6 +59,7 @@ export type LifecycleDeps = {
   dirs: ManamurlDirectories;
   hostOf(hostId: string): Outcome<LifecycleHost, string>;
   steps: StartStep[];
+  links: WorkspaceLinks;
 };
 
 async function writeState(

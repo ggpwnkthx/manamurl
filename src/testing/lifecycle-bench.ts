@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type {
   EngineReply,
   FileReply,
@@ -19,10 +19,13 @@ import { createRefresher } from "../controller/git-flow/refresh";
 import type { HostStatus } from "../controller/hosts/host-state";
 import type { ManamurlDirectories } from "../controller/installation/directories";
 import type { LifecycleDeps, LifecycleHost, StartStep } from "../controller/lifecycle/start";
+import { WorkspaceLinks } from "../controller/lifecycle/workspace-links";
 import { openProjectRecords } from "../controller/projects/project-records";
-import { openStore } from "../controller/store/store";
+import type { StoreFaults } from "../controller/store/faults";
+import { openStore, type Store } from "../controller/store/store";
 import type { ByteProcess } from "../controller/transport/host-command";
 import { assertNever, Bug } from "../shared/bug";
+import type { Clock } from "../shared/clock";
 import { ABSENT, failure, found, type Outcome, success } from "../shared/outcome";
 import { ALL_RECORD_KINDS } from "../shared/records/all-kinds";
 import { type HostRecord, hostKind } from "../shared/records/hosts";
@@ -37,16 +40,268 @@ import type { RecordKind } from "../shared/records/record-kind";
 import { makeGitRepository } from "./git-repository";
 import { runProgram } from "./run-program";
 import { SequenceIdSource, TestClock } from "./test-clock";
+import {
+  defaultScript,
+  type SupervisorScript,
+  startTestSupervisor,
+  type TestSupervisor,
+} from "./test-supervisor";
+
+export type LinkCall = {
+  method: string;
+  id: number;
+  params: unknown;
+};
+
+export type BenchOptions = {
+  directory?: string;
+  steps?: readonly StartStep[];
+  hosts?: number;
+  workspaces?: number;
+  supervisor?: SupervisorScript;
+  faults?: StoreFaults;
+};
 
 export type LifecycleBench = {
   deps: LifecycleDeps;
   clock: TestClock;
   engine: BenchEngine;
   directory: string;
+  hostId: string;
+  projectId: string;
+  setSupervisor(s: SupervisorScript): void;
+  supervisor(id: string): TestSupervisor;
+  received(): Promise<LinkCall[]>;
+  commands(): { at: number; argv: string[] }[];
+  restartController(): Promise<void>;
   addWorkspace(change?: Partial<WorkspaceRecord>): Promise<string>;
   read(workspaceId: string): WorkspaceRecord;
   stop(): Promise<void>;
 };
+
+const REAL_ENVIRONMENT: Readonly<Record<string, string>> = (() => {
+  const environment: Record<string, string> = {};
+  for (const [name, value] of Object.entries(process.env)) {
+    if (value !== undefined) {
+      environment[name] = value;
+    }
+  }
+  return environment;
+})();
+
+const CONTROLLER_CHILD_PATH = resolve(import.meta.dir, "fixtures/lifecycle/controller-child.ts");
+
+function spawnByteProcess(
+  argv: string[],
+  environment: Readonly<Record<string, string>>,
+): ByteProcess {
+  let child: Bun.Subprocess<"pipe", "pipe", "pipe"> | undefined;
+  let bytesHandler: ((bytes: Uint8Array) => void) | undefined;
+  let endHandler: ((cause: string) => void) | undefined;
+  const pendingBytes: Uint8Array[] = [];
+  let pendingEnd: string | undefined;
+  let endDelivered = false;
+  let ended = false;
+
+  const deliverBytes = (bytes: Uint8Array): void => {
+    if (bytesHandler === undefined) {
+      pendingBytes.push(bytes);
+      return;
+    }
+    bytesHandler(bytes);
+  };
+
+  const deliverEnd = (cause: string): void => {
+    if (endDelivered) {
+      return;
+    }
+    if (endHandler === undefined) {
+      pendingEnd = cause;
+      return;
+    }
+    endDelivered = true;
+    endHandler(cause);
+  };
+
+  try {
+    child = Bun.spawn({
+      cmd: argv,
+      env: { ...environment },
+      stdin: "pipe",
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+  } catch (error) {
+    deliverEnd(error instanceof Error ? error.message : String(error));
+  }
+
+  if (child !== undefined) {
+    const spawned = child;
+    const stdoutReader = spawned.stdout.getReader();
+    const stderrReader = spawned.stderr.getReader();
+    const decoder = new TextDecoder();
+    let stderrText = "";
+    const readStdout = (async (): Promise<void> => {
+      try {
+        for (;;) {
+          const next = await stdoutReader.read();
+          if (next.done) {
+            break;
+          }
+          if (next.value !== undefined) {
+            deliverBytes(next.value);
+          }
+        }
+      } catch (error) {
+        deliverEnd(error instanceof Error ? error.message : String(error));
+      }
+    })();
+    const readStderr = (async (): Promise<void> => {
+      try {
+        for (;;) {
+          const next = await stderrReader.read();
+          if (next.done) {
+            break;
+          }
+          if (next.value !== undefined) {
+            stderrText += decoder.decode(next.value, { stream: true });
+          }
+        }
+      } catch (error) {
+        void error;
+      }
+    })();
+    void Promise.all([readStdout, readStderr, spawned.exited]).then(([, , code]) => {
+      ended = true;
+      const text = stderrText.trim();
+      deliverEnd(text === "" ? `exit code ${code}` : `exit code ${code}: ${text}`);
+    });
+  }
+
+  return {
+    write(bytes: Uint8Array): void {
+      if (ended || child === undefined) {
+        return;
+      }
+      try {
+        child.stdin.write(bytes);
+        void Promise.resolve(child.stdin.flush()).catch(() => undefined);
+      } catch (error) {
+        void error;
+      }
+    },
+    onBytes(run: (bytes: Uint8Array) => void): void {
+      bytesHandler = run;
+      while (pendingBytes.length > 0) {
+        const chunk = pendingBytes.shift();
+        if (chunk !== undefined) {
+          run(chunk);
+        }
+      }
+    },
+    onEnd(run: (cause: string) => void): void {
+      endHandler = run;
+      if (pendingEnd !== undefined && !endDelivered) {
+        endDelivered = true;
+        run(pendingEnd);
+      }
+    },
+    kill(): void {
+      if (ended || child === undefined) {
+        return;
+      }
+      try {
+        child.kill("SIGKILL");
+      } catch (error) {
+        void error;
+      }
+    },
+  };
+}
+
+function startSupervisorProcess(
+  script: SupervisorScript,
+  onSupervisor: (supervisor: TestSupervisor) => void,
+): ByteProcess {
+  let inner: ByteProcess | undefined;
+  let bytesHandler: ((bytes: Uint8Array) => void) | undefined;
+  let endHandler: ((cause: string) => void) | undefined;
+  const pendingBytes: Uint8Array[] = [];
+  const pendingWrites: Uint8Array[] = [];
+  let pendingEnd: string | undefined;
+  let endDelivered = false;
+  let killed = false;
+
+  const deliverBytes = (bytes: Uint8Array): void => {
+    if (bytesHandler === undefined) {
+      pendingBytes.push(bytes);
+      return;
+    }
+    bytesHandler(bytes);
+  };
+
+  const deliverEnd = (cause: string): void => {
+    if (endDelivered) {
+      return;
+    }
+    if (endHandler === undefined) {
+      pendingEnd = cause;
+      return;
+    }
+    endDelivered = true;
+    endHandler(cause);
+  };
+
+  void startTestSupervisor(script).then((supervisor) => {
+    onSupervisor(supervisor);
+    const process = spawnByteProcess(supervisor.argv, REAL_ENVIRONMENT);
+    inner = process;
+    process.onBytes(deliverBytes);
+    process.onEnd(deliverEnd);
+    for (const bytes of pendingWrites.splice(0)) {
+      process.write(bytes);
+    }
+    if (killed) {
+      process.kill();
+    }
+  });
+
+  return {
+    write(bytes: Uint8Array): void {
+      if (inner === undefined) {
+        pendingWrites.push(bytes);
+        return;
+      }
+      inner.write(bytes);
+    },
+    onBytes(run: (bytes: Uint8Array) => void): void {
+      bytesHandler = run;
+      while (pendingBytes.length > 0) {
+        const chunk = pendingBytes.shift();
+        if (chunk !== undefined) {
+          run(chunk);
+        }
+      }
+      if (inner !== undefined) {
+        inner.onBytes(run);
+      }
+    },
+    onEnd(run: (cause: string) => void): void {
+      endHandler = run;
+      if (pendingEnd !== undefined && !endDelivered) {
+        endDelivered = true;
+        run(pendingEnd);
+      }
+      if (inner !== undefined) {
+        inner.onEnd(run);
+      }
+    },
+    kill(): void {
+      killed = true;
+      inner?.kill();
+    },
+  };
+}
 
 type BenchContainer = {
   name: string;
@@ -123,11 +378,18 @@ function castOutcome<T, R extends string>(outcome: Outcome<unknown>): Outcome<T,
 export class BenchEngine implements HostEngine {
   readonly facts: HostEngineFacts = DEFAULT_FACTS;
   private readonly directory: string;
+  private readonly clock: Clock | undefined;
   private readonly holds: HoldEntry[] = [];
   private readonly answers: AnswerEntry[] = [];
+  private readonly timed: { at: number; argv: string[] }[] = [];
 
-  constructor(directory: string) {
+  constructor(directory: string, clock?: Clock) {
     this.directory = directory;
+    this.clock = clock;
+  }
+
+  recordedCalls(): { at: number; argv: string[] }[] {
+    return this.timed.map((entry) => ({ at: entry.at, argv: [...entry.argv] }));
   }
 
   private get callsPath(): string {
@@ -237,6 +499,9 @@ export class BenchEngine implements HostEngine {
 
   private recordCall(call: string[]): void {
     appendFileSync(this.callsPath, `${JSON.stringify(call)}\n`);
+    if (this.clock !== undefined) {
+      this.timed.push({ at: this.clock.now(), argv: [...call] });
+    }
   }
 
   private async prepare(call: string[]): Promise<Outcome<unknown> | undefined> {
@@ -499,10 +764,7 @@ async function repositoryHead(path: string): Promise<string> {
   return "0".repeat(40);
 }
 
-export async function makeLifecycleBench(options?: {
-  directory?: string;
-  steps?: readonly StartStep[];
-}): Promise<LifecycleBench> {
+export async function makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench> {
   const callerDirectory = options?.directory;
   const owned = callerDirectory === undefined;
   const directory = callerDirectory ?? (await mkdtemp(join(tmpdir(), "manamurl-lifecycle-bench-")));
@@ -522,22 +784,27 @@ export async function makeLifecycleBench(options?: {
 
   const clock = new TestClock(1_000_000);
   const ids = new SequenceIdSource();
-  const opened = await openStore({
-    stateDirectory: dirs.state,
-    kinds: ALL_RECORD_KINDS,
-    clock,
-  });
-  switch (opened.kind) {
-    case "success":
-      break;
-    case "failure":
-      throw new Bug(`the bench store did not open: ${opened.reason}`);
-    case "unknown":
-      throw new Bug(`the bench store did not open: ${opened.cause}`);
-    default:
-      return assertNever(opened);
+
+  async function openBenchStore(): Promise<Store> {
+    const opened = await openStore({
+      stateDirectory: dirs.state,
+      kinds: ALL_RECORD_KINDS,
+      clock,
+      ...(options?.faults === undefined ? {} : { faults: options.faults }),
+    });
+    switch (opened.kind) {
+      case "success":
+        return opened.value;
+      case "failure":
+        throw new Bug(`the bench store did not open: ${opened.reason}`);
+      case "unknown":
+        throw new Bug(`the bench store did not open: ${opened.cause}`);
+      default:
+        return assertNever(opened);
+    }
   }
-  const store = opened.value;
+
+  let store = await openBenchStore();
 
   async function putRecord<T>(kind: RecordKind<T>, value: T): Promise<void> {
     const result = await store.put(kind, value);
@@ -553,18 +820,21 @@ export async function makeLifecycleBench(options?: {
     }
   }
 
-  const engine = new BenchEngine(directory);
+  const engine = new BenchEngine(directory, clock);
+  const hostCount = options?.hosts ?? 1;
   const hostId = "local";
-  let storedHost = store.get(hostKind, [hostId]);
-  if (!storedHost.found) {
-    const host: HostRecord = {
-      id: hostId,
-      name: "local",
-      logins: true,
-      maxWorkspaces: 4,
-    };
-    await putRecord(hostKind, host);
-    storedHost = store.get(hostKind, [hostId]);
+  for (let index = 0; index < hostCount; index++) {
+    const id = index === 0 ? hostId : index.toString(16).padStart(10, "0");
+    const storedHost = store.get(hostKind, [id]);
+    if (!storedHost.found) {
+      const host: HostRecord = {
+        id,
+        name: index === 0 ? "local" : `host-${index}`,
+        logins: true,
+        maxWorkspaces: 4,
+      };
+      await putRecord(hostKind, host);
+    }
   }
 
   const projectId = "project1";
@@ -591,8 +861,8 @@ export async function makeLifecycleBench(options?: {
     await putRecord(projectKind, project);
   }
 
-  const records = openProjectRecords(store);
-  const refresher = createRefresher({
+  let records = openProjectRecords(store);
+  let refresher = createRefresher({
     clock,
     records,
     directories: dirs,
@@ -637,6 +907,20 @@ export async function makeLifecycleBench(options?: {
       status,
     });
   }
+
+  let supervisorScript: SupervisorScript = options?.supervisor ?? defaultScript();
+  const supervisors = new Map<string, TestSupervisor>();
+  const allSupervisors: TestSupervisor[] = [];
+  const links = new WorkspaceLinks({
+    clock,
+    open: (workspaceId) =>
+      success(
+        startSupervisorProcess(supervisorScript, (supervisor) => {
+          supervisors.set(workspaceId, supervisor);
+          allSupervisors.push(supervisor);
+        }),
+      ),
+  });
 
   const defaultLifecycle: LifecycleData = {
     taskPrompt: "Test task",
@@ -690,22 +974,36 @@ export async function makeLifecycleBench(options?: {
     return stored.item;
   }
 
-  const deps: LifecycleDeps = {
-    store,
-    clock,
-    ids,
-    logger,
-    problems,
-    projects: records,
-    refresher,
-    dirs,
-    hostOf,
-    steps: options?.steps === undefined ? [] : [...options.steps],
-  };
+  function currentDeps(): LifecycleDeps {
+    return {
+      store,
+      clock,
+      ids,
+      logger,
+      problems,
+      projects: records,
+      refresher,
+      dirs,
+      hostOf,
+      steps: options?.steps === undefined ? [] : [...options.steps],
+      links,
+    };
+  }
+
+  let deps = currentDeps();
+
+  const workspaceCount = options?.workspaces ?? 0;
+  for (let index = 0; index < workspaceCount; index++) {
+    await addWorkspace({ state: "running" });
+  }
 
   async function stop(): Promise<void> {
+    for (const stored of store.list(workspaceKind)) {
+      links.close(stored.value.id);
+    }
     await refresher.stop();
     await store.close();
+    await Promise.all(allSupervisors.map((supervisor) => supervisor.stop()));
     if (owned) {
       await rm(directory, { recursive: true, force: true });
       for (const path of gitRepositories) {
@@ -714,13 +1012,166 @@ export async function makeLifecycleBench(options?: {
     }
   }
 
-  return {
+  const bench: LifecycleBench = {
     deps,
     clock,
     engine,
     directory,
+    hostId,
+    projectId,
+    setSupervisor(s): void {
+      supervisorScript = s;
+    },
+    supervisor(id): TestSupervisor {
+      const link = links.get(id);
+      const supervisor = supervisors.get(id);
+      if (link.found === false || link.item.status().state !== "open" || supervisor === undefined) {
+        throw new Bug(`there is no open test supervisor for workspace ${id}`);
+      }
+      return supervisor;
+    },
+    async received(): Promise<LinkCall[]> {
+      const result: LinkCall[] = [];
+      for (const supervisor of allSupervisors) {
+        for (const call of await supervisor.received()) {
+          result.push({ method: call.method, id: call.id, params: call.params });
+        }
+      }
+      return result;
+    },
+    commands(): { at: number; argv: string[] }[] {
+      return engine.recordedCalls();
+    },
+    async restartController(): Promise<void> {
+      for (const stored of store.list(workspaceKind)) {
+        links.close(stored.value.id);
+      }
+      await refresher.stop();
+      await store.close();
+      store = await openBenchStore();
+      records = openProjectRecords(store);
+      refresher = createRefresher({
+        clock,
+        records,
+        directories: dirs,
+        countRunning: () => 0,
+      });
+      deps = currentDeps();
+      bench.deps = deps;
+    },
     addWorkspace,
     read,
     stop,
+  };
+
+  return bench;
+}
+
+export function runControllerChild(
+  directory: string,
+  words: string[],
+): { waitFor(line: string): Promise<void>; kill(): Promise<void> } {
+  const child = Bun.spawn({
+    cmd: [process.execPath, CONTROLLER_CHILD_PATH, directory, ...words],
+    env: { ...REAL_ENVIRONMENT },
+    stdin: "ignore",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const lines: string[] = [];
+  const waiters = new Map<string, Array<{ resolve: () => void; reject: (error: Error) => void }>>();
+  const decoder = new TextDecoder();
+  let stderrText = "";
+  let finished = false;
+  let endMessage = "";
+
+  const stdoutReader = child.stdout.getReader();
+  const stderrReader = child.stderr.getReader();
+  const readStdout = (async (): Promise<void> => {
+    let buffer = "";
+    try {
+      for (;;) {
+        const next = await stdoutReader.read();
+        if (next.done) {
+          break;
+        }
+        if (next.value === undefined) {
+          continue;
+        }
+        buffer += decoder.decode(next.value, { stream: true });
+        for (;;) {
+          const newline = buffer.indexOf("\n");
+          if (newline < 0) {
+            break;
+          }
+          const line = buffer.slice(0, newline).trimEnd();
+          buffer = buffer.slice(newline + 1);
+          if (line.length === 0) {
+            continue;
+          }
+          lines.push(line);
+          const waiting = waiters.get(line);
+          if (waiting !== undefined) {
+            waiters.delete(line);
+            for (const waiter of waiting) {
+              waiter.resolve();
+            }
+          }
+        }
+      }
+    } catch (error) {
+      void error;
+    }
+  })();
+  const readStderr = (async (): Promise<void> => {
+    try {
+      for (;;) {
+        const next = await stderrReader.read();
+        if (next.done) {
+          break;
+        }
+        if (next.value !== undefined) {
+          stderrText += decoder.decode(next.value, { stream: true });
+        }
+      }
+    } catch (error) {
+      void error;
+    }
+  })();
+  void Promise.all([child.exited, readStdout, readStderr]).then(([code]) => {
+    finished = true;
+    endMessage = `the controller child ended with code ${code}: ${stderrText.trim()}`;
+    for (const waiting of waiters.values()) {
+      for (const waiter of waiting) {
+        waiter.reject(new Error(endMessage));
+      }
+    }
+    waiters.clear();
+  });
+
+  return {
+    waitFor(line: string): Promise<void> {
+      if (lines.includes(line)) {
+        return Promise.resolve();
+      }
+      if (finished) {
+        return Promise.reject(new Error(endMessage));
+      }
+      return new Promise<void>((resolve, reject) => {
+        const waiting = waiters.get(line) ?? [];
+        waiting.push({ resolve, reject });
+        waiters.set(line, waiting);
+      });
+    },
+    async kill(): Promise<void> {
+      if (child.exitCode === null && child.signalCode === null) {
+        try {
+          child.kill("SIGKILL");
+        } catch (error) {
+          void error;
+        }
+      }
+      await child.exited;
+    },
   };
 }
