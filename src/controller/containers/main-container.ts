@@ -1,6 +1,6 @@
 import { workspaceLabels } from "../data-model/object-labels";
 import { repositoryVolumeName, workspaceNames } from "../data-model/object-names";
-import type { ContainerSpec, ResourceLimits } from "./container-spec";
+import type { ContainerNetwork, ContainerSpec, ResourceLimits } from "./container-spec";
 
 export type MainContainerInput = {
   workspaceId: string;
@@ -8,6 +8,8 @@ export type MainContainerInput = {
   image: string;
   limits: ResourceLimits;
   configLabel: Record<string, string>;
+  network: ContainerNetwork;
+  env: Record<string, string>;
 };
 
 export const RUN_SIZE_MIB = 64; // ISO-15
@@ -22,7 +24,7 @@ export function mainContainerSpec(input: MainContainerInput): ContainerSpec {
     role: "workspace",
     image: input.image,
     command: [...SUPERVISOR_COMMAND],
-    network: { kind: "none" },
+    network: input.network,
     volumes: [
       { name: names.codeVolume, at: "/workspace", readOnly: false },
       { name: names.homeVolume, at: "/home/agent", readOnly: false },
@@ -39,5 +41,6 @@ export function mainContainerSpec(input: MainContainerInput): ContainerSpec {
       }),
       ...input.configLabel,
     },
+    env: input.env,
   };
 }

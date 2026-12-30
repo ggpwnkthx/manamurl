@@ -9,12 +9,15 @@ import { buildProgram } from "./build";
 const root = resolve(import.meta.dir, "..");
 const binaryPath = join(root, "dist/manamurl");
 
-async function run(arguments_: string[]): Promise<{
+async function runBinary(
+  binary: string,
+  arguments_: string[],
+): Promise<{
   exitCode: number;
   stdout: string;
   stderr: string;
 }> {
-  const child = Bun.spawn([binaryPath, ...arguments_], {
+  const child = Bun.spawn([binary, ...arguments_], {
     cwd: root,
     stdout: "pipe",
     stderr: "pipe",
@@ -25,6 +28,14 @@ async function run(arguments_: string[]): Promise<{
     child.exited,
   ]);
   return { exitCode, stdout, stderr };
+}
+
+async function run(arguments_: string[]): Promise<{
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+}> {
+  return await runBinary(binaryPath, arguments_);
 }
 
 // These tests build and start programs. The limit is for a machine under load, not a measurement.
@@ -53,6 +64,20 @@ test(
       expect(result.stdout).toBe(`${packageJson.version}\n`);
       expect(result.stderr).toBe("");
     }
+  },
+  CHILD_TEST_LIMIT_MS,
+);
+
+test(
+  "the build makes the program for containers",
+  async () => {
+    const containerPath = join(root, "dist/manamurl-container");
+    expect(existsSync(containerPath)).toBe(true);
+    accessSync(containerPath, constants.X_OK);
+    const result = await runBinary(containerPath, ["nothing"]);
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe("manamurl: unknown command\n");
   },
   CHILD_TEST_LIMIT_MS,
 );

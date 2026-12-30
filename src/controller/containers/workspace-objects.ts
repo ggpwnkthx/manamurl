@@ -1,4 +1,5 @@
 import { assertNever } from "../../shared/bug";
+import type { IdSource } from "../../shared/id-source";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import {
   configLabel,
@@ -7,15 +8,22 @@ import {
   workspaceLabels,
 } from "../data-model/object-labels";
 import { repositoryVolumeName, workspaceNames } from "../data-model/object-names";
+import type { GateReason } from "../network-access/gate-container";
+import {
+  ensureWorkspaceAccess,
+  type WorkspaceAccess,
+  type WorkspaceNetworkInput,
+} from "../network-access/workspace-access";
 import type { ResourceLimits } from "./container-spec";
 import { type CreateReason, createContainer, startContainer } from "./create-container";
 import type { HostEngine, HostEngineRefusal } from "./host-engine";
 import { mainContainerSpec } from "./main-container";
 import { labelDifference } from "./remove-object";
 import { checkSeccompSupport } from "./seccomp-support";
+import type { AuditTarget } from "./startup-sequence";
 import { ensureVolume, type VolumeReason } from "./volumes";
 
-export type ObjectReason = CreateReason | VolumeReason | "seccomp-absent";
+export type ObjectReason = CreateReason | VolumeReason | GateReason | "seccomp-absent";
 
 export type WorkspaceObjectsInput = {
   workspaceId: string;
@@ -23,6 +31,7 @@ export type WorkspaceObjectsInput = {
   images: { workspace: string; helper: string };
   discovery: DiscoveryData;
   limits: ResourceLimits;
+  network: WorkspaceNetworkInput;
 };
 
 type ContainerDetails = {
@@ -98,8 +107,9 @@ function containerLabels(item: unknown): Record<string, string> {
 
 export async function createWorkspaceObjects(
   engine: HostEngine,
+  ids: IdSource,
   input: WorkspaceObjectsInput,
-): Promise<Outcome<{ main: string }, ObjectReason>> {
+): Promise<Outcome<{ targets: AuditTarget[] }, ObjectReason>> {
   const seccomp = checkSeccompSupport(engine.facts);
   switch (seccomp.kind) {
     case "success":
@@ -142,7 +152,9 @@ export async function createWorkspaceObjects(
       return assertNever(repository);
   }
 
-  const makeMain = async (): Promise<Outcome<{ main: string }, ObjectReason>> => {
+  const makeMain = async (
+    access: WorkspaceAccess,
+  ): Promise<Outcome<{ targets: AuditTarget[] }, ObjectReason>> => {
     const config = configLabel(input.discovery);
     switch (config.kind) {
       case "failure":
@@ -155,6 +167,8 @@ export async function createWorkspaceObjects(
           image: input.images.workspace,
           limits: input.limits,
           configLabel: config.value,
+          network: access.network,
+          env: access.variables,
         });
         const created = await createContainer(engine, spec);
         switch (created.kind) {
@@ -172,13 +186,36 @@ export async function createWorkspaceObjects(
           case "unknown":
             return started;
           case "success":
-            return success({ main: names.main });
+            return success({
+              targets:
+                access.gate === undefined
+                  ? [{ name: names.main, role: "workspace" as const }]
+                  : [{ name: names.main, role: "workspace" as const }, access.gate],
+            });
           default:
             return assertNever(started);
         }
       }
       default:
         return assertNever(config);
+    }
+  };
+
+  const makeWithAccess = async (): Promise<Outcome<{ targets: AuditTarget[] }, ObjectReason>> => {
+    const access = await ensureWorkspaceAccess(engine, ids, {
+      workspaceId: input.workspaceId,
+      projectId: input.projectId,
+      helperImage: input.images.helper,
+      network: input.network,
+    });
+    switch (access.kind) {
+      case "failure":
+      case "unknown":
+        return access;
+      case "success":
+        return await makeMain(access.value);
+      default:
+        return assertNever(access);
     }
   };
 
@@ -189,7 +226,7 @@ export async function createWorkspaceObjects(
       return inspected;
     case "success": {
       if (!inspected.value.found) {
-        return await makeMain();
+        return await makeWithAccess();
       }
       const details = readContainerReport(names.main, inspected.value.item);
       switch (details.kind) {
@@ -200,7 +237,38 @@ export async function createWorkspaceObjects(
           const sameWorkspace = details.value.workspace === input.workspaceId;
           if (details.value.running) {
             if (sameWorkspace && details.value.image === input.images.workspace) {
-              return success({ main: names.main });
+              const gateInspected = await engine.inspect("container", names.gate);
+              switch (gateInspected.kind) {
+                case "failure":
+                case "unknown":
+                  return gateInspected;
+                case "success": {
+                  if (!gateInspected.value.found) {
+                    return success({
+                      targets: [{ name: names.main, role: "workspace" }],
+                    });
+                  }
+                  const gateDetails = readContainerReport(names.gate, gateInspected.value.item);
+                  switch (gateDetails.kind) {
+                    case "failure":
+                    case "unknown":
+                      return gateDetails;
+                    case "success":
+                      return success({
+                        targets: gateDetails.value.running
+                          ? [
+                              { name: names.main, role: "workspace" },
+                              { name: names.gate, role: "egress" },
+                            ]
+                          : [{ name: names.main, role: "workspace" }],
+                      });
+                    default:
+                      return assertNever(gateDetails);
+                  }
+                }
+                default:
+                  return assertNever(gateInspected);
+              }
             }
             return nameInUse(names.main);
           }
@@ -213,7 +281,7 @@ export async function createWorkspaceObjects(
             case "unknown":
               return removed;
             case "success":
-              return await makeMain();
+              return await makeWithAccess();
             default:
               return assertNever(removed);
           }

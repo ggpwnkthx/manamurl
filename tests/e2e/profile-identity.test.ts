@@ -44,6 +44,7 @@ forEachTarget("profile-identity", (target) => {
       tmpfs: [{ at: "/tmp" }],
       limits: { processes: 64 },
       labels: {},
+      env: {},
     };
     const created = await createContainer(workspace.engine, spec);
     expect(created.kind).toBe("success");

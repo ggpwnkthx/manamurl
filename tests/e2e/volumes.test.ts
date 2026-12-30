@@ -80,6 +80,8 @@ forEachTarget("volumes", (target) => {
         image: workspace.images.workspace,
         limits: { processes: 1 },
         configLabel: {},
+        network: { kind: "none" },
+        env: {},
       }),
       name: `${workspace.name}-bad`,
       volumes: [{ name: "/etc", at: "/x", readOnly: false }],

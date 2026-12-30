@@ -1055,3 +1055,243 @@ Answer: Option b: `"<name>: a container with this name belongs to a different wo
 - Status: answered
 
 Answer: Option a. `TestWorkspace` keeps `volumes: { code: string; home: string }`; M2-S3-T10b only adds `targets`. The line Gives of the card is read with `volumes` in it; the file is the reference.
+
+## Q-69 A rootless Podman cannot connect a network to a container without --network
+
+- Task: M2-S3-T01
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T01 table Tests, `the destination answers on each port and keeps a log`
+- Quote: "After `attach` of a container of `makeTestWorkspace` that has `remove: [\"--network none\"]`"
+- Problem: A container of a rootless Podman that is made without `--network` has the network mode `pasta`. `network connect` refuses such a container (`Error: "pasta" is not supported: invalid network mode`), so `attach` throws. `network connect` works for a container that is in a bridge network.
+- Options: (a) the workspace of the test has `remove: ["--network none"]` and `add: ["--network", "bridge"]` (the default bridge network of the engine), then `attach` connects the network of the destination (b) the workspace is made in the network of the destination and the test does not call `attach`
+- Proposal: a, because the test must show that `attach` works, and the later cards attach containers that are in a bridge network.
+- Evidence: podman 6.2.1 rootless: `podman run -d <image>` then `podman network connect <net> <container>` prints `Error: "pasta" is not supported: invalid network mode`; with `--network <bridge network>` at the creation, `network connect` of a second network has exit code 0
+- Status: answered
+
+Answer: Option a. The workspace of the test has `remove: ["--network none"]` and `add: ["--network", "bridge"]`. `attach` is for a container that is in a bridge network; this holds for each later card of M2-S3 that calls `attach`.
+
+## Q-70 The engine does not route between two bridge networks, so the open control cannot reach the destination
+
+- Task: M2-S3-T01b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T01b table Tests, `EGR-1 EGR-3: an internal network has no direct route out`
+- Quote: "With `internal: false`, the first one prints `destination 80`."
+- Problem: The destination is in a bridge network of its own. Podman (netavark) drops packets from one bridge network to another one, as Docker does. A container in a network of `createNetwork` with `internal: false` gets no answer from the destination (curl exit code 28), so the control fails although the network is open.
+- Options: (a) the control reads the route table: in the open network `/proc/net/route` of the container has a default route (a line whose second field is `00000000`), in the internal network it has none (b) attach the destination to the open workspace
+- Proposal: a, because it shows the difference between the two networks without a packet to any other network, and b would give the same answer for an internal network.
+- Evidence: podman 6.2.1 rootless: container in bridge network A, `curl --connect-timeout 5 http://<address in bridge network B>/` has exit code 28, from network B itself the answer is 200; `nft list ruleset` has the chains `NETAVARK-ISOLATION-1` to `-3` with each bridge; `cat /proc/net/route` in a container of an `--internal` network has only the line of the subnet, in an open network also `eth0 00000000 <gateway> 0003`
+- Status: answered
+
+Answer: Option a. The test keeps the two `curl` assertions with exit code 7 for the internal network and the `network inspect` assertions. The control with `internal: false` is: `cat /proc/net/route` in a container of that network has a line whose second field is `00000000`; the same command in the container of the internal network has no such line. No assertion needs a packet from one bridge network to a different one; a later card reaches the destination only from a container that `attach` connected (Q-69).
+
+## Q-71 The object model of the tests does not know --env and --ip as options with a value
+
+- Task: M2-S3-T10b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T10b line Files
+- Quote: "Files: change `src/controller/containers/workspace-objects.ts`; change `src/controller/containers/workspace-objects.test.ts`; change `src/controller/containers/main-container.ts`; change `src/controller/containers/seccomp-support.test.ts`; change `src/testing/workspace-target.ts`"
+- Problem: The main container now gets `--env <k>=<v>` and `--ip <address>`. `VALUE_OPTIONS` of `src/testing/object-model.ts` has neither, so the model takes their values for the image, and the unit tests of the card fail. The file is not in the line Files.
+- Options: (a) M2-S3-T10b may add `--env` and `--ip` to `VALUE_OPTIONS` of `src/testing/object-model.ts` (b) the tests avoid the model
+- Proposal: a, because it is an addition to a test double and changes no assertion.
+- Evidence: `src/testing/object-model.ts` line 28: `VALUE_OPTIONS` has `--label`, `--user`, `--network` and others, not `--env` and `--ip`
+- Status: answered
+
+Answer: Option a. M2-S3-T10b may change `src/testing/object-model.ts`, only so that it reads `--env` and `--ip` as options with a value. Its last message names the file.
+
+## Q-72 The gate test asks for example.org, which the real proxy of M2-S3-T08 permits
+
+- Task: M2-S3-T03
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T03 table Tests, `EGR-6 EGR-7 EGR-8: a container reaches the proxy and nothing else`; M2-S3-T08 line Files
+- Quote: "`curl --proxytunnel --proxy http://<address>:3128 http://example.org/` prints an error with `403`."
+- Problem: The gate of M2-S3-T02 refused each request. M2-S3-T08 replaced it with the proxy, which permits `example.org:80` in the mode `public`. The test then gets the page of the public server `example.org` and fails; a test must not contact a public server (conventions section 6.7). M2-S3-T08 does not have `tests/e2e/network.test.ts` in its line Files.
+- Options: (a) the test asks for `http://unlisted.test:25/`: the mode `public` refuses port 25 before a name resolution (EGR-21), so the answer is `403` and no packet leaves the gate (b) use rules that permit nothing
+- Proposal: a, because it keeps the mode of the test and shows the refusal of the real proxy without a lookup.
+- Evidence: `bun test tests/e2e/network.test.ts` on podman 6.2.1 after M2-S3-T08: `Expected to contain: "403"`, `Received: "<!doctype html>...<title>Example Domain</title>"`
+- Status: answered
+
+Answer: Option a, done by the orchestrator in `tests/e2e/network.test.ts`: the request is `http://unlisted.test:25/`, the assertion with `403` stays. No end-to-end test and no demonstration names a public host; a destination of a test is the test destination (`listed.test`, `unlisted.test`, its address) or a destination that the gate refuses before a name resolution.
+
+## Q-73 The open workspace reaches the destination only if the destination is attached to it
+
+- Task: M2-S3-T10c
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T10c table Tests, `EGR-2 EGR-11: the mode open has a direct route and no gate`; step 4
+- Quote: "the direct request prints `destination 80`" and "`forEachTarget` closes the target before the file's `afterAll`"
+- Problem: (1) The engine drops packets between two bridge networks (Q-70), so the main container of the open workspace cannot reach the destination in its own network. (2) The cleanup of the target ran before the `afterAll` of the file and failed with `object_in_use` for the repository volume of a shared workspace.
+- Options: (a) the test calls `attach(<main container of the open workspace>)`, then the direct request prints `destination 80`; it also reads `/proc/net/route` and expects a default route (b) remove the direct request
+- Proposal: a, with the control of Q-70 for the route.
+- Evidence: Q-70; `bun test tests/e2e/network.test.ts` of M2-S3-T01b with a shared workspace: `cleanup failed: could not remove volume manamurl-repo-...: object_in_use`
+- Status: answered
+
+Answer: Option a. In `beforeAll`, the test also calls `attach` with the name of the main container of the open workspace. The test of the mode `open` keeps its assertions and adds: `cat /proc/net/route` in that container has a line whose second field is `00000000`. For (2) the orchestrator changed `forEachTarget` in `src/testing/e2e-target.ts`: the cleanup of the target now runs after the `afterAll` of the test file, so a file can share a workspace among its tests and remove it in its `afterAll`.
+
+## Q-74 The HTTP forwarding of T02 breaks the earlier gate-main test that expects 501
+
+- Task: M2-S4-T02
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T02 line Files and Acceptance; src/supervisor/gate/gate-main.test.ts
+- Quote: "Remove the answer `501`." and "`expect(getResponse.split(\"\\r\\n\")[0]).toBe(\"HTTP/1.1 501 Not Implemented\")`"
+- Problem: `src/supervisor/gate/gate-main.test.ts`, made by M2-S3-T02, asserts in `the first gate refuses each request` that `GET http://example.org/ HTTP/1.1` gets `HTTP/1.1 501 Not Implemented`. T02 removes that answer and forwards a permitted plain HTTP request, so this earlier test fails. The line Files of T02 does not name `src/supervisor/gate/gate-main.test.ts`, and its Acceptance does not run that file. Fact 1 says a card that breaks an earlier test file must name that file in Files; Files cannot be changed in preparation, and Q-44 covers only new fields of shared types.
+- Options: (a) add `src/supervisor/gate/gate-main.test.ts` to Files and to the second Acceptance command of M2-S4-T02, and change the assertion for `GET http://example.org/` to the new forwarding/refusal behaviour of T02; (b) change the gate-main test in T02's Files only to expect a gateway answer that T02 can give without a destination; (c) another file list from the source owner
+- Proposal: (a), because the earlier test states the old answer 501 that T02 explicitly removes, and the test needs an engine-free expected answer at T02 (for example `502` when the gate has no resolver/connection to example.org on the test network, or the new assertion chosen by the source owner).
+- Evidence: grep finds the only expectation of `501 Not Implemented` in `src/supervisor/gate/gate-main.test.ts:148`; T02 Files lists only `src/supervisor/gate/proxy.ts`, `request-head.ts`, two new gate files and `tests/e2e/network-modes.test.ts`; no tests/e2e or scripts/dev assertion depends on 501 (grep tests/e2e scripts/dev for 501 is empty).
+- Status: answered
+
+Answer: Option a, with this assertion. M2-S4-T02 may change `src/supervisor/gate/gate-main.test.ts` and runs it in its Acceptance. The request of that test must not name a public host, because the proxy now forwards a permitted request (Q-72): it becomes `GET http://unlisted.test:25/ HTTP/1.1` in the mode `public`, and the first line of the answer is the refusal of M2-S4-T02 for a port that is not permitted (`HTTP/1.1 403 Forbidden`). The test makes no name resolution and no connection.
+
+## Q-75 The real-engine reuse control relies on Podman network report fields driver and internal
+
+- Task: M2-S4-T04
+- Date: 2026-12-30
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T04 steps 1 and 2, table Tests `EGR-41 EGR-42: a prepared network with a direct route is refused`; src/controller/network-access/workspace-network.ts and tests/e2e/network.test.ts
+- Quote: "`makeTestWorkspace` with this `id` throws a message with `the property internal is false and not true`"
+- Problem: On a real rootless Podman the control expects `checkNetwork` to read the lowercase report fields `driver` and `internal`. The source confirms from a real engine only `labels`, `subnets[].subnet` and `dns_enabled` (tests/e2e/network.test.ts reads these; object-model.ts writes all five lowercase names). Fact 13 asks for a question when a real-engine control relies on an engine report field that the source does not show the engine fills.
+- Options: (a) confirm that Podman 6.2.1 rootless `podman network inspect` reports `driver` and `internal` with these names, and keep step 1 as written (b) if one field has another name or is absent, the card needs that field name/source change before it can assert the exact text `the property internal is false and not true`
+- Proposal: (a), after checking `podman network inspect` on the test machine; the field names in src/testing/object-model.ts are the expected Podman names.
+- Evidence: tests/e2e/network.test.ts:344-358 reads `report.labels`, `report.subnets` and `report.dns_enabled` from a real Podman network inspect, but not `driver` or `internal`; src/testing/object-model.ts:456-467 writes `driver`, `internal`, `dns_enabled`, labels and subnets for its stand-in.
+- Status: answered
+
+Answer: Option a, confirmed on the test machine (podman 6.2.1 rootless, netavark): `podman network inspect` gives `"driver":"bridge"` and `"internal":true` (or `false`) with these names, next to `subnets`, `dns_enabled` and `labels` (Q-60).
+
+## Q-76 The three no_answer messages of probeGate are not given
+
+- Task: M2-S4-T05
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T05 step 6
+- Quote: "If the gate is absent, does not run or has a different address on the network, give `failure(\"no_answer\", <which one>)`"
+- Problem: Step 5 names three conditions but no exact message text for each, and fact 9 requires the exact message text in the card. No requirement text or source file decides these messages; T10 step 1 does give three cause texts for the same conditions (`the gate is absent`, `the gate does not run`, `the gate does not have its address`), but T10 is a later card and its fourth cause differs.
+- Options: (a) use the three texts of T10 step 1 in T05 step 5: `the gate is absent`, `the gate does not run`, `the gate does not have its address` (b) another three exact texts from the source owner
+- Proposal: (a), because T10 must later distinguish the same three conditions without a second vocabulary, and the three texts are already in the sprint file at T10 step 1.
+- Evidence: M2-S4-T05 step 5 has `<which one>`; M2-S4-T10 step 1 names `the gate is absent`, `the gate does not run`, `the gate does not have its address` and `the proxy of the gate does not answer`; src/shared/outcome.ts has no text for these conditions.
+- Status: answered
+
+Answer: Option a: `the gate is absent`, `the gate does not run`, `the gate does not have its address`.
+
+## Q-77 readGateState reads Config.Env from a real container report
+
+- Task: M2-S4-T05
+- Date: 2026-12-30
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T05 step 4; src/testing/engine-reports.ts and src/controller/engine-results/objects.ts
+- Quote: "`rules` is the value of `MANAMURL_GATE_RULES` in `Config.Env`"
+- Problem: The card relies on container inspect reports on a real engine having `Config.Env` as an array of `KEY=VALUE` strings (T05 unit tests write it, and later real-engine checks call `readGateState`). The source confirms real-engine fields `State.Running`, `Config.Labels`, `NetworkSettings.Networks[].IPAddress` in tests/e2e and objects.ts, but no source file or earlier end-to-end test shows the engine fills `Config.Env`; fact 13 asks for a question when this cannot be told from the source.
+- Options: (a) confirm that Podman 6.2.1 rootless and Docker 28 container inspect report `Config.Env` as an array like `["MANAMURL_GATE_RULES=...","MANAMURL_GATE_SUBNET=..."]`, and keep step 4 (b) if not, the card needs the field/path from which rules are read on a real engine
+- Proposal: (a), after checking `podman container inspect` on a gate container of the test machine.
+- Evidence: src/testing/engine-reports.ts `goodReport` Config has only `User`; tests/e2e/labels.test.ts and network.test.ts confirm labels/network settings on real Podman, not `Config.Env`; grep for `Config.Env` in src/tests/e2e/scripts is empty before T05.
+- Status: answered
+
+Answer: Option a, confirmed on the test machine (podman 6.2.1 rootless): `podman container inspect` gives `Config.Env` as a list of texts `KEY=VALUE`, for example `["PATH=...","container=podman","MANAMURL_GATE_RULES={\"mode\":\"public\"}","MANAMURL_GATE_SUBNET=10.213.0.0/28"]`. The list also has values of the image and of the engine; read only the entry that starts with `MANAMURL_GATE_RULES=`. An absent entry or a value that is not valid JSON for `GateRules` is a `failure` of the read, not empty rules.
+
+## Q-78 The message text of the no_gate failure is not given
+
+- Task: M2-S4-T08
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T08 step 5 (and the same failure in steps 3 and 4)
+- Quote: "If the old gate does not answer, keep the two containers and give `failure(\"no_gate\", ...)`."
+- Problem: The card uses `...` in place of the exact message text. Fact 9 requires the exact message text in the card and asks for the proposed text in a question when the card has `...`. No requirement text or source file decides this message.
+- Options: (a) `failure("no_gate", "the old gate does not answer")` for all `no_gate` results of step 5 (and steps 3 and 4) (b) another exact text from the source owner
+- Proposal: (a), because it says which gate and which fact failed without adding a new fact, and the same text can be used by T09 step 5 and T08 steps 3 and 4.
+- Evidence: all occurrences of `no_gate` in docs/build before preparation are in this sprint file with the placeholder; grep of src finds no `no_gate` text.
+- Status: answered
+
+Answer: Option a: `failure("no_gate", "the old gate does not answer")` in steps 3, 4 and 5.
+
+## Q-79 rollBack removes the new gate but its Gives signature cannot give name_in_use
+
+- Task: M2-S4-T08
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T08 line Gives `rollBack` and step 4; fact 21
+- Quote: "`rollBack(deps: ReplacementDeps, input: ReplacementInput): Promise<Outcome<true, \"no_gate\">>`"
+- Problem: Fact 21 says an object is removed only if its label `manamurl.workspace` is exactly the workspace identifier; an absent or different label gives `name_in_use` and removes nothing, and each card that removes or replaces a container must say so. Step 4 removes the new gate, but the Gives signature of `rollBack` limits failure reasons to `"no_gate"`, so it cannot return `failure("name_in_use", ...)`. The Gives signature and Files cannot be changed in preparation.
+- Options: (a) widen the failure reason of `rollBack` in Gives and in the source to `GateReason` (or add `"name_in_use"`) so a foreign `newGate` gives `failure("name_in_use", "<name>: a container with this name belongs to a different workspace")` and is not removed (b) keep the Gives signature and define the foreign-label result as the existing `no_gate` failure with no removal
+- Proposal: (a), because fact 21 explicitly names `name_in_use` for an absent or different label, and GateReason already contains `name_in_use` through HostEngineRefusal.
+- Evidence: M2-S4-T08 Gives line `rollBack(...): Promise<Outcome<true, "no_gate">>`; M2-S4-T06 step 3 and the existing `ensureWorkspaceAccess` use `failure("name_in_use", "<name>: a container with this name belongs to a different workspace")`; no `name_in_use` is in the `"no_gate"` reason type.
+- Status: answered
+
+Answer: Option a. `rollBack` has the result type `Promise<Outcome<true, "no_gate" | "name_in_use">>`. A new gate whose label `manamurl.workspace` is not exactly the identifier of the workspace gives `failure("name_in_use", "<name>: a container with this name belongs to a different workspace")` and is not removed. Each caller of `rollBack` in M2-S4-T08, T09 and T09b gives this failure back unchanged.
+
+## Q-80 Adding gateReplacement to ALL_RECORD_KINDS breaks the earlier exact list test
+
+- Task: M2-S4-T09b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T09b step 1 and line Files; src/controller/data-model/text-records.test.ts
+- Quote: "Add the kind to `ALL_RECORD_KINDS`." and "`expect(ALL_RECORD_KINDS.map((kind) => kind.name)).toEqual([...])`"
+- Problem: `src/controller/data-model/text-records.test.ts` test `DAT-9: the list has a kind for each record of tables 2 to 6` compares the complete ordered list of `ALL_RECORD_KINDS.map((kind) => kind.name)` with 55 names. T09b adds `gateReplacement` to `ALL_RECORD_KINDS`, so this earlier test fails. The line Files of T09b does not name `src/controller/data-model/text-records.test.ts`, and its Acceptance does not run that file. Fact 1 says a card that breaks an earlier test file must name that file in Files; Files cannot be changed in preparation, and Q-44 does not cover record kinds.
+- Options: (a) add `src/controller/data-model/text-records.test.ts` to Files of T09b and add `bun test src/controller/data-model/text-records.test.ts` to Acceptance, and in that test append `"gateReplacement"` to the expected names where the source owner says it belongs (after `workspace`/`removal` or at the end); (b) another allowed list/order
+- Proposal: (a), because the existing test asserts the exact list and T09b explicitly changes the list; the exact insertion position must match `src/shared/records/all-kinds.ts` (current list ends with `confirmationRequest`; putting the new kind after `removalKind` near workspace kinds or at the end is a source-owner choice).
+- Evidence: src/shared/records/all-kinds.ts:63-119 is the source list; src/controller/data-model/text-records.test.ts:140-197 expects the exact same 55 names; `plan.py verify M2-S4-T09b` reports no earlier test file in Files.
+- Status: answered
+
+Answer: Option a. M2-S4-T09b may change `src/controller/data-model/text-records.test.ts` and runs it in its Acceptance. `gateReplacement` is the last entry of `ALL_RECORD_KINDS`, after `confirmationRequest`, and the last name of the expected list of the test; no other name moves.
+
+## Q-81 The CLI and output contract of replacement-child.ts is not given
+
+- Task: M2-S4-T09b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T09b step 7 and table Tests `EGR-56: a controller process that ends is continued by the next one`
+- Quote: "write a program that opens the store and the engine of its arguments, calls `startReplacement`, and prints each engine command before it sends it" and "sends `SIGKILL` after the line with the second `network disconnect`"
+- Problem: The card does not give the argument list of `src/testing/replacement-child.ts`, how it opens the real engine access (the e2e test has an `E2eTarget` with `EngineAccess`, program, route and clock, while source `openHostEngine` also needs facts from `readEngineFacts`/`readSystemFacts`), how the store directory/workspace/input values are passed, or the exact line format and flushing that the parent waits for before `SIGKILL`. The e2e test cannot be written against an unspecified child contract, and the store lock/temp directories of the child must be cleaned by the test (fact 6).
+- Options: (a) define an exact JSON argument, for example `bun src/testing/replacement-child.ts <stateDirectory> <engineProgram> <workspaceId> <projectId> <network> <subnet> <image> <newRulesJson> <oldRulesJson>` where the child builds its engine with `openHostEngine` and prints one line `COMMAND <argv joined by one space>` on stdout with `flush` before each engine method; the parent reads lines until the line contains `network disconnect` for the second time and kills with `SIGKILL`; (b) another exact argument/line contract from the source owner
+- Proposal: (a), because it gives the e2e test one stable line and exact arguments, uses only source `openHostEngine`, and lets the parent track the second `network disconnect` line.
+- Evidence: current T09b step 7 has no signature or line format; `src/testing/e2e-target.ts` `openE2eTarget` creates its own temporary home and has an `observe` callback, but the card does not say the child uses `openE2eTarget` or passes the target name; `src/controller/containers/host-engine.ts` `openHostEngine` needs `EngineAccess` and `HostEngineFacts`.
+- Status: answered
+
+Answer: Option a. The call is `bun src/testing/replacement-child.ts <stateDirectory> <engineProgram> <workspaceId> <projectId> <network> <subnet> <image> <newRulesJson> <oldRulesJson>`. The child makes its engine access for a local route with `<engineProgram>`, reads the facts as `openEngine` of `src/testing/workspace-target.ts` does, and uses `openHostEngine`. Before each engine command it writes one line `COMMAND <argv joined by one space>` to standard output and waits until the line is written. The parent reads lines, sends `SIGKILL` after the second line that contains `network disconnect`, and removes the state directory and each object of the test in a `finally` part.
+
+## Q-82 Result handling of startReplacement and resumeReplacement is only partly given
+
+- Task: M2-S4-T09b
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T09b steps 2, 3, 4, 6
+- Quote: "After a `rollBack`, call `deps.notify` with `{ workspaceId, cause: \"the controller ended during the replacement\", rulesInEffect: oldRules after success else undefined }`; result/record handling is in the question."
+- Problem: Fact 10 asks each step that calls a function of the source to say what happens for each result kind. The card does not say: (1) what `resumeReplacement` returns after `rollBack` gives `success`, `failure("no_gate")` or `unknown`; (2) whether the record is deleted or kept after a failed or unknown `rollBack`; (3) whether the `notify` result changes the return; (4) the exact `rulesInEffect` of that notice when rollBack does not give success.
+- Options: (a) after `rollBack` gives `success`, delete the record, call `notify` with `rulesInEffect: record.oldRules` and return `success(true)`; after `rollBack` gives `failure("no_gate")`, call `notify` with `rulesInEffect: undefined`, keep the record and return that failure; after `unknown`, call no notify, keep the record and return `unknown`; `notify`'s result does not change the return (b) another exact table for these results
+- Proposal: (a), because it matches T08 step 7 (`rulesInEffect` is `oldRules` only after a successful rollBack, and notify's result does not change the result) and keeps the record when the replacement is still unfinished for the next controller.
+- Evidence: T08 step 7 already defines the notice fields for a rollback; M2-S4-T09 step 6 keeps both gates when rollBack's first read is unknown; M2-S4-T09b Gives returns `Outcome<true,string>`.
+- Status: answered
+
+Answer: Option a. After `rollBack` gives `success`: delete the record, call `notify` with `rulesInEffect: record.oldRules`, return `success(true)`. After `failure` (`no_gate` or `name_in_use`): call `notify` with `rulesInEffect: undefined`, keep the record, return that failure. After `unknown`: no `notify`, keep the record, return the `unknown`. The result of `notify` does not change the return. If the deletion of the record does not give `success`, return that result and call no `notify`.
+
+## Q-83 The message text of the absent failure is not given
+
+- Task: M2-S4-T10
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T10 step 4
+- Quote: "A record that is absent gives `failure(\"absent\", ...)`."
+- Problem: The card uses `...` for the message of the absent workspace record. Fact 9 requires the exact message text and asks for a proposed text in a question. No requirement or source file in Uses decides this message; other data-model functions use the pattern `` `there is no workspace ${id}` `` (src/controller/data-model/create.ts and remove.ts), but those files are not in this card's Uses.
+- Options: (a) `failure("absent", "there is no workspace <workspaceId>")` (b) another exact text from the source owner
+- Proposal: (a), because it matches the existing source texts `` `there is no workspace ${id}` `` in src/controller/data-model/create.ts:178 and src/controller/data-model/remove.ts:124.
+- Evidence: M2-S4-T10 step 3 has `failure("absent", ...)`; grep src shows `there is no workspace ${id}` as the existing text for a missing workspace record.
+- Status: answered
+
+Answer: Option a: `failure("absent", "there is no workspace <workspaceId>")`.
+
+## Q-84 Failure results of readGateState and the unknown return of updateNetworkFault are not given
+
+- Task: M2-S4-T10
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-04.md M2-S4-T10 steps 1, 2 and 4
+- Quote: "An `unknown` read or probe gives `unknown`" and "For `unknown` it changes nothing."
+- Problem: Fact 10 requires each step that calls a function of the source to say what happens for each result kind the function can give. `readGateState` returns `Outcome<Found<GateState>, string>` and can give `failure`; `checkRoute` must return `Outcome<RouteState, never>`, which has no failure kind; `repairGate` returns `Outcome<true, GateReason>`, whose failure reasons do not include an arbitrary string from the read; and `updateNetworkFault` returns `Outcome<true, string>` but step 2 only says that for `unknown` it changes nothing, not what it returns.
+- Options: (a) in `checkRoute`, a `failure` of `readGateState` becomes `unknown("no_answer", result.message)`; in `repairGate`, a `failure` of the read becomes `failure("refused", result.message)` if its reason is not a `GateReason` (or return its reason when it is `refused`/`absent`/`name_in_use`/`object_in_use`); in `updateNetworkFault`, `unknown` returns `success(true)` after changing nothing (b) another exact mapping from the source owner
+- Proposal: (a), because it keeps the "not known is not a fault" rule of step 1, avoids inventing new reason strings in `GateReason`, and reports that the store transaction completed without changing the record.
+- Evidence: src/shared/outcome.ts defines `Outcome<T,R>` with `success`, `failure`, `unknown`; M2-S4-T05 Gives `readGateState(...): Promise<Outcome<Found<GateState>, string>>`; M2-S4-T10 Gives `checkRoute(...): Promise<Outcome<RouteState, never>>` and `repairGate(...): Promise<Outcome<true, GateReason>>`.
+- Status: answered
+
+Answer: Option a. In `checkRoute`, a `failure` of `readGateState` gives `unknown("no_answer", result.message)`. In `repairGate`, a `failure` of the read with one of the reasons `refused`, `absent`, `name_in_use` or `object_in_use` goes back unchanged, each other reason gives `failure("refused", result.message)`. `updateNetworkFault` returns `success(true)` for an `unknown` route state and changes nothing.

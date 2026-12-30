@@ -16,6 +16,7 @@ function specFor(role: ContainerRole): ContainerSpec {
     tmpfs: [],
     limits: { processes: 1 },
     labels: {},
+    env: {},
   };
 }
 
