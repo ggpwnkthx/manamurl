@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { assertNever } from "../../shared/bug";
 import { failure, type Outcome, success } from "../../shared/outcome";
-import type { ContainerRole } from "./container-spec";
+import { type ContainerRole, ENGINE_CAPABILITIES, ENGINE_DEVICES } from "./container-spec";
 import type { HostEngine } from "./host-engine";
 
 export type AuditCheck = {
@@ -18,6 +18,7 @@ const mountSchema = z.object({
 });
 
 const engineReportSchema = z.object({
+  Id: z.unknown().optional(),
   Name: z.unknown().optional(),
   Config: z.object({
     User: z.unknown().optional(),
@@ -67,6 +68,46 @@ export function parseReport(raw: unknown): Outcome<EngineReport, "bad_report"> {
   return success(parsed.data);
 }
 
+type RoleLimits = {
+  readonly capabilities: ReadonlySet<string>;
+  readonly devices: ReadonlySet<string>;
+  readonly noNewPrivileges: boolean;
+  readonly mainNetwork: boolean;
+};
+
+const ROLE_LIMITS: Record<ContainerRole, RoleLimits> = {
+  workspace: {
+    capabilities: new Set<string>(),
+    devices: new Set<string>(),
+    noNewPrivileges: true,
+    mainNetwork: false,
+  },
+  egress: {
+    capabilities: new Set<string>(),
+    devices: new Set<string>(),
+    noNewPrivileges: true,
+    mainNetwork: false,
+  },
+  engine: {
+    capabilities: new Set(ENGINE_CAPABILITIES),
+    devices: new Set(ENGINE_DEVICES),
+    noNewPrivileges: false,
+    mainNetwork: true,
+  },
+  helper: {
+    capabilities: new Set<string>(),
+    devices: new Set<string>(),
+    noNewPrivileges: true,
+    mainNetwork: false,
+  },
+  room: {
+    capabilities: new Set<string>(),
+    devices: new Set<string>(),
+    noNewPrivileges: true,
+    mainNetwork: false,
+  },
+};
+
 function capabilityName(name: string): string {
   const upper = name.toUpperCase();
   return upper.startsWith("CAP_") ? upper.slice(4) : upper;
@@ -88,20 +129,19 @@ function capabilityField(present: boolean, value: unknown): CapabilityField {
   return { valid: true, names: value.map(capabilityName) };
 }
 
-function capabilityCheck(role: ContainerRole, report: EngineReport): AuditCheck {
+function capabilityCheck(limits: RoleLimits, report: EngineReport): AuditCheck {
   const hostConfig = report.HostConfig;
   const hasBoundingCaps = "BoundingCaps" in report;
   const capAdd = capabilityField("CapAdd" in hostConfig, hostConfig.CapAdd);
   const capDrop = capabilityField("CapDrop" in hostConfig, hostConfig.CapDrop);
   const bounding = capabilityField(hasBoundingCaps, report.BoundingCaps);
-  const permitted = role === "engine" ? new Set(["SETUID", "SETGID"]) : new Set<string>();
 
   let ok =
     capAdd.valid &&
     capDrop.valid &&
     bounding.valid &&
-    capAdd.names.every((name) => permitted.has(name)) &&
-    bounding.names.every((name) => permitted.has(name));
+    capAdd.names.every((name) => limits.capabilities.has(name)) &&
+    bounding.names.every((name) => limits.capabilities.has(name));
   if (ok && !hasBoundingCaps && !capDrop.names.includes("ALL")) {
     ok = false;
   }
@@ -121,8 +161,6 @@ const NO_NEW_PRIVILEGES_VALUES = new Set([
   "no-new-privileges:true",
   "no-new-privileges=true",
 ]);
-
-const ENGINE_DEVICE_PATHS = new Set(["/dev/net/tun", "/dev/fuse"]);
 
 function noNewPrivilegesCheck(report: EngineReport): AuditCheck {
   const securityOpt = report.HostConfig.SecurityOpt;
@@ -174,23 +212,23 @@ function readOnlyRootCheck(report: EngineReport): AuditCheck {
   };
 }
 
-function engineDeviceAllowed(entry: unknown): boolean {
+function engineDeviceAllowed(allowed: ReadonlySet<string>, entry: unknown): boolean {
   if (typeof entry !== "object" || entry === null || !("PathOnHost" in entry)) {
     return false;
   }
   const path = (entry as { PathOnHost?: unknown }).PathOnHost;
-  return typeof path === "string" && ENGINE_DEVICE_PATHS.has(path);
+  return typeof path === "string" && allowed.has(path);
 }
 
-function devicesCheck(role: ContainerRole, report: EngineReport): AuditCheck {
+function devicesCheck(limits: RoleLimits, report: EngineReport): AuditCheck {
   const present = "Devices" in report.HostConfig && report.HostConfig.Devices !== undefined;
   const devices = report.HostConfig.Devices;
   let ok = false;
   if (present) {
     if (devices === null || (Array.isArray(devices) && devices.length === 0)) {
       ok = true;
-    } else if (role === "engine" && Array.isArray(devices)) {
-      ok = devices.every(engineDeviceAllowed);
+    } else if (Array.isArray(devices)) {
+      ok = devices.every((entry) => engineDeviceAllowed(limits.devices, entry));
     }
   }
   return {
@@ -248,7 +286,38 @@ function socketsCheck(report: EngineReport): AuditCheck {
   return { id: "sockets", requirement: "ISO-31", state: "ok", found: `${mounts.length} mounts` };
 }
 
-export function auditReport(role: ContainerRole, report: EngineReport): AuditCheck[] {
+function engineNetworkCheck(
+  report: EngineReport,
+  mainContainer: { id: string; name: string } | undefined,
+): AuditCheck {
+  const value = report.HostConfig.NetworkMode;
+  if (mainContainer === undefined || value === undefined) {
+    return {
+      id: "engine-network",
+      requirement: "NST-2",
+      state: "not_known",
+      found: mainContainer === undefined ? "the main container is not known" : textOf(value),
+    };
+  }
+  let ok = false;
+  if (typeof value === "string" && value.startsWith("container:")) {
+    const target = value.slice("container:".length);
+    ok = target === mainContainer.id || target === mainContainer.name;
+  }
+  return {
+    id: "engine-network",
+    requirement: "NST-2",
+    state: ok ? "ok" : "fail",
+    found: textOf(value),
+  };
+}
+
+export function auditReport(
+  role: ContainerRole,
+  report: EngineReport,
+  mainContainer?: { id: string; name: string },
+): AuditCheck[] {
+  const limits = ROLE_LIMITS[role];
   const privileged = report.HostConfig.Privileged;
   const user = report.Config.User;
   const checks: AuditCheck[] = [
@@ -264,15 +333,18 @@ export function auditReport(role: ContainerRole, report: EngineReport): AuditChe
       state: user === "59000:59000" ? "ok" : "fail",
       found: textOf(user),
     },
-    capabilityCheck(role, report),
+    capabilityCheck(limits, report),
   ];
   checks.push(
     ...NAMESPACE_CHECKS.map(({ field, id }) => namespaceCheck(report.HostConfig, field, id)),
   );
-  if (role !== "engine") {
+  if (limits.noNewPrivileges) {
     checks.push(noNewPrivilegesCheck(report));
   }
-  checks.push(readOnlyRootCheck(report), devicesCheck(role, report));
+  checks.push(readOnlyRootCheck(report), devicesCheck(limits, report));
+  if (limits.mainNetwork) {
+    checks.push(engineNetworkCheck(report, mainContainer));
+  }
   checks.push(mountTypesCheck(report), socketsCheck(report));
   return checks;
 }
