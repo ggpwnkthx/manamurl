@@ -3000,3 +3000,18 @@ Answer: a. The orchestrator measured it on the test machine (see Evidence). T01 
 - Status: answered
 
 Answer: a. The test reads `HostConfig.Devices`. If the list is not empty, the set of `PathOnHost` is exactly the two paths. If it is empty, the facts of the target must say that the engine is a rootless Podman, and then the test asserts: the words after each `--device` in `Config.CreateCommand` are exactly the two paths, and `test -c /dev/fuse && test -c /dev/net/tun` exits with 0 in the engine container. Consequence that stays open: on a rootless Podman the check `devices` of the audit sees an empty list, so it cannot refuse a third device there (NST-24); the controller itself gives only the two (`ENGINE_DEVICES`). The orchestrator tells the person.
+
+## Q-198 The nested engine cannot run a container: the image has no nft program and crun makes a keyring
+
+- Task: M2-S10-T11
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T01 steps 1 and 3 (the image), found by M2-S10-T11 step 4
+- Quote: "Install `podman fuse-overlayfs uidmap netavark aardvark-dns passt crun tini libcap2-bin ca-certificates` with one call of `install-packages.sh`"
+- Problem: With the image of T01, `docker run` in the main container fails twice: netavark cannot execute `nft` for the bridge network of the nested container, and then crun cannot make a session keyring, because the profile of NST-32 refuses `keyctl`. The files of T11 do not include the `Containerfile`, and the specification names no package list.
+- Options: (a) add the package `nftables` to the image and `keyring = false` to `[containers]` of `/etc/containers/containers.conf`; T11 can change `images/engine/Containerfile` for it (b) permit `keyctl` in the engine profile
+- Proposal: a, because NST-32 requires that `keyctl` is refused, and a nested container needs no keyring.
+- Evidence: On Podman 6.2.1 rootless: `docker: Error response from daemon: netavark: nftables error: unable to execute "nft": No such file or directory`; with `nftables`: `crun: create keyring ...: Operation not permitted: OCI permission denied`; with the two changes `tests/e2e/nested-container.test.ts` passes 3 of 3.
+- Status: answered
+
+Answer: a. The orchestrator measured the two changes on the test machine (see Evidence). T11 can change `images/engine/Containerfile`: the word `nftables` at the end of the package list of the one call of `install-packages.sh`, and the line `keyring = false` after `events_logger = "file"` in `[containers]` of `/etc/containers/containers.conf`. No limit of an earlier card gets weaker: the profile still refuses `keyctl`.
