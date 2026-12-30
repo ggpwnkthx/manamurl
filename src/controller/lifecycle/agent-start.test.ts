@@ -24,6 +24,7 @@ function scriptWith(answers: Record<string, ScriptedAnswer[]>): SupervisorScript
           },
         },
       ],
+      "term.state": [{ ok: { state: "ended", exitCode: 0 } }],
       ...answers,
     },
   });

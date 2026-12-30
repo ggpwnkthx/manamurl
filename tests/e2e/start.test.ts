@@ -18,10 +18,12 @@ import { inspectObject } from "../../src/controller/engine-results/objects";
 import type { EnginePrograms } from "../../src/controller/hosts/select-engine";
 import type { AgentCommands } from "../../src/controller/lifecycle/agent-start";
 import { createWorkspace } from "../../src/controller/lifecycle/create-workspace";
+import { startWorkspace } from "../../src/controller/lifecycle/start";
+import { changeState, updateWorkspace } from "../../src/controller/lifecycle/transitions";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
 import { systemIdSource } from "../../src/shared/id-source";
-import type { Outcome } from "../../src/shared/outcome";
+import { type Outcome, success } from "../../src/shared/outcome";
 import { workspaceKind } from "../../src/shared/records/projects";
 import { forEachTarget } from "../../src/testing/e2e-target";
 import { makeGitRepository } from "../../src/testing/git-repository";
@@ -262,6 +264,55 @@ forEachTarget("start", (target) => {
       .split("\n")
       .filter((line) => line !== "");
     expect(lines).toEqual([taskPrompt]);
+  });
+
+  test("LFC-22: a real container without a conversation gets the task prompt", async () => {
+    const current = controller;
+    const made = workspace;
+    expect(current).toBeDefined();
+    expect(made).toBeDefined();
+    if (current === undefined || made === undefined) {
+      return;
+    }
+    if (made.kind !== "success") {
+      throw new Error(made.kind === "failure" ? made.message : `${made.cause}: ${made.message}`);
+    }
+    const id = made.value.workspaceId;
+    const names = workspaceNames(id);
+    const removed = await changeEngine(target.engine, {
+      args: ["exec", names.main, "rm", "-f", "/home/agent/test-agent.conversation"],
+    });
+    expect(removed.kind).toBe("success");
+    if (removed.kind === "success" && removed.value.found) {
+      expect(removed.value.item.exitCode).toBe(0);
+    }
+    const stopped = await changeEngine(target.engine, {
+      args: ["stop", "--time", "10", names.main],
+    });
+    expect(stopped.kind).toBe("success");
+    const stateChanged = await changeState(current.lifecycle, id, "T8");
+    expect(stateChanged.kind).toBe("success");
+    const marked = await updateWorkspace(current.store, id, (old) => ({
+      ...old,
+      agentStartMark: "asked",
+      supervisorInstance: "b".repeat(32),
+    }));
+    expect(marked.kind).toBe("success");
+    const restarted = await startWorkspace(current.lifecycle, id, "other_start");
+    expect(restarted).toEqual(success({ state: "running" }));
+    const log = await readEngine(target.engine, {
+      args: ["exec", names.main, "cat", "/home/agent/test-agent.log"],
+    });
+    expect(log.kind).toBe("success");
+    if (log.kind !== "success" || !log.value.found) {
+      return;
+    }
+    expect(log.value.item.exitCode).toBe(0);
+    const lines = new TextDecoder()
+      .decode(log.value.item.stdout)
+      .split("\n")
+      .filter((line) => line !== "");
+    expect(lines.slice(-2)).toEqual(["--continue", taskPrompt]);
   });
 
   afterAll(async () => {
