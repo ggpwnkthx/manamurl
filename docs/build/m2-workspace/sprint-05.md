@@ -423,16 +423,21 @@ Expected: `1 pass`, `0 fail`; `2 pass`, `0 fail` on the target `podman@local`; `
   - `encodeFrame` in `src/shared/link/frames.ts`: `encodeFrame(frame: Frame): Outcome<Uint8Array, "too_large">` (M2-S5-T01)
   - `FrameReader` in `src/shared/link/frames.ts`: `class FrameReader { push(bytes: Uint8Array): Outcome<Frame[], "bad_length" | "bad_kind" | "bad_json"> }` (M2-S5-T01)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `ProgramReply` in `src/controller/containers/host-engine.ts`: `type ProgramReply = Promise<Outcome<ProgramResult, never>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** The command `manamurl connect` is a bridge between an `exec -i` and the supervisor.
 
 **Steps**
 
 1. In `connect.ts`, export `runConnect`. Set `CONNECT_LIMIT_MS = 15_000 // TRN-29`. With an absent socket or a refused connection, try again each 100 ms until the limit, because the supervisor can still be in its start.
-2. After the connection, the first byte from the supervisor must come before the same limit, counted from the start of the program. If not, write `manamurl: the supervisor does not answer` to `stderr` and return 1.
+2. After the connection, the first byte from the supervisor must come before the same limit, counted from the start of the program. If there is no connection or no first byte at the limit, write `manamurl: the supervisor does not answer` to `stderr` and return 1.
 3. Send nothing that did not come from `stdin`. Copy the bytes in the two directions unchanged, and wait for each write before the next read.
 4. At the end of `stdin`, close the socket and return 0. At the end of the socket, return 0. If the socket breaks, return 1.
 5. Add the word `connect` to `SUPERVISOR_WORDS` in `src/container/main.ts` and to `runSupervisorProgram` in `src/supervisor/main.ts`, with the socket "/run/manamurl/control.sock".
+6. In `tests/e2e/supervisor.test.ts`, keep the one shared workspace of the file from `beforeAll` for the connect test and remove it in `afterAll`; the target closes after the file's `afterAll`. The `run --rm` container removes itself; each test stops the exec process it starts.
 
 **Tests**
 
