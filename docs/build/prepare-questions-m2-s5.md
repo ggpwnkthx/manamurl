@@ -127,3 +127,13 @@
 - Options: (a) confirm on the test machine that Bun 1.4.5 and the pinned `@xterm/headless` and `@xterm/addon-serialize` give these exact results, and keep the steps (b) name each behavior that differs and give the replacement check
 - Proposal: a, after a small live probe on the test machine (no image build needed for the xterm headless part; a real container terminal probe can be run by the orchestrator).
 - Evidence: `bun --version` is 1.4.5; `node_modules/bun-types/bun.d.ts` declares `SpawnOptions.terminal?: TerminalOptions | Terminal` with `cols`, `rows` and `data`; `@xterm/headless` and `@xterm/addon-serialize` are not installed before T12 and no source file uses a terminal.
+
+## M2-S5-T12b: The parent process name inside the terminal has not been measured
+
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T12b table Tests `CMP-5 CMP-6: a terminal works through the link`
+- Quote: "`term.open` with `[\"bash\"]` in `/workspace`, `attach`, and `input` with `id; ps -o comm= -p $PPID` and a line end: in at most 10 seconds, the output contains `uid=59000(agent)` and a line `manamurl`."
+- Problem: The test expects `ps -o comm= -p $PPID` in the bash started by the supervisor to print `manamurl`. No source file or earlier end-to-end test measures the `comm` of the child parent of a `Bun.spawn` terminal in the compiled container program; fact 26 asks for what was measured or a question. The `uid=59000(agent)` text is already asserted by `tests/e2e/workspace-image.test.ts` and `tests/e2e/custom-image-check.test.ts`.
+- Options: (a) confirm on the test machine that the parent `comm` in the main container is `manamurl` and keep the assertion (b) use another command and expected text that the container program shows, such as `ps -o args= -p $PPID` containing `/opt/manamurl/bin/manamurl supervisor` or `connect`
+- Proposal: a, after the orchestrator runs a real-container terminal probe.
+- Evidence: `tests/e2e/workspace-image.test.ts:169` and `tests/e2e/custom-image-check.test.ts:277` assert `uid=59000(agent)`; no source or e2e test yet starts a terminal through the supervisor or reads the parent `comm`.

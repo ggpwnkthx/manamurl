@@ -961,6 +961,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
   - `makeTestWorkspace` in `src/testing/workspace-target.ts`: `makeTestWorkspace(target: E2eTarget, change?: TestChange): Promise<TestWorkspace>` (M2-S1-T02)
+  - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { readonly facts: HostEngineFacts; read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; run(args: string[], stdin?: string): ProgramReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply }` (M2-S5-T06b, source)
 
 **Goal.** A client in the controller sees the screen of a terminal and then its output, and can type.
 
@@ -970,6 +971,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 2. Frames of kind 1 can arrive before the answer. Keep them for this channel. After the answer, call `onScreen` first, then `onOutput` for each kept frame in sequence, and then for each new frame.
 3. `input` sends a frame of kind 2 on the channel. `detach()` sends `term.detach`, removes the client, and frees the channel after the answer.
 4. In `workspace-link.ts`, give each frame of kind 1 to `terminals.onData`, and each other frame to `onData` of the dependencies. When a session ends, all channels are free. M2-S6 attaches the clients again.
+5. In `tests/e2e/link.test.ts`, keep the one shared workspace and its `afterAll` removal. Each test stops its test supervisor in a `finally` part, and the terminal test ends its terminal with `term.close`.
 
 **Tests**
 
