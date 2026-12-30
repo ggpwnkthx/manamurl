@@ -1,7 +1,9 @@
-import { assertNever } from "../../shared/bug";
+import { assertNever, Bug } from "../../shared/bug";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
 import type { HostEngine } from "../containers/host-engine";
+import { recordFailedStart } from "../diagnostics/failed-starts";
+import { collectFacts, writeExplanation } from "./explanation";
 import type { LifecycleDeps, StartStep } from "./start";
 import { stopContainers } from "./stop-containers";
 import { changeState, type StateChange, type TransitionId } from "./transitions";
@@ -54,9 +56,34 @@ export async function endFailedStart(
   workspaceId: string,
   failed: FailedStep,
 ): Promise<Outcome<true, string>> {
-  void failed;
+  let explanation: string;
+  let mainNotKnown = false;
+  try {
+    const facts = await collectFacts(deps, workspaceId, failed);
+    mainNotKnown = facts.main.kind !== "success";
+    explanation = writeExplanation(facts);
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    deps.logger.log({
+      level: "error",
+      event: "workspace.explanation_failed",
+      message: `The explanation of the failed start of workspace ${workspaceId} could not be made.`,
+      code: "internal-error",
+      cause,
+    });
+    switch (failed.result.kind) {
+      case "failure":
+      case "unknown":
+        explanation = failed.result.message;
+        break;
+      case "success":
+        throw new Bug("the result of a failed step is a success.");
+      default:
+        return assertNever(failed.result);
+    }
+  }
   const marked = await doTransition(deps, workspaceId, "T5", {
-    lifecycle: { stopCause: "failed_start" },
+    lifecycle: { stopCause: "failed_start", pendingExplanation: explanation },
   });
   if (marked.kind !== "success") {
     return marked;
@@ -84,7 +111,17 @@ export async function endFailedStart(
     default:
       return assertNever(stopped);
   }
-  return await doTransition(deps, workspaceId, "T10");
+  if (failed.result.kind === "unknown" && mainNotKnown) {
+    return success(true);
+  }
+  const finished = await doTransition(deps, workspaceId, "T10", {
+    explanation: { text: explanation },
+  });
+  if (finished.kind !== "success") {
+    return finished;
+  }
+  await recordFailedStart(deps.store, deps.clock, workspaceId, explanation);
+  return success(true);
 }
 
 export async function continueStopping(
@@ -120,9 +157,18 @@ export async function continueStopping(
   const cause = stored.item.lifecycle?.stopCause;
   switch (cause) {
     case "failed_start": {
-      const changed = await doTransition(deps, workspaceId, "T10");
+      const pending = stored.item.lifecycle?.pendingExplanation;
+      const changed = await doTransition(
+        deps,
+        workspaceId,
+        "T10",
+        pending === undefined ? undefined : { explanation: { text: pending } },
+      );
       if (changed.kind !== "success") {
         return changed;
+      }
+      if (pending !== undefined) {
+        await recordFailedStart(deps.store, deps.clock, workspaceId, pending);
       }
       return success({ state: "error" });
     }
