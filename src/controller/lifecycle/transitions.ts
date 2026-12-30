@@ -1,5 +1,5 @@
 import { assertNever, Bug } from "../../shared/bug";
-import { failure, type Outcome, success } from "../../shared/outcome";
+import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { type LifecycleData, lifecycleOf } from "../../shared/records/lifecycle-data";
 import {
   type StoredWorkspaceState,
@@ -81,12 +81,15 @@ export const TRANSITIONS: readonly Transition[] = [
 
 const RECORD_TRANSITIONS: ReadonlySet<TransitionId> = new Set(["T1", "T2", "T3", "T16", "T18"]);
 
+export const ADOPTED_MESSAGE =
+  "A different controller can control this workspace. Take over the workspace first.";
+
 export async function changeState(
   deps: LifecycleDeps,
   workspaceId: string,
   transitionId: TransitionId,
   more?: StateChange,
-): Promise<Outcome<true, "not_permitted" | "not_saved">> {
+): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">> {
   if (RECORD_TRANSITIONS.has(transitionId)) {
     throw new Bug(`${transitionId} makes or deletes a record outside changeState.`);
   }
@@ -100,12 +103,15 @@ export async function changeState(
   }
 
   let fromState: StoredWorkspaceState | undefined;
-  const result = await deps.store.transact<"not_permitted">((tx) => {
+  const result = await deps.store.transact<"adopted" | "not_permitted">((tx) => {
     const stored = tx.get(workspaceKind, [workspaceId]);
     if (!stored.found) {
       return failure("not_permitted", `${transitionId} is not permitted from none.`);
     }
     const current = stored.item;
+    if (current.lifecycle?.adopted === true && transitionId !== "T8" && transitionId !== "T17") {
+      return failure("adopted", ADOPTED_MESSAGE);
+    }
     if (!transition.from.includes(current.state)) {
       return failure("not_permitted", `${transitionId} is not permitted from ${current.state}.`);
     }
@@ -154,12 +160,12 @@ export async function changeState(
       return success(true);
     }
     case "failure":
-      if (result.reason === "not_permitted") {
-        return failure("not_permitted", result.message, result.externalText);
+      if (result.reason === "adopted" || result.reason === "not_permitted") {
+        return failure(result.reason, result.message, result.externalText);
       }
       return failure("not_saved", result.message, result.externalText);
     case "unknown":
-      return failure("not_saved", result.message, result.externalText);
+      return unknown(result.cause, result.message, result.externalText);
     default:
       return assertNever(result);
   }
@@ -188,7 +194,7 @@ export async function updateWorkspace(
       }
       return failure("not_saved", result.message, result.externalText);
     case "unknown":
-      return failure("not_saved", result.message, result.externalText);
+      return unknown(result.cause, result.message, result.externalText);
     default:
       return assertNever(result);
   }

@@ -3,7 +3,7 @@ import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
 import type { LifecycleDeps } from "./start";
 import { stopWorkspace } from "./stop";
-import { updateWorkspace } from "./transitions";
+import { ADOPTED_MESSAGE, updateWorkspace } from "./transitions";
 
 export async function archiveWorkspace(
   deps: LifecycleDeps,
@@ -13,6 +13,10 @@ export async function archiveWorkspace(
     workspaceId,
     "archive",
     async (): Promise<Outcome<{ archived: true; stopped: Outcome<true> }, string> | undefined> => {
+      const current = deps.store.get(workspaceKind, [workspaceId]);
+      if (current.found && current.item.lifecycle?.adopted === true) {
+        return failure("adopted", ADOPTED_MESSAGE);
+      }
       const marked = await updateWorkspace(deps.store, workspaceId, (old) => ({
         ...old,
         archived: true,

@@ -24,7 +24,8 @@ export type ReconcileAction =
         | "connect"
         | "continue_agent"
         | "stop_again"
-        | "new_instance";
+        | "new_instance"
+        | "main_runs";
     }
   | { kind: "main_ended"; end: MainEnd };
 
@@ -65,6 +66,16 @@ function hasRunningAgentTerminal(hello: HelloAnswer | null): boolean {
 }
 
 export function planReconciliation(record: WorkspaceRecord, seen: SeenWorkspace): ReconcileAction {
+  if (record.lifecycle?.adopted === true) {
+    if (record.state === "running" && (seen.main === "stopped" || seen.main === "absent")) {
+      const end = seen.main === "absent" ? { ...seen.end, exitCode: null } : seen.end;
+      return { kind: "main_ended", end };
+    }
+    if (record.state === "stopped" && seen.main === "running") {
+      return { kind: "main_runs" };
+    }
+    return { kind: "none" };
+  }
   const runs = seen.main === "running" || seen.othersRun;
   if (record.archived && (record.state === "running" || record.state === "stopped") && runs) {
     return { kind: "stop_archived" };
@@ -278,6 +289,18 @@ export async function reconcileWorkspace(
       case "main_ended":
         await applyMainEnded(deps, workspaceId, action.end);
         return;
+      case "main_runs": {
+        const changed = await changeState(deps, workspaceId, "T17");
+        switch (changed.kind) {
+          case "success":
+          case "failure":
+          case "unknown":
+            break;
+          default:
+            return assertNever(changed);
+        }
+        return;
+      }
       case "continue_stopping":
         await continueStoppingAction(deps, workspaceId);
         return;
@@ -391,6 +414,7 @@ export async function reconcileHost(
         return;
       }
       if (
+        record.lifecycle?.adopted !== true &&
         (record.state === "stopped" || record.state === "running") &&
         seen.main === "running" &&
         seen.hello === null

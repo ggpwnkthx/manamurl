@@ -24,7 +24,7 @@ import { closeLink } from "./close-link";
 import { endFailedStart } from "./failed-start";
 import { type BeforeStart, readBeforeStart } from "./read-before-start";
 import { stopContainers } from "./stop-containers";
-import { changeState, type TransitionId } from "./transitions";
+import { ADOPTED_MESSAGE, changeState, type TransitionId } from "./transitions";
 import type { WorkspaceLinks } from "./workspace-links";
 import type { WorkspaceLocks } from "./workspace-lock";
 
@@ -342,13 +342,20 @@ export async function startWorkspace(
       return failure("absent", `There is no workspace ${workspaceId}.`);
     }
     const record = stored.item;
+    if (record.lifecycle?.adopted === true) {
+      return failure("adopted", ADOPTED_MESSAGE);
+    }
     if (record.archived) {
       return failure("archived", "The workspace is archived. Remove the archived mark first.");
     }
     if (record.state === "removing") {
       return failure("removing", "The workspace is in removal.");
     }
-    if (kind === "first_start" && record.state === "running") {
+    if (
+      kind === "first_start" &&
+      record.state === "running" &&
+      record.supervisorInstance !== undefined
+    ) {
       return success({ state: "running" });
     }
     const hostResult = deps.hostOf(record.hostId);

@@ -5,7 +5,7 @@ import { closeLink } from "./close-link";
 import { continueStopping } from "./failed-start";
 import { endStart, type LifecycleDeps } from "./start";
 import { stopContainers } from "./stop-containers";
-import { changeState } from "./transitions";
+import { ADOPTED_MESSAGE, changeState } from "./transitions";
 
 export async function stopWorkspace(
   deps: LifecycleDeps,
@@ -21,6 +21,9 @@ export async function stopWorkspace(
       return failure("not_permitted", `There is no workspace ${workspaceId}.`);
     }
     const record = stored.item;
+    if (record.lifecycle?.adopted === true) {
+      return failure("adopted", ADOPTED_MESSAGE);
+    }
     switch (record.state) {
       case "stopped":
         return success({ state: "stopped" });

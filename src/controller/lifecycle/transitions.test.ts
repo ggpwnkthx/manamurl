@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { success } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
 import { makeLifecycleBench } from "../../testing/lifecycle-bench";
-import { changeState, type TransitionId } from "./transitions";
+import { changeState, TRANSITIONS, type TransitionId } from "./transitions";
 
 const STORED_STATES = ["creating", "running", "stopping", "stopped", "error", "removing"] as const;
 
@@ -77,6 +77,49 @@ test("LFC-2: only the rows of table 3 change the state", async () => {
           }
           expect(bench.read(workspaceId)).toEqual(before);
         }
+      }
+    }
+  } finally {
+    await bench.stop();
+  }
+});
+
+const RECORD_TRANSITION_IDS: readonly TransitionId[] = ["T1", "T2", "T3", "T16", "T18"];
+
+test("LFC-53: an adopted workspace follows only its container", async () => {
+  const bench = await makeLifecycleBench();
+  try {
+    for (const transition of TRANSITIONS) {
+      if (RECORD_TRANSITION_IDS.includes(transition.id)) {
+        continue;
+      }
+      const fromState = transition.from[0];
+      const toState = transition.to;
+      if (fromState === undefined || fromState === "none" || toState === "none") {
+        throw new Error(`the transition ${transition.id} has no stored state`);
+      }
+      const workspaceId = await bench.addWorkspace({
+        state: fromState,
+        lifecycle: {
+          taskPrompt: "Test task",
+          attempt: 1,
+          adopted: true,
+          promptTyped: false,
+        },
+      });
+      const result = await changeState(bench.deps, workspaceId, transition.id);
+      if (transition.id === "T8" || transition.id === "T17") {
+        expect(result).toEqual(success(true));
+        expect(bench.read(workspaceId).state).toBe(toState);
+      } else {
+        expect(result.kind).toBe("failure");
+        if (result.kind === "failure") {
+          expect(result.reason).toBe("adopted");
+          expect(result.message).toBe(
+            "A different controller can control this workspace. Take over the workspace first.",
+          );
+        }
+        expect(bench.read(workspaceId).state).toBe(fromState);
       }
     }
   } finally {
