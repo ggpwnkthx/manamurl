@@ -500,35 +500,37 @@ Expected: `8 pass`, `0 fail`; exit code 0.
 - Gives:
   - `ReconcileAction` in `src/controller/lifecycle/reconcile.ts`: `type ReconcileAction = { kind: "none" | "continue_stopping" | "stop_after_error" | "stop_archived" | "continue_removal" | "connect" | "continue_agent" | "stop_again" | "new_instance" } | { kind: "main_ended"; end: MainEnd }`
 - Uses:
-  - `ReconcileAction` in `src/controller/lifecycle/reconcile.ts`: `type ReconcileAction = { kind: "none" | "continue_stopping" | "stop_after_error" | "stop_archived" | "continue_removal" } | { kind: "main_ended"; end: MainEnd }` (M2-S8-T05)
   - `planReconciliation` in `src/controller/lifecycle/reconcile.ts`: `planReconciliation(record: WorkspaceRecord, seen: SeenWorkspace): ReconcileAction` (M2-S8-T04)
   - `reconcileHost` in `src/controller/lifecycle/reconcile.ts`: `reconcileHost(deps: LifecycleDeps, hostId: string, containers: readonly ContainerData[], continueRemoval: ContinueRemoval): Promise<void>` (M2-S8-T05)
   - `SeenWorkspace` in `src/controller/lifecycle/reconcile.ts`: `type SeenWorkspace = { main: "running" | "stopped" | "absent"; end: MainEnd; othersRun: boolean; hello: HelloAnswer | null }` (M2-S8-T04)
   - `WorkspaceLinks` in `src/controller/lifecycle/workspace-links.ts`: `class WorkspaceLinks { connect(workspaceId: string): Promise<Outcome<HelloAnswer>>; get(workspaceId: string): Found<WorkspaceLink>; close(workspaceId: string): void; onEnd(run: (workspaceId: string, cause: string) => void): () => void }` (M2-S7-T01b)
   - `AGENT_TERMINAL` in `src/controller/lifecycle/read-before-start.ts`: `const AGENT_TERMINAL = "agent"` (M2-S7-T03)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `setAgentStartMark` in `src/controller/lifecycle/agent-start.ts`: `setAgentStartMark(deps: LifecycleDeps, workspaceId: string, mark: "asked" | "started", more?: { instance: string; operation: string }): Promise<Outcome<true, string>>` (M2-S7-T11)
   - `runSteps` in `src/controller/lifecycle/start.ts`: `runSteps(deps: LifecycleDeps, workspaceId: string, run: { kind: StartKind; before: BeforeStart; keep: boolean; signal: AbortSignal }): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T12)
   - `stopContainers` in `src/controller/lifecycle/stop-containers.ts`: `stopContainers(engine: HostEngine, workspaceId: string): Promise<Outcome<{ allStopped: true }, "still_running">>` (M2-S7-T04)
   - `stopWorkspace` in `src/controller/lifecycle/stop.ts`: `stopWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" }, string>>` (M2-S8-T01)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `closeLink` in `src/controller/lifecycle/close-link.ts`: `closeLink(deps: LifecycleDeps, workspaceId: string): Promise<void>` (M2-S8-T01c)
 
 **Goal.** A `stopped` workspace whose main container runs is connected, continued or stopped, by what the controller knows about its end.
 
 **Steps**
-1. In `reconcileHost`, for a main container that runs without an open link and the state `stopped` or `running`, call `links.connect` before the plan. Without its answer, the plan is `none`, and the next host check tries again. Close this link after the plan `stop_again`, and after `none` for the state `stopped`. For the state `running`, keep it open.
-2. For the state `stopped`, `connect` applies if the terminal `AGENT_TERMINAL` has the state `running`. Do T17 with the instance of `hello`, store the mark `started`, and keep the link open (LFC-47).
-3. Without such a terminal, a record with `mainEnd` gives `continue_agent`: T17, then T6, then `runSteps` with `other_start`, `before` with the `hello`, and `keep: true` (LFC-48).
-4. Without such a terminal and without `mainEnd`, the plan is `stop_again`: call `stopContainers`, and keep the state `stopped` (LFC-49).
-5. For the state `running` with a stored instance that differs from that of `hello`, the plan is `new_instance`: do T6 and `runSteps` as for `continue_agent`. A `running` record without a stored instance gives `none`: M2-S8-T09 uses this.
-6. A record with `snapshotRun` that is true gives `none` for these four actions. M3-S11 sets it. The rule `stop_archived` comes before them.
+1. In `reconcileHost`, for a main container that runs and no open link, with state `stopped` or `running`, call `links.connect` before the plan. Its `failure` or `unknown` gives plan `none` and the next host check tries again. After plan `stop_again`, call `closeLink` before `stopContainers`; after plan `none` for state `stopped`, call `links.close`. For state `running`, keep an open link.
+2. For state `stopped`, plan `connect` when `hello` has terminal `AGENT_TERMINAL` in state `running`. Do T17 with `{ supervisorInstance: hello.instance }`, then `setAgentStartMark(deps, workspaceId, "started")`, and keep the link open (LFC-47). If either is not `success`, stop; the next host check tries again.
+3. Without such a terminal, a record with `mainEnd` plans `continue_agent`: do T17 with `{ supervisorInstance: hello.instance }`, then T6, then `runSteps` with kind `other_start`, `before: { main: "running", agent: "none", hello }`, `keep: true` and the signal of the lock; ignore its result (LFC-48).
+4. Without such a terminal and without `mainEnd`, the plan is `stop_again`: call `stopContainers` and keep state `stopped`; ignore its `success`, `failure` or `unknown` (LFC-49).
+5. For state `running` with a stored `supervisorInstance` that differs from `hello.instance`, plan `new_instance`: do T6, then `runSteps` with kind `other_start`, `before: { main: "running", agent: "none", hello }`, `keep: true` and the signal of the lock; ignore its result. A `running` record without a stored instance gives `none` (M2-S8-T09 uses this).
+6. A record with `snapshotRun` true gives `none` for these four actions; M3-S11 sets it. The rule `stop_archived` comes before them.
+7. In `tests/e2e/reconcile.test.ts`, make one controller and one workspace `demo` in `beforeAll`. The LFC-48 test kills the main container, does one host check, starts it with the engine, does a second host check and leaves `demo` `running`; LFC-49 calls `stopWorkspace`, starts the main container with the engine, does one host check and leaves `demo` `stopped`.
+8. `afterAll` stops the controller and removes the containers, network, volumes, repository volume and temporary directories of the workspace and each image the test made; the end-to-end target wrapper cleans the target after `afterAll`.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `LFC-47: a stopped workspace with an agent terminal becomes running` | `src/controller/lifecycle/reconcile.test.ts` | The state is `stopped`, the container runs, and `hello` has the terminal `agent` with `running`. The state becomes `running`, and no call starts with `stop`. |
-| `LFC-48: a container that the engine started again continues its agent` | same | The first list shows an end, and the second one a container that runs with a new instance. The changes of the state are `stopped`, `running`, `creating`, `running`, and `term.open` has `resume()`. |
+| `LFC-48: a container that the engine started again continues its agent` | same | The first list has the main container with `running` `false`, and the second list has it with `running` `true` and `hello.instance` a new value. The changes of the state are `stopped`, `running`, `creating`, `running`, and `term.open` has `resume()`. |
 | `LFC-49: a container that runs after a stop command is stopped` | same | After `stopWorkspace`, the bench sets the container to run. After `reconcile`, it does not run, `received()` has no `term.open`, and the state is `stopped`. |
 | `LFC-47: no answer to hello decides nothing` | same | `hello` has the answer `{ silent: true }`. After `clock.advance(60000)`, the state is `stopped`, and no call starts with `stop`. |
 | `LFC-48: a killed main container continues on a real engine` | `tests/e2e/reconcile.test.ts` | The test kills the main container with the engine, does one host check, starts it with the engine, and does a second one. The last line of `/home/agent/test-agent.log` is `--continue`. |
