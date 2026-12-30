@@ -293,6 +293,7 @@ forEachTarget("link", (target: E2eTarget) => {
           output += decoder.decode(bytes, { stream: true });
         },
         onLinkClosed(): void {},
+        onTerminalEnded(): void {},
       };
       const attached = await link.terminals.attach(
         link,

@@ -358,3 +358,64 @@ test("LNK-37: the supervisor does not use an absent function of the controller",
     await rm(parent, { recursive: true, force: true });
   }
 });
+
+test("CMP-24: one bad frame closes only its link", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "manamurl-supervisor-"));
+  const runDirectory = join(parent, "run");
+  const socketPath = join(runDirectory, "control.sock");
+  let supervisor: Supervisor | undefined;
+  let first: Client | undefined;
+  let second: Client | undefined;
+  const terminalList = [
+    { terminal: "keep", generation: 1, cols: 80, rows: 24, state: "running", exitCode: null },
+  ];
+  const part: SupervisorPart = {
+    hello: () => ({ terminals: terminalList }),
+  };
+
+  try {
+    const started = await startSupervisor({
+      runDirectory,
+      clock: new TestClock(0),
+      ids: systemIdSource,
+      parts: [part],
+    });
+    expect(started.kind).toBe("success");
+    if (started.kind !== "success") {
+      return;
+    }
+    supervisor = started.value;
+
+    first = await connectClient(socketPath);
+    second = await connectClient(socketPath);
+    const firstHello = await first.session.request("hello", HELLO_PARAMS);
+    expect(firstHello.kind).toBe("success");
+    const secondHello = await second.session.request("hello", HELLO_PARAMS);
+    expect(secondHello.kind).toBe("success");
+    if (secondHello.kind === "success") {
+      expect((secondHello.value as HelloAnswer).terminals).toEqual(terminalList);
+    }
+
+    const closed = new Promise<void>((resolve) => {
+      first?.socket.once("end", () => resolve());
+      first?.socket.once("close", () => resolve());
+    });
+    first.socket.write(Buffer.from([0, 0, 0, 4]));
+    await closed;
+
+    const pong = await second.session.request("ping", {});
+    expect(pong).toEqual({ kind: "success", value: "pong" });
+    const again = await second.session.request("hello", HELLO_PARAMS);
+    expect(again.kind).toBe("success");
+    if (again.kind === "success") {
+      expect((again.value as HelloAnswer).terminals).toEqual(terminalList);
+    }
+  } finally {
+    first?.socket.destroy();
+    second?.socket.destroy();
+    if (supervisor !== undefined) {
+      await supervisor.stop();
+    }
+    await rm(parent, { recursive: true, force: true });
+  }
+});

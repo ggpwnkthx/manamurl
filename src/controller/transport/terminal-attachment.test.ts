@@ -155,6 +155,7 @@ test("LNK-25: a lagged terminal shows a new screen before more output", async ()
     onLinkClosed(): void {
       calls.push("closed");
     },
+    onTerminalEnded(): void {},
   };
   const attachment = new TerminalAttachment(link, { id: "term-1", generation: 1 }, client);
   try {
@@ -219,6 +220,7 @@ test("LNK-25: a failed attach passes no output", async () => {
       outputs += 1;
     },
     onLinkClosed(): void {},
+    onTerminalEnded(): void {},
   };
   const attachment = new TerminalAttachment(link, { id: "term-1", generation: 1 }, client);
   try {
@@ -328,6 +330,7 @@ test("LNK-25: a second terminal keeps its output", async () => {
       onScreen(): void {},
       onOutput(): void {},
       onLinkClosed(): void {},
+      onTerminalEnded(): void {},
     };
     const output: string[] = [];
     const secondClient: TerminalClient = {
@@ -336,6 +339,7 @@ test("LNK-25: a second terminal keeps its output", async () => {
         output.push(new TextDecoder().decode(bytes));
       },
       onLinkClosed(): void {},
+      onTerminalEnded(): void {},
     };
     const first = new TerminalAttachment(
       pair.link,

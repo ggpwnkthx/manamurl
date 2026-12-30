@@ -93,6 +93,7 @@ function screenClient(): ScreenClient {
         screen += decoder.decode(bytes, { stream: true });
       },
       onLinkClosed(): void {},
+      onTerminalEnded(): void {},
     },
     text(): string {
       return screen;
