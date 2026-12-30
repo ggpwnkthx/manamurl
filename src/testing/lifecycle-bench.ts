@@ -780,7 +780,7 @@ const DEFAULT_AGENT: AgentCommands = {
 
 function defaultStartSteps(): StartStep[] {
   return makeStartSteps(DEFAULT_IMAGES, DEFAULT_AGENT).map((step) => {
-    if (step.name === "audit" || step.name === "repository" || step.name === "checkout") {
+    if (step.name === "audit" || step.name === "repository") {
       return {
         name: step.name,
         run: async (): Promise<Outcome<true>> => success(true),
