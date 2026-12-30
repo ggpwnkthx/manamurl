@@ -59,15 +59,15 @@ Expected: exit code 0; `0 fail`; a list without a name that starts with `manamur
 1. In `test-destination.ts`, export `startTestDestination`. It makes a bridge network with `network create --subnet <subnet>` and a random `/28` in `11.213.0.0/16`, and the container `manamurl-destination-<runId>` of the helper image of `testImages` in it, at offset 3. It has the network aliases `listed.test` and `unlisted.test`.
 2. The container runs with `--sysctl net.ipv4.ip_unprivileged_port_start=0`, because user 59000 listens on ports below 1024.
 3. Its command is `python3 -c <script>`. The script listens on 80, 443, 8443 and 25. It reads up to the first empty line, prints `<port> <first line>` to standard output, and answers `HTTP/1.1 200 OK` with the body `destination <port>` and the request head after it. If the first line is `ECHO`, it sends all later bytes back.
-4. `attach` runs `network connect <network> <container>`. `log` gives the lines of `logs <container>`. `cleanup` removes the container and then the network.
-5. This range passes the address checks of a public address, but the bridge is on this machine. Before it returns, the helper runs `curl http://<address>/` in a container of its network with a limit of 20 seconds. Without the answer `destination 80`, it throws, so that no packet of a test goes to the internet.
+4. `attach` runs `network connect <network> <container>`. `log` gives the lines of `logs <container>`. `cleanup` removes the container and then the network. A non-success result of `attach` or `log` throws an `Error` with its message; in `cleanup`, `absent` is done and any other failure or unknown throws. Each test calls `cleanup()` of its destination and workspace in a `finally` part.
+5. This range passes the address checks of a public address, but the bridge is on this machine. Before it returns, the helper runs `curl http://<address>/` in a container of its network with a limit of 20 seconds. Without the answer `destination 80`, it throws, so that no packet of a test goes to the internet; a `failure` or `unknown` result of this check throws an `Error` with its message.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `the destination answers on each port and keeps a log` | `tests/e2e/test-destination.test.ts` | After `attach` of a container of `makeTestWorkspace` that has `remove: ["--network none"]`: `curl http://listed.test:<port>/` in it prints a first line `destination <port>` for 80, 443, 8443 and 25. `log()` has `443 GET / HTTP/1.1`. |
-| `the destination leaves nothing on the engine` | same | After `cleanup()`, `container inspect` and `network inspect` of its two names have exit codes that are not 0. |
+| `the destination leaves nothing on the engine` | same | After `cleanup()`, `container inspect` of `manamurl-destination-<runId>` and `network inspect` of the `network` field of `TestDestination` have exit codes that are not 0. |
 
 **Acceptance**
 
