@@ -955,6 +955,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 5. `fs.read` of an object that is not a regular file gives `failure("not_a_file", "The path is not a file.")`.
 6. `fs.list` opens the directory through `openInside` and reads it through `/proc/self/fd/<fd>`. Sort by name. Define `LIST_LIMIT_ITEMS = 5000 // LNK-34`; with more items give the first 5000 and `cut: true`.
 7. A failure of `openInside` is the error response, with the message `<reason>: <path>`. A directory that cannot be read is never an empty list. In `supervisor.ts`, add `fileHandlers(["/workspace", "/home/agent"])` to the handlers of each session.
+8. The tests make their temporary directories with `mkdtemp` and remove them in `finally` (conventions section 6.2).
 
 **Tests**
 
