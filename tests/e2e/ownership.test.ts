@@ -373,15 +373,11 @@ forEachTarget("ownership", (target) => {
       workspaceId = created.value.workspaceId;
       await waitFor(
         () => {
-          const link = running.lifecycle.links.get(workspaceId ?? "");
-          if (!link.found) {
-            return false;
-          }
-          const status = link.item.status();
-          return status.hello !== undefined && hasAgentTerminal(status.hello);
+          const stored = running.store.get(workspaceKind, [workspaceId ?? ""]);
+          return stored.found && stored.item.state === "running";
         },
         30000,
-        "the agent terminal running",
+        "the workspace becoming running",
       );
       const names = workspaceNames(workspaceId);
       const pidBefore = await readAgentPid(engine, names.main);
