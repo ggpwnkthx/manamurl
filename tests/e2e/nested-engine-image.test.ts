@@ -63,9 +63,14 @@ async function execIn(
   container: string,
   script: string,
   shell = "sh",
+  user?: string,
 ): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+  const args =
+    user === undefined
+      ? ["exec", container, shell, "-c", script]
+      : ["exec", "--user", user, container, shell, "-c", script];
   const result = await changeEngine(engine, {
-    args: ["exec", container, shell, "-c", script],
+    args,
     timeLimitMs: 30000,
   });
   if (result.kind !== "success") {
@@ -253,9 +258,12 @@ forEachTarget("nested engine image", (target) => {
       target.engine,
       containerName,
       "find / -xdev -type f -perm /6000",
+      "sh",
+      "0:0",
     );
     expect(privileges.exitCode).toBe(0);
-    expect(privileges.stdout.trim()).toBe("");
+    expect(privileges.stdout).toBe("");
+    expect(privileges.stderr).toBe("");
   });
 
   test("NST-18: newuidmap has only cap_setuid", async () => {
