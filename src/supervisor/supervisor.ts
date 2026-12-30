@@ -8,6 +8,7 @@ import type { Frame } from "../shared/link/frames";
 import type { HelloAnswer } from "../shared/link/schemas";
 import { type LinkHandlers, LinkSession, type RequestReason } from "../shared/link/session";
 import { failure, type Outcome, success, unknown } from "../shared/outcome";
+import { startGuestSocket } from "./guest-socket";
 
 const LISTEN_FAILURE_TEXT = "the supervisor cannot listen on its socket";
 const CONNECTION_LOST_TEXT = "the controller is not connected";
@@ -263,6 +264,22 @@ export async function startSupervisor(
 
   server.on("error", reportError);
 
+  const guestStarted = await startGuestSocket(join(deps.runDirectory, "guest.sock"));
+  if (guestStarted.kind !== "success") {
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
+    try {
+      await unlink(socketPath);
+    } catch (error) {
+      if (errorCode(error) !== "ENOENT") {
+        reportError(error);
+      }
+    }
+    return failure("cannot_listen", LISTEN_FAILURE_TEXT);
+  }
+  const guest = guestStarted.value;
+
   const currentSession = (): LinkSession | undefined => {
     if (stopped) {
       return undefined;
@@ -291,6 +308,7 @@ export async function startSupervisor(
       closeConnection(connection, true);
     }
     await closed;
+    await guest.stop();
     try {
       await unlink(socketPath);
     } catch (error) {
