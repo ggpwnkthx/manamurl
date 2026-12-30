@@ -2,6 +2,8 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { failure } from "../../shared/outcome";
+import { workspaceKind } from "../../shared/records/projects";
 import {
   type LifecycleBench,
   makeLifecycleBench,
@@ -262,4 +264,233 @@ test("DAT-24: a claim needs more than a label", async () => {
     throw new Error("the stop did not fail");
   }
   expect(stopped.reason).toBe("no_record");
+});
+
+test("STO-40: the claim runs one time for each online period", async () => {
+  const current = await makeLifecycleBench();
+  bench = current;
+  const workspaceId = await current.addWorkspace({
+    agentStartMark: "asked",
+    state: "stopped",
+    lifecycle: {
+      taskPrompt: "Task",
+      attempt: 1,
+      adopted: false,
+      made: true,
+      promptTyped: false,
+    },
+  });
+  await setBenchOwner(current, workspaceId, "absent");
+  const names = workspaceNames(workspaceId);
+  let readHelpers = 0;
+  const originalChange = current.engine.change.bind(current.engine);
+  current.engine.change = async (args, stdin) => {
+    if (
+      args[0] === "create" &&
+      args.includes("manamurl.role=helper") &&
+      args.includes(`${names.ownerVolume}:/manamurl/owner`) &&
+      args.join(" ").includes("printf absent")
+    ) {
+      readHelpers += 1;
+    }
+    return await originalChange(args, stdin);
+  };
+  const lifecycle = connectLifecycle(current.deps);
+  await lifecycle.reconcile(current.hostId, []);
+  await lifecycle.settled();
+  await lifecycle.reconcile(current.hostId, []);
+  await lifecycle.settled();
+  await lifecycle.reconcile(current.hostId, []);
+  await lifecycle.settled();
+  // One claim read and one control read for each of the three reconciles.
+  expect(readHelpers).toBe(4);
+  const originalHostOf = current.deps.hostOf;
+  current.deps.hostOf = () => failure("host_not_online", "The host is not online.");
+  await lifecycle.reconcile(current.hostId, []);
+  await lifecycle.settled();
+  current.deps.hostOf = originalHostOf;
+  expect(readHelpers).toBe(4);
+  await lifecycle.reconcile(current.hostId, []);
+  await lifecycle.settled();
+  lifecycle.stop();
+  // One more claim read and one more control read after the host came back.
+  expect(readHelpers).toBe(6);
+});
+
+test("STO-40: a record without images gives no claim and no helper command", async () => {
+  const current = await makeLifecycleBench();
+  bench = current;
+  const workspaceId = await current.addWorkspace({
+    agentStartMark: "asked",
+    state: "creating",
+    lifecycle: {
+      taskPrompt: "Task",
+      attempt: 1,
+      adopted: false,
+      made: true,
+      promptTyped: false,
+    },
+  });
+  await setBenchOwner(current, workspaceId, "absent");
+  const base = current.read(workspaceId);
+  const record = {
+    ...base,
+    state: "creating" as const,
+    lifecycle: {
+      taskPrompt: "Task",
+      attempt: 1,
+      adopted: false,
+      made: true as const,
+      promptTyped: false,
+    },
+  };
+  const stored = await current.deps.store.put(workspaceKind, record);
+  if (stored.kind !== "success") {
+    throw new Error(`the workspace record was not saved: ${stored.message}`);
+  }
+  let helperCommands = 0;
+  const originalChange = current.engine.change.bind(current.engine);
+  current.engine.change = async (args, stdin) => {
+    if (args[0] === "create" && args.includes("manamurl.role=helper")) {
+      helperCommands += 1;
+    }
+    return await originalChange(args, stdin);
+  };
+  const direct = await claimLegacyWorkspace(current.deps, workspaceId);
+  expect(direct.kind).toBe("success");
+  if (direct.kind !== "success") {
+    throw new Error(direct.message);
+  }
+  expect(direct.value.claimed).toBe(false);
+  const lifecycle = connectLifecycle(current.deps);
+  await lifecycle.reconcile(current.hostId, []);
+  await lifecycle.settled();
+  lifecycle.stop();
+  expect(helperCommands).toBe(0);
+});
+
+test("STO-40: the claim makes an absent owner volume with its labels", async () => {
+  const current = await makeLifecycleBench();
+  bench = current;
+  const workspaceId = await current.addWorkspace({
+    agentStartMark: "asked",
+    state: "stopped",
+    lifecycle: {
+      taskPrompt: "Task",
+      attempt: 1,
+      adopted: false,
+      made: true,
+      promptTyped: false,
+    },
+  });
+  await setBenchOwner(current, workspaceId, "absent");
+  const names = workspaceNames(workspaceId);
+  const removed = await current.engine.change(["volume", "rm", names.ownerVolume]);
+  if (removed.kind !== "success") {
+    throw new Error(`the owner volume was not removed: ${removed.message}`);
+  }
+  const events: string[] = [];
+  const originalChange = current.engine.change.bind(current.engine);
+  current.engine.change = async (args, stdin) => {
+    if (args[0] === "volume" && args[1] === "create") {
+      events.push("volume");
+    }
+    if (
+      args[0] === "create" &&
+      args.includes("manamurl.role=helper") &&
+      args.includes(`${names.ownerVolume}:/manamurl/owner`)
+    ) {
+      events.push("helper");
+    }
+    return await originalChange(args, stdin);
+  };
+  const claimed = await claimLegacyWorkspace(current.deps, workspaceId);
+  expect(claimed.kind).toBe("success");
+  if (claimed.kind !== "success") {
+    throw new Error(claimed.message);
+  }
+  expect(claimed.value.claimed).toBe(true);
+  expect(events[0]).toBe("volume");
+  expect(events).toContain("helper");
+  const createCall = current.engine
+    .calls()
+    .find((call) => call[0] === "volume" && call[1] === "create");
+  expect(createCall).toBeDefined();
+  if (createCall === undefined) {
+    throw new Error("the volume was not created");
+  }
+  const labels = workspaceLabels({ workspaceId, projectId: current.projectId });
+  for (const [key, value] of Object.entries(labels)) {
+    expect(createCall).toContain(`${key}=${value}`);
+  }
+  const inspected = await current.engine.inspect("volume", names.ownerVolume);
+  expect(inspected.kind).toBe("success");
+  if (inspected.kind !== "success") {
+    throw new Error(inspected.message);
+  }
+  expect(inspected.value.found).toBe(true);
+  if (!inspected.value.found) {
+    throw new Error("the owner volume is absent");
+  }
+  expect(inspected.value.item).toMatchObject({ Labels: labels });
+});
+
+test("STO-40: the owner mount problem is raised once and ends", async () => {
+  const current = await makeLifecycleBench();
+  bench = current;
+  const workspaceId = await current.addWorkspace({
+    agentStartMark: "asked",
+    state: "stopped",
+    lifecycle: {
+      taskPrompt: "Task",
+      attempt: 1,
+      adopted: false,
+      made: true,
+      promptTyped: false,
+    },
+  });
+  const workspaceName = current.read(workspaceId).name;
+  const base = managedContainer(current, workspaceId, workspaceName);
+  const withoutMount: ContainerData = {
+    ...base,
+    running: false,
+    state: "stopped",
+    mounts: [],
+    raw: {
+      State: { Running: false, ExitCode: 0, OOMKilled: false },
+      Config: { Image: "w1", Labels: base.labels },
+      NetworkSettings: { Networks: {} },
+    },
+  };
+  const key = `owner-mount:${workspaceId}`;
+  const lifecycle = connectLifecycle(current.deps);
+  await lifecycle.reconcile(current.hostId, [withoutMount]);
+  await lifecycle.settled();
+  const first = current.deps.problems.present().find((problem) => problem.key === key);
+  expect(first).toBeDefined();
+  if (first === undefined) {
+    throw new Error("the owner mount problem is absent");
+  }
+  expect(first.error.code).toBe("not-owner");
+  expect(first.error.outcome).toBe("failure");
+  expect(first.error.what).toBe(
+    `The supervisor of workspace ${workspaceName} cannot see its ownership record.`,
+  );
+  expect(first.error.next).toBe("Start the workspace again.");
+  await lifecycle.reconcile(current.hostId, [withoutMount]);
+  await lifecycle.settled();
+  const repeated = current.deps.problems.present().find((problem) => problem.key === key);
+  expect(repeated).toBeDefined();
+  if (repeated === undefined) {
+    throw new Error("the owner mount problem ended too early");
+  }
+  expect(repeated.error.request).toBe(first.error.request);
+  const withMount: ContainerData = {
+    ...withoutMount,
+    mounts: [{ volume: workspaceNames(workspaceId).ownerVolume, target: "/manamurl/owner" }],
+  };
+  await lifecycle.reconcile(current.hostId, [withMount]);
+  await lifecycle.settled();
+  lifecycle.stop();
+  expect(current.deps.problems.present().find((problem) => problem.key === key)).toBeUndefined();
 });
