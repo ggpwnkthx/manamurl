@@ -87,3 +87,13 @@
 - Options: (a) `unknown("connection_lost", "the link is not open")` and `failure("not_open", "the link is not open")` (b) another exact pair from the source owner
 - Proposal: a, because both paths refuse an operation when the link is not in the `open` state, and the message names the state.
 - Evidence: `src/shared/outcome.ts` requires a message on each failure and unknown; step 4 has `...` for `connection_lost` and no text for `not_open`.
+
+## M2-S5-T09: The message text of bad_answer of engineWaitAnswer is not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T09 step 4; table Tests `LNK-14: an answer without details is true or false`
+- Quote: "Each other value gives `unknown(\"bad_answer\", ...)`."
+- Problem: `engineWaitAnswer` returns an unknown result with cause `bad_answer` for each refused answer but the card gives no message text. Fact 9 requires the exact message text; no requirement or source file decides it.
+- Options: (a) `unknown("bad_answer", "the answer of engine.wait is not correct")` (b) use `CAUSE_TEXT.bad_answer` (`"Answer not readable"`) from `src/shared/outcome.ts` (c) another exact text from the source owner
+- Proposal: a, because it names the operation whose answer is refused and does not reuse the generic engine text for a supervisor answer.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-05.md --warnings` does not flag step 4 because it writes `unknown("bad_answer", ...)` with an ellipsis; `src/shared/outcome.ts` defines `CAUSE_TEXT.bad_answer` for engine answers.
