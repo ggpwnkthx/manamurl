@@ -22,11 +22,18 @@ const MINIMUM_JOBS = 1;
 const MAXIMUM_JOBS = 16;
 const SIGNAL_EXIT_CODE = 130;
 
+// Four workers pass all end-to-end files with Podman 6.2.1. On GitHub's hosted
+// ubuntu-24.04 machine an older Podman let two workers disturb each other's
+// networks and six files failed, while one worker passed. Only 6.2.1 is proven;
+// lower this limit when an older major version has been tried and works.
+export const MINIMUM_PARALLEL_PODMAN_MAJOR = 6;
+
 // TRN-2 compares the whole temporary directory before and after its work.
 export const EXCLUSIVE_FILES: readonly string[] = ["tests/e2e/engine-input.test.ts"];
 
 export type ShardOptions = {
   readonly jobs: number;
+  readonly jobsGiven: boolean;
   readonly store: string;
   readonly logs: string;
   readonly reset: boolean;
@@ -73,6 +80,7 @@ export function parseShardArguments(
   environmentJobs?: string,
 ): Outcome<ShardOptions, ShardArgumentReason> {
   let jobs = DEFAULT_JOBS;
+  let jobsGiven = false;
   let hasJobsArgument = false;
   let store = DEFAULT_STORE;
   let logs: string | undefined;
@@ -100,6 +108,7 @@ export function parseShardArguments(
           return failure("bad_argument", message);
         }
         jobs = Number(value);
+        jobsGiven = true;
         hasJobsArgument = true;
       } else if (argument === "--store") {
         store = resolve(workingDirectory, value);
@@ -120,6 +129,7 @@ export function parseShardArguments(
       return failure("bad_argument", message);
     }
     jobs = Number(environmentJobs);
+    jobsGiven = true;
   }
 
   const resolvedStore = normalizeAbsolute(resolve(workingDirectory, store));
@@ -129,11 +139,39 @@ export function parseShardArguments(
   const resolvedLogs = logs === undefined ? join(resolvedStore, "logs") : logs;
   return success({
     jobs,
+    jobsGiven,
     store: resolvedStore,
     logs: resolvedLogs,
     reset,
     files: files.length === 0 ? undefined : files,
   });
+}
+
+export type WorkerCountDecision = {
+  readonly jobs: number;
+  readonly lowered: boolean;
+};
+
+export function parsePodmanMajorVersion(versionOutput: string): number | undefined {
+  const match = /\bpodman\s+version\s+(\d+)(?:\.\d+)*/i.exec(versionOutput);
+  if (match?.[1] === undefined) {
+    return undefined;
+  }
+  return Number(match[1]);
+}
+
+export function chooseWorkerCount(
+  requestedJobs: number,
+  jobsGiven: boolean,
+  podmanMajor: number | undefined,
+): WorkerCountDecision {
+  if (jobsGiven) {
+    return { jobs: requestedJobs, lowered: false };
+  }
+  if (podmanMajor !== undefined && podmanMajor >= MINIMUM_PARALLEL_PODMAN_MAJOR) {
+    return { jobs: requestedJobs, lowered: false };
+  }
+  return { jobs: 1, lowered: requestedJobs > 1 };
 }
 
 export function chooseE2eRunMode(hostsText: string | undefined): E2eRunMode {
@@ -293,6 +331,23 @@ async function runCommand(command: readonly string[]): Promise<number> {
   return await child.exited;
 }
 
+async function readPodmanVersion(realPodman: string): Promise<string | undefined> {
+  try {
+    const child = Bun.spawn([realPodman, "--version"], {
+      cwd: REPOSITORY_ROOT,
+      stdout: "pipe",
+      stderr: "ignore",
+    });
+    const [exitCode, stdout] = await Promise.all([child.exited, new Response(child.stdout).text()]);
+    if (exitCode !== 0) {
+      return undefined;
+    }
+    return stdout.trim();
+  } catch {
+    return undefined;
+  }
+}
+
 async function resetWorkers(realPodman: string, options: ShardOptions): Promise<number> {
   for (let worker = 1; worker <= options.jobs; worker++) {
     const directory = join(options.store, `w${worker}`);
@@ -401,16 +456,37 @@ async function main(): Promise<number> {
     return 2;
   }
 
-  if (options.reset) {
-    const resetCode = await resetWorkers(realPodman, options);
+  const versionOutput = await readPodmanVersion(realPodman);
+  const versionKnown = versionOutput !== undefined && versionOutput !== "";
+  const versionText = versionKnown ? versionOutput : "podman version unknown";
+  console.log(`e2e shards: ${versionText}`);
+  const podmanMajor = versionKnown ? parsePodmanMajorVersion(versionOutput) : undefined;
+  const workerCount = chooseWorkerCount(options.jobs, options.jobsGiven, podmanMajor);
+  if (workerCount.lowered) {
+    console.log(
+      `e2e shards: 1 worker, because parallel workers are proven only with Podman ${MINIMUM_PARALLEL_PODMAN_MAJOR} or newer; --jobs or MANAMURL_E2E_JOBS overrides this`,
+    );
+  } else if (
+    options.jobsGiven &&
+    workerCount.jobs >= 2 &&
+    (podmanMajor === undefined || podmanMajor < MINIMUM_PARALLEL_PODMAN_MAJOR)
+  ) {
+    console.log(
+      `e2e shards: warning: ${versionText} is not a proven Podman ${MINIMUM_PARALLEL_PODMAN_MAJOR} or newer version; network tests can fail with ${workerCount.jobs} workers`,
+    );
+  }
+  const activeOptions: ShardOptions = { ...options, jobs: workerCount.jobs };
+
+  if (activeOptions.reset) {
+    const resetCode = await resetWorkers(realPodman, activeOptions);
     if (resetCode !== 0) {
       return resetCode;
     }
   }
-  for (let worker = 1; worker <= options.jobs; worker++) {
-    prepareWorker(realPodman, options, worker);
+  for (let worker = 1; worker <= activeOptions.jobs; worker++) {
+    prepareWorker(realPodman, activeOptions, worker);
   }
-  mkdirSync(options.logs, { recursive: true });
+  mkdirSync(activeOptions.logs, { recursive: true });
 
   if (files.length > 0) {
     if (process.arch !== "x64" && process.arch !== "arm64") {
@@ -444,15 +520,15 @@ async function main(): Promise<number> {
       if (step.file === undefined) {
         return;
       }
-      const result = await runTestFile(step.file, worker, options, children);
+      const result = await runTestFile(step.file, worker, activeOptions, children);
       if (result.passed) {
         passedCount++;
       }
     }
   };
-  await Promise.all(Array.from({ length: options.jobs }, (_, index) => runWorker(index + 1)));
+  await Promise.all(Array.from({ length: activeOptions.jobs }, (_, index) => runWorker(index + 1)));
   for (const file of exclusive) {
-    const result = await runTestFile(file, 1, options, children);
+    const result = await runTestFile(file, 1, activeOptions, children);
     if (result.passed) {
       passedCount++;
     }
@@ -462,7 +538,7 @@ async function main(): Promise<number> {
 
   const totalSeconds = Math.round((performance.now() - started) / 1000);
   console.log(
-    `e2e shards: ${passedCount} of ${files.length} files passed in ${totalSeconds} s with ${options.jobs} workers`,
+    `e2e shards: ${passedCount} of ${files.length} files passed in ${totalSeconds} s with ${activeOptions.jobs} workers`,
   );
   return passedCount === files.length ? 0 : 1;
 }

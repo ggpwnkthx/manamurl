@@ -4,8 +4,11 @@ import { realEnvironment } from "../src/testing/isolation";
 import {
   chooseE2eRunMode,
   chooseRealPodman,
+  chooseWorkerCount,
   createFileQueue,
   EXCLUSIVE_FILES,
+  MINIMUM_PARALLEL_PODMAN_MAJOR,
+  parsePodmanMajorVersion,
   parseShardArguments,
   resetCommands,
   runnerCommandTexts,
@@ -32,6 +35,7 @@ test("the shard arguments have their defaults", () => {
   const options = requireSuccess(parseShardArguments([], "/repo"));
   expect(options).toEqual({
     jobs: 4,
+    jobsGiven: false,
     store: "/tmp/manamurl-e2e-shards",
     logs: "/tmp/manamurl-e2e-shards/logs",
     reset: false,
@@ -58,6 +62,7 @@ test("the shard arguments accept options and files", () => {
   );
   expect(options).toEqual({
     jobs: 16,
+    jobsGiven: true,
     store: "/repo/stores",
     logs: "/repo/logs",
     reset: true,
@@ -79,6 +84,56 @@ test("the shard arguments take the job count from the environment when --jobs is
 test("the shard arguments give --jobs precedence over the job count environment", () => {
   expect(requireSuccess(parseShardArguments(["--jobs", "3"], "/repo", "8")).jobs).toBe(3);
   expect(requireSuccess(parseShardArguments(["--jobs", "3"], "/repo", "invalid")).jobs).toBe(3);
+});
+
+test("the shard arguments record whether the job count was given", () => {
+  expect(requireSuccess(parseShardArguments([], "/repo")).jobsGiven).toBe(false);
+  expect(requireSuccess(parseShardArguments(["--jobs", "1"], "/repo")).jobsGiven).toBe(true);
+  expect(requireSuccess(parseShardArguments([], "/repo", "2")).jobsGiven).toBe(true);
+  expect(requireSuccess(parseShardArguments(["--jobs", "3"], "/repo", "8")).jobsGiven).toBe(true);
+});
+
+test("the podman version parser reads the major version from the version output", () => {
+  expect(MINIMUM_PARALLEL_PODMAN_MAJOR).toBe(6);
+  expect(parsePodmanMajorVersion("podman version 6.2.1")).toBe(6);
+  expect(parsePodmanMajorVersion("podman version 4.9.3")).toBe(4);
+  expect(parsePodmanMajorVersion("podman version 10.1.0\n")).toBe(10);
+  expect(parsePodmanMajorVersion("  Podman version 6.0.0  ")).toBe(6);
+  expect(parsePodmanMajorVersion("podman version 6")).toBe(6);
+});
+
+test("the podman version parser gives undefined for text without a version", () => {
+  expect(parsePodmanMajorVersion("")).toBeUndefined();
+  expect(parsePodmanMajorVersion("podman version unknown")).toBeUndefined();
+  expect(parsePodmanMajorVersion("command not found")).toBeUndefined();
+  expect(parsePodmanMajorVersion("podman version 6.2.1")).not.toBeUndefined();
+});
+
+test("the worker count is lowered to one for an unknown podman version", () => {
+  expect(chooseWorkerCount(4, false, undefined)).toEqual({ jobs: 1, lowered: true });
+});
+
+test("the worker count is lowered to one for an older podman major version", () => {
+  for (const major of [1, 4, 5]) {
+    expect(chooseWorkerCount(4, false, major)).toEqual({ jobs: 1, lowered: true });
+  }
+});
+
+test("the worker count stays at the default for podman 6 or newer", () => {
+  expect(chooseWorkerCount(4, false, 6)).toEqual({ jobs: 4, lowered: false });
+  expect(chooseWorkerCount(4, false, 7)).toEqual({ jobs: 4, lowered: false });
+});
+
+test("the worker count stays at one without lowering when it is already one", () => {
+  expect(chooseWorkerCount(1, false, undefined)).toEqual({ jobs: 1, lowered: false });
+  expect(chooseWorkerCount(1, false, 4)).toEqual({ jobs: 1, lowered: false });
+});
+
+test("a given worker count wins even with an old or unknown podman", () => {
+  expect(chooseWorkerCount(4, true, 4)).toEqual({ jobs: 4, lowered: false });
+  expect(chooseWorkerCount(2, true, undefined)).toEqual({ jobs: 2, lowered: false });
+  expect(chooseWorkerCount(6, true, 5)).toEqual({ jobs: 6, lowered: false });
+  expect(chooseWorkerCount(4, true, 6)).toEqual({ jobs: 4, lowered: false });
 });
 
 test("the shard arguments refuse an invalid job count in the environment", () => {
