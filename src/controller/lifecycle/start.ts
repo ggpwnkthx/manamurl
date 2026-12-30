@@ -19,6 +19,7 @@ import { gateRules } from "../network-access/rule-sources";
 import type { WorkspaceNetworkInput } from "../network-access/workspace-access";
 import type { ProjectRecords } from "../projects/project-records";
 import type { Store } from "../store/store";
+import { type BeforeStart, readBeforeStart } from "./read-before-start";
 import { changeState, type TransitionId } from "./transitions";
 import type { WorkspaceLinks } from "./workspace-links";
 import type { WorkspaceLocks } from "./workspace-lock";
@@ -42,6 +43,7 @@ export type StartContext = {
   signal: AbortSignal;
   deps: LifecycleDeps;
   host: LifecycleHost;
+  before: BeforeStart;
   hello?: HelloAnswer;
   targets: AuditTarget[];
 };
@@ -151,17 +153,54 @@ export async function startWorkspace(
     if (transition === undefined && record.state !== "creating") {
       return failure("not_permitted", `A start is not permitted from ${record.state}.`);
     }
-    if (transition !== undefined) {
-      const changed = await changeState(deps, workspaceId, transition);
+
+    const beforeResult = await readBeforeStart(deps, workspaceId);
+    switch (beforeResult.kind) {
+      case "success":
+        break;
+      case "failure":
+        return failure(beforeResult.reason, beforeResult.message, beforeResult.externalText);
+      case "unknown":
+        return unknown(beforeResult.cause, beforeResult.message, beforeResult.externalText);
+      default:
+        return assertNever(beforeResult);
+    }
+    const before = beforeResult.value;
+
+    const applyTransition = async (
+      id: TransitionId,
+    ): Promise<Outcome<never, string> | undefined> => {
+      const changed = await changeState(deps, workspaceId, id);
       switch (changed.kind) {
         case "success":
-          break;
+          return undefined;
         case "failure":
           return failure(changed.reason, changed.message, changed.externalText);
         case "unknown":
           return unknown(changed.cause, changed.message, changed.externalText);
         default:
           return assertNever(changed);
+      }
+    };
+
+    if (before.main === "running" && before.agent === "running") {
+      if (transition !== undefined) {
+        const refused = await applyTransition(transition);
+        if (refused !== undefined) {
+          return refused;
+        }
+      }
+      const running = await applyTransition("T4");
+      if (running !== undefined) {
+        return running;
+      }
+      return success({ state: "running" });
+    }
+
+    if (transition !== undefined) {
+      const refused = await applyTransition(transition);
+      if (refused !== undefined) {
+        return refused;
       }
     }
 
@@ -171,6 +210,7 @@ export async function startWorkspace(
       signal,
       deps,
       host: hostResult.value,
+      before,
       targets: [],
     };
     for (const step of deps.steps) {
@@ -187,16 +227,10 @@ export async function startWorkspace(
       }
     }
 
-    const running = await changeState(deps, workspaceId, "T4");
-    switch (running.kind) {
-      case "success":
-        return success({ state: "running" });
-      case "failure":
-        return failure(running.reason, running.message, running.externalText);
-      case "unknown":
-        return unknown(running.cause, running.message, running.externalText);
-      default:
-        return assertNever(running);
+    const running = await applyTransition("T4");
+    if (running !== undefined) {
+      return running;
     }
+    return success({ state: "running" });
   });
 }

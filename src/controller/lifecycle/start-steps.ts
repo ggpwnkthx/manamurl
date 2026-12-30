@@ -8,6 +8,7 @@ import type { ResourceLimits } from "../containers/container-spec";
 import { linkKernelReport } from "../containers/kernel-report";
 import { createWorkspaceObjects } from "../containers/workspace-objects";
 import type { DiscoveryData } from "../data-model/object-labels";
+import { replaceContainers } from "./read-before-start";
 import { networkInputOf, type StartContext, type StartStep } from "./start";
 import type { StartImages } from "./start-images";
 
@@ -126,6 +127,20 @@ async function runContainers(context: StartContext): Promise<Outcome<true>> {
     projectName: storedProject.item.name,
     source: labelSource(storedProject.item.source),
   };
+  const replaced = await replaceContainers(context.host.engine, context.workspaceId, {
+    reason: "start",
+    before: context.before,
+  });
+  switch (replaced.kind) {
+    case "success":
+      break;
+    case "failure":
+      return failure(replaced.reason, replaced.message, replaced.externalText);
+    case "unknown":
+      return unknown(replaced.cause, replaced.message, replaced.externalText);
+    default:
+      return assertNever(replaced);
+  }
   const created = await createWorkspaceObjects(context.host.engine, context.deps.ids, {
     workspaceId: context.workspaceId,
     projectId: record.projectId,
