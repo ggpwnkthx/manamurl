@@ -1,6 +1,7 @@
 import { networkInterfaces } from "node:os";
 import { systemClock } from "../shared/clock";
 import { systemIdSource } from "../shared/id-source";
+import { runConnect } from "./connect";
 import { runGateCheck } from "./gate/gate-check";
 import { runGate } from "./gate/gate-main";
 import { startSupervisor } from "./supervisor";
@@ -25,6 +26,27 @@ export async function runSupervisorProgram(
   env: Record<string, string | undefined>,
 ): Promise<number> {
   switch (argv[0]) {
+    case "connect": {
+      return await runConnect({
+        socketPath: "/run/manamurl/control.sock",
+        stdin: Bun.stdin.stream(),
+        stdout: async (bytes) => {
+          await new Promise<void>((resolve, reject) => {
+            process.stdout.write(bytes, (error) => {
+              if (error !== undefined && error !== null) {
+                reject(error);
+              } else {
+                resolve();
+              }
+            });
+          });
+        },
+        stderr: (text) => {
+          process.stderr.write(text);
+        },
+        clock: systemClock,
+      });
+    }
     case "gate": {
       const controller = new AbortController();
       const abort = () => {
