@@ -7,7 +7,7 @@ import { z } from "zod";
 import { LINK_CATALOG, type LinkCatalogEntry } from "../shared/link/catalog";
 import { PROTOCOL } from "../shared/link/protocol";
 import { type LinkHandlers, LinkSession } from "../shared/link/session";
-import { success } from "../shared/outcome";
+import { type Outcome, success } from "../shared/outcome";
 import type { OwnershipRecord } from "../shared/ownership";
 import { makeLinkPair } from "../testing/link-pair";
 import { TestClock } from "../testing/test-clock";
@@ -214,4 +214,55 @@ test("STO-35: hello gives a different controller no status", async () => {
     other?.socket.destroy();
     await pair.stop();
   }
+});
+
+test("STO-35: requests keep the sequence behind the gate", async () => {
+  const calls: string[] = [];
+  const resolvers: Array<() => void> = [];
+  const gate = (): Promise<Outcome<true, string>> =>
+    new Promise((resolve) => {
+      resolvers.push(() => resolve(success(true)));
+    });
+  let supervisor: LinkSession | undefined;
+  const controller = new LinkSession({
+    side: "controller",
+    send(bytes) {
+      supervisor?.receive(bytes);
+    },
+    drop() {},
+    clock: new TestClock(0),
+    handlers: {},
+    onEvent() {},
+    onData() {},
+  });
+  supervisor = new LinkSession({
+    side: "supervisor",
+    send(bytes) {
+      controller.receive(bytes);
+    },
+    drop() {},
+    clock: new TestClock(0),
+    handlers: {
+      "term.read": async (params) => {
+        calls.push((params as { terminal: string }).terminal);
+        return success({ lines: [], cut: false });
+      },
+    },
+    onEvent() {},
+    onData() {},
+    requestGate: gate,
+  });
+  const first = controller.request("term.read", { terminal: "first" });
+  const second = controller.request("term.read", { terminal: "second" });
+  expect(resolvers).toHaveLength(2);
+  resolvers[1]?.();
+  await Promise.resolve();
+  expect(calls).toEqual([]);
+  resolvers[0]?.();
+  const results = await Promise.all([first, second]);
+  expect(results).toEqual([
+    { kind: "success", value: { lines: [], cut: false } },
+    { kind: "success", value: { lines: [], cut: false } },
+  ]);
+  expect(calls).toEqual(["first", "second"]);
 });

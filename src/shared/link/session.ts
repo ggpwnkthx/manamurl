@@ -56,6 +56,7 @@ export class LinkSession {
   private nextId = 1;
   private closed = false;
   private rules: ProtocolRules | undefined;
+  private gateQueue: Promise<void> = Promise.resolve();
   private readonly peerFunctions = new Set<LinkFunction>();
 
   constructor(deps: LinkSessionDeps) {
@@ -267,31 +268,37 @@ export class LinkSession {
       this.routeRequest(message, method);
       return;
     }
-    void this.gateRequest(message, method, requestGate);
-  }
-
-  private async gateRequest(
-    message: Extract<LinkMessage, { t: "req" }>,
-    method: string,
-    requestGate: (method: string) => Promise<Outcome<true, string>>,
-  ): Promise<void> {
-    const allowed = await requestGate(method);
-    if (this.closed) {
-      return;
+    let pending: Promise<Outcome<true, string>>;
+    try {
+      pending = requestGate(method);
+    } catch {
+      pending = Promise.reject(new Error("the request gate failed"));
     }
-    switch (allowed.kind) {
-      case "success":
-        this.routeRequest(message, method);
-        return;
-      case "failure":
-        this.sendJson({ t: "res", id: message.id, ok: false, e: allowed.message });
-        return;
-      case "unknown":
-        this.sendJson({ t: "res", id: message.id, ok: false, e: allowed.message });
-        return;
-      default:
-        assertNever(allowed);
-    }
+    const run = async (): Promise<void> => {
+      try {
+        const allowed = await pending;
+        if (this.closed) {
+          return;
+        }
+        switch (allowed.kind) {
+          case "success":
+            this.routeRequest(message, method);
+            return;
+          case "failure":
+          case "unknown":
+            this.sendJson({ t: "res", id: message.id, ok: false, e: allowed.message });
+            return;
+          default:
+            assertNever(allowed);
+        }
+      } catch {
+        if (!this.closed) {
+          this.sendJson({ t: "res", id: message.id, ok: false, e: "the operation failed" });
+        }
+      }
+    };
+    const previous = this.gateQueue;
+    this.gateQueue = previous.then(run, run);
   }
 
   private routeRequest(message: Extract<LinkMessage, { t: "req" }>, method: string): void {
