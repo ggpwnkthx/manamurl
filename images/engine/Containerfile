@@ -1,5 +1,6 @@
 ARG OS_IMAGE
 FROM ${OS_IMAGE}
+ARG SUBORDINATE_IDS
 COPY scripts/ /opt/manamurl-build/
 RUN sh /opt/manamurl-build/install-packages.sh podman fuse-overlayfs uidmap netavark aardvark-dns passt crun tini libcap2-bin ca-certificates && \
     find / -xdev -type f -perm /6000 -exec chmod ug-s {} +
@@ -24,6 +25,14 @@ RUN groupadd --gid 59000 engine && \
     mkdir -p /storage /workspace /run/engine && \
     chown 59000:59000 /storage /workspace /run/engine && \
     chmod 0700 /run/engine
+RUN set -eu; \
+    test -n "${SUBORDINATE_IDS}" || { echo "SUBORDINATE_IDS is empty" >&2; exit 1; }; \
+    : > /etc/subuid; \
+    : > /etc/subgid; \
+    for entry in ${SUBORDINATE_IDS}; do \
+      printf '%s\n' "$entry" >> /etc/subuid; \
+      printf '%s\n' "$entry" >> /etc/subgid; \
+    done
 RUN mkdir -p /etc/containers && \
     printf '%s\n' \
       '[storage]' \

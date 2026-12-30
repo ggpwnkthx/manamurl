@@ -1,9 +1,13 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { changeEngine, type EngineAccess } from "../../src/controller/engine-results/engine";
+import { readEngineFacts } from "../../src/controller/hosts/engine-facts";
+import { readSystemFacts } from "../../src/controller/hosts/system-facts";
 import { engineImageDefinition } from "../../src/controller/images/engine-image";
 import { createImageBuilder } from "../../src/controller/images/image-builder";
 import { imageName } from "../../src/controller/images/image-name";
+import { subordinateRanges } from "../../src/controller/nested-engine/subordinate-ids";
 import { systemClock } from "../../src/shared/clock";
+import { notKnown } from "../../src/shared/known";
 import { makeTestAuthority } from "../../src/testing/certificates";
 import { forEachTarget } from "../../src/testing/e2e-target";
 import { targetBuildSettings } from "../../src/testing/target-images";
@@ -31,6 +35,12 @@ const TRIAL_OPTIONS = [
   "--tmpfs",
   "/tmp",
 ] as const;
+
+const SUBORDINATE_RANGES = [
+  { first: 1, count: 58999 },
+  { first: 59001, count: 6535 },
+] as const;
+const HIGH_SUBORDINATE_RANGE = [{ first: 2000000000, count: 65536 }] as const;
 
 const decoder = new TextDecoder();
 const imageBuilder = createImageBuilder();
@@ -124,6 +134,7 @@ async function servicePid(engine: EngineAccess, container: string): Promise<stri
 forEachTarget("nested engine image", (target) => {
   let containerName = "";
   let certificateText = "";
+  let image = "";
 
   beforeAll(async () => {
     const authority = await makeTestAuthority();
@@ -132,9 +143,26 @@ forEachTarget("nested engine image", (target) => {
       ...targetBuildSettings(target),
       certificates: [authority.certificate],
     };
-    const definition = engineImageDefinition(settings);
+    const engineFacts = await readEngineFacts(target.engine);
+    if (engineFacts.kind !== "success") {
+      throw new Error(`${engineFacts.kind}: ${engineFacts.message}`);
+    }
+    const systemFacts = await readSystemFacts(target.engine.route, target.engine.clock);
+    if (systemFacts.kind !== "success") {
+      throw new Error(`${systemFacts.kind}: ${systemFacts.message}`);
+    }
+    const ranges = subordinateRanges({
+      engine: engineFacts.value,
+      system: systemFacts.value,
+      mark: notKnown("e2e"),
+      at: target.engine.clock.now(),
+    });
+    if (ranges.kind !== "success") {
+      throw new Error(`${ranges.kind}: ${ranges.message}`);
+    }
+    const definition = engineImageDefinition(settings, ranges.value);
     await ensure({ hostId: target.name, engine: target.engine, definition });
-    const image = imageName(definition);
+    image = imageName(definition);
     containerName = `engine-${target.runId}`;
     const volume = await changeEngine(target.engine, {
       args: ["volume", "create", "--label", `manamurl.test=${target.runId}`, containerName],
@@ -204,14 +232,50 @@ forEachTarget("nested engine image", (target) => {
     expect(home).toBe("HOME=/storage/home");
   });
 
+  test("NST-14: users and groups have the same ranges", async () => {
+    const subuid = await execIn(target.engine, containerName, "cat /etc/subuid");
+    expect(subuid.exitCode).toBe(0);
+    const subgid = await execIn(target.engine, containerName, "cat /etc/subgid");
+    expect(subgid.exitCode).toBe(0);
+    expect(subuid.stdout).toBe("engine:1:58999\nengine:59001:6535\n");
+    expect(subuid.stdout).toBe(subgid.stdout);
+
+    const settings = {
+      ...targetBuildSettings(target),
+      certificates: [certificateText],
+    };
+    const withNamespace = engineImageDefinition(settings, SUBORDINATE_RANGES);
+    const high = engineImageDefinition(settings, HIGH_SUBORDINATE_RANGE);
+    expect(imageName(high)).not.toBe(imageName(withNamespace));
+  });
+
   test("NST-17: no regular file has a setuid or setgid bit", async () => {
-    const privileges = await execIn(
-      target.engine,
-      containerName,
-      "find / -xdev -type f -perm /6000",
-    );
-    expect(privileges.exitCode).toBe(0);
-    expect(privileges.stdout.trim()).toBe("");
+    const privileges = await changeEngine(target.engine, {
+      args: [
+        "run",
+        "--rm",
+        "--user",
+        "0:0",
+        "--entrypoint",
+        "find",
+        image,
+        "/",
+        "-xdev",
+        "-type",
+        "f",
+        "-perm",
+        "/6000",
+      ],
+      timeLimitMs: 30000,
+    });
+    expect(privileges.kind).toBe("success");
+    if (privileges.kind !== "success" || !privileges.value.found) {
+      throw new Error("the engine gave no answer for the find container");
+    }
+    const output = privileges.value.item;
+    expect(output.exitCode).toBe(0);
+    expect(decoder.decode(output.stdout)).toBe("");
+    expect(output.stderr).toBe("");
   });
 
   test("NST-18: newuidmap has only cap_setuid", async () => {
