@@ -14,6 +14,7 @@ import { readAuthor } from "../git-flow/author";
 import { updateRepositoryVolume } from "../git-flow/repository-volume";
 import { requestChange } from "../transport/workspace-link";
 import { replaceContainers } from "./read-before-start";
+import { runSetupCommand } from "./setup-command";
 import { networkInputOf, type StartContext, type StartStep } from "./start";
 import type { StartImages } from "./start-images";
 
@@ -296,6 +297,10 @@ export function makeStartSteps(images: StartImages): StartStep[] {
     {
       name: "checkout",
       run: async (context: StartContext): Promise<Outcome<true>> => await runCheckout(context),
+    },
+    {
+      name: "setup",
+      run: async (context: StartContext): Promise<Outcome<true>> => await runSetupCommand(context),
     },
   ];
 }
