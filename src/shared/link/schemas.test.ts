@@ -6,6 +6,7 @@ const validParams: Record<string, Record<string, unknown>> = {
   ping: {},
   "tcp.open": { channel: 1, port: 8000 },
   "supervisor.report": {},
+  "supervisor.log": {},
   "term.open": {
     terminal: "shell-1",
     op: "a".repeat(32),
@@ -74,7 +75,7 @@ describe("link schemas", () => {
     const ready = Object.entries(LINK_CATALOG)
       .filter(([, entry]) => entry.params !== notReady)
       .map(([method]) => method);
-    expect(ready.length).toBe(21);
+    expect(ready.length).toBe(22);
 
     for (const method of ready) {
       const entry = entryFor(method);
