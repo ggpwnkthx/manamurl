@@ -15,6 +15,7 @@ import { fileHandlers } from "./files";
 import { tcpOpenHandler } from "./forward";
 import { startGuestSocket } from "./guest-socket";
 import { type OperationRecord, openOperationRecord } from "./operation-record";
+import { OwnerGate, readOwnerFile } from "./owner-gate";
 import { examineRepositoryInit, initRepository } from "./repository-init";
 import { runRecordedChange } from "./run-recorded-change";
 import { SessionGuard } from "./session-guard";
@@ -46,6 +47,7 @@ export type SupervisorDeps = {
     needs: readonly string[];
   };
   recordPath?: string;
+  ownerFile?: string;
   workspaceRoot?: string;
 };
 
@@ -63,10 +65,17 @@ export type Supervisor = {
   stop(): Promise<void>;
 };
 
+type SupervisorInternals = {
+  ownerSession(): Promise<LinkSession | undefined>;
+};
+
+const supervisorInternals = new WeakMap<Supervisor, SupervisorInternals>();
+
 type Connection = {
   readonly socket: Socket;
   readonly session: LinkSession;
   readonly forwardTable: ForwardTable;
+  readonly access: { controllerId: string | undefined; mode: "owner" | "none" };
   hasHello: boolean;
   closed: boolean;
 };
@@ -145,6 +154,9 @@ export async function startSupervisor(
   }
 
   const recordPath = deps.recordPath ?? join(deps.runDirectory, "operations.db");
+  const ownerFile = deps.ownerFile;
+  const ownerGate =
+    ownerFile === undefined ? undefined : new OwnerGate(() => readOwnerFile(ownerFile));
   const openedRecord = openOperationRecord(recordPath, deps.clock);
   if (openedRecord.kind !== "success") {
     return openedRecord;
@@ -171,7 +183,7 @@ export async function startSupervisor(
   let stopped = false;
   const stateEvents = new StateEvents(instance, (name, data) => {
     for (const connection of [...connections]) {
-      if (!connection.closed) {
+      if (!connection.closed && connection.access.mode === "owner") {
         connection.session.notify(name, data);
       }
     }
@@ -266,6 +278,10 @@ export async function startSupervisor(
     });
     let waitingForDrain = false;
     const drainListeners = new Set<() => void>();
+    const accessState: Connection["access"] = {
+      controllerId: undefined,
+      mode: ownerGate === undefined ? "owner" : "none",
+    };
     let session: LinkSession;
     session = new LinkSession({
       side: "supervisor",
@@ -296,17 +312,38 @@ export async function startSupervisor(
         }
       },
       ...(deps.catalog === undefined ? {} : { catalog: deps.catalog }),
+      ...(ownerGate === undefined
+        ? {}
+        : {
+            requestGate: async (): Promise<Outcome<true, string>> => {
+              const checked = await ownerGate.check(accessState.controllerId);
+              switch (checked.kind) {
+                case "success":
+                  return success(true);
+                case "failure":
+                  return failure(checked.reason, checked.message);
+                case "unknown":
+                  return failure("not_owner", "not_owner: not known");
+                default:
+                  return assertNever(checked);
+              }
+            },
+          }),
     });
 
     const connection: Connection = {
       socket,
       session,
       forwardTable,
+      access: accessState,
       hasHello: false,
       closed: false,
     };
     terminalsPart?.useLinkOutput(session, {
       write(channel, bytes) {
+        if (connection.access.mode !== "owner") {
+          return true;
+        }
         const sent = session.sendData({ kind: 1, channel, payload: bytes });
         if (sent.kind === "failure") {
           reportError(sent.message);
@@ -323,14 +360,52 @@ export async function startSupervisor(
     });
 
     handlers.hello = async (params) => {
-      const hello = params as { supports?: unknown };
+      const hello = params as { supports?: unknown; controllerId?: unknown };
       const supports = Array.isArray(hello.supports)
         ? hello.supports.filter((name): name is string => typeof name === "string")
         : [];
+      const controllerId = typeof hello.controllerId === "string" ? hello.controllerId : undefined;
+      accessState.controllerId = controllerId;
+      if (ownerGate !== undefined) {
+        const checked = await ownerGate.check(controllerId);
+        if (checked.kind !== "success") {
+          accessState.mode = "none";
+          connection.hasHello = true;
+          const readOwner = await ownerGate.owner();
+          let ownerInfo: { controllerId: string; controllerName: string } | null = null;
+          if (readOwner.kind === "success" && readOwner.value.found) {
+            ownerInfo = {
+              controllerId: readOwner.value.item.controllerId,
+              controllerName: readOwner.value.item.controllerName,
+            };
+          }
+          const ownerId = ownerInfo === null ? undefined : ownerInfo.controllerId;
+          const ownerConnected =
+            ownerId !== undefined &&
+            [...connections].some(
+              (item) =>
+                !item.closed &&
+                item.hasHello &&
+                item.access.mode === "owner" &&
+                item.access.controllerId === ownerId,
+            );
+          return success({
+            access: "none",
+            protocol: PROTOCOL.newest.version,
+            owner: ownerInfo,
+            ownerConnected,
+          });
+        }
+        accessState.mode = "owner";
+      }
       session.setPeerFunctions(supports);
       forwardTable.setConfirms(supports.includes("tcp.confirm"));
       connection.hasHello = true;
-      return success(await buildHello());
+      const answer = await buildHello();
+      if (ownerGate !== undefined) {
+        answer.access = "owner";
+      }
+      return success(answer);
     };
     handlers.ping = async () => success("pong");
     for (const part of deps.parts) {
@@ -502,7 +577,7 @@ export async function startSupervisor(
       return undefined;
     }
     for (const connection of [...connections].reverse()) {
-      if (!connection.closed && connection.hasHello) {
+      if (!connection.closed && connection.hasHello && connection.access.mode === "owner") {
         return connection.session;
       }
     }
@@ -536,11 +611,38 @@ export async function startSupervisor(
     }
   };
 
-  return success({
+  const supervisor: Supervisor = {
     instance,
     session: currentSession,
     stop,
+  };
+  supervisorInternals.set(supervisor, {
+    async ownerSession(): Promise<LinkSession | undefined> {
+      if (stopped) {
+        return undefined;
+      }
+      for (const connection of [...connections].reverse()) {
+        if (connection.closed || !connection.hasHello || connection.access.mode !== "owner") {
+          continue;
+        }
+        if (ownerGate === undefined) {
+          return connection.session;
+        }
+        const checked = await ownerGate.check(connection.access.controllerId);
+        switch (checked.kind) {
+          case "success":
+            return connection.session;
+          case "failure":
+          case "unknown":
+            break;
+          default:
+            return assertNever(checked);
+        }
+      }
+      return undefined;
+    },
   });
+  return success(supervisor);
 }
 
 export async function requestController(
@@ -548,7 +650,8 @@ export async function requestController(
   method: string,
   params: unknown,
 ): Promise<Outcome<unknown, RequestReason>> {
-  const session = supervisor.session();
+  const internals = supervisorInternals.get(supervisor);
+  const session = internals === undefined ? supervisor.session() : await internals.ownerSession();
   if (session === undefined) {
     return unknown("connection_lost", CONNECTION_LOST_TEXT);
   }

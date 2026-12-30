@@ -1,11 +1,13 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ByteProcess } from "../controller/transport/host-command";
-import { WorkspaceLink } from "../controller/transport/workspace-link";
+import { type LinkStatus, WorkspaceLink } from "../controller/transport/workspace-link";
 import { Bug } from "../shared/bug";
 import { encodeFrame, type Frame, FrameReader } from "../shared/link/frames";
+import { failure, type Outcome, success } from "../shared/outcome";
+import type { OwnershipRecord } from "../shared/ownership";
 import { type Supervisor, startSupervisor } from "../supervisor/supervisor";
 import { Terminals } from "../supervisor/terminals";
 import { SequenceIdSource, TestClock } from "./test-clock";
@@ -15,6 +17,10 @@ const OPEN_FAILURE_TEXT = "the link did not open";
 const BREAK_CAUSE = "the link was broken for the test";
 
 type FrameFilter = (frame: Frame, to: "controller" | "supervisor") => Frame | undefined;
+
+type ProcessState = {
+  current?: { readonly token: object; readonly breakConnection: () => void } | undefined;
+};
 
 export type LinkPair = {
   link: WorkspaceLink;
@@ -32,7 +38,12 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPair> {
+export async function makeLinkPair(options?: { cutAt?: number; owner?: OwnershipRecord }): Promise<
+  LinkPair & {
+    ownerFile: string;
+    connectAs(controllerId: string): Promise<Outcome<WorkspaceLink>>;
+  }
+> {
   const cutAt = options?.cutAt ?? DEFAULT_CUT_AT;
   if (!Number.isInteger(cutAt) || cutAt < 1) {
     throw new Bug("cutAt must be a positive whole number");
@@ -40,15 +51,25 @@ export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPa
 
   const runDirectory = await mkdtemp(join(tmpdir(), "manamurl-link-"));
   const recordPath = join(runDirectory, "operations.db");
+  const ownerFile = join(runDirectory, "owner.json");
   const clock = new TestClock(0);
   const ids = new SequenceIdSource();
   const terminals = new Terminals({ clock });
+  if (options?.owner !== undefined) {
+    await writeFile(ownerFile, JSON.stringify(options.owner), { mode: 0o600 });
+  }
   const started = await startSupervisor({
     runDirectory,
     clock,
     ids,
     parts: [terminals],
     recordPath,
+    ...(options?.owner === undefined
+      ? {}
+      : {
+          ownerFile,
+          functions: { supports: ["tcp.confirm", "file.version", "devices"], needs: [] },
+        }),
   });
   if (started.kind !== "success") {
     await rm(runDirectory, { recursive: true, force: true });
@@ -58,7 +79,6 @@ export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPa
   const controlSocketPath = join(runDirectory, "control.sock");
 
   let filterChange: FrameFilter | undefined;
-  let current: { readonly token: object; readonly breakConnection: () => void } | undefined;
 
   const applyFrames = (
     reader: FrameReader,
@@ -91,7 +111,7 @@ export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPa
     }
   };
 
-  const openProcess = (): ByteProcess => {
+  const openProcess = (state: ProcessState): ByteProcess => {
     const socket = createConnection(controlSocketPath);
     const controllerReader = new FrameReader();
     const supervisorReader = new FrameReader();
@@ -130,8 +150,8 @@ export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPa
         return;
       }
       ended = true;
-      if (current?.token === token) {
-        current = undefined;
+      if (state.current?.token === token) {
+        state.current = undefined;
       }
       deliverEnd(cause);
     };
@@ -147,7 +167,7 @@ export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPa
       }
     };
 
-    current = {
+    state.current = {
       token,
       breakConnection: () => {
         if (ended) {
@@ -223,37 +243,45 @@ export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPa
     };
   };
 
-  let resolveOpen!: () => void;
-  let rejectOpen!: (error: Error) => void;
-  const opened = new Promise<void>((resolve, reject) => {
-    resolveOpen = resolve;
-    rejectOpen = reject;
-  });
+  const createLink = (
+    controllerId: string | undefined,
+  ): { link: WorkspaceLink; state: ProcessState; opened: Promise<LinkStatus> } => {
+    const state: ProcessState = {};
+    let resolveOpened: (status: LinkStatus) => void = () => {};
+    const opened = new Promise<LinkStatus>((resolve) => {
+      resolveOpened = resolve;
+    });
+    let settled = false;
+    const link = new WorkspaceLink({
+      open: () => openProcess(state),
+      clock,
+      ...(controllerId === undefined ? {} : { controllerId }),
+      onStatus(status) {
+        if (
+          !settled &&
+          (status.state === "open" || status.state === "refused" || status.state === "down")
+        ) {
+          settled = true;
+          resolveOpened(status);
+        }
+      },
+    });
+    return { link, state, opened };
+  };
 
-  const link = new WorkspaceLink({
-    open: () => openProcess(),
-    clock,
-    onStatus(status) {
-      if (status.state === "open") {
-        resolveOpen();
-        return;
-      }
-      if (status.state === "refused" || status.state === "down") {
-        rejectOpen(new Error(status.cause ?? OPEN_FAILURE_TEXT));
-      }
-    },
-  });
-
+  const initial = createLink(options?.owner?.controllerId);
+  const link = initial.link;
   link.start();
-  try {
-    await opened;
-  } catch (error) {
+  const firstStatus = await initial.opened;
+  if (firstStatus.state !== "open") {
     link.close();
     await supervisor.stop();
     await terminals.stop();
     await rm(runDirectory, { recursive: true, force: true });
-    throw error;
+    throw new Error(firstStatus.cause ?? OPEN_FAILURE_TEXT);
   }
+
+  const extraLinks: WorkspaceLink[] = [];
 
   return {
     link,
@@ -262,14 +290,30 @@ export async function makeLinkPair(options?: { cutAt?: number }): Promise<LinkPa
     clock,
     runDirectory,
     recordPath,
+    ownerFile,
     filter(change: FrameFilter): void {
       filterChange = change;
     },
     breakLink(): void {
-      current?.breakConnection();
+      initial.state.current?.breakConnection();
+    },
+    async connectAs(controllerId: string): Promise<Outcome<WorkspaceLink>> {
+      const added = createLink(controllerId);
+      added.link.start();
+      const status = await added.opened;
+      if (status.state !== "open") {
+        added.link.close();
+        return failure("not_open", status.cause ?? OPEN_FAILURE_TEXT);
+      }
+      extraLinks.push(added.link);
+      return success(added.link);
     },
     async stop(): Promise<void> {
       link.close();
+      for (const extra of extraLinks) {
+        extra.close();
+      }
+      extraLinks.length = 0;
       await terminals.stop();
       await supervisor.stop();
       await rm(runDirectory, { recursive: true, force: true });

@@ -25,6 +25,7 @@ export type HelloAnswer = {
   tests?: unknown;
   repository?: unknown;
   prompted?: unknown;
+  access?: "owner" | undefined;
 };
 
 export const helloAnswerSchema = z.object({
@@ -43,6 +44,7 @@ export const helloAnswerSchema = z.object({
   tests: z.unknown().optional(),
   repository: z.unknown().optional(),
   prompted: z.unknown().optional(),
+  access: z.literal("owner").optional(),
 });
 
 export type TerminalDetails = {

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import { ForwardTable } from "../../shared/forward-channel";
-import { LINK_CATALOG, type LinkCatalogEntry } from "../../shared/link/catalog";
+import { helloRefusedSchema, LINK_CATALOG, type LinkCatalogEntry } from "../../shared/link/catalog";
 import { changeAnswerSchema } from "../../shared/link/change-answer";
 import type { Frame } from "../../shared/link/frames";
 import {
@@ -56,6 +56,7 @@ export type LinkDeps = {
   catalog?: Record<string, LinkCatalogEntry>;
   protocol?: ProtocolSupport;
   functions?: FunctionLists;
+  controllerId?: string;
 };
 
 type Waiter = {
@@ -73,6 +74,7 @@ const LAST_PAUSE_MS = 30_000; // TRN-35
 const NOT_OPEN_TEXT = "the link is not open";
 const CONNECTION_LOST_TEXT = "the link is closed before the answer";
 const PING_FAILED_TEXT = "no answer to ping";
+const NOT_OWNER_REFUSED_TEXT = "the controller is not the owner of this workspace";
 const BAD_CHANGE_ANSWER_TEXT =
   "The answer of the change does not have the fields of its operation.";
 const SERVICE_TEXT_LIMIT = 64;
@@ -214,6 +216,7 @@ export class WorkspaceLink {
       protocols,
       supports: [...functions.supports],
       needs: [...functions.needs],
+      ...(this.deps.controllerId === undefined ? {} : { controllerId: this.deps.controllerId }),
     };
     void created.request("hello", helloParams, HELLO_LIMIT_MS).then((result) => {
       this.handleHello(result, created, process, support, attempt);
@@ -319,6 +322,11 @@ export class WorkspaceLink {
     }
     switch (result.kind) {
       case "success": {
+        const refused = helloRefusedSchema.safeParse(result.value);
+        if (refused.success) {
+          this.refuse(session, process, NOT_OWNER_REFUSED_TEXT, attempt);
+          return;
+        }
         const parsed = helloAnswerSchema.safeParse(result.value);
         if (!parsed.success) {
           throw new Bug("the hello answer does not have the fields of its operation");
