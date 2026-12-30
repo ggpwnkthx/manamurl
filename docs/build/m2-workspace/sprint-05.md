@@ -915,7 +915,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 5. `onData` takes a frame of kind 2 as input for the terminal of this channel, and ignores a channel without a subscription. `term.detach` and `onLinkClosed` remove subscriptions and keep the terminal and its process. `term.resize` sets the size of the process and of the headless terminal.
 6. `term.read` gives the last `lines` lines (60 without a value) as text, with `cut: true` if there are more. `term.state` gives the state and the exit code. A terminal stays after the end of its program until `term.close`.
 7. `term.close` sends `SIGHUP` to the process, and `SIGKILL` after 1500 ms (addition to the specification), and removes the terminal after the end. `stop()` does this for all.
-8. In `src/supervisor/main.ts`, give one `Terminals` as a part to `startSupervisor`.
+8. In `src/supervisor/main.ts`, give one `Terminals` as a part to `startSupervisor`. Each test calls `stop()` in a `finally` part and removes its temporary directories, so no terminal process stays.
 
 **Tests**
 

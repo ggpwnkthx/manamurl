@@ -107,3 +107,23 @@
 - Options: (a) use `unknown("connection_lost", "the link is closed before the answer")` for every open request of the old session, the same text as M2-S5-T03, when the session closes on a process end or a ping failure (b) use another exact cause and text from the source owner
 - Proposal: a, because TRN-41 says the request is unanswered when the link closes, and M2-S5-T03 already defines the close result of `LinkSession`.
 - Evidence: `src/shared/outcome.ts` requires a cause and message on every unknown; step 6 names `unknown` without either; T10 step 3 closes the session only on the end of the process.
+
+## M2-S5-T12: The message texts of in_use and not_started are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T12 steps 3 and 4
+- Quote: "An identifier in use gives `failure(\"in_use\", ...)`, and a program that does not start gives `failure(\"not_started\", <text>)`." / "A channel in use on this session gives `failure(\"in_use\", ...)`."
+- Problem: Three failure results of `term.open` and `term.attach` need exact message texts. Steps 3 and 4 have `...` for two `in_use` messages and a `<text>` placeholder for `not_started`; no requirement or source file decides them.
+- Options: (a) `failure("in_use", "a terminal with this identifier already exists")` for `term.open`, `failure("in_use", "this channel is already in use")` for `term.attach`, and `failure("not_started", "the program did not start: <the error text>")` with its external text (b) another exact set from the source owner
+- Proposal: a, because the two `in_use` conditions name different resources and the `not_started` text puts the program error in the message after naming the failure.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m2-workspace/sprint-05.md --warnings` prints `failure-text` for steps 3 and 4; `src/shared/outcome.ts` requires a message on every failure.
+
+## M2-S5-T12: The terminal behavior of Bun and xterm has not been measured by the source
+
+- Kind: open behavior
+- Where: docs/build/m2-workspace/sprint-05.md M2-S5-T12 steps 3, 4 and 7; table Tests `CMP-6: a client gets the screen before new output` and `CMP-6: output during an attach comes one time`
+- Quote: "`term.attach` calls `write(\"\", done)` of the headless terminal. In `done`, take the screen with the serialize add-on and add the subscription, without an `await` between them." / "The input `x` then gives frames of kind 1 with `x` on the two channels."
+- Problem: T12 depends on what a real terminal process and the new libraries do: that `Bun.spawn` with the `terminal` option gives a PTY with the given size and data callback; that `write(\"\", done)` runs `done` after prior output is parsed; that the serialize add-on returns text with the SGR code `[31m`; that `stty size` reports a resize; and that `SIGHUP` ends the process before the 1500 ms `SIGKILL`. No source file or earlier end-to-end test measures these, and fact 26 says such a step must state what was measured or ask.
+- Options: (a) confirm on the test machine that Bun 1.4.5 and the pinned `@xterm/headless` and `@xterm/addon-serialize` give these exact results, and keep the steps (b) name each behavior that differs and give the replacement check
+- Proposal: a, after a small live probe on the test machine (no image build needed for the xterm headless part; a real container terminal probe can be run by the orchestrator).
+- Evidence: `bun --version` is 1.4.5; `node_modules/bun-types/bun.d.ts` declares `SpawnOptions.terminal?: TerminalOptions | Terminal` with `cols`, `rows` and `data`; `@xterm/headless` and `@xterm/addon-serialize` are not installed before T12 and no source file uses a terminal.
