@@ -1,0 +1,266 @@
+import { expect, test } from "bun:test";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { connect, type Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { systemIdSource } from "../shared/id-source";
+import type { HelloAnswer } from "../shared/link/schemas";
+import { LinkSession } from "../shared/link/session";
+import { success } from "../shared/outcome";
+import { TestClock } from "../testing/test-clock";
+import { type Supervisor, type SupervisorPart, startSupervisor } from "./supervisor";
+
+const HELLO_PARAMS = { protocols: [1], supports: [], needs: [] };
+
+const NOT_KNOWN_FIELDS: readonly string[] = [
+  "name",
+  "kernel",
+  "limits",
+  "agent",
+  "terminals",
+  "ports",
+  "engine",
+  "tests",
+  "repository",
+  "prompted",
+];
+
+type Client = {
+  readonly session: LinkSession;
+  readonly socket: Socket;
+};
+
+function connectClient(socketPath: string): Promise<Client> {
+  const socket = connect({ path: socketPath });
+  return new Promise<Client>((resolve, reject) => {
+    socket.once("error", reject);
+    socket.once("connect", () => {
+      const session = new LinkSession({
+        side: "controller",
+        send(bytes) {
+          socket.write(bytes);
+        },
+        drop() {
+          socket.destroy();
+        },
+        clock: new TestClock(0),
+        handlers: {},
+        onEvent() {},
+        onData() {},
+      });
+      socket.on("data", (chunk: Buffer) => {
+        session.receive(new Uint8Array(chunk));
+      });
+      resolve({ session, socket });
+    });
+  });
+}
+
+test("LNK-2: the supervisor answers hello and ping", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "manamurl-supervisor-"));
+  const runDirectory = join(parent, "run");
+  const socketPath = join(runDirectory, "control.sock");
+  let supervisor: Supervisor | undefined;
+  let client: Client | undefined;
+  let secondClient: Client | undefined;
+  let firstInstance = "";
+
+  try {
+    const started = await startSupervisor({
+      runDirectory,
+      clock: new TestClock(0),
+      ids: systemIdSource,
+      parts: [],
+    });
+    expect(started.kind).toBe("success");
+    if (started.kind !== "success") {
+      return;
+    }
+    supervisor = started.value;
+
+    expect((await stat(runDirectory)).mode & 0o777).toBe(0o700);
+    expect((await stat(socketPath)).mode & 0o777).toBe(0o600);
+
+    client = await connectClient(socketPath);
+    const hello = await client.session.request("hello", HELLO_PARAMS);
+    expect(hello.kind).toBe("success");
+    if (hello.kind === "success") {
+      const answer = hello.value as HelloAnswer;
+      expect(answer.protocol).toBe(1);
+      expect(answer.instance).toMatch(/^[0-9a-f]{32}$/);
+      expect(answer.revision).toBe(0);
+      expect(answer.supports).toEqual([]);
+      expect(answer.needs).toEqual([]);
+      for (const field of NOT_KNOWN_FIELDS) {
+        expect(answer[field as keyof HelloAnswer]).toBe("not_known");
+      }
+      firstInstance = answer.instance;
+    }
+
+    const ping = await client.session.request("ping", {});
+    expect(ping).toEqual({ kind: "success", value: "pong" });
+
+    client.socket.destroy();
+    client = undefined;
+    await supervisor.stop();
+    supervisor = undefined;
+    expect(existsSync(socketPath)).toBe(false);
+
+    const second = await startSupervisor({
+      runDirectory,
+      clock: new TestClock(0),
+      ids: systemIdSource,
+      parts: [],
+    });
+    expect(second.kind).toBe("success");
+    if (second.kind !== "success") {
+      return;
+    }
+    supervisor = second.value;
+
+    secondClient = await connectClient(socketPath);
+    const secondHello = await secondClient.session.request("hello", HELLO_PARAMS);
+    expect(secondHello.kind).toBe("success");
+    if (secondHello.kind === "success") {
+      const answer = secondHello.value as HelloAnswer;
+      expect(answer.instance).not.toBe(firstInstance);
+    }
+  } finally {
+    client?.socket.destroy();
+    secondClient?.socket.destroy();
+    if (supervisor !== undefined) {
+      await supervisor.stop();
+    }
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test("LNK-2: a damaged connection does not end the supervisor", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "manamurl-supervisor-"));
+  const runDirectory = join(parent, "run");
+  const socketPath = join(runDirectory, "control.sock");
+  let supervisor: Supervisor | undefined;
+  let client: Client | undefined;
+  let damaged: Socket | undefined;
+
+  try {
+    const started = await startSupervisor({
+      runDirectory,
+      clock: new TestClock(0),
+      ids: systemIdSource,
+      parts: [],
+    });
+    expect(started.kind).toBe("success");
+    if (started.kind !== "success") {
+      return;
+    }
+    supervisor = started.value;
+
+    damaged = connect({ path: socketPath });
+    await new Promise<void>((resolve, reject) => {
+      damaged?.once("connect", () => resolve());
+      damaged?.once("error", reject);
+    });
+    const ended = new Promise<void>((resolve) => {
+      damaged?.once("end", () => resolve());
+      damaged?.once("close", () => resolve());
+    });
+    damaged.write(Buffer.from([0, 0, 0, 4]));
+    await ended;
+
+    client = await connectClient(socketPath);
+    const pong = await client.session.request("ping", {});
+    expect(pong).toEqual({ kind: "success", value: "pong" });
+
+    const notADirectory = join(parent, "plain-file");
+    await writeFile(notADirectory, "not a directory");
+    const failed = await startSupervisor({
+      runDirectory: notADirectory,
+      clock: new TestClock(0),
+      ids: systemIdSource,
+      parts: [],
+    });
+    expect(failed.kind).toBe("failure");
+    if (failed.kind === "failure") {
+      expect(failed.reason).toBe("cannot_listen");
+      expect(failed.message).toBe("the supervisor cannot listen on its socket");
+    }
+  } finally {
+    damaged?.destroy();
+    client?.socket.destroy();
+    if (supervisor !== undefined) {
+      await supervisor.stop();
+    }
+    await rm(parent, { recursive: true, force: true });
+  }
+});
+
+test("LNK-2: a part adds its operations and its data", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "manamurl-supervisor-"));
+  const runDirectory = join(parent, "run");
+  const socketPath = join(runDirectory, "control.sock");
+  let supervisor: Supervisor | undefined;
+  let client: Client | undefined;
+  let closedCalls = 0;
+  let resolveClosed: (() => void) | undefined;
+  const closed = new Promise<void>((resolve) => {
+    resolveClosed = resolve;
+  });
+
+  const part: SupervisorPart = {
+    handlers: () => ({
+      "term.state": async (params) => {
+        const terminal = (params as { terminal: string }).terminal;
+        return success({ state: "ended", exitCode: terminal.length });
+      },
+    }),
+    hello: () => ({ ports: [3000, 4000] }),
+    onLinkClosed: () => {
+      closedCalls += 1;
+      resolveClosed?.();
+    },
+  };
+
+  try {
+    const started = await startSupervisor({
+      runDirectory,
+      clock: new TestClock(0),
+      ids: systemIdSource,
+      parts: [part],
+    });
+    expect(started.kind).toBe("success");
+    if (started.kind !== "success") {
+      return;
+    }
+    supervisor = started.value;
+
+    client = await connectClient(socketPath);
+    const hello = await client.session.request("hello", HELLO_PARAMS);
+    expect(hello.kind).toBe("success");
+    if (hello.kind === "success") {
+      const answer = hello.value as HelloAnswer;
+      expect(answer.ports).toEqual([3000, 4000]);
+    }
+
+    const state = await client.session.request("term.state", { terminal: "main" });
+    expect(state).toEqual({
+      kind: "success",
+      value: { state: "ended", exitCode: 4 },
+    });
+
+    client.socket.end();
+    await closed;
+    expect(closedCalls).toBe(1);
+
+    await supervisor.stop();
+    supervisor = undefined;
+    expect(closedCalls).toBe(1);
+  } finally {
+    client?.socket.destroy();
+    if (supervisor !== undefined) {
+      await supervisor.stop();
+    }
+    await rm(parent, { recursive: true, force: true });
+  }
+});

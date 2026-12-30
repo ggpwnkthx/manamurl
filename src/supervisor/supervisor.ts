@@ -1,0 +1,320 @@
+import { chmod, mkdir, unlink } from "node:fs/promises";
+import { createServer, type Server, type Socket } from "node:net";
+import { join } from "node:path";
+import type { Clock } from "../shared/clock";
+import type { IdSource } from "../shared/id-source";
+import type { LinkCatalogEntry } from "../shared/link/catalog";
+import type { Frame } from "../shared/link/frames";
+import type { HelloAnswer } from "../shared/link/schemas";
+import { type LinkHandlers, LinkSession, type RequestReason } from "../shared/link/session";
+import { failure, type Outcome, success, unknown } from "../shared/outcome";
+
+const LISTEN_FAILURE_TEXT = "the supervisor cannot listen on its socket";
+const CONNECTION_LOST_TEXT = "the controller is not connected";
+const UNKNOWN_FIELD_TEXT = "not_known";
+
+export type SupervisorPart = {
+  handlers?(session: LinkSession): LinkHandlers;
+  hello?(): Partial<HelloAnswer>;
+  onData?(session: LinkSession, frame: Frame): void;
+  onLinkClosed?(session: LinkSession): void;
+};
+
+export type SupervisorDeps = {
+  runDirectory: string;
+  clock: Clock;
+  ids: IdSource;
+  parts: SupervisorPart[];
+  catalog?: Record<string, LinkCatalogEntry>;
+};
+
+export type Supervisor = {
+  instance: string;
+  session(): LinkSession | undefined;
+  stop(): Promise<void>;
+};
+
+type Connection = {
+  readonly socket: Socket;
+  readonly session: LinkSession;
+  hasHello: boolean;
+  closed: boolean;
+};
+
+function errorCode(error: unknown): string | undefined {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return undefined;
+  }
+  const code = (error as { code?: unknown }).code;
+  return typeof code === "string" ? code : undefined;
+}
+
+function reportError(error: unknown): void {
+  process.stderr.write(`manamurl supervisor: ${String(error)}\n`);
+}
+
+function toHex(bytes: Uint8Array): string {
+  let text = "";
+  for (const byte of bytes) {
+    text += byte.toString(16).padStart(2, "0");
+  }
+  return text;
+}
+
+function baseHello(instance: string): HelloAnswer {
+  return {
+    protocol: 1,
+    instance,
+    revision: 0,
+    supports: [],
+    needs: [],
+    name: UNKNOWN_FIELD_TEXT,
+    kernel: UNKNOWN_FIELD_TEXT,
+    limits: UNKNOWN_FIELD_TEXT,
+    agent: UNKNOWN_FIELD_TEXT,
+    terminals: UNKNOWN_FIELD_TEXT,
+    ports: UNKNOWN_FIELD_TEXT,
+    engine: UNKNOWN_FIELD_TEXT,
+    tests: UNKNOWN_FIELD_TEXT,
+    repository: UNKNOWN_FIELD_TEXT,
+    prompted: UNKNOWN_FIELD_TEXT,
+  };
+}
+
+export async function startSupervisor(
+  deps: SupervisorDeps,
+): Promise<Outcome<Supervisor, "cannot_listen">> {
+  const socketPath = join(deps.runDirectory, "control.sock");
+
+  try {
+    await mkdir(deps.runDirectory, { recursive: true, mode: 0o700 });
+    await chmod(deps.runDirectory, 0o700);
+  } catch {
+    return failure("cannot_listen", LISTEN_FAILURE_TEXT);
+  }
+
+  try {
+    await unlink(socketPath);
+  } catch (error) {
+    if (errorCode(error) !== "ENOENT") {
+      return failure("cannot_listen", LISTEN_FAILURE_TEXT);
+    }
+  }
+
+  const instance = toHex(deps.ids.randomBytes(16));
+  const connections = new Set<Connection>();
+  let stopped = false;
+
+  const closeConnection = (connection: Connection, destroy: boolean): void => {
+    if (connection.closed) {
+      return;
+    }
+    connection.closed = true;
+    connections.delete(connection);
+    try {
+      connection.session.close();
+    } catch (error) {
+      reportError(error);
+    }
+    for (const part of deps.parts) {
+      try {
+        part.onLinkClosed?.(connection.session);
+      } catch (error) {
+        reportError(error);
+      }
+    }
+    if (destroy) {
+      connection.socket.destroy();
+    } else if (!connection.socket.destroyed) {
+      connection.socket.end();
+    }
+  };
+
+  const buildHello = (): HelloAnswer => {
+    const answer = baseHello(instance);
+    for (const part of deps.parts) {
+      const extra = part.hello?.();
+      if (extra !== undefined) {
+        Object.assign(answer, extra);
+      }
+    }
+    answer.protocol = 1;
+    answer.instance = instance;
+    answer.revision = 0;
+    answer.supports = [];
+    answer.needs = [];
+    return answer;
+  };
+
+  const accept = (socket: Socket): void => {
+    const handlers: LinkHandlers = {};
+    let session: LinkSession;
+    session = new LinkSession({
+      side: "supervisor",
+      send(bytes) {
+        if (connection.closed || socket.destroyed) {
+          return;
+        }
+        try {
+          socket.write(bytes);
+        } catch (error) {
+          reportError(error);
+          closeConnection(connection, false);
+        }
+      },
+      drop() {
+        closeConnection(connection, false);
+      },
+      clock: deps.clock,
+      handlers,
+      onEvent() {},
+      onData(frame) {
+        for (const part of deps.parts) {
+          part.onData?.(session, frame);
+        }
+      },
+      ...(deps.catalog === undefined ? {} : { catalog: deps.catalog }),
+    });
+
+    const connection: Connection = {
+      socket,
+      session,
+      hasHello: false,
+      closed: false,
+    };
+
+    handlers.hello = async () => {
+      connection.hasHello = true;
+      return success(buildHello());
+    };
+    handlers.ping = async () => success("pong");
+    for (const part of deps.parts) {
+      const partHandlers = part.handlers?.(session) ?? {};
+      for (const [name, handler] of Object.entries(partHandlers)) {
+        if (name !== "hello" && name !== "ping") {
+          handlers[name] = handler;
+        }
+      }
+    }
+
+    connections.add(connection);
+    socket.on("data", (chunk: Buffer) => {
+      if (connection.closed) {
+        return;
+      }
+      try {
+        session.receive(new Uint8Array(chunk));
+      } catch (error) {
+        reportError(error);
+        closeConnection(connection, false);
+      }
+    });
+    socket.on("end", () => {
+      closeConnection(connection, false);
+    });
+    socket.on("close", () => {
+      closeConnection(connection, false);
+    });
+    socket.on("error", (error) => {
+      reportError(error);
+      closeConnection(connection, false);
+    });
+  };
+
+  const server: Server = createServer((socket) => {
+    accept(socket);
+  });
+
+  const listened = await new Promise<boolean>((resolve) => {
+    const onError = () => {
+      resolve(false);
+    };
+    server.once("error", onError);
+    server.listen(socketPath, () => {
+      server.off("error", onError);
+      resolve(true);
+    });
+  });
+
+  if (!listened) {
+    if (server.listening) {
+      await new Promise<void>((resolve) => {
+        server.close(() => resolve());
+      });
+    }
+    return failure("cannot_listen", LISTEN_FAILURE_TEXT);
+  }
+
+  try {
+    await chmod(socketPath, 0o600);
+  } catch {
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
+    try {
+      await unlink(socketPath);
+    } catch (unlinkError) {
+      if (errorCode(unlinkError) !== "ENOENT") {
+        reportError(unlinkError);
+      }
+    }
+    return failure("cannot_listen", LISTEN_FAILURE_TEXT);
+  }
+
+  server.on("error", reportError);
+
+  const currentSession = (): LinkSession | undefined => {
+    if (stopped) {
+      return undefined;
+    }
+    for (const connection of [...connections].reverse()) {
+      if (!connection.closed && connection.hasHello) {
+        return connection.session;
+      }
+    }
+    return undefined;
+  };
+
+  const stop = async (): Promise<void> => {
+    if (stopped) {
+      return;
+    }
+    stopped = true;
+    const closed = new Promise<void>((resolve) => {
+      if (!server.listening) {
+        resolve();
+        return;
+      }
+      server.close(() => resolve());
+    });
+    for (const connection of [...connections]) {
+      closeConnection(connection, true);
+    }
+    await closed;
+    try {
+      await unlink(socketPath);
+    } catch (error) {
+      if (errorCode(error) !== "ENOENT") {
+        reportError(error);
+      }
+    }
+  };
+
+  return success({
+    instance,
+    session: currentSession,
+    stop,
+  });
+}
+
+export async function requestController(
+  supervisor: Supervisor,
+  method: string,
+  params: unknown,
+): Promise<Outcome<unknown, RequestReason>> {
+  const session = supervisor.session();
+  if (session === undefined) {
+    return unknown("connection_lost", CONNECTION_LOST_TEXT);
+  }
+  return session.request(method, params);
+}

@@ -1,7 +1,9 @@
 import { networkInterfaces } from "node:os";
 import { systemClock } from "../shared/clock";
+import { systemIdSource } from "../shared/id-source";
 import { runGateCheck } from "./gate/gate-check";
 import { runGate } from "./gate/gate-main";
+import { startSupervisor } from "./supervisor";
 
 function ipv4Addresses(): string[] {
   const addresses: string[] = [];
@@ -50,6 +52,24 @@ export async function runSupervisorProgram(
           process.stdout.write(`${line}\n`);
         },
       });
+    }
+    case "supervisor": {
+      const started = await startSupervisor({
+        runDirectory: "/run/manamurl",
+        clock: systemClock,
+        ids: systemIdSource,
+        parts: [],
+      });
+      if (started.kind !== "success") {
+        process.stderr.write(`${started.message}\n`);
+        return 1;
+      }
+      const supervisor = started.value;
+      await new Promise<void>((resolve) => {
+        process.once("SIGTERM", () => resolve());
+      });
+      await supervisor.stop();
+      return 0;
     }
     default:
       return 2;
