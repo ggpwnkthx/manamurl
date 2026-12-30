@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Bug } from "../bug";
 import { SUPERVISOR_LOG_LIMIT_BYTES } from "../log/memory-log";
+import { WorkspaceName } from "../records/identifiers";
 import { changeAnswerSchema } from "./change-answer";
 import {
   engineWaitAnswerSchema,
@@ -25,6 +26,38 @@ import {
   termStateParamsSchema,
   trueSchema,
 } from "./schemas";
+
+export type HelloRefused = {
+  access: "none";
+  protocol: number;
+  owner: { controllerId: string; controllerName: string } | null;
+  ownerConnected: boolean;
+};
+
+export type OwnershipEvent = {
+  owner: { controllerId: string; controllerName: string } | null;
+};
+
+const ownershipEventSchema: z.ZodType<OwnershipEvent> = z.object({
+  owner: z
+    .object({
+      controllerId: z.string(),
+      controllerName: z.string(),
+    })
+    .nullable(),
+});
+
+export const helloRefusedSchema: z.ZodType<HelloRefused> = z.strictObject({
+  access: z.literal("none"),
+  protocol: z.number(),
+  owner: z
+    .object({
+      controllerId: z.string(),
+      controllerName: z.string(),
+    })
+    .nullable(),
+  ownerConnected: z.boolean(),
+});
 
 export type LinkCatalogEntry = {
   sender: "controller" | "supervisor";
@@ -127,14 +160,17 @@ function makeEntry(
 
 export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
   hello: makeEntry("controller", 30, "read", undefined, {
-    params: helloParamsSchema,
-    answer: helloAnswerSchema,
+    params: helloParamsSchema.extend({ controllerId: z.string().optional() }),
+    answer: z.union([helloAnswerSchema, helloRefusedSchema]),
   }),
   ping: makeEntry("controller", 20, "read", undefined, {
     params: pingParamsSchema,
     answer: pongSchema,
   }),
-  rename: makeEntry("controller", 60, "change"),
+  rename: makeEntry("controller", 60, "change", undefined, {
+    params: z.object({ op: operationSchema, name: WorkspaceName }),
+    answer: changeAnswerSchema,
+  }),
   "engine.wait": makeEntry("controller", 60, "read", undefined, {
     params: engineWaitParamsSchema,
     answer: engineWaitAnswerSchema,
@@ -243,6 +279,9 @@ export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
   vitals: makeEntry("supervisor", "event", "state"),
   limits: makeEntry("supervisor", "event", "state"),
   turn: makeEntry("supervisor", "event", "state"),
+  ownership: makeEntry("supervisor", "event", "state", undefined, {
+    params: ownershipEventSchema,
+  }),
   "login.put": makeEntry("controller", 30, "change", 60),
   "login.look": makeEntry("controller", 60, "read"),
   "login.changed": makeEntry("controller", 60, "read"),

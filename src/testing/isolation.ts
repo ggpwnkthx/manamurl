@@ -1,4 +1,5 @@
 import { afterAll, beforeAll } from "bun:test";
+import { randomBytes } from "node:crypto";
 import {
   chmodSync,
   existsSync,
@@ -73,6 +74,7 @@ export function setUpIsolation(): string {
   writeEngineScript(join(bin, "docker"), logPath);
 
   process.env.MANAMURL_HOME = manamurlHome;
+  process.env.MANAMURL_MACHINE_VALUE = randomBytes(16).toString("hex");
   process.env.HOME = home;
   process.env.XDG_RUNTIME_DIR = runtime;
   // Each os.tmpdir() of a test and of its child processes is in memory too, if there is such a place.

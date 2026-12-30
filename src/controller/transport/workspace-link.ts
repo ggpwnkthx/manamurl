@@ -2,7 +2,12 @@ import { z } from "zod";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import { ForwardTable } from "../../shared/forward-channel";
-import { LINK_CATALOG, type LinkCatalogEntry } from "../../shared/link/catalog";
+import {
+  type HelloRefused,
+  helloRefusedSchema,
+  LINK_CATALOG,
+  type LinkCatalogEntry,
+} from "../../shared/link/catalog";
 import { changeAnswerSchema } from "../../shared/link/change-answer";
 import type { Frame } from "../../shared/link/frames";
 import {
@@ -34,6 +39,7 @@ export type LinkStatus = {
   state: "opening" | "open" | "down" | "closed" | "refused";
   cause?: string;
   hello?: HelloAnswer;
+  refused?: HelloRefused;
 };
 
 export type FunctionLists = {
@@ -56,6 +62,7 @@ export type LinkDeps = {
   catalog?: Record<string, LinkCatalogEntry>;
   protocol?: ProtocolSupport;
   functions?: FunctionLists;
+  controllerId?: string;
 };
 
 type Waiter = {
@@ -130,7 +137,7 @@ export class WorkspaceLink {
 
   start(): void {
     const state = this.currentStatus.state;
-    if (state === "opening" || state === "open") {
+    if (state === "opening" || state === "open" || state === "refused") {
       return;
     }
     this.cancelRetryTimer();
@@ -214,6 +221,7 @@ export class WorkspaceLink {
       protocols,
       supports: [...functions.supports],
       needs: [...functions.needs],
+      ...(this.deps.controllerId === undefined ? {} : { controllerId: this.deps.controllerId }),
     };
     void created.request("hello", helloParams, HELLO_LIMIT_MS).then((result) => {
       this.handleHello(result, created, process, support, attempt);
@@ -319,6 +327,11 @@ export class WorkspaceLink {
     }
     switch (result.kind) {
       case "success": {
+        const refused = helloRefusedSchema.safeParse(result.value);
+        if (refused.success) {
+          this.refuse(session, process, "not_owner", attempt, refused.data);
+          return;
+        }
         const parsed = helloAnswerSchema.safeParse(result.value);
         if (!parsed.success) {
           throw new Bug("the hello answer does not have the fields of its operation");
@@ -385,7 +398,13 @@ export class WorkspaceLink {
     }
   }
 
-  private refuse(session: LinkSession, process: ByteProcess, cause: string, attempt: number): void {
+  private refuse(
+    session: LinkSession,
+    process: ByteProcess,
+    cause: string,
+    attempt: number,
+    refused?: HelloRefused,
+  ): void {
     if (attempt !== this.attempt || this.session !== session) {
       return;
     }
@@ -400,7 +419,11 @@ export class WorkspaceLink {
     session.close();
     this.forwards.closeAll();
     this.rejectWaiters();
-    this.updateStatus({ state: "refused", cause });
+    this.updateStatus({
+      state: "refused",
+      cause,
+      ...(refused === undefined ? {} : { refused }),
+    });
     process.kill();
   }
 

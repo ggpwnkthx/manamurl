@@ -57,11 +57,11 @@ test("LFC-11: a container that runs without an answer of its supervisor is not k
     const names = workspaceNames(workspaceId);
     bench.engine.setContainer(names.main, { running: true });
     const starting = startWorkspace(bench.deps, workspaceId, "first_start");
-    for (let index = 0; index < 50; index++) {
+    for (let index = 0; index < 10_000; index++) {
       if (bench.deps.links.get(workspaceId).found) {
         break;
       }
-      await Promise.resolve();
+      await new Promise<void>((resolve) => setImmediate(resolve));
     }
     bench.clock.advance(60000);
     const result = await starting;

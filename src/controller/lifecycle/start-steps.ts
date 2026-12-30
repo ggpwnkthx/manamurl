@@ -2,18 +2,21 @@ import { assertNever, Bug } from "../../shared/bug";
 import type { RepositoryInit } from "../../shared/link/catalog";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { newOperationId } from "../../shared/records/identifiers";
-import { workspaceKind } from "../../shared/records/projects";
+import { type WorkspaceRecord, workspaceKind } from "../../shared/records/projects";
 import { createAudit } from "../containers/audit";
 import { auditRecorder } from "../containers/audit-record";
 import type { ResourceLimits } from "../containers/container-spec";
 import { linkKernelReport } from "../containers/kernel-report";
+import { ensureVolume } from "../containers/volumes";
 import { createWorkspaceObjects } from "../containers/workspace-objects";
 import { discoveryDataOf } from "../data-model/label-data";
+import { workspaceLabels } from "../data-model/object-labels";
 import { workspaceNames } from "../data-model/object-names";
 import { readAuthor } from "../git-flow/author";
 import { updateRepositoryVolume } from "../git-flow/repository-volume";
 import { requestChange } from "../transport/workspace-link";
 import { type AgentCommands, runAgentStep } from "./agent-start";
+import { giveOwner } from "./owner-place";
 import { replaceContainers } from "./read-before-start";
 import { runSetupCommand } from "./setup-command";
 import { networkInputOf, type StartContext, type StartStep } from "./start";
@@ -122,6 +125,39 @@ async function runRepository(context: StartContext): Promise<Outcome<true>> {
   }
 }
 
+async function giveWorkspaceOwner(
+  context: StartContext,
+  record: WorkspaceRecord,
+): Promise<Outcome<true>> {
+  const names = workspaceNames(context.workspaceId);
+  const ensured = await ensureVolume(
+    context.host.engine,
+    names.ownerVolume,
+    workspaceLabels({ workspaceId: context.workspaceId, projectId: record.projectId }),
+  );
+  switch (ensured.kind) {
+    case "success":
+      break;
+    case "failure":
+      return failure(ensured.reason, ensured.message, ensured.externalText);
+    case "unknown":
+      return unknown(ensured.cause, ensured.message, ensured.externalText);
+    default:
+      return assertNever(ensured);
+  }
+  const given = await giveOwner(context.deps, context.workspaceId);
+  switch (given.kind) {
+    case "success":
+      return success(true);
+    case "failure":
+      return failure(given.reason, given.message, given.externalText);
+    case "unknown":
+      return unknown(given.cause, given.message, given.externalText);
+    default:
+      return assertNever(given);
+  }
+}
+
 async function runContainers(context: StartContext): Promise<Outcome<true>> {
   const stored = context.deps.store.get(workspaceKind, [context.workspaceId]);
   if (!stored.found) {
@@ -158,6 +194,19 @@ async function runContainers(context: StartContext): Promise<Outcome<true>> {
             { name: names.gate, role: "egress" },
           ];
     return success(true);
+  }
+  if (record.agentStartMark === "none") {
+    const gave = await giveWorkspaceOwner(context, record);
+    switch (gave.kind) {
+      case "success":
+        break;
+      case "failure":
+        return failure(gave.reason, gave.message, gave.externalText);
+      case "unknown":
+        return unknown(gave.cause, gave.message, gave.externalText);
+      default:
+        return assertNever(gave);
+    }
   }
   context.deps.links.close(context.workspaceId);
   const replaced = await replaceContainers(context.host.engine, context.workspaceId, {

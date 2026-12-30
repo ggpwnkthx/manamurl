@@ -12,6 +12,9 @@ test("TST-46: the check workflow starts for each change and runs the check", () 
   expect(workflow).toMatch(/^ {2}push:\s*$/m);
   expect(workflow).toMatch(/^ {2}pull_request:\s*$/m);
   expect(workflow).not.toMatch(/\bbranches\s*:/);
+  expect(workflow).toContain(
+    "if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository",
+  );
   expect(workflow).toMatch(/runs-on:\s*ubuntu-24\.04/);
   expect(workflow).toMatch(/bun-version-file:\s*\.bun-version/);
   expect(workflow).toMatch(/run:\s*bun run check\s*$/m);

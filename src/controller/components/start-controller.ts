@@ -1,12 +1,15 @@
 import { accessSync, constants, readFileSync } from "node:fs";
+import { realpath } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { assertNever, Bug } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import { makeError, renderError } from "../../shared/errors/error-message";
 import { DEFAULT_GLOBAL_SETTINGS } from "../../shared/global-settings";
 import type { IdSource } from "../../shared/id-source";
-import { failure, type Outcome, success } from "../../shared/outcome";
+import { ABSENT, type Found, failure, found, type Outcome, success } from "../../shared/outcome";
 import { ALL_RECORD_KINDS } from "../../shared/records/all-kinds";
+import { controllerIdentityKind } from "../../shared/records/hosts";
+import { newLongId } from "../../shared/records/identifiers";
 import { workspaceKind } from "../../shared/records/projects";
 import { PRODUCT_VERSION } from "../../shared/version";
 import { controllerFiles } from "../data-model/controller-files";
@@ -27,6 +30,7 @@ import {
   makeDirectories,
   resolveDirectories,
 } from "../installation/directories";
+import { machineIdentifier, readMachineValue } from "../installation/machine-id";
 import { examineEngines, firstStartText } from "../installation/machine-programs";
 import type { AgentCommands } from "../lifecycle/agent-start";
 import { connectLifecycle, onHostOnline } from "../lifecycle/host-events";
@@ -40,7 +44,8 @@ import {
 } from "../projects/project-service";
 import { openSettingsFile, type SettingsFile, type SettingsState } from "../settings/settings-file";
 import { tellSettings } from "../settings/settings-problems";
-import { type OpenRefusal, openStore, type Store } from "../store/store";
+import { decideIdentity, readIdentityFile, writeIdentityFile } from "../store/controller-identity";
+import { CONTROLLER_SCHEMA_VERSION, type OpenRefusal, openStore, type Store } from "../store/store";
 import { tellLastEnd } from "./fatal";
 
 export type Controller = {
@@ -177,6 +182,96 @@ export async function startController(options: {
     }
     const store = openedStore.value;
     openStoreForCleanup = store;
+    const machine = await machineIdentifier({
+      stateDir: directories.state,
+      ids: options.ids,
+      readValue: () => readMachineValue(options.env),
+    });
+    switch (machine.kind) {
+      case "success":
+        break;
+      case "failure": {
+        await store.close();
+        openStoreForCleanup = undefined;
+        const message =
+          machine.reason === "no_machine_value"
+            ? 'Manamurl cannot read the machine value in /etc/machine-id. Next step: give this machine a value, for example with "systemd-machine-id-setup", or set MANAMURL_MACHINE_VALUE to 32 hexadecimal digits.'
+            : machine.message;
+        return failure("identity", message);
+      }
+      case "unknown": {
+        await store.close();
+        openStoreForCleanup = undefined;
+        return failure("identity", machine.message);
+      }
+      default:
+        return assertNever(machine);
+    }
+    const fileOutcome = await readIdentityFile(directories);
+    const storedIdentity = store.get(controllerIdentityKind, ["controller"]);
+    const storeIdentity: Found<string> = storedIdentity.found
+      ? found(storedIdentity.item.controllerId)
+      : ABSENT;
+    const stateDirectory = await realpath(directories.state);
+    const identityDecision = decideIdentity(
+      storeIdentity,
+      fileOutcome,
+      () => newLongId(options.ids),
+      { machine: machine.value, stateDirectory },
+    );
+    const identityPath = controllerFiles(directories).controllerIdentity;
+    if ("stop" in identityDecision) {
+      await store.close();
+      openStoreForCleanup = undefined;
+      switch (identityDecision.stop) {
+        case "file_not_readable":
+          return failure(
+            "identity",
+            `The controller identity file ${identityPath} cannot be read: ${identityDecision.cause}`,
+          );
+        case "identifiers_differ":
+          return failure(
+            "identity",
+            `The controller identity file ${identityPath} has a different controller identifier from the store: ${identityDecision.cause}.`,
+          );
+        case "copied":
+          return failure(
+            "identity",
+            `These Manamurl directories are a copy: ${identityDecision.cause}. Two controllers with one identifier give contrary commands to one workspace. Next step: do a machine move, or request a new controller identifier for this copy.`,
+          );
+        default:
+          return assertNever(identityDecision.stop);
+      }
+    }
+    if (identityDecision.writeStore) {
+      const written = await store.put(controllerIdentityKind, {
+        controllerId: identityDecision.use,
+        schemaVersion: CONTROLLER_SCHEMA_VERSION,
+      });
+      if (written.kind !== "success") {
+        await store.close();
+        openStoreForCleanup = undefined;
+        return failure(
+          "identity",
+          `The controller identity could not be written to the store: ${written.message}`,
+        );
+      }
+    }
+    if (identityDecision.writeFile) {
+      const written = await writeIdentityFile(directories, {
+        controllerId: identityDecision.use,
+        machine: machine.value,
+        stateDirectory,
+      });
+      if (written.kind !== "success") {
+        await store.close();
+        openStoreForCleanup = undefined;
+        return failure(
+          "identity",
+          `The controller identity file ${identityPath} could not be written: ${written.message}`,
+        );
+      }
+    }
     const records = openHostRecords(store, options.ids);
     const hadLocalHost = records.get(LOCAL_HOST_ID).found;
     const ensuredLocalHost = await ensureLocalHost(store);

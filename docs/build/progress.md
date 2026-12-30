@@ -42,7 +42,7 @@ Write what is done, what is left, and the command that fails now. The session th
 - [x] M2-S6 Link reliability and forwards
 - [x] M2-S7 Workspace start
 - [x] M2-S8 Stop, restart and reconciliation
-- [ ] M2-S9 Ownership and takeover
+- [x] M2-S9 Ownership and takeover
 - [ ] M2-S10 Nested engine
 - [ ] M2-S11 Carried parts of the workspace
 - [ ] M3-S1 Server core
@@ -706,3 +706,56 @@ One line for each event, oldest first: `<date> <task> started|done|blocked <Q-n>
 2026-12-30 M2-S8-T10 done
 2026-12-30 M2-S8-T11 started
 2026-12-30 M2-S8-T11 done
+2026-12-30 M2-S9-T02c blocked Q-176
+2026-12-30 M2-S9-T04 blocked Q-177
+2026-12-30 M2-S9-T04b blocked Q-178
+2026-12-30 M2-S9-T08b blocked Q-179
+2026-12-30 M2-S9-T08c blocked Q-180
+2026-12-30 M2-S9-T09 blocked Q-181
+2026-12-30 M2-S9-T10 blocked Q-182
+2026-12-30 M2-S9-T11 blocked Q-183
+2026-12-30 M2-S9 prepared
+2026-12-30 M2-S9-T02c open
+2026-12-30 M2-S9-T04 open
+2026-12-30 M2-S9-T04b open
+2026-12-30 M2-S9-T08b open
+2026-12-30 M2-S9-T08c open
+2026-12-30 M2-S9-T09 open
+2026-12-30 M2-S9-T10 open
+2026-12-30 M2-S9-T11 open
+2026-12-30 M2-S9-T02 started
+2026-12-30 M2-S9-T02 done
+2026-12-30 M2-S9-T01 started
+2026-12-30 M2-S9-T01 done
+2026-12-30 M2-S9-T02b started
+2026-12-30 M2-S9-T02b done
+2026-12-30 M2-S9-T03 started
+2026-12-30 M2-S9-T03 done
+2026-12-30 M2-S9-T04 started
+2026-12-30 M2-S9-T04 done
+2026-12-30 M2-S9-T02c started
+2026-12-30 M2-S9-T02c done
+2026-12-30 M2-S9-T04b started
+2026-12-30 M2-S9-T04b done
+2026-12-30 M2-S9-T08 started
+2026-12-30 M2-S9-T08 done
+2026-12-30 M2-S9-T08c started
+2026-12-30 M2-S9-T08c done
+2026-12-30 M2-S9-T05 started
+2026-12-30 M2-S9-T05 done
+2026-12-30 M2-S9-T06 started
+2026-12-30 M2-S9-T06 done
+2026-12-30 M2-S9-T07 started
+2026-12-30 M2-S9-T07 done
+2026-12-30 M2-S9-T08b started
+2026-12-30 M2-S9-T08b done
+2026-12-30 M2-S9-T09 started
+2026-12-30 M2-S9-T09 done
+2026-12-30 M2-S9-T10 started
+2026-12-30 M2-S9-T10 done
+2026-12-30 M2-S9-T11 started
+2026-12-30 M2-S9-T11 done
+2026-12-30 M2-S9-T12 started
+2026-12-30 M2-S9-T12 done
+2026-12-30 M2-S9-T13 started
+2026-12-30 M2-S9-T13 done

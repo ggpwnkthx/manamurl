@@ -10,11 +10,15 @@ import {
   type KernelReportSource,
   linkKernelReport,
 } from "../../src/controller/containers/kernel-report";
-import { type WorkspaceLink, workspaceLink } from "../../src/controller/transport/workspace-link";
+import type { WorkspaceLink } from "../../src/controller/transport/workspace-link";
 import { systemClock } from "../../src/shared/clock";
 import { parseKernelStatus } from "../../src/shared/kernel-status";
 import { forEachTarget } from "../../src/testing/e2e-target";
-import { makeTestWorkspace, type TestWorkspace } from "../../src/testing/workspace-target";
+import {
+  makeTestWorkspace,
+  type TestWorkspace,
+  testWorkspaceLink,
+} from "../../src/testing/workspace-target";
 
 function stateOf(checks: AuditCheck[], id: string): string {
   const check = checks.find((entry) => entry.id === id);
@@ -49,9 +53,7 @@ forEachTarget("audit", (target) => {
   const links: WorkspaceLink[] = [];
 
   const kernelReportFor = (workspace: TestWorkspace): KernelReportSource => {
-    const link = workspaceLink(workspace.engine, workspace.name, workspace.id, {
-      clock: systemClock,
-    });
+    const link = testWorkspaceLink(workspace, { clock: systemClock });
     links.push(link);
     link.start();
     return linkKernelReport(link);

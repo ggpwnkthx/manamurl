@@ -4,9 +4,11 @@ import { LINK_CATALOG, notReady } from "./catalog";
 const validParams: Record<string, Record<string, unknown>> = {
   hello: { protocols: [1], supports: [], needs: [] },
   ping: {},
+  rename: { op: "a".repeat(32), name: "shop-fix" },
   "tcp.open": { channel: 1, port: 8000 },
   "supervisor.report": {},
   "supervisor.log": {},
+  ownership: { owner: null },
   "term.open": {
     terminal: "shell-1",
     op: "a".repeat(32),
@@ -75,7 +77,7 @@ describe("link schemas", () => {
     const ready = Object.entries(LINK_CATALOG)
       .filter(([, entry]) => entry.params !== notReady)
       .map(([method]) => method);
-    expect(ready.length).toBe(22);
+    expect(ready.length).toBe(24);
 
     for (const method of ready) {
       const entry = entryFor(method);

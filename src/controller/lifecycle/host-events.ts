@@ -15,6 +15,8 @@ import { resumeReplacement } from "../network-access/resume-replacement";
 import { adoptWorkspaces } from "./adoption";
 import { isControlled } from "./control";
 import { continueInterruptedStarts } from "./interrupted-start";
+import { claimLegacyWorkspace } from "./legacy-owner";
+import { ownershipLost } from "./lost-ownership";
 import { readMain } from "./read-before-start";
 import {
   type ContinueRemoval,
@@ -25,9 +27,14 @@ import {
 } from "./reconcile";
 import { checkWorkspaceRoutes } from "./route-check";
 import type { LifecycleDeps } from "./start";
+import { ownerReadingsOf } from "./workspace-view";
 
 const defaultContinueRemoval: ContinueRemoval = async () =>
   failure("not_available", "The removal comes in a later version.");
+
+type ClaimTracker = { claimedHosts: Set<string> };
+
+const claimTrackers = new WeakMap<LifecycleDeps, ClaimTracker>();
 
 async function reconcileEndedWorkspace(
   deps: LifecycleDeps,
@@ -72,6 +79,7 @@ function logReplacementFailure(deps: LifecycleDeps, workspaceId: string, cause: 
 }
 
 export async function onHostOnline(deps: LifecycleDeps, hostId: string): Promise<void> {
+  claimTrackers.get(deps)?.claimedHosts.delete(hostId);
   await Promise.all(
     deps.store.list(gateReplacement).map(async (stored) => {
       const workspaceId = stored.value.workspaceId;
@@ -174,6 +182,12 @@ export function connectLifecycle(
     }
     track(reconcileEndedWorkspace(deps, workspaceId, continueRemoval));
   });
+  const removeRefusalListener = deps.links.onRefusal((workspaceId, owner) => {
+    if (stopped) {
+      return;
+    }
+    track(ownershipLost(deps, workspaceId, owner));
+  });
 
   const linkCandidates = async (
     hostId: string,
@@ -232,14 +246,79 @@ export function connectLifecycle(
     await Promise.all(workers);
   };
 
+  const tracker: ClaimTracker = { claimedHosts: new Set() };
+  claimTrackers.set(deps, tracker);
+  const claimedHosts = tracker.claimedHosts;
+
+  const checkOwnerMount = (record: WorkspaceRecord, containers: readonly ContainerData[]): void => {
+    const key = `owner-mount:${record.id}`;
+    const main = containers.find((container) => container.name === workspaceNames(record.id).main);
+    if (main === undefined) {
+      return;
+    }
+    if (main.mounts.some((mount) => mount.target === "/manamurl/owner")) {
+      deps.problems.end(key);
+      return;
+    }
+    if (deps.problems.present().some((problem) => problem.key === key)) {
+      return;
+    }
+    deps.problems.raise(
+      key,
+      makeError({
+        code: "not-owner",
+        outcome: "failure",
+        what: `The supervisor of workspace ${record.name} cannot see its ownership record.`,
+        cause: { known: true, text: "The main container has no mount at /manamurl/owner." },
+        next: "Start the workspace again.",
+        request: newRequestId(deps.ids),
+      }),
+    );
+  };
+
   const reconcile: ReconcileHost = (hostId, containers) => {
     if (stopped) {
       return Promise.resolve();
     }
     track(
       (async () => {
+        const madeRecords = deps.store
+          .list(workspaceKind)
+          .map((stored) => stored.value)
+          .filter((record) => record.hostId === hostId && record.lifecycle?.made === true);
+        const hostResult = deps.hostOf(hostId);
+        let online = false;
+        switch (hostResult.kind) {
+          case "success":
+            online = hostResult.value.status().state === "online";
+            break;
+          case "failure":
+          case "unknown":
+            break;
+          default:
+            return assertNever(hostResult);
+        }
+        if (!online) {
+          claimedHosts.delete(hostId);
+        } else if (!claimedHosts.has(hostId)) {
+          claimedHosts.add(hostId);
+          for (const record of madeRecords) {
+            await claimLegacyWorkspace(deps, record.id);
+          }
+        }
+        for (const record of madeRecords) {
+          checkOwnerMount(record, containers);
+        }
         await reconcileHost(deps, hostId, containers, continueRemoval);
         await adoptWorkspaces(deps, hostId, containers);
+        const owners = ownerReadingsOf(deps);
+        const adopted = deps.store
+          .list(workspaceKind)
+          .map((stored) => stored.value)
+          .filter((record) => record.hostId === hostId && record.lifecycle?.adopted === true);
+        for (const record of adopted) {
+          await owners.read(deps, record.id);
+        }
         const candidates = await linkCandidates(hostId, containers);
         track(openCandidateLinks(candidates));
         await checkWorkspaceRoutes(deps, hostId);
@@ -261,6 +340,7 @@ export function connectLifecycle(
     }
     stopped = true;
     removeEndListener();
+    removeRefusalListener();
   }
 
   return { reconcile, settled, stop };

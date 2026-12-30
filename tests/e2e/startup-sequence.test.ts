@@ -3,7 +3,7 @@ import { createAudit } from "../../src/controller/containers/audit";
 import { linkKernelReport } from "../../src/controller/containers/kernel-report";
 import { runStartup, type StartupStages } from "../../src/controller/containers/startup-sequence";
 import { removeWorkspaceContainers } from "../../src/controller/containers/workspace-objects";
-import { type WorkspaceLink, workspaceLink } from "../../src/controller/transport/workspace-link";
+import type { WorkspaceLink } from "../../src/controller/transport/workspace-link";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
 import { success } from "../../src/shared/outcome";
@@ -12,6 +12,7 @@ import {
   makeTestWorkspace,
   startTestWorkspace,
   type TestWorkspace,
+  testWorkspaceLink,
 } from "../../src/testing/workspace-target";
 
 async function changeContainer(
@@ -56,9 +57,7 @@ forEachTarget("startup-sequence", (target) => {
   const links: WorkspaceLink[] = [];
 
   const startLink = (workspace: TestWorkspace): WorkspaceLink => {
-    const link = workspaceLink(workspace.engine, workspace.name, workspace.id, {
-      clock: systemClock,
-    });
+    const link = testWorkspaceLink(workspace, { clock: systemClock });
     links.push(link);
     link.start();
     return link;

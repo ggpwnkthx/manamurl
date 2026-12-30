@@ -1,10 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readdirSync, readFileSync, readlinkSync } from "node:fs";
-import {
-  type LinkStatus,
-  requestChange,
-  workspaceLink,
-} from "../../src/controller/transport/workspace-link";
+import { type LinkStatus, requestChange } from "../../src/controller/transport/workspace-link";
 import { WorkspaceStatus } from "../../src/controller/transport/workspace-status";
 import { systemClock } from "../../src/shared/clock";
 import { systemIdSource } from "../../src/shared/id-source";
@@ -13,7 +9,11 @@ import type { StateEventData } from "../../src/shared/link/state-event";
 import { newOperationId } from "../../src/shared/records/identifiers";
 import { type E2eTarget, forEachTarget } from "../../src/testing/e2e-target";
 import { realEnvironment } from "../../src/testing/isolation";
-import { makeTestWorkspace, type TestWorkspace } from "../../src/testing/workspace-target";
+import {
+  makeTestWorkspace,
+  type TestWorkspace,
+  testWorkspaceLink,
+} from "../../src/testing/workspace-target";
 
 type PortLines = { tcp: string[]; tcp6: string[] };
 
@@ -216,7 +216,7 @@ forEachTarget("link", (target: E2eTarget) => {
     const beforeHost = hostPorts();
     const beforeContainer = await containerPorts(started);
     const expectedLine = `exec -i ${started.name} /opt/manamurl/bin/manamurl connect`;
-    const link = workspaceLink(started.engine, started.name, started.name, {
+    const link = testWorkspaceLink(started, {
       clock: target.engine.clock,
     });
     try {
@@ -257,7 +257,7 @@ forEachTarget("link", (target: E2eTarget) => {
 
   test("CMP-5 CMP-6: a terminal works through the link", async () => {
     const started = current();
-    const link = workspaceLink(started.engine, started.name, started.name, {
+    const link = testWorkspaceLink(started, {
       clock: target.engine.clock,
     });
     let terminal: string | undefined;
@@ -329,7 +329,7 @@ forEachTarget("link", (target: E2eTarget) => {
   test("CMP-7: a new listener and a new terminal reach the controller", async () => {
     const started = current();
     const status = new WorkspaceStatus();
-    const link = workspaceLink(started.engine, started.name, started.name, {
+    const link = testWorkspaceLink(started, {
       clock: target.engine.clock,
       onEvent(name, data) {
         status.apply(name, (data as StateEventData).changes);
@@ -416,7 +416,7 @@ forEachTarget("link", (target: E2eTarget) => {
     const started = current();
     const expectedLine = `exec -i ${started.name} /opt/manamurl/bin/manamurl connect`;
     const statuses: LinkStatus[] = [];
-    const link = workspaceLink(started.engine, started.name, started.name, {
+    const link = testWorkspaceLink(started, {
       clock: target.engine.clock,
       onStatus(status) {
         statuses.push(status);

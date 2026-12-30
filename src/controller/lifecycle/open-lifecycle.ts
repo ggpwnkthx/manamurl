@@ -13,6 +13,7 @@ import type { BuildSettings } from "../images/base-image";
 import type { ImageBuilder } from "../images/image-builder";
 import type { ManamurlFiles } from "../images/workspace-image";
 import type { ProjectRecords } from "../projects/project-records";
+import { ownIdentity } from "../store/controller-identity";
 import type { ByteProcess } from "../transport/host-command";
 import { requestHandlerOf } from "../transport/supervisor-requests";
 import type { AgentCommands } from "./agent-start";
@@ -82,6 +83,7 @@ export function openLifecycle(controller: Controller, parts: LifecycleParts): Li
 
   const links = new WorkspaceLinks({
     clock: parts.clock,
+    controllerId: ownIdentity(controller.store).controllerId,
     handle: requestHandlerOf(controller),
     open: (workspaceId: string): Outcome<ByteProcess> => {
       const stored = controller.store.get(workspaceKind, [workspaceId]);

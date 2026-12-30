@@ -6,6 +6,9 @@ on:
 
 jobs:
   check:
+    # A branch of this repository gets its run from the push. The run for its pull
+    # request would do the same work again, so only a pull request from a fork runs it.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

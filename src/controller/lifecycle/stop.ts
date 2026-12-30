@@ -2,6 +2,7 @@ import { assertNever } from "../../shared/bug";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
 import { closeLink } from "./close-link";
+import { runControlled } from "./control";
 import { continueStopping } from "./failed-start";
 import { endStart, type LifecycleDeps } from "./start";
 import { stopContainers } from "./stop-containers";
@@ -15,7 +16,7 @@ export async function stopWorkspace(
   if (beforeLock.found && beforeLock.item.state === "creating") {
     await endStart(deps, workspaceId, "stop_command");
   }
-  return await deps.locks.run(workspaceId, "stop", async () => {
+  return await runControlled(deps, workspaceId, "stop", async () => {
     const stored = deps.store.get(workspaceKind, [workspaceId]);
     if (!stored.found) {
       return failure("not_permitted", `There is no workspace ${workspaceId}.`);

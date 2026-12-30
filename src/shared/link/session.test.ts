@@ -259,7 +259,7 @@ describe("the link session", () => {
           calls.push("ping");
           return success("pong");
         },
-        rename: handler("rename"),
+        others: handler("others"),
         "term.read": handler("term.read"),
       },
     });
@@ -279,11 +279,11 @@ describe("the link session", () => {
     }
 
     pair.controller.setPeerFunctions(["file.version"]);
-    const notReady = await pair.controller.request("rename", {});
+    const notReady = await pair.controller.request("others", {});
     expect(notReady.kind).toBe("failure");
     if (notReady.kind === "failure") {
       expect(notReady.reason).toBe("refused");
-      expect(notReady.message).toBe("not permitted: rename");
+      expect(notReady.message).toBe("not permitted: others");
     }
 
     const badParams = await pair.controller.request("term.read", { terminal: 5 });

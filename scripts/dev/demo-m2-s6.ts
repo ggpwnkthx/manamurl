@@ -507,6 +507,7 @@ async function step5(linked: LinkedWorkspace, state: DemoState): Promise<void> {
   const status = new WorkspaceStatus();
   const dropState: DropState = { dropArmed: true, didDrop: false };
   const second = new WorkspaceLink({
+    controllerId: linked.controllerId,
     open: () =>
       wrapDropOneStateEvent(
         linked.engine.openStream([
