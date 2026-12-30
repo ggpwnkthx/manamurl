@@ -355,7 +355,7 @@ test("EGR-26: each refusal is in the log", async () => {
 
     const controlRefusal = await requestUntilEnd(
       publicProxy.port,
-      "CONNECT a\u001bb:443 HTTP/1.1\r\nHost: a\u001bb:443\r\n\r\n",
+      "CONNECT a\u001bb:443 HTTP/1.1\r\nHost: a:443\r\n\r\n",
     );
     expect(firstLine(controlRefusal)).toBe("HTTP/1.1 403 Forbidden");
     expect(publicLogs).toEqual([
@@ -365,5 +365,38 @@ test("EGR-26: each refusal is in the log", async () => {
     ]);
   } finally {
     await publicProxy.close();
+  }
+});
+
+test("EGR-33 EGR-34 EGR-35: the three targets of the specification get 400", async () => {
+  let resolveCalls = 0;
+  let connectCalls = 0;
+  const proxy = await startTestProxy({
+    rules: { mode: "public" },
+    resolve: async () => {
+      resolveCalls += 1;
+      return success(["11.0.0.1"]);
+    },
+    connect: async () => {
+      connectCalls += 1;
+      return failure("connect_failed", "not connected");
+    },
+    log: () => {},
+    clock: new TestClock(0),
+  });
+  try {
+    const requests = [
+      "GET /page HTTP/1.1\r\nHost: example.org\r\n\r\n",
+      "GET https://example.org/page HTTP/1.1\r\nHost: example.org\r\n\r\n",
+      "CONNECT example.org HTTP/1.1\r\nHost: example.org\r\n\r\n",
+    ];
+    for (const request of requests) {
+      const response = await requestUntilEnd(proxy.port, request);
+      expect(firstLine(response)).toBe("HTTP/1.1 400 Bad Request");
+    }
+    expect(resolveCalls).toBe(0);
+    expect(connectCalls).toBe(0);
+  } finally {
+    await proxy.close();
   }
 });

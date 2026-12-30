@@ -4,6 +4,7 @@ import { decideDestination, type GateRules } from "../../shared/gate-rules";
 import { failure, type Outcome, success } from "../../shared/outcome";
 import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import { checkAddress } from "./addresses";
+import { parseRequestHead } from "./request-head";
 
 const HEAD_LIMIT_BYTES = 65536;
 const HEAD_LIMIT_MS = 30_000;
@@ -37,42 +38,6 @@ type ProxyDeps = {
   log: (line: GateLogLine) => void;
   clock: Clock;
 };
-
-type Destination = { host: string; port: number };
-
-function parseDestination(text: string | undefined): Destination | undefined {
-  if (text === undefined || text.length === 0) {
-    return undefined;
-  }
-  let host: string;
-  let portText: string;
-  if (text.startsWith("[")) {
-    const close = text.indexOf("]");
-    if (close === -1 || text[close + 1] !== ":") {
-      return undefined;
-    }
-    host = text.slice(1, close);
-    portText = text.slice(close + 2);
-  } else {
-    const colon = text.lastIndexOf(":");
-    if (colon === -1) {
-      return undefined;
-    }
-    host = text.slice(0, colon);
-    if (host.includes(":")) {
-      return undefined;
-    }
-    portText = text.slice(colon + 1);
-  }
-  if (host.length === 0 || !/^\d+$/.test(portText)) {
-    return undefined;
-  }
-  const port = Number(portText);
-  if (!Number.isInteger(port)) {
-    return undefined;
-  }
-  return { host, port };
-}
 
 function isNumericHost(host: string): boolean {
   if (host.includes(":")) {
@@ -163,18 +128,15 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
     });
 
     const handleHead = async (headText: string) => {
-      const firstLine = headText.split("\r\n")[0] ?? "";
-      const parts = firstLine.split(" ");
-      const method = parts[0];
-      const target = parts[1];
+      const head = parseRequestHead(headText);
+      if (head.kind !== "success") {
+        respond(BAD_REQUEST_RESPONSE);
+        return;
+      }
+      const { method, destination } = head.value;
 
       if (method !== "CONNECT") {
         respond(NOT_IMPLEMENTED_RESPONSE);
-        return;
-      }
-      const destination = parseDestination(target);
-      if (destination === undefined) {
-        respond(BAD_REQUEST_RESPONSE);
         return;
       }
       const decision = decideDestination(deps.rules, destination.host, destination.port);
@@ -287,7 +249,7 @@ export function startProxy(deps: ProxyDeps): ProxyServer {
       }
       headDone = true;
       clearHeadTimer();
-      const headText = received.subarray(0, headEnd).toString("utf8");
+      const headText = received.subarray(0, headEnd + 4).toString("utf8");
       const rest = received.subarray(headEnd + 4);
       received = Buffer.alloc(0);
       if (rest.length > 0) {
