@@ -45,6 +45,38 @@ function hostDevicePaths(item: unknown): string[] {
   });
 }
 
+function createCommandDevicePaths(item: unknown): string[] {
+  if (typeof item !== "object" || item === null || Array.isArray(item)) {
+    throw new Error("the inspect report of the engine container is not an object");
+  }
+  const config = (item as Record<string, unknown>).Config;
+  if (typeof config !== "object" || config === null || Array.isArray(config)) {
+    throw new Error("the inspect report has no Config");
+  }
+  const createCommand = (config as Record<string, unknown>).CreateCommand;
+  let words: string[];
+  if (Array.isArray(createCommand) && createCommand.every((word) => typeof word === "string")) {
+    words = createCommand;
+  } else if (typeof createCommand === "string") {
+    words = createCommand.split(/\s+/).filter((word) => word.length > 0);
+  } else {
+    throw new Error("the inspect report has no Config.CreateCommand");
+  }
+  const paths: string[] = [];
+  for (let index = 0; index < words.length; index += 1) {
+    if (words[index] !== "--device") {
+      continue;
+    }
+    const path = words[index + 1];
+    if (path === undefined) {
+      throw new Error("Config.CreateCommand has --device without a path");
+    }
+    paths.push(path);
+    index += 1;
+  }
+  return paths;
+}
+
 async function execInEngine(
   engine: HostEngine,
   container: string,
@@ -95,6 +127,7 @@ forEachTarget("nested engine container", (target) => {
   let workspace: LinkedWorkspace | undefined;
   let engineName = "";
   let volumeName = "";
+  let rootlessPodman = false;
 
   const currentWorkspace = (): LinkedWorkspace => {
     if (workspace === undefined) {
@@ -108,6 +141,10 @@ forEachTarget("nested engine container", (target) => {
     if (engineFacts.kind !== "success") {
       throw new Error(`${engineFacts.kind}: ${engineFacts.message}`);
     }
+    rootlessPodman =
+      engineFacts.value.kind === "podman" &&
+      engineFacts.value.rootless.known &&
+      engineFacts.value.rootless.value;
     const systemFacts = await readSystemFacts(target.engine.route, target.engine.clock);
     if (systemFacts.kind !== "success") {
       throw new Error(`${systemFacts.kind}: ${systemFacts.message}`);
@@ -211,7 +248,19 @@ forEachTarget("nested engine container", (target) => {
       throw new Error(`the engine has no report for ${engineName}`);
     }
     const paths = hostDevicePaths(inspected.value.item);
-    expect([...new Set(paths)].sort()).toEqual(["/dev/fuse", "/dev/net/tun"]);
+    if (paths.length > 0) {
+      expect([...new Set(paths)].sort()).toEqual(["/dev/fuse", "/dev/net/tun"]);
+      return;
+    }
+    expect(rootlessPodman).toBe(true);
+    const commandPaths = createCommandDevicePaths(inspected.value.item);
+    expect([...new Set(commandPaths)].sort()).toEqual(["/dev/fuse", "/dev/net/tun"]);
+    const present = await execInEngine(linked.engine, engineName, [
+      "sh",
+      "-c",
+      "test -c /dev/fuse && test -c /dev/net/tun",
+    ]);
+    expect(present.exitCode).toBe(0);
   });
 
   test("NST-29: the engine container has the filter", async () => {
