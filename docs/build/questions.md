@@ -2975,13 +2975,13 @@ Answer: a. T12 can also change `scripts/dev/demo-controller.ts`: its command `st
 
 - Task: M2-S10-T01
 - Date: 2026-12-30
-- Kind: <one kind of the entry form>
-- Where: <file and requirement identifier or card part>
-- Quote: "<the exact text>"
-- Problem: <two sentences at most>
-- Options: (a) <...> (b) <...>
-- Proposal: <a or b, with one line of reason>
-- Evidence: <the command and the first error line, or none>
-- Status: open
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-10.md M2-S10-T01 Acceptance and step 8; also M2-S10-T02 Acceptance
+- Quote: "Ask `/_ping` each 500 ms until it gives `OK`, at most 30000 ms."
+- Problem: On a host whose engine is rootless, the service of the image of T01 ends at once: `newuidmap` still has its setuid bit and cannot open `uid_map` without `DAC_OVERRIDE`, and `/etc/subuid` names `165536`, which the outer user namespace does not have. Only the file capabilities of T02 and the ranges of T03 let the service start, so `bun test tests/e2e/nested-engine-image.test.ts` cannot pass for T01 and T02.
+- Options: (a) T01 and T02 are done when each other Acceptance command passes; the end-to-end file must pass with T03, with the tests of all three cards (b) one session does T01 to T03 together
+- Proposal: a, because the three cards stay as they are and nothing later starts before T03.
+- Evidence: On Podman 6.2.1 rootless, the container of the image of T01 with `TRIAL_OPTIONS` logs `newuidmap: open of uid_map failed: Permission denied`. The same image with `setcap cap_setuid+ep` and `cap_setgid+ep`, without the two bits, and with `engine:1:58999` and `engine:59001:6535` in `/etc/subuid` and `/etc/subgid` answers `/_ping` with `OK`. A second fault came first and is corrected in T01: `--tmpfs /run` copies the mode 0755 of `/run`, so the image makes `/run/engine` with the owner 59000.
+- Status: answered
 
-Answer:
+Answer: a. The orchestrator measured it on the test machine (see Evidence). T01 and T02 are accepted without a passing run of `tests/e2e/nested-engine-image.test.ts`; the orchestrator runs this file with T03 and accepts T03 only when the tests of T01, T02 and T03 in it pass. T04 and T05 do not depend on it.
