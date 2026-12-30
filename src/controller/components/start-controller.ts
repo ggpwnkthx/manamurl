@@ -29,7 +29,7 @@ import {
 } from "../installation/directories";
 import { examineEngines, firstStartText } from "../installation/machine-programs";
 import type { AgentCommands } from "../lifecycle/agent-start";
-import { connectLifecycle } from "../lifecycle/host-events";
+import { connectLifecycle, onHostOnline } from "../lifecycle/host-events";
 import { openLifecycle } from "../lifecycle/open-lifecycle";
 import type { LifecycleDeps } from "../lifecycle/start";
 import { openProjectRecords } from "../projects/project-records";
@@ -238,6 +238,9 @@ export async function startController(options: {
           .filter((stored) => stored.value.hostId === hostId && stored.value.state === "running")
           .length,
       canRead: canReadFile,
+      onOnline: (hostId) => {
+        void onHostOnline(lifecycle, hostId);
+      },
       reconcile: (hostId, containers) => {
         if (lifecycleEvents === undefined) {
           return Promise.resolve();
