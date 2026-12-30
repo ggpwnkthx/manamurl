@@ -136,7 +136,7 @@ test("the first gate refuses each request", async () => {
     const connectResponse = await requestAndRead(
       "127.0.0.2",
       3128,
-      "CONNECT example.org:443 HTTP/1.1\r\nHost: example.org:443\r\n\r\n",
+      "CONNECT example.org:25 HTTP/1.1\r\nHost: example.org:25\r\n\r\n",
     );
     expect(connectResponse.split("\r\n")[0]).toBe("HTTP/1.1 403 Forbidden");
 
@@ -145,7 +145,7 @@ test("the first gate refuses each request", async () => {
       3128,
       "GET http://example.org/ HTTP/1.1\r\nHost: example.org\r\n\r\n",
     );
-    expect(getResponse.split("\r\n")[0]).toBe("HTTP/1.1 403 Forbidden");
+    expect(getResponse.split("\r\n")[0]).toBe("HTTP/1.1 501 Not Implemented");
   } finally {
     controller.abort();
     expect(await done).toBe(0);
@@ -162,4 +162,72 @@ test("an unknown word ends the program with 2", async () => {
   const [exitCode, stderr] = await Promise.all([child.exited, new Response(child.stderr).text()]);
   expect(exitCode).toBe(2);
   expect(stderr.trim()).toBe("manamurl: unknown command");
+});
+
+test("EGR-26: the gate program writes the refusal as one line", async () => {
+  const root = resolve(import.meta.dir, "../../..");
+  const gatePath = resolve(import.meta.dir, "gate-main.ts");
+  const clockPath = resolve(import.meta.dir, "../../shared/clock.ts");
+  const script = `
+import { runGate } from ${JSON.stringify(gatePath)};
+import { systemClock } from ${JSON.stringify(clockPath)};
+import { connect } from "node:net";
+const controller = new AbortController();
+const done = runGate(
+  {
+    MANAMURL_GATE_RULES: '{"mode":"public"}',
+    MANAMURL_GATE_SUBNET: "127.0.0.0/8",
+  },
+  { clock: systemClock, addresses: () => ["127.0.0.1"], signal: controller.signal },
+);
+const response = await new Promise((resolvePromise, rejectPromise) => {
+  const socket = connect({ host: "127.0.0.1", port: 3128 });
+  let text = "";
+  socket.setEncoding("utf8");
+  socket.once("connect", () => {
+    socket.write("CONNECT 127.0.0.1:80 HTTP/1.1\\r\\nHost: 127.0.0.1:80\\r\\n\\r\\n");
+  });
+  socket.on("data", (chunk) => {
+    text += chunk;
+  });
+  socket.once("end", () => {
+    socket.destroy();
+    resolvePromise(text);
+  });
+  socket.once("error", (error) => {
+    socket.destroy();
+    rejectPromise(error);
+  });
+});
+const firstLine = response.split("\\r\\n")[0];
+controller.abort();
+const code = await done;
+if (firstLine !== "HTTP/1.1 403 Forbidden") {
+  process.stderr.write("unexpected response: " + firstLine + "\\n");
+  process.exit(3);
+}
+process.exit(code);
+`;
+  const child = Bun.spawn(["bun", "-e", script], {
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  expect(stderr).toBe("");
+  expect(exitCode).toBe(0);
+  const lines = stdout.trim().split("\n");
+  expect(lines).toHaveLength(1);
+  const entry = JSON.parse(lines[0] ?? "{}") as {
+    time?: unknown;
+    destination?: unknown;
+    reason?: unknown;
+  };
+  expect(typeof entry.time).toBe("number");
+  expect(entry.destination).toBe("127.0.0.1:80");
+  expect(entry.reason).toBe("private");
 });
