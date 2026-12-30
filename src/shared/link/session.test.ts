@@ -259,7 +259,7 @@ describe("the link session", () => {
           calls.push("ping");
           return success("pong");
         },
-        "fs.write": handler("fs.write"),
+        rename: handler("rename"),
         "term.read": handler("term.read"),
       },
     });
@@ -279,11 +279,11 @@ describe("the link session", () => {
     }
 
     pair.controller.setPeerFunctions(["file.version"]);
-    const notReady = await pair.controller.request("fs.write", {});
+    const notReady = await pair.controller.request("rename", {});
     expect(notReady.kind).toBe("failure");
     if (notReady.kind === "failure") {
       expect(notReady.reason).toBe("refused");
-      expect(notReady.message).toBe("not permitted: fs.write");
+      expect(notReady.message).toBe("not permitted: rename");
     }
 
     const badParams = await pair.controller.request("term.read", { terminal: 5 });

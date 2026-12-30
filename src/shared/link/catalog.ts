@@ -80,6 +80,12 @@ const fsListAnswerSchema = z.object({
   ),
   cut: z.boolean(),
 });
+const fsWriteParamsSchema = z.object({
+  op: operationSchema,
+  path: z.string(),
+  contents: base64Schema,
+  saveVersion: z.union([sha256Schema, z.literal("absent")]),
+});
 
 function makeEntry(
   sender: LinkCatalogEntry["sender"],
@@ -181,7 +187,10 @@ export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
     params: fsPathParamsSchema,
     answer: fsReadAnswerSchema,
   }),
-  "fs.write": makeEntry("controller", 60, "change"),
+  "fs.write": makeEntry("controller", 60, "change", undefined, {
+    params: fsWriteParamsSchema,
+    answer: changeAnswerSchema,
+  }),
   "activity.list": makeEntry("controller", 3, "read"),
   "activity.checkpoints": makeEntry("controller", 2.5, "read"),
   search: makeEntry("controller", 2, "read"),
