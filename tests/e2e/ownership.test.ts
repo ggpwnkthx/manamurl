@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildContainerProgram } from "../../scripts/build";
@@ -13,6 +14,7 @@ import { inspectObject } from "../../src/controller/engine-results/objects";
 import type { EnginePrograms } from "../../src/controller/hosts/select-engine";
 import { createWorkspace } from "../../src/controller/lifecycle/create-workspace";
 import { ownerPlace } from "../../src/controller/lifecycle/owner-place";
+import { startWorkspace } from "../../src/controller/lifecycle/start";
 import { ownIdentity } from "../../src/controller/store/controller-identity";
 import {
   type OwnerPlace,
@@ -91,6 +93,44 @@ async function removeWorkspaceObjects(
   return failures;
 }
 
+async function removeAllWorkspaceObjects(
+  engine: EngineAccess,
+  workspaceIds: readonly string[],
+  projectId: string | undefined,
+): Promise<string[]> {
+  const ids = [...new Set(workspaceIds)];
+  const containers: EngineObject[] = [];
+  const networks: EngineObject[] = [];
+  const volumes: EngineObject[] = [];
+  for (const workspaceId of ids) {
+    const names = workspaceNames(workspaceId);
+    containers.push(
+      { kind: "container", name: names.main },
+      { kind: "container", name: names.gate },
+      { kind: "container", name: names.newGate },
+      { kind: "container", name: names.engine },
+    );
+    networks.push({ kind: "network", name: names.network });
+    volumes.push(
+      { kind: "volume", name: names.codeVolume },
+      { kind: "volume", name: names.homeVolume },
+      { kind: "volume", name: names.engineVolume },
+      { kind: "volume", name: names.ownerVolume },
+    );
+  }
+  if (projectId !== undefined) {
+    volumes.push({ kind: "volume", name: repositoryVolumeName(projectId) });
+  }
+  const failures: string[] = [];
+  for (const object of [...containers, ...networks, ...volumes]) {
+    const failure = await removeOne(engine, object);
+    if (failure !== undefined) {
+      failures.push(failure);
+    }
+  }
+  return failures;
+}
+
 async function runInContainer(
   engine: HostEngine,
   container: string,
@@ -138,6 +178,66 @@ async function readAgentPid(engine: HostEngine, container: string): Promise<stri
       throw new Error("the test agent did not write its process identifier");
     }
     await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+}
+
+async function deleteStore(home: string): Promise<void> {
+  const state = join(home, "state");
+  const entries = await readdir(state);
+  for (const entry of entries) {
+    if (entry === "store.db" || entry.startsWith("store.db-") || entry === "store.owner") {
+      await rm(join(state, entry), { force: true });
+    }
+  }
+}
+
+async function hasTestAgent(engine: HostEngine, container: string): Promise<boolean> {
+  const result = await runInContainer(engine, container, [
+    "sh",
+    "-c",
+    "grep -aq '[t]est-agent.sh' /proc/[0-9]*/cmdline",
+  ]);
+  return result.exitCode === 0;
+}
+
+async function waitForAgentProcess(
+  engine: HostEngine,
+  container: string,
+  present: boolean,
+  what: string,
+): Promise<void> {
+  const deadline = systemClock.now() + 15000;
+  for (;;) {
+    if ((await hasTestAgent(engine, container)) === present) {
+      return;
+    }
+    if (systemClock.now() > deadline) {
+      throw new Error(`${what} did not happen in 15000 ms`);
+    }
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+}
+
+async function takeOverOwned(controller: Controller, workspaceId: string): Promise<void> {
+  const place = ownerPlace(controller.lifecycle, workspaceId);
+  if (place.kind !== "success") {
+    throw new Error(place.message);
+  }
+  const owner = await readOwnership(place.value);
+  if (owner.kind !== "success" || !owner.value.found) {
+    throw new Error("the ownership record is absent before the takeover");
+  }
+  const taken = await takeOver(controller.lifecycle, {
+    operationId: newOperationId(),
+    workspaceId,
+    by: "person",
+    expected: {
+      controllerId: owner.value.item.controllerId,
+      revision: owner.value.item.revision,
+    },
+  });
+  if (taken.kind !== "success") {
+    throw new Error(taken.message);
   }
 }
 
@@ -441,6 +541,316 @@ forEachTarget("ownership", (target) => {
       }
       if (second !== undefined) {
         await second.stop();
+      }
+      cleanupFailures =
+        workspaceId === undefined
+          ? []
+          : await removeWorkspaceObjects(target.engine, workspaceId, projectId);
+      await rm(repositoryPath, { recursive: true, force: true });
+      await rm(directory, { recursive: true, force: true });
+    }
+    if (cleanupFailures.length > 0) {
+      throw new Error(`cleanup failed: ${cleanupFailures.join("; ")}`);
+    }
+  });
+
+  test("STO-39 LFC-41 LFC-50: a real workspace continues after a lost store", async () => {
+    if (process.arch !== "x64" && process.arch !== "arm64") {
+      throw new Error(`the processor ${process.arch} has no container program`);
+    }
+    const code = await buildContainerProgram(process.arch);
+    if (code !== 0) {
+      throw new Error("the container program did not build");
+    }
+    const directory = await mkdtemp(join(tmpdir(), "manamurl-ownership-e2e-"));
+    const home = join(directory, "home");
+    const made = await makeGitRepository({ "README.md": "Lost store recovery test\n" });
+    if (made.kind !== "success") {
+      throw new Error(made.message);
+    }
+    const repositoryPath = made.value.path;
+    const agent = {
+      first: (text: string) => ["/home/agent/test-agent.sh", text],
+      resume: () => ["/home/agent/test-agent.sh", "--continue"],
+      env: {},
+      promptRoute: "argument" as const,
+    };
+    let controller: Controller | undefined;
+    let engine: HostEngine | undefined;
+    let projectId: string | undefined;
+    const workspaceIds: string[] = [];
+    let cleanupFailures: string[] = [];
+    try {
+      await mkdir(home, { recursive: true });
+      const programs: EnginePrograms = {
+        podman: { ...target.engine, kind: "podman", program: "podman" },
+        docker: { ...target.engine, kind: "docker", program: "docker" },
+      };
+      const started = await startController({
+        env: { ...process.env, MANAMURL_HOME: home },
+        clock: systemClock,
+        ids: systemIdSource,
+        programs,
+        agent,
+      });
+      if (started.kind !== "success") {
+        throw new Error(started.message);
+      }
+      controller = started.value;
+      const running = controller;
+      await waitFor(
+        () => running.hosts.status("local").state === "online",
+        30000,
+        "the local host becoming online",
+      );
+      const host = running.lifecycle.hostOf("local");
+      if (host.kind !== "success") {
+        throw new Error(host.message);
+      }
+      engine = host.value.engine;
+      const added = await running.projects.add({ kind: "person" }, { source: repositoryPath });
+      if (added.kind !== "success") {
+        throw new Error(added.message);
+      }
+      projectId = added.value.id;
+      const script = readFileSync(join(import.meta.dir, "../../src/testing/test-agent.sh"), "utf8");
+      const firstLineEnd = script.indexOf("\n");
+      const firstLine = firstLineEnd === -1 ? `${script}\n` : script.slice(0, firstLineEnd + 1);
+      const rest = firstLineEnd === -1 ? "" : script.slice(firstLineEnd + 1);
+      const setup = `cat > /home/agent/test-agent.sh <<'MANAMURL_TEST_AGENT_SCRIPT'\n${firstLine}echo $$ > /tmp/manamurl-agent.pid\n${rest}MANAMURL_TEST_AGENT_SCRIPT\nchmod 0755 /home/agent/test-agent.sh`;
+      const configured = await running.projects.set({ kind: "person" }, projectId, { setup });
+      if (configured.kind !== "success") {
+        throw new Error(configured.message);
+      }
+      const first = await createWorkspace(running.lifecycle, {
+        projectId,
+        hostId: "local",
+        name: "continues",
+        taskPrompt: "Continue after the loss",
+      });
+      if (first.kind !== "success") {
+        throw new Error(first.message);
+      }
+      const firstId = first.value.workspaceId;
+      workspaceIds.push(firstId);
+      await waitFor(
+        () => {
+          const stored = running.store.get(workspaceKind, [firstId]);
+          return stored.found && stored.item.state === "running";
+        },
+        30000,
+        "the first workspace becoming running",
+      );
+      const firstNames = workspaceNames(firstId);
+      const pidBefore = await readAgentPid(engine, firstNames.main);
+
+      const second = await createWorkspace(running.lifecycle, {
+        projectId,
+        hostId: "local",
+        name: "quiet",
+        taskPrompt: "Wait for a command",
+      });
+      if (second.kind !== "success") {
+        throw new Error(second.message);
+      }
+      const secondId = second.value.workspaceId;
+      workspaceIds.push(secondId);
+      await waitFor(
+        () => {
+          const stored = running.store.get(workspaceKind, [secondId]);
+          return stored.found && stored.item.state === "running";
+        },
+        30000,
+        "the second workspace becoming running",
+      );
+      const secondNames = workspaceNames(secondId);
+      await readAgentPid(engine, secondNames.main);
+      const secondLink = running.lifecycle.links.get(secondId);
+      if (!secondLink.found) {
+        throw new Error("the second workspace has no link");
+      }
+      const closed = await secondLink.item.request("term.close", {
+        op: newOperationId(),
+        terminal: "agent",
+      });
+      if (closed.kind !== "success") {
+        throw new Error(closed.kind === "failure" ? closed.message : closed.cause);
+      }
+      await waitForAgentProcess(engine, secondNames.main, false, "the second agent ending");
+
+      await running.stop();
+      controller = undefined;
+      await deleteStore(home);
+
+      const restarted = await startController({
+        env: { ...process.env, MANAMURL_HOME: home },
+        clock: systemClock,
+        ids: systemIdSource,
+        programs,
+        agent,
+      });
+      if (restarted.kind !== "success") {
+        throw new Error(restarted.message);
+      }
+      controller = restarted.value;
+      const again = controller;
+      await waitFor(
+        () => again.hosts.status("local").state === "online",
+        30000,
+        "the local host becoming online after the store loss",
+      );
+      await waitFor(
+        () =>
+          again.store.get(workspaceKind, [firstId]).found &&
+          again.store.get(workspaceKind, [secondId]).found,
+        30000,
+        "the controller adopting both workspaces after the store loss",
+      );
+      await takeOverOwned(again, firstId);
+      await takeOverOwned(again, secondId);
+
+      const pidAfter = await readAgentPid(engine, firstNames.main);
+      expect(pidAfter).toBe(pidBefore);
+      expect(await hasTestAgent(engine, secondNames.main)).toBe(false);
+      const startedAgain = await startWorkspace(again.lifecycle, secondId, "other_start");
+      if (startedAgain.kind !== "success") {
+        throw new Error(startedAgain.message);
+      }
+      await waitForAgentProcess(engine, secondNames.main, true, "the second agent starting");
+      expect(await hasTestAgent(engine, secondNames.main)).toBe(true);
+    } finally {
+      if (controller !== undefined) {
+        for (const stored of controller.store.list(workspaceKind)) {
+          workspaceIds.push(stored.value.id);
+        }
+        await controller.stop();
+      }
+      cleanupFailures = await removeAllWorkspaceObjects(target.engine, workspaceIds, projectId);
+      await rm(repositoryPath, { recursive: true, force: true });
+      await rm(directory, { recursive: true, force: true });
+    }
+    if (cleanupFailures.length > 0) {
+      throw new Error(`cleanup failed: ${cleanupFailures.join("; ")}`);
+    }
+  });
+
+  test("STO-39 CMP-35: the name of the supervisor is used", async () => {
+    if (process.arch !== "x64" && process.arch !== "arm64") {
+      throw new Error(`the processor ${process.arch} has no container program`);
+    }
+    const code = await buildContainerProgram(process.arch);
+    if (code !== 0) {
+      throw new Error("the container program did not build");
+    }
+    const directory = await mkdtemp(join(tmpdir(), "manamurl-ownership-e2e-"));
+    const home = join(directory, "home");
+    const made = await makeGitRepository({ "README.md": "Supervisor name recovery test\n" });
+    if (made.kind !== "success") {
+      throw new Error(made.message);
+    }
+    const repositoryPath = made.value.path;
+    const agent = {
+      first: () => ["sh", "-c", "exec sleep 300"],
+      resume: () => ["sh", "-c", "exec sleep 300"],
+      env: {},
+      promptRoute: "terminal" as const,
+    };
+    let controller: Controller | undefined;
+    let projectId: string | undefined;
+    let workspaceId: string | undefined;
+    let cleanupFailures: string[] = [];
+    try {
+      await mkdir(home, { recursive: true });
+      const programs: EnginePrograms = {
+        podman: { ...target.engine, kind: "podman", program: "podman" },
+        docker: { ...target.engine, kind: "docker", program: "docker" },
+      };
+      const started = await startController({
+        env: { ...process.env, MANAMURL_HOME: home },
+        clock: systemClock,
+        ids: systemIdSource,
+        programs,
+        agent,
+      });
+      if (started.kind !== "success") {
+        throw new Error(started.message);
+      }
+      controller = started.value;
+      const running = controller;
+      await waitFor(
+        () => running.hosts.status("local").state === "online",
+        30000,
+        "the local host becoming online",
+      );
+      const added = await running.projects.add({ kind: "person" }, { source: repositoryPath });
+      if (added.kind !== "success") {
+        throw new Error(added.message);
+      }
+      projectId = added.value.id;
+      const created = await createWorkspace(running.lifecycle, {
+        projectId,
+        hostId: "local",
+        name: "before-rename",
+        taskPrompt: "Rename me",
+      });
+      if (created.kind !== "success") {
+        throw new Error(created.message);
+      }
+      workspaceId = created.value.workspaceId;
+      await waitFor(
+        () => {
+          const stored = running.store.get(workspaceKind, [workspaceId ?? ""]);
+          return stored.found && stored.item.state === "running";
+        },
+        30000,
+        "the workspace becoming running",
+      );
+      const link = running.lifecycle.links.get(workspaceId);
+      if (!link.found) {
+        throw new Error("the workspace has no link");
+      }
+      const renamed = await link.item.request("rename", {
+        op: newOperationId(),
+        name: "shop-fix",
+      });
+      if (renamed.kind !== "success") {
+        throw new Error(renamed.kind === "failure" ? renamed.message : renamed.cause);
+      }
+      await running.stop();
+      controller = undefined;
+      await deleteStore(home);
+
+      const restarted = await startController({
+        env: { ...process.env, MANAMURL_HOME: home },
+        clock: systemClock,
+        ids: systemIdSource,
+        programs,
+        agent,
+      });
+      if (restarted.kind !== "success") {
+        throw new Error(restarted.message);
+      }
+      controller = restarted.value;
+      const again = controller;
+      await waitFor(
+        () => again.hosts.status("local").state === "online",
+        30000,
+        "the local host becoming online after the store loss",
+      );
+      await waitFor(
+        () => again.store.get(workspaceKind, [workspaceId ?? ""]).found,
+        30000,
+        "the controller adopting the workspace after the store loss",
+      );
+      await takeOverOwned(again, workspaceId);
+      const stored = again.store.get(workspaceKind, [workspaceId]);
+      expect(stored.found).toBe(true);
+      if (stored.found) {
+        expect(stored.item.name).toBe("shop-fix");
+      }
+    } finally {
+      if (controller !== undefined) {
+        await controller.stop();
       }
       cleanupFailures =
         workspaceId === undefined

@@ -11,6 +11,7 @@ import { readLabelData } from "../data-model/label-data";
 import { uniqueWorkspaceName } from "../data-model/names";
 import type { DiscoveryData } from "../data-model/object-labels";
 import type { ContainerData } from "../engine-results/container-list";
+import { publicationAfterRecovery } from "../store/recovery";
 import type { LifecycleDeps } from "./start";
 
 export const HARNESS_NAMES: ReadonlySet<string> = new Set(["claude"]);
@@ -66,7 +67,7 @@ export function limitedProject(data: DiscoveryData, hostId: string): ProjectReco
     settings: {
       mainBranch: limitedMainBranch(data), // LFC-36
       host: hostId, // LFC-36
-      publish: data.values?.publication === "deny" ? "deny" : "ask", // LFC-36
+      publish: publicationAfterRecovery(data.values?.publication), // LFC-36
       ports: [], // LFC-36
       nested: false, // LFC-36
       pids: limitedPids(data), // LFC-36
