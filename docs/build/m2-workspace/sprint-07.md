@@ -1304,9 +1304,8 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 - Uses:
   - `makeWorkspaceRecord` in `src/controller/lifecycle/create-workspace.ts`: `makeWorkspaceRecord(deps: LifecycleDeps, input: CreateInput): Promise<Outcome<CreatedStart, string>>` (M2-S7-T02b)
   - `updateWorkspace` in `src/controller/lifecycle/transitions.ts`: `updateWorkspace(store: Store, workspaceId: string, change: (old: WorkspaceRecord) => Omit<WorkspaceRecord, "state">): Promise<Outcome<true, "absent" | "not_saved">>` (M2-S7-T02)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12, source)
   - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms; agent?: AgentCommands }): Promise<Outcome<Controller, string>>` (M2-S7-T11)
-  - `openLifecycle` in `src/controller/lifecycle/open-lifecycle.ts`: `openLifecycle(controller: Controller, parts: LifecycleParts): LifecycleDeps` (M2-S7-T02c)
   - `createWorkspace` in `src/controller/lifecycle/create-workspace.ts`: `createWorkspace(deps: LifecycleDeps, input: CreateInput): Promise<Outcome<{ workspaceId: string }, string>>` (M2-S7-T02b)
   - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
   - `continueInterruptedStarts` in `src/controller/lifecycle/interrupted-start.ts`: `continueInterruptedStarts(deps: LifecycleDeps, hostId: string): Promise<void>` (M2-S7-T12)
@@ -1318,11 +1317,12 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 **Goal.** One script shows the deliveries of the sprint on a real engine.
 
 **Steps**
-1. In `demo-controller.ts`, export `openDemoController`: a controller of `startController` with the given `MANAMURL_HOME` and the option `agent`. It waits until the local host is `online`. With the words `<home> start <workspaceId>` as arguments, the file is a program that starts this workspace and prints `state <state>` for each change.
-2. Create `demo-m2-s7.ts` with a temporary `MANAMURL_HOME` and a local git repository as the project. Step 1 makes a workspace and prints each stored state with its time. Step 2 prints the branch and the last commit in `/workspace`.
-3. Step 3 prints the log of the test agent with one task prompt. Step 4 starts the workspace again in `demo-controller.ts`, ends this process with `SIGKILL` at `state creating`, calls `continueInterruptedStarts`, and prints `running` and the attempt number 1.
-4. Step 5 makes a record with `makeWorkspaceRecord`, sets its `baseCommit` to 40 zeros with `updateWorkspace`, starts it with `first_start`, and prints the state `error` and the explanation, which has the step `checkout`. Step 6 archives the first workspace, prints `stopped`, and removes the mark.
-5. Print `STEP <n> OK: <text>` for each step and `M2-S7 DEMO PASSED` at the end. Exit with 1 at the first step that fails. Remove all engine objects in each case.
+1. In `demo-controller.ts`, export `openDemoController`: a `startController` controller with `MANAMURL_HOME` of the options, the local engine programs and the option `agent`, waiting until the local host is `online`. With arguments `<home> start <workspaceId>`, the file starts this workspace and prints `state <state>` for each change.
+2. Both demo files import only types from `src/testing/e2e-target.ts` and no file that imports the test isolation module (Q-124). When `demo-m2-s7.ts` needs an `E2eTarget` value it makes the value itself as the M2-S6 demonstration does.
+3. Create `demo-m2-s7.ts` with a temporary `MANAMURL_HOME` and a local git repository as project, settings `networkMode: "open"` and a `setup` command that writes the test agent script of M2-S7-T01 to `/home/agent/test-agent.sh`, mode 0755; `AgentCommands` uses that path. Step 1 makes a workspace and prints each stored state with its time. Step 2 prints the branch and last commit in `/workspace`.
+4. Step 3 prints the log of the test agent with one task prompt. Step 4 starts the workspace in `demo-controller.ts`, ends this process with `SIGKILL` at `state creating`, calls `continueInterruptedStarts`, and prints `running` and attempt 1. The main container, its terminals and `/home/agent/.manamurl/operations.db` stay while the controller ends; continuation uses them.
+5. Step 5 makes a record with `makeWorkspaceRecord`, sets its `baseCommit` to 40 zeros with `updateWorkspace`, starts it with `first_start`, and prints the state `error` and the explanation, which has the step `checkout`. Step 6 archives the first workspace, prints `stopped`, and removes the mark.
+6. Print `STEP <n> OK: <text>` for each step and `M2-S7 DEMO PASSED` at the end. Exit with 1 at the first step that fails. In each case remove each container, volume and network the demo made (including the project repository volume) and the temporary repository and home; leave the shared `manamurl-out` network and `manamurl-host` volume if they already existed.
 
 **Tests**
 
