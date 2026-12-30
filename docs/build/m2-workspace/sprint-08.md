@@ -206,7 +206,7 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `restartWorkspace` in `src/controller/lifecycle/restart.ts`: `restartWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "running" }, string>>`
 - Uses:
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "not_permitted" | "not_saved">>` (M2-S7-T02, source)
   - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
   - `runSteps` in `src/controller/lifecycle/start.ts`: `runSteps(deps: LifecycleDeps, workspaceId: string, run: { kind: StartKind; before: BeforeStart; keep: boolean; signal: AbortSignal }): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T12)
   - `readMain` in `src/controller/lifecycle/read-before-start.ts`: `readMain(engine: HostEngine, workspaceId: string): Promise<Outcome<{ state: "running" | "stopped" | "absent"; end?: MainEnd }>>` (M2-S7-T03)
@@ -221,10 +221,12 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 **Goal.** A restart command replaces the containers of a workspace that runs, and the agent continues its conversation.
 
 **Steps**
-1. In `restart.ts`, export `restartWorkspace`. From `stopped` and `error`, call `startWorkspace` with the kind `restart_by_person`. From `creating`, `stopping` and `removing`, give `failure("not_permitted", "A workspace in the state <state> cannot be restarted.")`.
-2. From `running`, work in the lock with the sequence name `start`. First call `readMain`. An `unknown` ends the restart with this result, and nothing changed.
-3. Then do T6, call `closeLink`, and call `stopContainers`. A result other than `success` goes to `endFailedStart` with the step `containers`, and back to the caller.
-4. Then call `runSteps` with the kind `restart_by_person`, `before: { main: "stopped" }` and `keep: false`. The mark `started` makes the agent program continue.
+1. In `restart.ts`, export `restartWorkspace`. From `stopped` and `error`, return `startWorkspace(deps, workspaceId, "restart_by_person")` unchanged (its `success`, `failure` or `unknown`). From `creating`, `stopping` and `removing`, give `failure("not_permitted", "A workspace in the state ${record.state} cannot be restarted.")`.
+2. From `running`, work in `deps.locks.run` with sequence name `start`, read the record again and get the host with `deps.hostOf(record.hostId)`: a `failure` or `unknown` goes back unchanged and nothing changes.
+3. Call `readMain(host.engine, workspaceId)`: a `failure` or `unknown` goes back unchanged and nothing changes; a `success` continues whatever its state is. Then do T6 with `changeState`: a `failure` goes back unchanged.
+4. Call `closeLink` and `stopContainers(host.engine, workspaceId)`. A `failure` or `unknown` of `stopContainers` goes to `endFailedStart` with `{ step: "containers", since, result }`, where `since` is `deps.clock.now()` before T6; ignore its result and return the `failure` or `unknown` unchanged.
+5. After a `success` of `stopContainers`, call `runSteps` with kind `restart_by_person`, `before: { main: "stopped" }`, `keep: false` and the signal of the lock, and return its result unchanged (`success`, `failure` or `unknown`). The mark `started` makes the agent program continue (LFC-16).
+6. In `tests/e2e/stop.test.ts`, T01 and T01c leave `demo` `stopped`; this test calls `restartWorkspace`, writes a file in `/workspace` and makes a commit with `git` inside the container through `exec` (with `-c user.name=... -c user.email=...`), checks both remain and the main container `Id` differs, and leaves `demo` `running`.
 
 **Tests**
 
