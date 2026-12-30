@@ -137,3 +137,33 @@
 - Options: (a) use the stored value only when it has the type of its `ProjectLabelValues` field (for `publication`, the setting key is `publish`), else use the setting's `defaultValue`; for `mainBranch` with no stored string use `""` so `readLabelData` later refuses the branch; for other fields use `PROJECT_SETTINGS` defaults (`publication` `ask`, `networkMode` `public`, `allow` `[]`, `ports` `[]`, `pids` `4096`, `nested` `false`) (b) throw a `Bug` when a required default or stored value has the wrong type (c) another exact mapping
 - Proposal: (a), because `discoveryDataOf` always returns `DiscoveryData` and a label with a bad value is refused by the discovery checks instead of crashing the start.
 - Evidence: `src/shared/project-settings.ts` `mainBranch` has `defaultValue: undefined`; `publish` default `"ask"`, `networkMode` `"public"`, `allow` `[]`, `ports` `[]`, `pids` `4096`, `nested` `false`; card Gives says `discoveryDataOf` returns `DiscoveryData` (not an Outcome).
+
+## M2-S8-T08: the adoption warning log entry has no fields and no place for the once-per-container marker
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T08 steps 2 and 7
+- Quote: "A fault makes no record. Log it with the level `warn` one time for each container identifier." / "If the role is `orchestrator` and the project has a workspace with this role, use `independent` and log it (CMP-34)."
+- Problem: `LogInput` requires `event` and `message`, and diagnostics table 1 requires `code` and `cause` at level `warn`; the card gives none of these exact fields for either warning. It also does not say where the once-per-container memory lives, because `adoptWorkspaces` is a plain function and the test `CMP-32` calls `reconcile` three times and expects one line; a module-level set would live for the whole test process and a set in one call would log three times.
+- Options: (a) add an in-memory set keyed by container identifier inside the `connectLifecycle` instance and pass it to `adoptWorkspaces` (or keep the set in `adoption.ts` and clear it on `stop()`), with fault entry `{ level: "warn", event: "workspace.adoption_refused", message: "The labels of a workspace container are not usable.", code: "adoption-refused", cause: <fault>: <clean value> }`, and orchestrator entry `{ level: "info", event: "workspace.adoption_role", message: "The workspace adopts the role independent.", workspace: <workspaceId> }` (b) another exact fields and place
+- Proposal: (a), because the once-per-container state belongs to one controller lifecycle, and the exact fields satisfy `LogInput` and the diagnostic table.
+- Evidence: `LogInput` in `src/shared/log/log-entry.ts`; diagnostics table 1; `connectLifecycle` in `src/controller/lifecycle/host-events.ts` is the lifetime of one controller's reconciliation; T08 test `CMP-32` expects one line after three `reconcile` calls.
+
+## M2-S8-T08: limitedProject has no exact mainBranch and pids values
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T08 step 3
+- Quote: "`settings` has `mainBranch`, `host`, `publish` (`ask`, or `deny` for `deny`), `ports` `[]`, `nested` `false` and `pids` (at most 4096). Each value has a line in one table with `// LFC-36`."
+- Problem: The card does not say where `mainBranch` comes from (label `values.mainBranch`, the workspace `branch`, or the `PROJECT_SETTINGS` default, which is `undefined`), nor how `pids` becomes "at most 4096" when the label gives a value below 256 or above 4096. `data.values` is optional, so both cases occur when a label has no `values`.
+- Options: (a) `mainBranch` is `data.values?.mainBranch ?? data.branch`; `pids` is `Math.min(4096, Math.max(256, data.values?.pids ?? 4096))`; `host` is `hostId`; `publish` is `data.values?.publication === "deny" ? "deny" : "ask"`; `ports` `[]`; `nested` `false` (b) another exact mapping
+- Proposal: (a), because the workspace branch is a valid branch when the label has no project value, and clamping `pids` keeps a permitted project value at or below the default 4096.
+- Evidence: `ProjectLabelValues` has optional `values` with `mainBranch`, `pids`; `PROJECT_SETTINGS` `mainBranch` default is `undefined`, `pids` default 4096 and permitted minimum 256; LFC-36 requires no value that permits more than the default.
+
+## M2-S8-T08: the adopted record has no startSettings, role default or source for the helper image name
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-08.md M2-S8-T08 steps 5 and 6
+- Quote: "Make the workspace record: ..." / "`startSettings.nested` is `true` if the host shows its engine container. The two names of `lifecycle.images` are `Config.Image` of `raw` of the container."
+- Problem: `WorkspaceRecord` requires `role` and `startSettings`; the card does not say what `role` is when the label has no `role`, nor what `startSettings` contains for an adopted workspace. `lifecycle.images` has two names, `workspace` and `helper`, but a workspace group can have a main container (workspace image) and a gate container (helper image), or no gate in an open network, or an engine container; the card says only "the container" and does not say which container gives each name or what `helper` is without a gate.
+- Options: (a) `role` is `data.role ?? "independent"`; `startSettings` is `valuesForWorkspace`-like values from the limited project and defaults in `data.values` (host `hostId`, harness `data.harness`, network mode limited to `public`/`allowlist`, allow list only for `allowlist`, nested from the engine container, pids at most 4096); `workspace` is the main container's `Config.Image`, `helper` is the gate container's `Config.Image` when a gate container exists, else the main container's `Config.Image` (b) another exact record shape and image source
+- Proposal: (a), because the record must satisfy `workspaceSchema`, an adopted workspace cannot take permissions above defaults, and the gate container is the container that runs the helper image.
+- Evidence: `workspaceSchema` requires `role` and `startSettings`; `LifecycleData.images` has `{ workspace: string; helper: string }`; `src/controller/containers/workspace-objects.ts` uses `images.workspace` for the main container and `images.helper` for the gate.
