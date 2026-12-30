@@ -2240,3 +2240,18 @@ Answer: a. A failed write of the mark, and a non-success of T7 or T9, is the res
 - Status: answered
 
 Answer: a. M2-S7-T08 can change `src/controller/git-flow/engine-push.ts` and `src/controller/git-flow/engine-push.test.ts`. A left side without `*` that is 40 hexadecimal digits is an object name: the other side must have this object name below the right side. A left side without `*` that is no object name and that no name of the mirror equals gives no match. The step 5 of M2-S7-T06 is read with this addition.
+
+## Q-148 the bench has no answer for repo.init
+
+- Task: M2-S7-T07b
+- Date: 2026-12-30
+- Kind: card fault
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T07b line Files; src/testing/lifecycle-bench.ts
+- Quote: "The default script answers each start request with success" (M2-S7-T01b step 4)
+- Problem: The step `checkout` sends `repo.init`. The default script of the bench has no answer for it, so three earlier tests that use the default steps fail with `checkout: not in the script`. The line Files of M2-S7-T07b does not name `src/testing/lifecycle-bench.ts`.
+- Options: (a) the card adds an answer for `repo.init` to the default script of the bench (b) the bench replaces the step `checkout` by a step that gives success
+- Proposal: a, because the step then runs in the tests, and M2-S7-T01b says that the default script answers each start request.
+- Evidence: bun test src/controller/lifecycle/start.test.ts on the branch of the task: `checkout: not in the script`
+- Status: answered
+
+Answer: a. M2-S7-T07b can change `src/testing/lifecycle-bench.ts`, only to add an answer for `repo.init` to the default script: a success in the form of `changeAnswerSchema` with `head` and `made: true`. Each later card that adds a request to the start does the same for its request.
