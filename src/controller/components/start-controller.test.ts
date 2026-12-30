@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { expect, onTestFinished, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -27,7 +27,14 @@ const TABLE_ONE_FIELDS = [
 test("DGN-1: each log line is one JSON object with the fields of table 1", async () => {
   const clock = new TestClock(Date.UTC(2025, 0, 2, 3, 4, 5, 678));
   const ids = new SequenceIdSource();
-  const started = await startController({ env: { ...process.env }, clock, ids });
+  // A home of its own: the log of the shared home of the suite also has the lines of other files.
+  const home = await mkdtemp(join(tmpdir(), "manamurl-start-controller-"));
+  onTestFinished(() => rm(home, { recursive: true, force: true }));
+  const started = await startController({
+    env: { ...process.env, MANAMURL_HOME: home },
+    clock,
+    ids,
+  });
   expect(started.kind).toBe("success");
   if (started.kind !== "success") {
     return;
