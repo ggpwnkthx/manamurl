@@ -372,9 +372,6 @@ export async function makeTestWorkspace(
       if (removed.kind !== "success") {
         throw new Error(removed.message);
       }
-      if (useObjects) {
-        await removeNetwork(engine, names.network);
-      }
       await create();
     },
     async cleanup(): Promise<void> {
