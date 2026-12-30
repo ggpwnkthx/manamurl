@@ -14,6 +14,11 @@ import { failure, type Outcome, unknown } from "../../shared/outcome";
 import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import type { HostEngine } from "../containers/host-engine";
 import type { ByteProcess } from "./host-command";
+import {
+  notAvailable,
+  type SupervisorRequestHandler,
+  supervisorHandlers,
+} from "./supervisor-requests";
 import { TerminalClients } from "./terminal-clients";
 
 export type LinkStatus = {
@@ -434,10 +439,13 @@ export class WorkspaceLink {
 export function workspaceLink(
   engine: HostEngine,
   container: string,
-  deps: Omit<LinkDeps, "open">,
+  workspaceId: string,
+  deps: Omit<LinkDeps, "open" | "handlers"> & { handle?: SupervisorRequestHandler },
 ): WorkspaceLink {
+  const { handle = notAvailable, ...linkDeps } = deps;
   return new WorkspaceLink({
-    ...deps,
+    ...linkDeps,
+    handlers: supervisorHandlers(workspaceId, handle),
     open: () =>
       engine.openStream(["exec", "-i", container, "/opt/manamurl/bin/manamurl", "connect"]),
   });
