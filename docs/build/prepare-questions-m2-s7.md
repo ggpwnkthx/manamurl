@@ -79,3 +79,13 @@
 - Options: (a) a wrong or absent label gives `failure("still_running", "<name>: the label manamurl.workspace is <value> and not <id>. Examine the object and remove it with the engine if you do not need it.")` with the text of labelDifference; a still-running container gives the stop failure message, its external text or the empty text `the container still runs after stop`, and the label check returns before any stop command (b) add a new reason to the signature and another exact text pair
 - Proposal: a, because the Gives signature cannot change in preparation and the reason still_running says correctly that not all containers stopped.
 - Evidence: line Gives has `Outcome<{ allStopped: true }, "still_running">`; step 2 has `<text of the stop command>`; labelDifference in remove-object.ts returns the longer label message.
+
+## M2-S7-T05: the explanation formats, value cuts, link cause source and catch log entry are not given
+
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-07.md M2-S7-T05 steps 1 to 8
+- Quote: "`<n> seconds`" / "`load <x>, free memory <n> MiB, free space <n> MiB`" / "`Link: <cause>` if it is there" / "catch it at this one place, log it with the level `error`"
+- Problem: The card does not say how waitedMs becomes seconds (round, floor or ceil), how bytes become MiB and how numbers are shown, what `Container: stopped, exit code <n>` shows when `exitCode` is null or `end` is absent, where `linkCause` comes from and its cut length, which end of a long output or line is kept, whether `pendingExplanation` is cleared on T10, or the event, code and cause fields of the catch log entry. Fact 9 and step e need these exact values.
+- Options: (a) seconds `Math.round(waitedMs / 1000)`, MiB rounded down by `Math.floor(bytes / 1048576)`, `exit code none` when `exitCode` is null and `Container: stopped` without end, `linkCause` from `links.get(workspaceId)?.status().cause`, cleaned and cut at 64 characters, the newest 40 lines and for each line its last 300 characters with the last 6000 characters kept, clear `pendingExplanation` with T10, and catch log `level: "error", event: "workspace.explanation_failed", code: "internal-error", cause: errorText` (b) another exact set
+- Proposal: a, because the units become integer numbers without inventing an unknown value, the newest data is what explains a failure, and the log entry follows the existing error fields.
+- Evidence: steps 4 to 8 leave these values open; `src/shared/log/log-entry.ts` requires `event`; diagnostics table 1 requires `code` and `cause` for an error entry.

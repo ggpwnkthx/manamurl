@@ -557,14 +557,15 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
 
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
 **Goal.** A person gets the cause of a failed start with the facts of that moment.
 
 **Steps**
 1. In `explanation.ts`, export `EXPLANATION_LIMIT_MS = 8000 // LFC-38` and `collectFacts`. At the same time, read the main container with `readMain`, and its last output with `logs --tail 40 <main container>`.
 2. `readLoad(access.route, clock, ...)` gives the load. Its location is `facts.engine.volumeLocation` of the host status. `inProgress` is the number of other `creating` records of the host, and `failedInLastHour` is 0, because no text shows it.
 3. Give the reads 6000 ms (addition to the specification) with `clock.after`. At this limit, each read without an answer becomes `unknown("timeout", "time limit")`.
-4. Export `writeExplanation`, a pure function with one line or block for each part of table 4, in its sequence: `The start failed in the step <step>: <error>`; `Step: <step>. The controller waited <n> seconds.`; the error text only if the first line does not contain it; `Container: running`, `Container: stopped, exit code <n>` or `Container: absent`.
-5. Then: `Link: <cause>` if it is there; `Host: <n> starts in progress, load <x>, free memory <n> MiB, free space <n> MiB`, each value only if it is known; and `Last output:` with the lines. A container state that is not known gives `The state of the container is not known: <cause>`.
+4. Export `writeExplanation`, pure, with one line or block for each part of table 4 in sequence: `The start failed in the step <step>: <error>`; `Step: <step>. The controller waited <n> seconds.`; the error text only if the line lacks it; `Container: running`, `Container: stopped, exit code <n>` or `Container: absent`. Make `<error>` one line: replace each `\s+` match by one space and trim (Q-13).
+5. Then: `Link: <cause>` if it is there; `Host: <n> starts in progress, load <x>, free memory <n> MiB, free space <n> MiB`, each value only if it is known; and `Last output:` with the lines. Clean a link cause with `stripControlCharacters(outsideText(text, "service"))` and cut it at 64 characters. A container state that is not known gives `The state of the container is not known: <cause>`.
 6. The output has the newest 40 lines, at most 300 characters for each line and 6000 in total, through `stripControlCharacters`. `collectFacts` gives it as `outsideText(text, "agent")`. An empty output gives `Last output: empty`, and one that is not known gives `Last output: not readable: <cause>`. There is no such part for an absent container.
 7. In `endFailedStart`, call `collectFacts` before `stopContainers`. Put the text into `lifecycle.pendingExplanation` with T5. With T10, store it as `explanation` in the same transaction (LFC-40), then call `recordFailedStart(deps.store, deps.clock, workspaceId, text)`.
 8. If one of the two functions throws, catch it at this one place, log it with the level `error`, and use the error text of the failed step as the explanation (LFC-39).
