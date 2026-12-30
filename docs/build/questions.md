@@ -1115,3 +1115,18 @@ Answer: Option a. M2-S3-T10b may change `src/testing/object-model.ts`, only so t
 - Status: answered
 
 Answer: Option a, done by the orchestrator in `tests/e2e/network.test.ts`: the request is `http://unlisted.test:25/`, the assertion with `403` stays. No end-to-end test and no demonstration names a public host; a destination of a test is the test destination (`listed.test`, `unlisted.test`, its address) or a destination that the gate refuses before a name resolution.
+
+## Q-73 The open workspace reaches the destination only if the destination is attached to it
+
+- Task: M2-S3-T10c
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-03.md M2-S3-T10c table Tests, `EGR-2 EGR-11: the mode open has a direct route and no gate`; step 4
+- Quote: "the direct request prints `destination 80`" and "`forEachTarget` closes the target before the file's `afterAll`"
+- Problem: (1) The engine drops packets between two bridge networks (Q-70), so the main container of the open workspace cannot reach the destination in its own network. (2) The cleanup of the target ran before the `afterAll` of the file and failed with `object_in_use` for the repository volume of a shared workspace.
+- Options: (a) the test calls `attach(<main container of the open workspace>)`, then the direct request prints `destination 80`; it also reads `/proc/net/route` and expects a default route (b) remove the direct request
+- Proposal: a, with the control of Q-70 for the route.
+- Evidence: Q-70; `bun test tests/e2e/network.test.ts` of M2-S3-T01b with a shared workspace: `cleanup failed: could not remove volume manamurl-repo-...: object_in_use`
+- Status: answered
+
+Answer: Option a. In `beforeAll`, the test also calls `attach` with the name of the main container of the open workspace. The test of the mode `open` keeps its assertions and adds: `cat /proc/net/route` in that container has a line whose second field is `00000000`. For (2) the orchestrator changed `forEachTarget` in `src/testing/e2e-target.ts`: the cleanup of the target now runs after the `afterAll` of the test file, so a file can share a workspace among its tests and remove it in its `afterAll`.
