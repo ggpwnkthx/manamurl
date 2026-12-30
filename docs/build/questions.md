@@ -860,3 +860,18 @@ Answer: Option a. The control workspace has `remove: ["--user 59000:59000"]` and
 - Status: answered
 
 Answer: Option a. The end-to-end test of M2-S2-T03 keeps its name and checks: without a change the three checks are `ok`; `remove: ["--security-opt no-new-privileges"]` gives `fail` for `no-new-privileges`; `remove: ["--read-only"]` gives `fail` for `read-only-root`. The control with `--device` is not in this test: the fix task `audit-device-mounts` (after M2-S2-T09) adds it together with the check that can see it. The check `devices` of the report stays as the card has it (ISO-34 for Docker and for a Podman that reports the devices). This is an addition to the specification; the person is told in the sprint report.
+
+## Q-56 The owner of /usr/bin is user 0, so the write control must use user 0
+
+- Task: M2-S2-T09
+- Date: 2026-12-30
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-02.md M2-S2-T09 table Tests, `TST-12: a workspace process has no capabilities and cannot write to system files`
+- Quote: "with `remove: [\"--read-only\"]`, the same write as the owner user `59000:59000` has exit code 0 (Q-45)"
+- Problem: `/usr/bin` of the workspace image belongs to `0:0` with the mode 755. User 59000 is not its owner, so the write fails also with a writable root (exit code 2, `Permission denied`), and the control fails. Q-45 is about a volume that belongs to 59000, not about the image.
+- Options: (a) the control writes as user `0:0`, the owner of `/usr/bin`: with `remove: ["--read-only"]` the exit code is 0, with the read-only root it is not 0 (b) remove the control
+- Proposal: a, because it shows that the read-only root is what stops the write of user 0, which has no capability.
+- Evidence: podman 6.2.1 rootless, container with `--cap-drop ALL` and a writable root: `podman exec --user 59000:59000 ... sh -c "echo x >> /usr/bin/x"` exit 2; the same with `--user 0:0` exit 0; `ls -ldn /usr/bin` prints `drwxr-xr-x 1 0 0`
+- Status: answered
+
+Answer: Option a. With `remove: ["--read-only"]`, the write to `/usr/bin/x` as user `0:0` has exit code 0. The other assertions of the test stay: in the unchanged workspace each of the four writes as user 59000 fails, and the write to `/usr/bin/x` as user 0 fails.
