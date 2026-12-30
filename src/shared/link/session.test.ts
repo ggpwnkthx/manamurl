@@ -32,6 +32,7 @@ function makePair(options: {
   controllerHandlers?: LinkHandlers;
   supervisorHandlers?: LinkHandlers;
   controllerCatalog?: Record<string, LinkCatalogEntry>;
+  supervisorCatalog?: Record<string, LinkCatalogEntry>;
 }): Pair {
   const clock = options.clock ?? new TestClock(0);
   const controllerSide = newSide();
@@ -79,6 +80,7 @@ function makePair(options: {
     onData(frame) {
       supervisorSide.data.push(frame);
     },
+    ...(options.supervisorCatalog === undefined ? {} : { catalog: options.supervisorCatalog }),
   });
 
   return { clock, controller, supervisor, controllerSide, supervisorSide };
@@ -276,6 +278,7 @@ describe("the link session", () => {
       expect(wrongSender.message).toBe("not permitted: ping");
     }
 
+    pair.controller.setPeerFunctions(["file.version"]);
     const notReady = await pair.controller.request("fs.write", {});
     expect(notReady.kind).toBe("failure");
     if (notReady.kind === "failure") {
@@ -359,6 +362,64 @@ describe("the link session", () => {
     });
     expect(firstSent).toHaveLength(1);
     expect(secondSent).toHaveLength(1);
+  });
+
+  test("LNK-11 LNK-13: an absent function is refused and not replaced", async () => {
+    const pair = makePair({});
+
+    const devicesPut = await pair.controller.request("devices.put", {}, 20000);
+    expect(devicesPut.kind).toBe("failure");
+    if (devicesPut.kind === "failure") {
+      expect(devicesPut.reason).toBe("function_absent");
+      expect(devicesPut.message).toBe("devices");
+    }
+
+    const fileWrite = await pair.controller.request("fs.write", {}, 20000);
+    expect(fileWrite.kind).toBe("failure");
+    if (fileWrite.kind === "failure") {
+      expect(fileWrite.reason).toBe("function_absent");
+      expect(fileWrite.message).toBe("file.version");
+    }
+
+    const deviceOpen = await pair.supervisor.request("device.open", {}, 20000);
+    expect(deviceOpen.kind).toBe("failure");
+    if (deviceOpen.kind === "failure") {
+      expect(deviceOpen.reason).toBe("function_absent");
+      expect(deviceOpen.message).toBe("devices");
+    }
+
+    expect(pair.controllerSide.sent).toHaveLength(0);
+    expect(pair.supervisorSide.sent).toHaveLength(0);
+  });
+
+  test("LNK-11: a confirmed function goes out", async () => {
+    const devicesEntry: LinkCatalogEntry = {
+      sender: "controller",
+      seconds: 20,
+      repeat: "change",
+      params: z.object({}),
+      answer: z.object({ received: z.literal(true) }),
+    };
+    const catalog = { ...LINK_CATALOG, "devices.put": devicesEntry };
+    let arrivals = 0;
+    const pair = makePair({
+      controllerCatalog: catalog,
+      supervisorCatalog: catalog,
+      supervisorHandlers: {
+        "devices.put": async () => {
+          arrivals += 1;
+          return success({ received: true });
+        },
+      },
+    });
+    pair.controller.setPeerFunctions(["devices", "zz"]);
+    expect(pair.controller.peerSupports("devices")).toBe(true);
+    expect(pair.controller.peerSupports("tcp.confirm")).toBe(false);
+
+    const result = await pair.controller.request("devices.put", {});
+    expect(result).toEqual({ kind: "success", value: { received: true } });
+    expect(arrivals).toBe(1);
+    expect(pair.controllerSide.sent).toHaveLength(1);
   });
 
   test("LNK-8: an answer without a mandatory field is not known", async () => {
