@@ -1,0 +1,192 @@
+import { pathToFileURL } from "node:url";
+import { assertNever, Bug } from "../../shared/bug";
+import { failure, type Outcome, success, unknown } from "../../shared/outcome";
+import { workspaceKind } from "../../shared/records/projects";
+import { createAudit } from "../containers/audit";
+import { auditRecorder } from "../containers/audit-record";
+import type { ResourceLimits } from "../containers/container-spec";
+import { linkKernelReport } from "../containers/kernel-report";
+import { createWorkspaceObjects } from "../containers/workspace-objects";
+import type { DiscoveryData } from "../data-model/object-labels";
+import { networkInputOf, type StartContext, type StartStep } from "./start";
+import type { StartImages } from "./start-images";
+
+function numberLimit(value: unknown): number | undefined {
+  if (typeof value === "number") {
+    return value;
+  }
+  if (typeof value === "object" && value !== null && "found" in value && "item" in value) {
+    const entry = value as { found: unknown; item: unknown };
+    if (entry.found === true && typeof entry.item === "number") {
+      return entry.item;
+    }
+  }
+  return undefined;
+}
+
+function limitsOf(settings: Readonly<Record<string, unknown>>): ResourceLimits {
+  const processes = typeof settings.pids === "number" ? settings.pids : 4096;
+  const memoryMiB = numberLimit(settings.memoryMb);
+  const processors = numberLimit(settings.cpus);
+  return {
+    processes,
+    ...(memoryMiB === undefined ? {} : { memoryMiB }),
+    ...(processors === undefined ? {} : { processors }),
+  };
+}
+
+function harnessOf(settings: Readonly<Record<string, unknown>>): string {
+  return typeof settings.harness === "string" ? settings.harness : "claude";
+}
+
+function labelSource(source: string): string {
+  return source.startsWith("/") ? pathToFileURL(source).href : source;
+}
+
+async function saveImages(
+  context: StartContext,
+  images: { workspace: string; helper: string },
+): Promise<Outcome<true>> {
+  const result = await context.deps.store.transact<string>((tx) => {
+    const stored = tx.get(workspaceKind, [context.workspaceId]);
+    if (!stored.found) {
+      return failure("absent", `There is no workspace ${context.workspaceId}.`);
+    }
+    const lifecycle = stored.item.lifecycle;
+    if (lifecycle === undefined) {
+      throw new Bug(`The workspace ${context.workspaceId} has no lifecycle data.`);
+    }
+    tx.put(workspaceKind, {
+      ...stored.item,
+      lifecycle: {
+        ...lifecycle,
+        images: { workspace: images.workspace, helper: images.helper },
+      },
+    });
+    return success(true);
+  });
+  switch (result.kind) {
+    case "success":
+      return success(true);
+    case "failure":
+      return failure(result.reason, result.message, result.externalText);
+    case "unknown":
+      return unknown(result.cause, result.message, result.externalText);
+    default:
+      return assertNever(result);
+  }
+}
+
+async function runImages(images: StartImages, context: StartContext): Promise<Outcome<true>> {
+  const result = await images(context);
+  switch (result.kind) {
+    case "success":
+      return await saveImages(context, result.value);
+    case "failure":
+      return result;
+    case "unknown":
+      return result;
+    default:
+      return assertNever(result);
+  }
+}
+
+async function runContainers(context: StartContext): Promise<Outcome<true>> {
+  const stored = context.deps.store.get(workspaceKind, [context.workspaceId]);
+  if (!stored.found) {
+    return failure("absent", `There is no workspace ${context.workspaceId}.`);
+  }
+  const record = stored.item;
+  const storedProject = context.deps.projects.get(record.projectId);
+  if (!storedProject.found) {
+    return failure("project_absent", `There is no project ${record.projectId}.`);
+  }
+  const images = record.lifecycle?.images;
+  if (images === undefined) {
+    throw new Bug(`The workspace ${context.workspaceId} has no images before the containers step.`);
+  }
+  const network = networkInputOf(context.deps, record);
+  switch (network.kind) {
+    case "success":
+      break;
+    case "failure":
+      return failure(network.reason, network.message, network.externalText);
+    case "unknown":
+      return unknown(network.cause, network.message, network.externalText);
+    default:
+      return assertNever(network);
+  }
+  const discovery: DiscoveryData = {
+    workspaceId: record.id,
+    workspaceName: record.name,
+    branch: record.branch,
+    baseCommit: record.baseCommit,
+    harness: harnessOf(record.startSettings),
+    projectId: record.projectId,
+    projectName: storedProject.item.name,
+    source: labelSource(storedProject.item.source),
+  };
+  const created = await createWorkspaceObjects(context.host.engine, context.deps.ids, {
+    workspaceId: context.workspaceId,
+    projectId: record.projectId,
+    images: { workspace: images.workspace, helper: images.helper },
+    discovery,
+    limits: limitsOf(record.startSettings),
+    network: network.value,
+  });
+  switch (created.kind) {
+    case "success":
+      context.targets = created.value.targets;
+      break;
+    case "failure":
+      return failure(created.reason, created.message, created.externalText);
+    case "unknown":
+      return unknown(created.cause, created.message, created.externalText);
+    default:
+      return assertNever(created);
+  }
+  const connected = await context.deps.links.connect(context.workspaceId);
+  switch (connected.kind) {
+    case "success":
+      context.hello = connected.value;
+      return success(true);
+    case "failure":
+      return failure(connected.reason, connected.message, connected.externalText);
+    case "unknown":
+      return unknown(connected.cause, connected.message, connected.externalText);
+    default:
+      return assertNever(connected);
+  }
+}
+
+async function runAudit(context: StartContext): Promise<Outcome<true>> {
+  const link = context.deps.links.get(context.workspaceId);
+  if (!link.found) {
+    return failure("absent", `There is no link for workspace ${context.workspaceId}.`);
+  }
+  const audit = createAudit({
+    engine: context.host.engine,
+    kernelReport: linkKernelReport(link.item),
+    clock: context.deps.clock,
+    record: auditRecorder(context.deps.store, context.workspaceId),
+  });
+  return await audit(context.targets);
+}
+
+export function makeStartSteps(images: StartImages): StartStep[] {
+  return [
+    {
+      name: "images",
+      run: async (context: StartContext): Promise<Outcome<true>> =>
+        await runImages(images, context),
+    },
+    {
+      name: "containers",
+      run: async (context: StartContext): Promise<Outcome<true>> => await runContainers(context),
+    },
+    {
+      name: "audit",
+      run: async (context: StartContext): Promise<Outcome<true>> => await runAudit(context),
+    },
+  ];
+}

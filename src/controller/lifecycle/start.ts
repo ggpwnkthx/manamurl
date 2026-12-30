@@ -14,6 +14,8 @@ import type { Refresher } from "../git-flow/refresh";
 import type { HostStatus } from "../hosts/host-state";
 import type { StartKind } from "../images/select-image";
 import type { ManamurlDirectories } from "../installation/directories";
+import { gateRules } from "../network-access/rule-sources";
+import type { WorkspaceNetworkInput } from "../network-access/workspace-access";
 import type { ProjectRecords } from "../projects/project-records";
 import type { Store } from "../store/store";
 import type { WorkspaceLinks } from "./workspace-links";
@@ -61,6 +63,37 @@ export type LifecycleDeps = {
   steps: StartStep[];
   links: WorkspaceLinks;
 };
+
+export function networkInputOf(
+  deps: LifecycleDeps,
+  record: WorkspaceRecord,
+): Outcome<WorkspaceNetworkInput, "bad_rule"> {
+  void deps;
+  const mode = record.startSettings.networkMode;
+  if (mode === "open") {
+    return success({ mode: "open" });
+  }
+  const gateMode = mode === "allowlist" ? "allowlist" : "public";
+  const rawAllow = record.startSettings.allow;
+  const allow = Array.isArray(rawAllow)
+    ? rawAllow.filter((entry): entry is string => typeof entry === "string")
+    : [];
+  const rules = gateRules(gateMode, {
+    workspace: allow,
+    harness: [],
+    logins: [],
+    configuration: [],
+  });
+  switch (rules.kind) {
+    case "success":
+      return success({ mode: gateMode, rules: rules.value });
+    case "failure":
+    case "unknown":
+      return failure("bad_rule", rules.message);
+    default:
+      return assertNever(rules);
+  }
+}
 
 async function writeState(
   deps: LifecycleDeps,
