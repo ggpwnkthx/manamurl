@@ -102,9 +102,9 @@ function seenFromContainers(
   };
 }
 
-function seenFromMain(
+export function seenFromMain(
   main: { state: "running" | "stopped" | "absent"; end?: MainEnd },
-  seen: SeenWorkspace,
+  seen: Pick<SeenWorkspace, "othersRun" | "hello">,
 ): SeenWorkspace {
   return {
     main: main.state,
@@ -131,7 +131,7 @@ async function applyMainEnded(
   deps.links.close(workspaceId);
 }
 
-async function lockAndReconcile(
+export async function reconcileWorkspace(
   deps: LifecycleDeps,
   workspaceId: string,
   seen: SeenWorkspace,
@@ -205,7 +205,7 @@ export async function reconcileHost(
       if (planReconciliation(record, seen).kind === "none") {
         return;
       }
-      await lockAndReconcile(deps, record.id, seen);
+      await reconcileWorkspace(deps, record.id, seen);
     }),
   );
 }
