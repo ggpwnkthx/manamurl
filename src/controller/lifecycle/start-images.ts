@@ -1,5 +1,5 @@
-import { assertNever } from "../../shared/bug";
-import { failure, type Outcome, success, unknown } from "../../shared/outcome";
+import { assertNever, Bug } from "../../shared/bug";
+import { failure, type Outcome, success } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
 import type { BuildSettings } from "../images/base-image";
 import type { ImageBuilder } from "../images/image-builder";
@@ -24,14 +24,19 @@ export function productImages(
     const record = stored.item;
     const storedImages = record.lifecycle?.images;
 
-    if (context.kind === "other_start" && storedImages !== undefined) {
+    let newerImages = true;
+    if (context.kind === "other_start") {
       const storedProject = context.deps.projects.get(record.projectId);
       if (!storedProject.found) {
         return failure("project_absent", `There is no project ${record.projectId}.`);
       }
-      if (storedProject.item.settings.newerImages === false) {
+      newerImages = storedProject.item.settings.newerImages !== false;
+    }
+
+    if (context.kind === "other_start" && !newerImages) {
+      let lastImage: "present" | "absent" | "not_known" = "absent";
+      if (storedImages !== undefined) {
         const inspected = await context.host.engine.inspect("image", storedImages.workspace);
-        let lastImage: "present" | "absent" | "not_known";
         switch (inspected.kind) {
           case "success":
             lastImage = inspected.value.found ? "present" : "absent";
@@ -43,27 +48,31 @@ export function productImages(
           default:
             return assertNever(inspected);
         }
-        const selected = selectImage({
-          workspace: record.name,
-          start: context.kind,
-          newerImages: false,
-          currentName: storedImages.workspace,
-          lastName: storedImages.workspace,
-          lastImage,
-        });
-        switch (selected.kind) {
-          case "failure":
-            return selected;
-          case "unknown":
-            return selected;
-          case "success":
-            return success({
-              workspace: storedImages.workspace,
-              helper: storedImages.helper,
-            });
-          default:
-            return assertNever(selected);
+      }
+      const selected = selectImage({
+        workspace: record.name,
+        start: context.kind,
+        newerImages,
+        currentName: storedImages?.workspace ?? "",
+        ...(storedImages === undefined ? {} : { lastName: storedImages.workspace }),
+        lastImage,
+      });
+      switch (selected.kind) {
+        case "failure":
+          return selected;
+        case "unknown":
+          return selected;
+        case "success": {
+          if (storedImages === undefined) {
+            throw new Bug("the image selection chose an image without an image of the last start");
+          }
+          return success({
+            workspace: selected.value.name,
+            helper: storedImages.helper,
+          });
         }
+        default:
+          return assertNever(selected);
       }
     }
 
@@ -86,11 +95,29 @@ export function productImages(
       onProgress,
     });
     switch (built.kind) {
-      case "success":
-        return success({
-          workspace: built.value.workspace,
-          helper: built.value.helper,
+      case "success": {
+        const selected = selectImage({
+          workspace: record.name,
+          start: context.kind,
+          newerImages,
+          currentName: built.value.workspace,
+          ...(storedImages === undefined ? {} : { lastName: storedImages.workspace }),
+          lastImage: "not_known",
         });
+        switch (selected.kind) {
+          case "failure":
+            return selected;
+          case "unknown":
+            return selected;
+          case "success":
+            return success({
+              workspace: selected.value.name,
+              helper: built.value.helper,
+            });
+          default:
+            return assertNever(selected);
+        }
+      }
       case "failure":
         return built;
       case "unknown":
