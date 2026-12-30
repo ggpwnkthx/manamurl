@@ -161,6 +161,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `ForwardSocket` in `src/shared/forward-channel.ts`: `interface ForwardSocket { write(data: Uint8Array): boolean; end(): void; reset(): void; pause(): void; resume(): void }` (M2-S6-T01)
   - `ForwardChannel` in `src/shared/forward-channel.ts`: `interface ForwardChannel { readonly channel: number; fromSocket(data: Uint8Array): void; socketEnded(): void; socketBroke(): void; isClosed(): boolean }` (M2-S6-T01)
   - `ForwardTable` in `src/shared/forward-channel.ts`: `class ForwardTable { constructor(send: (frame: Frame) => void); reserve(channel: number): Outcome<true, "in_use">; release(channel: number): void; open(channel: number, socket: ForwardSocket): ForwardChannel; receive(frame: Frame): void; closeAll(): void }` (M2-S6-T01)
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
   - `WorkspaceLink` in `src/controller/transport/workspace-link.ts`: `class WorkspaceLink { start(): void; close(): void; status(): LinkStatus; request(method: string, params: unknown, limitMs?: number): Promise<Outcome<unknown, RequestReason>>; readonly terminals: TerminalClients } // also constructor, sendData of M2-S5-T07` (M2-S5-T10b)
   - `supervisorHandlers` in `src/controller/transport/supervisor-requests.ts`: `supervisorHandlers(workspaceId: string, handle: SupervisorRequestHandler): LinkHandlers` (M2-S5-T11)
   - `makeLinkPair` in `src/testing/link-pair.ts`: `makeLinkPair(options?: { cutAt?: number }): Promise<LinkPair>` (M2-S6-T01b)
@@ -380,6 +381,7 @@ Expected: `8 pass`, `0 fail`; exit code 0.
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
   - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
+  - `realEnvironment` in `src/testing/isolation.ts`: `const realEnvironment: Readonly<Record<string, string>>` (M1-S1-T12)
 
 **Goal.** The supervisor writes the intention of each change to the disk before the change, and its result after it.
 
@@ -390,7 +392,8 @@ Expected: `8 pass`, `0 fail`; exit code 0.
 4. The hash is SHA-256 of the method and the parameters as JSON with sorted names, without the field `op`. A known identifier with a different hash gives `failure("different_data", "The operation identifier has different data.")` (LNK-19).
 5. `end` writes the value and the time in one transaction. A write that the disk refuses gives `failure("not_saved", <error text>)`, in `begin` and in `end`.
 6. Define `OPERATION_KEEP_MS = 604800000` (7 days, addition to the specification). When the record opens, delete the rows that ended before this time. The first 12 digits of an identifier are its time in milliseconds: an identifier that is older gives `bad_identifier` with the message `The operation identifier is too old.`
-7. `operation-child.ts` takes a path, an identifier and `begin` or `end` as arguments. It calls `begin`, with `end` also `end` with `{ ok: true, result: 7 }`, prints `ready` and waits. It imports no file that imports `src/testing/isolation.ts`. In `operation-record.test.ts`, start the child with `Bun.spawn([process.execPath, childPath, ...], { env: { ...process.env, ...realEnvironment }, stdout: "pipe", stderr: "pipe" })` with `realEnvironment` from `src/testing/isolation.ts`; if the child ends before it prints `ready`, include its standard error in the test error, then kill it with `SIGKILL`. Each test removes its temporary directory in `finally`.
+7. `operation-child.ts` takes a path, an identifier and `begin` or `end` as arguments. It calls `begin`, with `end` also `end` with `{ ok: true, result: 7 }`, prints `ready` and waits. It imports no file that imports the isolation module.
+8. In `operation-record.test.ts`, start the child with `Bun.spawn([process.execPath, childPath, ...], { env: { ...process.env, ...realEnvironment }, stdout: "pipe", stderr: "pipe" })` with `realEnvironment`. If the child ends before it prints `ready`, include its standard error in the test error, then kill it with `SIGKILL`. Each test removes its temporary directory in `finally`.
 
 **Tests**
 
@@ -436,6 +439,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `openOperationRecord` in `src/supervisor/operation-record.ts`: `openOperationRecord(path: string, clock: Clock): Outcome<OperationRecord, "not_readable">` (M2-S6-T04)
   - `WorkspaceLink` in `src/controller/transport/workspace-link.ts`: `class WorkspaceLink { start(): void; close(): void; status(): LinkStatus; request(method: string, params: unknown, limitMs?: number): Promise<Outcome<unknown, RequestReason>>; readonly terminals: TerminalClients } // also constructor, sendData of M2-S5-T07` (M2-S5-T10b)
   - `LINK_CATALOG` in `src/shared/link/catalog.ts`: `const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>>` (M2-S5-T02)
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
@@ -447,8 +451,9 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 2. A `success` of `act` is recorded and gives `{ state: "done", result }`. A `failure` is recorded as `{ ok: false, message }` and gives this failure. An `unknown` is not recorded and gives `{ state: "not_known", message }`. If `record.end` fails, give `not_known` also.
 3. For `seen: "ended"`, give the recorded value and call neither function. If the same operation still runs in this process, wait for its result and give it.
 4. For `seen: "open"`, call `examine`. A found effect is recorded and given as `done`. `found: false`, `failure` and `unknown` all give `not_known` with the message `It is not known if the change occurred.` and do not call `act` (LNK-18).
-5. In `workspace-link.ts`, export `requestChange`. It sends the method with the field `op` added to `params`. `done` gives `success(result)`; an error response gives `failure("refused", <clean error text>)`, where the error text of the supervisor is cleaned with `stripControlCharacters(outsideText(text, "service"))` and cut at a fixed length (conventions section 5.3); `not_known` gives `unknown("no_answer", <clean message>)` with the same cleaning; an unanswered request gives its `unknown`; an answer that `changeAnswerSchema` refuses gives `unknown("bad_answer", ...)`.
-6. Export `requestRead`. Each try is one `link.request`, thus a new request with a new number. Only an `unknown` leads to the next try. After the last try, give its `unknown`. A failure with an error text of the supervisor is cleaned with `stripControlCharacters(outsideText(text, "service"))` and cut at a fixed length before it is returned. A method whose entry in `LINK_CATALOG` does not have `repeat: "read"` throws a `Bug`.
+5. In `workspace-link.ts`, export `requestChange`. It sends the method with the field `op` added to `params`. `done` gives `success(result)`; an error response gives `failure("refused", <clean error text>)`; `not_known` gives `unknown("no_answer", <clean message>)`; an unanswered request gives its `unknown`; an answer that `changeAnswerSchema` refuses gives `unknown("bad_answer", ...)`.
+6. The error text and the `not_known` message of the supervisor are text from outside: clean each with `stripControlCharacters(outsideText(text, "service"))` and cut it at a fixed length before it goes into a result (conventions section 5.3).
+7. Export `requestRead`. Each try is one `link.request`, thus a new request with a new number. Only an `unknown` leads to the next try. After the last try, give its `unknown`. A failure with an error text of the supervisor is cleaned in the same way. A method whose entry in `LINK_CATALOG` does not have `repeat: "read"` throws a `Bug`.
 
 **Tests**
 
@@ -543,7 +548,6 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `TerminalDetails` in `src/shared/link/schemas.ts`: `type TerminalDetails = { terminal: string; generation: number; cols: number; rows: number; state: "running" | "ended"; exitCode: number | null }`
 - Uses:
   - `Terminals` in `src/supervisor/terminals.ts`: `class Terminals implements SupervisorPart { constructor(deps: { clock: Clock; onChange?: () => void }); list(): TerminalDetails[]; stop(): Promise<void> }` (M2-S5-T12)
-  - `SessionRefusal` in `src/supervisor/session-guard.ts`: `type SessionRefusal = "old_generation" | "already_attached" | "absent"` (M2-S6-T06, source)
   - `ForwardTable` in `src/shared/forward-channel.ts`: `class ForwardTable { constructor(send: (frame: Frame) => void); setConfirms(on: boolean): void; reserve(channel: number): Outcome<true, "in_use">; release(channel: number): void; open(channel: number, socket: ForwardSocket): ForwardChannel; receive(frame: Frame): void; closeAll(): void }` (M2-S6-T03)
   - `makeLinkPair` in `src/testing/link-pair.ts`: `makeLinkPair(options?: { cutAt?: number }): Promise<LinkPair>` (M2-S6-T01b)
   - `requestChange` in `src/controller/transport/workspace-link.ts`: `requestChange(link: WorkspaceLink, method: string, params: unknown, op: string): Promise<Outcome<unknown>>` (M2-S6-T05)
@@ -601,6 +605,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `requestChange` in `src/controller/transport/workspace-link.ts`: `requestChange(link: WorkspaceLink, method: string, params: unknown, op: string): Promise<Outcome<unknown>>` (M2-S6-T05)
   - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01)
   - `TerminalConnection` in `src/controller/transport/terminal-clients.ts`: `type TerminalConnection = { input(bytes: Uint8Array): void; detach(): Promise<void> }` (M2-S5-T12b)
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
 
 **Goal.** Each session request of the controller names the terminal that the client saw.
 
@@ -697,6 +702,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07)
 
 **Goal.** The controller sends an input exactly one time, and tells the caller when nobody can know if it arrived.
 
@@ -1208,6 +1214,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `makeLinkPair` in `src/testing/link-pair.ts`: `makeLinkPair(options?: { cutAt?: number }): Promise<LinkPair>` (M2-S6-T01b)
   - `makeLinkedWorkspace` in `src/testing/linked-workspace.ts`: `makeLinkedWorkspace(target: E2eTarget): Promise<LinkedWorkspace>` (M2-S6-T02)
   - `LinkedWorkspace` in `src/testing/linked-workspace.ts`: `type LinkedWorkspace = { workspaceId: string; main: string; engine: HostEngine; link: WorkspaceLink; exec(argv: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }>; cleanup(): Promise<void> }` (M2-S6-T02)
+  - `realEnvironment` in `src/testing/isolation.ts`: `const realEnvironment: Readonly<Record<string, string>>` (M1-S1-T12)
   - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
   - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
   - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
@@ -1224,7 +1231,9 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 3. Add `onTerminalEnded` to `TerminalClient`. If the answer of `hello` does not have the terminal with the generation of the client, call `onTerminalEnded()` one time and remove the client.
 4. In `supervisor.ts`, the end of a link removes its session, its guard and its attachments, and nothing of a different link. No process of a terminal gets a signal.
 5. `link-child.ts` takes the name of an engine program and of a main container as arguments. It opens a `WorkspaceLink` through `exec -i`, prints `open` after the state `open`, and waits.
-6. In `link-loss.test.ts`, make one `LinkedWorkspace` for the whole file in `beforeAll` and call its `cleanup()` in `afterAll` (Q-73, fact 19). Open a terminal with `sleep 1000` over `makeLinkedWorkspace`. Read its process identifier with `exec(["pgrep", "-f", "sleep 1000"])` before and after each loss. Start `link-child.ts` with `Bun.spawn([process.execPath, childPath, target.engine.program, workspace.main], { env: { ...process.env, ...realEnvironment }, stdout: "pipe", stderr: "pipe" })` with `realEnvironment` from `src/testing/isolation.ts`; read its standard output until the line `open`. If it ends before that line, include its standard error in the test error. In `finally`, kill it with `SIGKILL` and wait for its end. `link-child.ts` imports no file that imports `src/testing/isolation.ts`.
+6. In `link-loss.test.ts`, make one `LinkedWorkspace` for the whole file in `beforeAll` and call its `cleanup()` in `afterAll` (Q-73, fact 19). Open a terminal with `sleep 1000` over `makeLinkedWorkspace`. Read its process identifier with `exec(["pgrep", "-f", "sleep 1000"])` before and after each loss.
+7. Start `link-child.ts` with `Bun.spawn([process.execPath, childPath, target.engine.program, workspace.main], { env: { ...process.env, ...realEnvironment }, stdout: "pipe", stderr: "pipe" })` with `realEnvironment`; read its standard output until the line `open`. If it ends before that line, include its standard error in the test error.
+8. In `finally`, kill `link-child.ts` with `SIGKILL` and wait for its end. `link-child.ts` imports no file that imports the isolation module.
 
 **Tests**
 
