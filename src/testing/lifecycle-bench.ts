@@ -13,6 +13,7 @@ import type {
 } from "../controller/containers/host-engine";
 import type { Logger } from "../controller/diagnostics/logger";
 import { createProblems } from "../controller/diagnostics/problems";
+import { createSecretRegistry } from "../controller/diagnostics/redact";
 import type { ObjectKind } from "../controller/engine-results/classify";
 import type { EngineAccess } from "../controller/engine-results/engine";
 import { createRefresher } from "../controller/git-flow/refresh";
@@ -900,6 +901,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
     countRunning: () => 0,
   });
   const problems = createProblems(clock);
+  const registry = createSecretRegistry();
   const LEVEL_ORDER = { error: 0, warn: 1, info: 2, debug: 3 } as const;
   let logLevel: keyof typeof LEVEL_ORDER = "info";
   const logEntries: unknown[] = [];
@@ -1024,6 +1026,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       steps: [...steps],
       links,
       locks,
+      registry,
     };
   }
 
