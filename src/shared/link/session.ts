@@ -5,6 +5,7 @@ import { outsideText, stripControlCharacters } from "../outside-text";
 import { LINK_CATALOG, type LinkCatalogEntry, limitFor, notReady } from "./catalog";
 import { encodeFrame, type Frame, FrameReader } from "./frames";
 import { type LinkMessage, parseMessage } from "./messages";
+import type { ProtocolRules } from "./protocol";
 
 export type RequestReason = "refused" | "too_large" | "function_absent" | "not_in_protocol";
 
@@ -26,6 +27,8 @@ const CONNECTION_LOST_TEXT = "the link is closed before the answer";
 const BAD_ANSWER_TEXT = "the answer does not have the fields of its operation";
 
 type PendingRequest = {
+  readonly method: string;
+  readonly rules: ProtocolRules | undefined;
   readonly answerSchema: LinkCatalogEntry["answer"];
   readonly resolve: (result: Outcome<unknown, RequestReason>) => void;
   cancelTimer: () => void;
@@ -40,10 +43,15 @@ export class LinkSession {
   private readonly textDecoder = new TextDecoder();
   private nextId = 1;
   private closed = false;
+  private rules: ProtocolRules | undefined;
 
   constructor(deps: LinkSessionDeps) {
     this.deps = deps;
     this.catalog = deps.catalog ?? LINK_CATALOG;
+  }
+
+  setRules(rules: ProtocolRules): void {
+    this.rules = rules;
   }
 
   request(
@@ -54,10 +62,15 @@ export class LinkSession {
     if (this.closed) {
       return Promise.resolve(unknown("connection_lost", CONNECTION_LOST_TEXT));
     }
+    const rules = this.rules;
+    if (rules !== undefined && !rules.methods.includes(method)) {
+      return Promise.resolve(failure("not_in_protocol", method));
+    }
     const id = this.nextId;
     this.nextId += 1;
     const limitMs = limit === undefined ? limitFor(method) : limit;
-    const message: LinkMessage = { t: "req", id, m: method, p: params };
+    const encodedParams = rules?.encodeRequest(method, params) ?? params;
+    const message: LinkMessage = { t: "req", id, m: method, p: encodedParams };
     const encoded = this.encodeJson(message);
     if (encoded.kind === "failure") {
       return Promise.resolve(failure("too_large", encoded.message));
@@ -69,6 +82,8 @@ export class LinkSession {
     const answerSchema = this.catalog[method]?.answer ?? notReady;
     return new Promise<Outcome<unknown, RequestReason>>((resolve) => {
       const pending: PendingRequest = {
+        method,
+        rules,
         answerSchema,
         resolve,
         cancelTimer: () => {},
@@ -193,7 +208,8 @@ export class LinkSession {
       this.settle(message.id, failure("refused", message.e));
       return;
     }
-    const parsed = pending.answerSchema.safeParse(message.r);
+    const decoded = pending.rules?.decodeAnswer(pending.method, message.r) ?? message.r;
+    const parsed = pending.answerSchema.safeParse(decoded);
     if (!parsed.success) {
       this.settle(message.id, unknown("bad_answer", BAD_ANSWER_TEXT));
       return;

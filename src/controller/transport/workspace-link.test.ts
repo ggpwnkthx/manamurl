@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
 import { systemClock } from "../../shared/clock";
+import { LINK_CATALOG } from "../../shared/link/catalog";
+import {
+  LINK_REFUSED_TEXT,
+  type ProtocolRules,
+  type ProtocolSupport,
+} from "../../shared/link/protocol";
 import { realEnvironment } from "../../testing/isolation";
 import { TestClock } from "../../testing/test-clock";
 import {
@@ -17,6 +23,25 @@ const HELLO_ANSWER = {
   supports: [],
   needs: [],
 };
+
+const ALL_METHODS = Object.keys(LINK_CATALOG);
+
+function protocolRules(version: number, change: Partial<ProtocolRules> = {}): ProtocolRules {
+  return {
+    version,
+    methods: ALL_METHODS,
+    encodeRequest: (_method, params) => params,
+    decodeAnswer: (_method, value) => value,
+    ...change,
+  };
+}
+
+function protocolSupport(
+  newest: ProtocolRules,
+  previous: ProtocolRules | undefined,
+): ProtocolSupport {
+  return { newest, previous };
+}
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -158,6 +183,147 @@ test("TRN-31: no answer to hello ends the process after 30 seconds", async () =>
   } finally {
     errorLink.close();
     await errorSupervisor.stop();
+  }
+});
+
+test("TRN-30 LNK-39: supervisors of other versions are refused", async () => {
+  const support = protocolSupport(protocolRules(3), protocolRules(2));
+  for (const version of [1, 4]) {
+    const supervisor = await startTestSupervisor(defaultScript({ protocol: version }));
+    const clock = new TestClock(0);
+    let openCalls = 0;
+    const statuses: LinkStatus[] = [];
+    let resolveRefused!: (status: LinkStatus) => void;
+    const refused = new Promise<LinkStatus>((resolve) => {
+      resolveRefused = resolve;
+    });
+    const link = new WorkspaceLink({
+      open: () => {
+        openCalls += 1;
+        return openHostStream({ kind: "local", env: realEnvironment }, supervisor.argv);
+      },
+      clock,
+      protocol: support,
+      onStatus(status) {
+        statuses.push(status);
+        if (status.state === "refused") {
+          resolveRefused(status);
+        }
+      },
+    });
+    try {
+      link.start();
+      const status = await withTimeout(refused, 5000, `the refused link of version ${version}`);
+      expect(status.state).toBe("refused");
+      expect(status.cause).toBe(LINK_REFUSED_TEXT);
+      clock.advance(300000);
+      await flushMicrotasks();
+      expect(openCalls).toBe(1);
+      expect(statuses.filter((entry) => entry.state === "refused")).toHaveLength(1);
+      const received = await supervisor.received();
+      expect(received).toHaveLength(1);
+      expect(received[0]?.method).toBe("hello");
+      expect(received[0]?.params).toMatchObject({ protocols: [3, 2] });
+    } finally {
+      link.close();
+      await supervisor.stop();
+    }
+  }
+});
+
+test("TRN-64 LNK-38: the newest and the previous version work", async () => {
+  const older = protocolRules(2, {
+    decodeAnswer: (method, value) => (method === "ping" && value === "old" ? "pong" : value),
+  });
+  const support = protocolSupport(protocolRules(3), older);
+
+  for (const version of [3, 2]) {
+    const supervisor = await startTestSupervisor(defaultScript({ protocol: version }));
+    const link = new WorkspaceLink({
+      open: () => openHostStream({ kind: "local", env: realEnvironment }, supervisor.argv),
+      clock: new TestClock(0),
+      protocol: support,
+    });
+    try {
+      link.start();
+      const result = await withTimeout(
+        link.request("ping", {}),
+        5000,
+        `the ping of version ${version}`,
+      );
+      expect(result).toEqual({ kind: "success", value: "pong" });
+    } finally {
+      link.close();
+      await supervisor.stop();
+    }
+  }
+
+  const oldSupervisor = await startTestSupervisor(
+    defaultScript({ protocol: 2, answers: { ping: [{ ok: "old" }] } }),
+  );
+  const oldLink = new WorkspaceLink({
+    open: () => openHostStream({ kind: "local", env: realEnvironment }, oldSupervisor.argv),
+    clock: new TestClock(0),
+    protocol: support,
+  });
+  try {
+    oldLink.start();
+    const result = await withTimeout(oldLink.request("ping", {}), 5000, "the old ping");
+    expect(result).toEqual({ kind: "success", value: "pong" });
+  } finally {
+    oldLink.close();
+    await oldSupervisor.stop();
+  }
+});
+
+test("LNK-40: only messages and fields of the older version go out", async () => {
+  const older = protocolRules(2, {
+    methods: ALL_METHODS.filter((method) => method !== "term.close"),
+    encodeRequest: (method, params) => {
+      if (method !== "term.read" || typeof params !== "object" || params === null) {
+        return params;
+      }
+      const record = params as Record<string, unknown>;
+      const { lines: _lines, ...rest } = record;
+      return rest;
+    },
+  });
+  const support = protocolSupport(protocolRules(3), older);
+  const supervisor = await startTestSupervisor(
+    defaultScript({
+      protocol: 2,
+      answers: { "term.read": [{ ok: { text: "", cut: false } }] },
+    }),
+  );
+  const link = new WorkspaceLink({
+    open: () => openHostStream({ kind: "local", env: realEnvironment }, supervisor.argv),
+    clock: new TestClock(0),
+    protocol: support,
+  });
+  try {
+    link.start();
+    const read = await withTimeout(
+      link.request("term.read", { terminal: "shell-1", lines: 10 }),
+      5000,
+      "the term.read request",
+    );
+    expect(read).toEqual({ kind: "success", value: { text: "", cut: false } });
+    const close = await withTimeout(
+      link.request("term.close", { terminal: "shell-1" }),
+      5000,
+      "the term.close request",
+    );
+    expect(close.kind).toBe("failure");
+    if (close.kind === "failure") {
+      expect(close.reason).toBe("not_in_protocol");
+    }
+    const received = await supervisor.received();
+    expect(received.map((entry) => entry.method)).toEqual(["hello", "term.read"]);
+    const termRead = received.find((entry) => entry.method === "term.read");
+    expect(termRead?.params).toEqual({ terminal: "shell-1" });
+  } finally {
+    link.close();
+    await supervisor.stop();
   }
 });
 
