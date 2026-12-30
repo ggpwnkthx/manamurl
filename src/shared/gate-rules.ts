@@ -1,3 +1,4 @@
+import { assertNever } from "./bug";
 import { failure, type Outcome, success } from "./outcome";
 
 export type GateRules = { mode: "public" } | { mode: "allowlist"; allow: string[] };
@@ -98,4 +99,35 @@ export function permitsAllowlist(allow: string[], name: string, port: number): b
     }
   }
   return false;
+}
+
+function isPublicPort(port: number): boolean {
+  if (!Number.isInteger(port)) {
+    return false;
+  }
+  return port === 22 || port === 80 || port === 443 || (port >= 1024 && port <= 65535);
+}
+
+export function decideDestination(
+  rules: GateRules,
+  name: string,
+  port: number,
+): { permitted: true } | { permitted: false; reason: "port" | "no_rule" } {
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return { permitted: false, reason: "port" };
+  }
+  switch (rules.mode) {
+    case "public":
+      if (isPublicPort(port)) {
+        return { permitted: true };
+      }
+      return { permitted: false, reason: "port" };
+    case "allowlist":
+      if (permitsAllowlist(rules.allow, name, port)) {
+        return { permitted: true };
+      }
+      return { permitted: false, reason: "no_rule" };
+    default:
+      return assertNever(rules);
+  }
 }
