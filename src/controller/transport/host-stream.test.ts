@@ -73,6 +73,28 @@ test("TRN-27: the end of a stream has its cause", async () => {
   await withTimeout(ended, 10000);
   expect(causes).toEqual(["exit code 3: x"]);
 
+  const large = openHostStream({ kind: "local" }, [
+    "sh",
+    "-c",
+    "head -c 100000 /dev/zero | tr '\\0' '\\n' >&2; echo x >&2; exit 3",
+  ]);
+  const largeCauses: string[] = [];
+  const largeEnded = new Promise<string>((resolve) => {
+    large.onEnd((cause) => {
+      largeCauses.push(cause);
+      resolve(cause);
+    });
+  });
+  await withTimeout(largeEnded, 10000);
+  expect(largeCauses).toEqual(["exit code 3: x"]);
+
+  const endedStream = openHostStream({ kind: "local" }, ["sh", "-c", "exit 0"]);
+  const endedStreamEnd = new Promise<string>((resolve) => {
+    endedStream.onEnd((cause) => resolve(cause));
+  });
+  await withTimeout(endedStreamEnd, 10000);
+  expect(() => endedStream.write(new Uint8Array([1, 2, 3]))).not.toThrow();
+
   const absent = openHostStream({ kind: "local" }, ["/absent/program"]);
   const absentCauses: string[] = [];
   const absentEnded = new Promise<string>((resolve) => {

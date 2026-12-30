@@ -119,6 +119,7 @@ export function openHostStream(route: HostRoute, argv: readonly string[]): ByteP
     const stdoutReader = spawned.stdout.getReader();
     const stderrReader = spawned.stderr.getReader();
     const stderrChunks: Uint8Array[] = [];
+    let stderrBytes = 0;
     let streamError: unknown;
 
     const readStdout = (async (): Promise<void> => {
@@ -150,6 +151,21 @@ export function openHostStream(route: HostRoute, argv: readonly string[]): ByteP
           }
           if (value !== undefined) {
             stderrChunks.push(value);
+            stderrBytes += value.byteLength;
+            while (stderrBytes > 4096 && stderrChunks.length > 0) {
+              const first = stderrChunks[0];
+              if (first === undefined) {
+                break;
+              }
+              const excess = stderrBytes - 4096;
+              if (first.byteLength <= excess) {
+                stderrChunks.shift();
+                stderrBytes -= first.byteLength;
+              } else {
+                stderrChunks[0] = first.subarray(excess);
+                stderrBytes -= excess;
+              }
+            }
           }
         }
       } catch (error) {
@@ -172,8 +188,12 @@ export function openHostStream(route: HostRoute, argv: readonly string[]): ByteP
       if (ended || child === undefined) {
         return;
       }
-      child.stdin.write(bytes);
-      void Promise.resolve(child.stdin.flush()).catch(() => undefined);
+      try {
+        child.stdin.write(bytes);
+        void Promise.resolve(child.stdin.flush()).catch(() => undefined);
+      } catch {
+        return;
+      }
     },
     onBytes(run: (bytes: Uint8Array) => void): void {
       bytesHandler = run;
