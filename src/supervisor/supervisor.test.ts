@@ -29,7 +29,6 @@ const NOT_KNOWN_FIELDS: readonly string[] = [
   "ports",
   "engine",
   "tests",
-  "repository",
   "prompted",
 ];
 
@@ -85,6 +84,7 @@ test("LNK-2: the supervisor answers hello and ping", async () => {
       clock: new TestClock(0),
       ids: systemIdSource,
       parts: [],
+      workspaceRoot: join(parent, "workspace"),
     });
     expect(started.kind).toBe("success");
     if (started.kind !== "success") {
@@ -108,6 +108,7 @@ test("LNK-2: the supervisor answers hello and ping", async () => {
       for (const field of NOT_KNOWN_FIELDS) {
         expect(answer[field as keyof HelloAnswer]).toBe("not_known");
       }
+      expect(answer.repository).toBe("not_complete");
       firstInstance = answer.instance;
     }
 

@@ -34,11 +34,27 @@ export type LinkCatalogEntry = {
   answer: z.ZodType;
 };
 
+export type RepositoryInit = {
+  branch: string;
+  base: string;
+  mainBranch: string;
+  authorName?: string;
+  authorEmail?: string;
+};
+
 export const notReady: z.ZodType = z.never();
 
 export type InputResult = { written: "all" | "part" | "none"; submitted: boolean };
 
 const operationSchema = z.string().regex(/^[0-9a-f]{32}$/);
+const repositoryInitParamsSchema = z.object({
+  op: operationSchema,
+  branch: z.string(),
+  base: z.string(),
+  mainBranch: z.string(),
+  authorName: z.string().optional(),
+  authorEmail: z.string().optional(),
+});
 const termSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 const generationSchema = z.number().int().min(1);
 const INPUT_TEXT_LIMIT_BYTES = 1048576; // addition to the specification
@@ -163,7 +179,10 @@ export const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>> = {
   }),
   "agent.tell": makeEntry("controller", 600, "delivery"),
   told: makeEntry("supervisor", "event", "state"),
-  "repo.init": makeEntry("controller", 1200, "change"),
+  "repo.init": makeEntry("controller", 1200, "change", undefined, {
+    params: repositoryInitParamsSchema,
+    answer: changeAnswerSchema,
+  }),
   "repo.status": makeEntry("controller", 60, "read"),
   "repo.diff": makeEntry("controller", 60, "read"),
   "repo.commit": makeEntry("controller", 600, "change"),

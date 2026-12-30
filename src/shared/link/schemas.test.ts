@@ -30,6 +30,12 @@ const validParams: Record<string, Record<string, unknown>> = {
     contents: "aGVsbG8=",
     saveVersion: "a".repeat(64),
   },
+  "repo.init": {
+    op: "a".repeat(32),
+    branch: "manamurl/demo",
+    base: "a".repeat(40),
+    mainBranch: "main",
+  },
   "engine.wait": {},
   "terminal.screen": {
     terminal: "shell-1",
@@ -68,7 +74,7 @@ describe("link schemas", () => {
     const ready = Object.entries(LINK_CATALOG)
       .filter(([, entry]) => entry.params !== notReady)
       .map(([method]) => method);
-    expect(ready.length).toBe(20);
+    expect(ready.length).toBe(21);
 
     for (const method of ready) {
       const entry = entryFor(method);
