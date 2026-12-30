@@ -2,10 +2,15 @@ import { expect, test } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { failure, success } from "../../shared/outcome";
 import { hostKind } from "../../shared/records/hosts";
 import { workspaceKind } from "../../shared/records/projects";
+import { realEnvironment } from "../../testing/isolation";
 import { makeLifecycleBench, runControllerChild } from "../../testing/lifecycle-bench";
-import { defaultScript } from "../../testing/test-supervisor";
+import { TestClock } from "../../testing/test-clock";
+import { defaultScript, startTestSupervisor } from "../../testing/test-supervisor";
+import { openHostStream } from "../transport/host-command";
+import { WorkspaceLinks } from "./workspace-links";
 
 test("LFC-3: the store has creating before the first engine command", async () => {
   const directory = await mkdtemp(join(tmpdir(), "manamurl-workspace-links-"));
@@ -88,5 +93,92 @@ test("LFC-3: the bench gives a second controller the same data", async () => {
     expect(bench.commands()).toEqual(commands);
   } finally {
     await bench.stop();
+  }
+});
+
+test("LFC-11: a link that cannot open again goes down and tries again", async () => {
+  const supervisor = await startTestSupervisor(defaultScript());
+  const clock = new TestClock(0);
+  let opens = 0;
+  let firstProcess: ReturnType<typeof openHostStream> | undefined;
+  const links = new WorkspaceLinks({
+    clock,
+    open: () => {
+      opens += 1;
+      if (opens === 1) {
+        const process = openHostStream(
+          { kind: "local", env: { ...realEnvironment } },
+          supervisor.argv,
+        );
+        firstProcess = process;
+        return success(process);
+      }
+      if (opens === 2) {
+        return failure("host_not_online", "The host is not online.");
+      }
+      return success(
+        openHostStream({ kind: "local", env: { ...realEnvironment } }, supervisor.argv),
+      );
+    },
+  });
+  const workspaceId = "workspace-one";
+  try {
+    let endCount = 0;
+    let resolveEnd: () => void = () => {};
+    const firstEnd = new Promise<void>((resolve) => {
+      resolveEnd = resolve;
+    });
+    links.onEnd((id) => {
+      if (id === workspaceId) {
+        endCount += 1;
+        resolveEnd();
+      }
+    });
+    const connected = await links.connect(workspaceId);
+    expect(connected.kind).toBe("success");
+    if (firstProcess === undefined) {
+      throw new Error("the first link process was not made");
+    }
+    firstProcess.kill();
+    await firstEnd;
+    expect(endCount).toBe(1);
+    const down = links.get(workspaceId);
+    expect(down.found).toBe(true);
+    if (down.found) {
+      expect(down.item.status().state).toBe("down");
+    }
+    clock.advance(500);
+    for (let index = 0; index < 10; index++) {
+      await Promise.resolve();
+    }
+    expect(opens).toBe(2);
+    const still = links.get(workspaceId);
+    if (still.found) {
+      expect(still.item.status().state).toBe("down");
+    }
+    expect(endCount).toBe(1);
+    let resolveOpen: () => void = () => {};
+    const reopened = new Promise<void>((resolve) => {
+      resolveOpen = resolve;
+    });
+    const current = links.get(workspaceId);
+    if (current.found) {
+      const cancel = current.item.onStatusChange((status) => {
+        if (status.state === "open") {
+          cancel();
+          resolveOpen();
+        }
+      });
+    }
+    clock.advance(1000);
+    await reopened;
+    expect(opens).toBe(3);
+    const open = links.get(workspaceId);
+    if (open.found) {
+      expect(open.item.status().state).toBe("open");
+    }
+  } finally {
+    links.close(workspaceId);
+    await supervisor.stop();
   }
 });

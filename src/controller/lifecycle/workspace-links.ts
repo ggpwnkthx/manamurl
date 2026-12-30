@@ -1,4 +1,4 @@
-import { assertNever, Bug } from "../../shared/bug";
+import { assertNever } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import type { HelloAnswer } from "../../shared/link/schemas";
 import { ABSENT, type Found, found, type Outcome, success, unknown } from "../../shared/outcome";
@@ -25,6 +25,26 @@ type EndListener = (workspaceId: string, cause: string) => void;
 
 function cleanCause(cause: string): string {
   return stripControlCharacters(outsideText(cause, "service")).slice(0, SERVICE_TEXT_LIMIT);
+}
+
+function endedProcess(cause: string): ByteProcess {
+  let delivered = false;
+  let endHandler: ((endCause: string) => void) | undefined;
+  return {
+    write(): void {},
+    onBytes(): void {},
+    onEnd(run: (endCause: string) => void): void {
+      endHandler = run;
+      queueMicrotask(() => {
+        if (delivered || endHandler === undefined) {
+          return;
+        }
+        delivered = true;
+        endHandler(cause);
+      });
+    },
+    kill(): void {},
+  };
 }
 
 export class WorkspaceLinks {
@@ -64,10 +84,15 @@ export class WorkspaceLinks {
             return process;
           }
           const next = this.deps.open(workspaceId);
-          if (next.kind !== "success") {
-            throw new Bug(`the link for workspace ${workspaceId} did not open: ${next.message}`);
+          switch (next.kind) {
+            case "success":
+              return next.value;
+            case "failure":
+            case "unknown":
+              return endedProcess(cleanCause(next.message));
+            default:
+              return assertNever(next);
           }
-          return next.value;
         },
       });
       const created: Entry = { link, opened: false, closing: false };
