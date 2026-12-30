@@ -446,7 +446,6 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps, continueRemoval?: ContinueRemoval): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }`
   - `reconcileHost` in `src/controller/lifecycle/reconcile.ts`: `reconcileHost(deps: LifecycleDeps, hostId: string, containers: readonly ContainerData[], continueRemoval: ContinueRemoval): Promise<void>`
 - Uses:
-  - `ReconcileAction` in `src/controller/lifecycle/reconcile.ts`: `type ReconcileAction = { kind: "none" } | { kind: "main_ended"; end: MainEnd }` (M2-S8-T04)
   - `planReconciliation` in `src/controller/lifecycle/reconcile.ts`: `planReconciliation(record: WorkspaceRecord, seen: SeenWorkspace): ReconcileAction` (M2-S8-T04)
   - `reconcileHost` in `src/controller/lifecycle/reconcile.ts`: `reconcileHost(deps: LifecycleDeps, hostId: string, containers: readonly ContainerData[]): Promise<void>` (M2-S8-T04)
   - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }` (M2-S8-T04)
@@ -458,14 +457,15 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `archiveWorkspace` in `src/controller/lifecycle/marks.ts`: `archiveWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ archived: true; stopped: Outcome<true> }, string>>` (M2-S7-T15)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `runControllerChild` in `src/testing/lifecycle-bench.ts`: `runControllerChild(directory: string, words: string[]): { waitFor(line: string): Promise<void>; kill(): Promise<void> }` (M2-S7-T01b)
+  - `closeLink` in `src/controller/lifecycle/close-link.ts`: `closeLink(deps: LifecycleDeps, workspaceId: string): Promise<void>` (M2-S8-T01c)
 
 **Goal.** A stop that did not end continues without a command, and a container without permission to run gets a stop.
 
 **Steps**
-1. Add the four new kinds to `ReconcileAction`. The state `stopping` gives `continue_stopping`, with and without a container that runs. Its action calls `continueStopping` and ignores its `success` (`stopped` or `error`), `failure` and `unknown`; `reconcileHost` gives void.
-2. The state `error` with a container of the workspace that runs gives `stop_after_error`: do T13 with `lifecycle: { stopCause: "failed_start" }`; if that is not success stop. Else call `continueStopping`, which calls `stopContainers` and then T10 by `pendingExplanation` (LFC-32).
+1. Add the four new kinds to `ReconcileAction`. The state `stopping` gives `continue_stopping`, with and without a container that runs. Its action calls `closeLink`, then `continueStopping`, and ignores its `success` (`stopped` or `error`), `failure` and `unknown`; `reconcileHost` gives void.
+2. The state `error` with a container of the workspace that runs gives `stop_after_error`: do T13 with `lifecycle: { stopCause: "failed_start" }`; if that is not success stop. Else call `closeLink`, then `continueStopping`, which calls `stopContainers` and then T10 by `pendingExplanation` (LFC-32).
 3. The `explanation` of the record stays: `continueStopping` writes a new one only if `pendingExplanation` is there, and a `stopped` or `error` result of it is ignored as in step 1. When T10 writes that `pendingExplanation` as `explanation`, clear `pendingExplanation` (Q-133).
-4. The archived mark with a container that runs gives `stop_archived`; this rule comes before all rules for a container that runs (LFC-33). For state `running`, do T7 with `lifecycle: { stopCause: "stop_command" }` as `archiveWorkspace` does, then `stopContainers`, then T9 on success; for state `stopped`, call `stopContainers` without a transition. Ignore each result.
+4. The archived mark with a container that runs gives `stop_archived`; this rule comes before all rules for a container that runs (LFC-33). For state `running`, do T7 with `lifecycle: { stopCause: "stop_command" }` as `archiveWorkspace` does; for state `stopped`, no transition. Then call `closeLink`, `stopContainers`, and for `running` T9 on success; ignore each result.
 5. The state `removing` gives `continue_removal`. It calls `continueRemoval(deps, workspaceId)` and ignores its result; the default gives `failure("not_available", "The removal comes in a later version.")`. M3-S12 gives the function. The state does not change.
 6. A new controller needs no other code: its first host check calls `reconcile` with the first list, and this continues a stop that the last controller did not end.
 
