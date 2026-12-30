@@ -383,7 +383,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 **Steps**
 
-1. In `gate-rules.ts`, export `isPublicPort(port: number): boolean`. It is `true` only for the integers 22, 80, 443 and 1024 to 65535.
+1. In `gate-rules.ts`, write the helper `isPublicPort(port: number): boolean`. It is `true` only for the integers 22, 80, 443 and 1024 to 65535.
 2. Export `decideDestination`. The mode `public` uses `isPublicPort` and gives the reason `port`. The mode `allowlist` uses `permitsAllowlist` and gives the reason `no_rule`.
 3. In the two modes, a port that is not an integer from 1 to 65535 gives the reason `port`.
 4. Use `switch (rules.mode)` with `default: return assertNever(rules)`. There is no mode `open`: a workspace in that mode has no gate.
