@@ -261,6 +261,9 @@ Expected: `1 pass`, `0 fail`; exit code 0.
   - `logEvents.workspaceState` in `src/controller/diagnostics/events.ts`: `workspaceState(workspace: string, from: string, to: string, cause?: string): LogInput` (M0-S4-T04)
   - `lifecycleOf` in `src/shared/records/lifecycle-data.ts`: `lifecycleOf(record: { lifecycle?: LifecycleData }): LifecycleData` (M2-S7-T01)
   - `logEvents` in `src/controller/diagnostics/events.ts`: `const logEvents // one function per row of table 2 returning LogInput; hostState(host: string, from: string, to: string): LogInput; workspaceState has its own member signature` (M0-S4-T04)
+  - `EngineReply` in `src/controller/containers/host-engine.ts`: `type EngineReply = Promise<Outcome<EngineOutput, HostEngineRefusal>>` (M2-S1-T01, source)
+  - `InspectReply` in `src/controller/containers/host-engine.ts`: `type InspectReply = Promise<Outcome<Found<unknown>, EngineRefusal>>` (M2-S1-T01, source)
+  - `FileReply` in `src/controller/containers/host-engine.ts`: `type FileReply = Promise<Outcome<string, never>>` (M2-S1-T01, source)
 
 **Goal.** The stored state changes only through a row of table 3, and one workspace has one sequence at a time.
 
@@ -279,7 +282,7 @@ Expected: `1 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `LFC-1: a workspace has one stored state of table 1` | `src/controller/lifecycle/transitions.test.ts` | The schema of `workspaceKind` refuses the state `unreachable`, an absent state and the word `x`, and accepts each of the six stored values. |
 | `LFC-2: only the rows of table 3 change the state` | same | For each of the 6 states and each of the 13 transitions that `changeState` accepts: a pair of table 3 gives `success` and its `to`; each other pair gives `not_permitted`, and the record stays equal. |
-| `LFC-5: two sequences of one workspace do not mix` | `src/controller/lifecycle/workspace-lock.test.ts` | Two calls of `run` for `w1` write `a1 a2 b1 b2` into a list. A call for `w2` ends while the first one of `w1` still waits. |
+| `LFC-5: two sequences of one workspace do not mix` | `src/controller/lifecycle/workspace-lock.test.ts` | Two calls of `run` for `w1abcd` write `a1 a2 b1 b2` into a list. A call for `w2abcd` ends while the first one of `w1abcd` still waits. |
 | `LFC-5: a fault in one sequence frees the lock` | same | The first work throws. The second one runs and gives its value. |
 | `LFC-6: an archived workspace and a removal refuse a start` | same | `startWorkspace` of the two gives `archived` and `removing`, and `engine.calls()` is empty. |
 
