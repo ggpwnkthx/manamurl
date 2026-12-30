@@ -12,6 +12,7 @@ import {
   setBenchOwner,
 } from "../../testing/lifecycle-bench";
 import { makeOwnerDirectory } from "../../testing/owner-directory";
+import { defaultScript } from "../../testing/test-supervisor";
 import type { HostEngine } from "../containers/host-engine";
 import { configLabel, type DiscoveryData } from "../data-model/object-labels";
 import { workspaceNames } from "../data-model/object-names";
@@ -21,7 +22,7 @@ import { ownerPlace } from "../lifecycle/owner-place";
 import { stopWorkspace } from "../lifecycle/stop";
 import { ownIdentity } from "./controller-identity";
 import { readOwnership } from "./ownership-record";
-import { type TakeoverCommand, takeOver } from "./takeover";
+import { planTakeover, type TakeoverCommand, takeOver } from "./takeover";
 
 const ADOPTED: LifecycleData = {
   taskPrompt: "Test task",
@@ -329,6 +330,171 @@ test("STO-43: an adopted workspace of the own identifier needs a takeover", asyn
     const after = await stopWorkspace(bench.deps, workspaceId);
     expect(after.kind).toBe("success");
     expect(bench.read(workspaceId).lifecycle?.adopted).toBe(false);
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("STO-48: the plan shows the link of the owner", async () => {
+  const owner = {
+    controllerId: "b".repeat(32),
+    controllerName: "earlier controller",
+  };
+  const bench = await makeLifecycleBench({
+    supervisor: defaultScript({
+      answers: {
+        hello: [
+          {
+            ok: {
+              access: "none",
+              protocol: 1,
+              owner,
+              ownerConnected: true,
+            },
+          },
+        ],
+      },
+    }),
+  });
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "running", lifecycle: ADOPTED });
+    await setBenchOwner(bench, workspaceId, owner);
+    bench.engine.setContainer(workspaceNames(workspaceId).main, { running: true });
+    const storePath = join(bench.deps.dirs.state, "store.db");
+    const ownerPath = join(bench.directory, "owner", workspaceId, "owner.json");
+    const storeBefore = readFileSync(storePath);
+    const ownerBefore = readFileSync(ownerPath);
+
+    const plan = await planTakeover(bench.deps, workspaceId);
+    expect(plan.kind).toBe("success");
+    if (plan.kind === "success") {
+      expect(plan.value.owner).toEqual(owner);
+      expect(plan.value.expected).toEqual({
+        controllerId: owner.controllerId,
+        revision: 1,
+      });
+      expect(plan.value.ownerConnected).toEqual(success(true));
+      expect(plan.value.effect).toContain(owner.controllerName);
+      expect(plan.value.effect).toContain("has a link to it now");
+    }
+    expect(readFileSync(storePath).equals(storeBefore)).toBe(true);
+    expect(readFileSync(ownerPath).equals(ownerBefore)).toBe(true);
+
+    bench.setSupervisor(defaultScript({ answers: { hello: [{ silent: true }] } }));
+    const secondId = await bench.addWorkspace({ state: "running", lifecycle: ADOPTED });
+    await setBenchOwner(bench, secondId, owner);
+    bench.engine.setContainer(workspaceNames(secondId).main, { running: true });
+    const pending = planTakeover(bench.deps, secondId);
+    for (let index = 0; index < 10_000; index++) {
+      if (bench.deps.links.get(secondId).found) {
+        break;
+      }
+      await new Promise<void>((resolve) => setImmediate(resolve));
+    }
+    bench.clock.advance(60000);
+    const noAnswer = await pending;
+    expect(noAnswer.kind).toBe("success");
+    if (noAnswer.kind === "success") {
+      expect(noAnswer.value.ownerConnected.kind).toBe("unknown");
+      expect(noAnswer.value.effect).toContain("It is not known");
+    }
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("STO-49: a confirmed takeover works with a link of the owner", async () => {
+  const owner = {
+    controllerId: "b".repeat(32),
+    controllerName: "earlier controller",
+  };
+  const secondControllerId = "c".repeat(32);
+  const bench = await makeLifecycleBench({
+    supervisor: defaultScript({
+      answers: {
+        hello: [
+          {
+            ok: {
+              access: "none",
+              protocol: 1,
+              owner,
+              ownerConnected: true,
+            },
+          },
+        ],
+      },
+    }),
+  });
+  try {
+    await setIdentity(bench, secondControllerId);
+    const workspaceId = await bench.addWorkspace({ state: "running", lifecycle: ADOPTED });
+    await setBenchOwner(bench, workspaceId, owner);
+    bench.engine.setContainer(workspaceNames(workspaceId).main, { running: true });
+    const plan = await planTakeover(bench.deps, workspaceId);
+    expect(plan.kind).toBe("success");
+    if (plan.kind !== "success") {
+      throw new Error(plan.message);
+    }
+    expect(plan.value.ownerConnected).toEqual(success(true));
+    const taken = await takeOver(bench.deps, command(workspaceId, 1, plan.value.expected));
+    expect(taken.kind).toBe("success");
+    const place = ownerPlace(bench.deps, workspaceId);
+    if (place.kind !== "success") {
+      throw new Error(place.message);
+    }
+    const record = await readOwnership(place.value);
+    expect(record.kind).toBe("success");
+    if (record.kind === "success" && record.value.found) {
+      expect(record.value.item.controllerId).toBe(secondControllerId);
+    } else {
+      throw new Error("the ownership record is absent after the takeover");
+    }
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("STO-48: a plan that is old is refused", async () => {
+  const owner = {
+    controllerId: "b".repeat(32),
+    controllerName: "earlier controller",
+  };
+  const present = {
+    controllerId: "c".repeat(32),
+    controllerName: "present controller",
+  };
+  const bench = await makeLifecycleBench({
+    supervisor: defaultScript({
+      answers: {
+        hello: [
+          {
+            ok: {
+              access: "none",
+              protocol: 1,
+              owner,
+              ownerConnected: false,
+            },
+          },
+        ],
+      },
+    }),
+  });
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "running", lifecycle: ADOPTED });
+    await setBenchOwner(bench, workspaceId, owner);
+    bench.engine.setContainer(workspaceNames(workspaceId).main, { running: true });
+    const plan = await planTakeover(bench.deps, workspaceId);
+    expect(plan.kind).toBe("success");
+    if (plan.kind !== "success") {
+      throw new Error(plan.message);
+    }
+    await setBenchOwner(bench, workspaceId, present);
+    const taken = await takeOver(bench.deps, command(workspaceId, 1, plan.value.expected));
+    expect(taken.kind).toBe("failure");
+    if (taken.kind === "failure") {
+      expect(taken.reason).toBe("owner_changed");
+      expect(taken.message).toContain(present.controllerName);
+    }
   } finally {
     await bench.stop();
   }
