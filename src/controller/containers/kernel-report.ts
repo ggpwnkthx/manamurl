@@ -1,25 +1,14 @@
-import { assertNever } from "../../shared/bug";
 import type { KernelStatus } from "../../shared/kernel-status";
-import { failure, type Outcome, success, unknown } from "../../shared/outcome";
+import type { Outcome } from "../../shared/outcome";
+import { requestSupervisorReport } from "../transport/supervisor-report";
 import type { WorkspaceLink } from "../transport/workspace-link";
 import type { AuditCheck } from "./audit-report";
 
 export type KernelReportSource = (container: string) => Promise<Outcome<KernelStatus, string>>;
 
 export function linkKernelReport(link: WorkspaceLink): KernelReportSource {
-  return async (_container: string): Promise<Outcome<KernelStatus, string>> => {
-    const result = await link.request("supervisor.report", {});
-    switch (result.kind) {
-      case "success":
-        return success(result.value as KernelStatus);
-      case "failure":
-        return failure(result.reason, result.message);
-      case "unknown":
-        return unknown(result.cause, result.message, result.externalText);
-      default:
-        return assertNever(result);
-    }
-  };
+  return (_container: string): Promise<Outcome<KernelStatus, string>> =>
+    requestSupervisorReport(link);
 }
 
 const ZERO_CAPABILITIES = /^0+$/;
