@@ -212,17 +212,36 @@ export async function startController(options: {
     const storeIdentity: Found<string> = storedIdentity.found
       ? found(storedIdentity.item.controllerId)
       : ABSENT;
-    const identityDecision = decideIdentity(storeIdentity, fileOutcome, () =>
-      newLongId(options.ids),
+    const stateDirectory = await realpath(directories.state);
+    const identityDecision = decideIdentity(
+      storeIdentity,
+      fileOutcome,
+      () => newLongId(options.ids),
+      { machine: machine.value, stateDirectory },
     );
     const identityPath = controllerFiles(directories).controllerIdentity;
     if ("stop" in identityDecision) {
       await store.close();
       openStoreForCleanup = undefined;
-      return failure(
-        "identity",
-        `The controller identity file ${identityPath} cannot be read: ${identityDecision.cause}`,
-      );
+      switch (identityDecision.stop) {
+        case "file_not_readable":
+          return failure(
+            "identity",
+            `The controller identity file ${identityPath} cannot be read: ${identityDecision.cause}`,
+          );
+        case "identifiers_differ":
+          return failure(
+            "identity",
+            `The controller identity file ${identityPath} has a different controller identifier from the store: ${identityDecision.cause}.`,
+          );
+        case "copied":
+          return failure(
+            "identity",
+            `These Manamurl directories are a copy: ${identityDecision.cause}. Two controllers with one identifier give contrary commands to one workspace. Next step: do a machine move, or request a new controller identifier for this copy.`,
+          );
+        default:
+          return assertNever(identityDecision.stop);
+      }
     }
     if (identityDecision.writeStore) {
       const written = await store.put(controllerIdentityKind, {
@@ -242,7 +261,7 @@ export async function startController(options: {
       const written = await writeIdentityFile(directories, {
         controllerId: identityDecision.use,
         machine: machine.value,
-        stateDirectory: await realpath(directories.state),
+        stateDirectory,
       });
       if (written.kind !== "success") {
         await store.close();
