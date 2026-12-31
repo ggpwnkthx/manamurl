@@ -1,7 +1,8 @@
 import { assertNever, Bug } from "../../shared/bug";
+import type { StoredCustomImage } from "../../shared/custom-image";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import type { StartedImages } from "../../shared/records/lifecycle-data";
-import { workspaceKind } from "../../shared/records/projects";
+import { type ProjectRecord, workspaceKind } from "../../shared/records/projects";
 import { ensureEngineImage } from "../images/engine-image-set";
 import type { ImageBuilder } from "../images/image-builder";
 import { ensureWorkspaceImages, type ImageProgress } from "../images/image-set";
@@ -10,6 +11,22 @@ import { selectImage } from "../images/select-image";
 import type { LifecycleHost, StartContext } from "./start";
 
 export type StartImages = (context: StartContext) => Promise<Outcome<StartedImages>>;
+
+function customImageOf(project: ProjectRecord): StoredCustomImage | undefined {
+  const name = project.settings.image;
+  if (typeof name !== "string" || name === "") {
+    return undefined;
+  }
+  const digest = project.imageDigest;
+  if (typeof digest !== "string" || digest === "") {
+    return undefined;
+  }
+  const at = project.imageDigestAt;
+  if (typeof at !== "number") {
+    return undefined;
+  }
+  return { name, digest, at };
+}
 
 export function productImages(
   builder: ImageBuilder,
@@ -25,12 +42,14 @@ export function productImages(
     const nested = record.startSettings.nested === true;
 
     let newerImages = true;
+    let project: ProjectRecord | undefined;
     if (context.kind === "other_start") {
       const storedProject = context.deps.projects.get(record.projectId);
       if (!storedProject.found) {
         return failure("project_absent", `There is no project ${record.projectId}.`);
       }
-      newerImages = storedProject.item.settings.newerImages !== false;
+      project = storedProject.item;
+      newerImages = project.settings.newerImages !== false;
     }
 
     if (context.kind === "other_start" && !newerImages) {
@@ -118,12 +137,20 @@ export function productImages(
         return assertNever(valuesResult);
     }
     const product = valuesResult.value;
+    if (project === undefined) {
+      const storedProject = context.deps.projects.get(record.projectId);
+      if (storedProject.found) {
+        project = storedProject.item;
+      }
+    }
+    const custom = project === undefined ? undefined : customImageOf(project);
     const built = await ensureWorkspaceImages(builder, {
       hostId: context.host.host.id,
       engine: context.host.access,
       ...product,
       signal: context.signal,
       onProgress,
+      ...(custom === undefined ? {} : { custom }),
     });
     switch (built.kind) {
       case "success": {
