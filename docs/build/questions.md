@@ -3061,3 +3061,18 @@ Answer: a. Step 1 makes the project from `startGitServer` before it requests the
 - Status: answered
 
 Answer: a. M2-S11-T02b may change `src/testing/e2e-target.ts` (only the option lists) and `src/testing/e2e-target.test.ts` (one more case). An option that is not in a list still ends the parse.
+
+## Q-202 A workspace whose first start ends before its ownership record can never be stopped or started
+
+- Task: M2-S9-T05
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-09.md M2-S9-T05 step 3; `runControlled` in src/controller/lifecycle/control.ts; found by M2-S11-T04 (IMG-24)
+- Quote: "For a record in `creating` with the mark `none`, `no_record` permits the work, because the step `containers` writes the record later."
+- Problem: A stop or a failure in the step `images` of the first start changes the state to `stopping` or `error`, while the mark stays `none` and no ownership record exists. Then `no_record` refuses each later stop and each later start, and the workspace stays in this state.
+- Options: (a) `no_record` permits the work for the mark `none` in each state (b) the first start writes the ownership record before the step `images`
+- Proposal: (a), because (b) needs the helper image, which the step `images` makes. With the mark `none`, the step `containers` did not complete, and it writes the record only if there is none, thus a different owner is still refused (STO-31, STO-33).
+- Evidence: `bun run test:e2e --jobs 1 tests/e2e/shared-build.test.ts`: `the stop of the first workspace failed with no_record: The workspace 89f6e254ec has no ownership record.`
+- Status: answered
+
+Answer: a. An assumption of the orchestrator: no specification text names the case. A record of a different owner stays `not_owner`, and a read without an answer stays `unknown`. The task `first-start-control` corrects it.
