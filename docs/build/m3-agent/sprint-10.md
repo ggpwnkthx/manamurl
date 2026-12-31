@@ -40,7 +40,7 @@ Expected: exit code 0; the last line is `M3-S9 DEMO PASSED`.
 - Size: medium
 - Depends on: none
 - Implements: GIT-41
-- Read: docs/specs/workspaces/git-flow.md sections 4.7, 4.8 and 4.10
+- Read: docs/specs/workspaces/git-flow.md sections 4.7, 4.8 and 4.10; docs/specs/interfaces/server-interface.md table 16
 - Files: create `src/testing/git-host-server.ts`; create `src/controller/git-flow/pull-request.ts`; change `src/shared/api/repository.ts`; create `src/controller/git-flow/pull-request.test.ts`
 - Gives:
   - `startGitHostServer` in `src/testing/git-host-server.ts`: `startGitHostServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitHostServer>`
@@ -65,6 +65,7 @@ Expected: exit code 0; the last line is `M3-S9 DEMO PASSED`.
   - `GitServer` in `src/testing/git-server.ts`: `type GitServer = { url(name: string): string; requests(): string[]; loginRequests(): string[]; hanging(): number; setMode(mode: GitServerMode): void; stop(): Promise<void> }` (M3-S9-T04)
   - `saveGitLogin` in `src/controller/logins/git-login.ts`: `saveGitLogin(controller: Controller, input: { url: string; token: string; user?: string }): Promise<Outcome<{ id: string; name: string }, "bad_address" | "insecure" | CredentialRefusal>>` (M3-S9-T04b)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
+  - `readOrigin` in `src/controller/git-flow/mirror.ts`: `readOrigin(clock: Clock, source: string, signal?: AbortSignal): Promise<Outcome<Origin, GitRefusal>>` (M1-S5-T02, source)
 
 **Goal.** One open pull request exists for a published branch, also after a lost answer of the git host.
 
@@ -75,7 +76,7 @@ Expected: exit code 0; the last line is `M3-S9 DEMO PASSED`.
 4. In `pull-request.ts`, export `gitHostOf`. For `github.com`, the interface is `https://api.github.com`. For a different host, ask `GET <scheme>://<host and port>/api/v3/meta` without a login. Status 200 with the header `X-GitHub-Enterprise-Version` gives `<scheme>://<host and port>/api/v3`, each other status `found: false`. The owner and the name are the last two parts of the path without `.git`.
 5. Export `askGitHost` with `fetch`, `redirect: "manual"`, a limit of 30 seconds on the `Clock`, and the headers `Authorization: Bearer <token of gitLoginFor>`, `Accept: application/vnd.github+json` and `X-GitHub-Api-Version: 2022-11-28`.
 6. Its results: status 401 gives `auth`, each other status from 300 gives `refused` with the text of the answer in `externalText`, and no answer gives `unknown`. `more` is `true` if the `Link` header has `rel="next"`. Export `findOpenPullRequest`: `/pulls?state=open&head=<owner>:<branch>`. Only an empty list gives `found: false`.
-7. Export `openPullRequest`. It searches first (GIT-41), and a found one is the result. `found: false` permits one `POST /pulls` with `title`, `head`, `base` (`settings.mainBranch` of the project, or the default branch) and `body`, through `runOperation`. Its `id` is the first 32 hexadecimal digits of the SHA-256 of `pr:<operation>`. An `unknown` or a `failure` of the search sends no `POST`.
+7. Export `openPullRequest`. It searches first (GIT-41), and a found one is the result. `found: false` permits one `POST /pulls` with `title`, `head`, `base` (`settings.mainBranch` of the project, or the `defaultBranch` of `readOrigin`) and `body`, through `runOperation`. Its `id` is the first 32 hexadecimal digits of the SHA-256 of `pr:<operation>`. An `unknown` or `failure` search sends no `POST`.
 8. After a `POST` without an answer, search one more time. An entry is the result, and each other answer stays `unknown`. Store `{ workspaceId, branch, number, address, state, stateAt }` with `pullRequestKind` and the key `[workspaceId, branch]`: `address` is `url`, and `stateAt` is `at` of the `PullRequest`.
 
 **Tests**
@@ -244,7 +245,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-44 GIT-55: 51 issues come in two pages` | `src/controller/git-flow/issues.test.ts` | On `startGitFlowBench` with a repository of `startGitHostServer` as `origin`, the server has 51 issues and 3 pull requests. Pages 1 and 2 together have the 51 issue numbers and no pull request. `more` is `true` for page 1 and `false` for page 2. |
+| `GIT-44 GIT-55: 51 issues come in two pages` | `src/controller/git-flow/issues.test.ts` | On `startGitFlowBench` with a repository of `startGitHostServer` as `origin`, the server has 51 issues and 3 pull requests (made with `POST /pulls` of the stand-in). Pages 1 and 2 together have the 51 issue numbers and no pull request. `more` is `true` for page 1 and `false` for page 2. |
 | `GIT-46: a git host without an answer gives not known` | same | After the stop of the server, `project.issues` gives `unknown`. With status 500, it gives `failure` `provider-refused`. |
 | `GIT-46: comments that are not known stop the read of an issue` | same | With status 403 for `comments`, `readIssue` gives `failure` `refused`. |
 
