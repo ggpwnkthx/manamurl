@@ -159,12 +159,13 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 - Uses:
   - `startRegistryServer` in `src/testing/registry-server.ts`: `startRegistryServer(options?: { port?: number }): Promise<RegistryServer>` (M3-S6-T02)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07, source)
 
 **Goal.** One function asks the package registry for the newest version of a package and gives one of three results.
 
 **Steps**
 1. Export `readNewestVersion`. It gets `<registry>/<package name>` with `fetch`, with `/` in the name written as `%2f`. The registry address can end with `/` or not. `REGISTRY_TIME_LIMIT_MS = 10_000 // HRN-17` limits the full answer, on the given `Clock`; at the limit, end the request with an `AbortController`.
-2. Check the body with a `zod` schema that needs `dist-tags.latest`, `versions` and permits unknown fields. Accept `dist-tags.latest` only if it matches `EXACT_VERSION`. Else give `failure("bad_version", "The package registry gave no exact version.")` with the received text in `externalText` through `outsideText(text, "service")`, cut to 100 characters.
+2. Check the body with a `zod` schema that needs `dist-tags.latest`, `versions` and permits unknown fields. Accept `dist-tags.latest` only if it matches `EXACT_VERSION`. Else give `failure("bad_version", "The package registry gave no exact version.")` with the received text in `externalText` through `stripControlCharacters(outsideText(text, "service"))`, cut to 100 characters.
 3. If `versions[<v>].dist.integrity` is absent or does not match `^sha512-[A-Za-z0-9+/]+={0,2}$`, give `failure("no_integrity", ...)` (TST-64). An absent `time[<v>]`, or one that is not a date, gives `publishedAt: null`.
 4. A status of 400 to 499 gives `failure("refused", ...)`. No answer at the limit gives `unknown("timeout", ...)`. A closed connection gives `unknown("connection_lost", ...)`. A status of 500 or more, or a body that the schema refuses, gives `unknown("bad_answer", ...)`.
 5. Export `readExactVersion`: the same request and the same checks for the given version in place of `dist-tags.latest`. A version that `versions` does not have gives `failure("refused", ...)`.
@@ -174,7 +175,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `HRN-16: an answer that is not an exact version is refused` | `src/controller/harnesses/registry-query.test.ts` | With `setMode({ latest: "latest; rm -rf /" })`, then with `^1.0.0`, the result is `failure` `bad_version`, and `externalText.text` is the received text. |
+| `HRN-16: an answer that is not an exact version is refused` | `src/controller/harnesses/registry-query.test.ts` | With `setMode({ latest: "latest; rm -rf /" })`, then with `^1.0.0`, the result is `failure` `bad_version`, and `externalText` is the received text, cut to 100 characters. |
 | `HRN-17: a registry without an answer gives unknown after 10 seconds` | same | In the mode `hang`, after `advance(9_999)` of the `TestClock` the promise is still open. After `advance(1)` it gives `unknown` `timeout`. |
 | `HRN-17: an error of the server is not known` | same | The modes `error` and `cut` each give `unknown` `bad_answer`. A stopped server gives `unknown` `connection_lost`. |
 | `TST-64: a version without an integrity value is refused` | same | A version that was published with `integrity: null` gives `failure` `no_integrity`. |
@@ -331,6 +332,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
   - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** Each host installs the same packages, also the platform packages, because the controller keeps one lock file for each harness version.
 
@@ -339,7 +341,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 2. Else run one container with `changeEngine` and `run`, `--rm`, `--name`, `manamurl-helper-<10 random hexadecimal digits>`, `--user=59000:59000`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, `--read-only`, `--tmpfs=/tmp`, `--network=<network>` if it is given, then the base image, `sh`, `-c` and the script of the next step. The time limit is 300000 ms (addition to the specification).
 3. The script is `mkdir /tmp/p && cd /tmp/p && printf %s "$0" > package.json && HOME=/tmp npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry "$1" >&2 && cat package-lock.json`. Its arguments are `{"name":"manamurl-harness","version":"1.0.0","dependencies":{"<package name>":"<version>"}}` and the registry. It installs nothing.
 4. Read `packages` of the output with a `zod` schema. If `packages["node_modules/<package name>"].integrity` differs from the recorded value, or an entry other than `""` has no `integrity`, give `failure("integrity_changed", ...)` with the name of the package.
-5. An exit code that is not 0 gives `failure("resolve_failed", ...)` with the last 2000 characters of the error output in `externalText`. An output that is no lock file gives `unknown("bad_answer", ...)`. After an `unknown`, run `rm --force <name of the container>` one time.
+5. `changeEngine` gives `failure` for a recognised refusal or `unknown("error_text_not_known", ...)` for a nonzero exit (`engine.ts`). A `failure` or that `unknown` gives `failure("resolve_failed", ...)` with the last 2000 characters of output in `externalText`. A non-lock output gives `unknown("bad_answer", ...)`. Other `unknown` results stay; after an `unknown`, run `rm --force <name>` once.
 6. Store the text with `changeVersion` in the field `lock`, one time, on the first host. Each later host uses this text.
 
 **Tests**
@@ -349,7 +351,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | `TST-48: the lock file must agree with the record` | `src/controller/harnesses/package-lock.test.ts` | With `makeFakeEngine` and a rule for `run` that prints a lock file: the recorded integrity value gives `success`, a different one gives `failure` `integrity_changed`, and a platform package without `integrity` gives the same failure with its name. |
 | `TST-48: the lock file is resolved one time` | same | Two calls for one version give the same text, and `calls()` has one `run`. |
 | `TST-48: a container without an answer is not known` | same | A rule with `hang: true` and the time limit give `unknown` `timeout`. The record has no `lock`, and the last call of the engine is `rm --force` with the name of the container. |
-| `TST-48: a refused resolution shows its text` | same | A rule with exit code 1 and the error text `npm error 404` gives `failure` `resolve_failed` with this text in `externalText.text`. |
+| `TST-48: a refused resolution shows its text` | same | A rule with exit code 1 and the error text `npm error 404` gives `failure` `resolve_failed` with this text in `externalText`. |
 
 **Acceptance**
 
@@ -456,6 +458,10 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01)
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
   - `recordFoundVersion` in `src/controller/harnesses/version-store.ts`: `recordFoundVersion(store: Store, harnessId: string, found: PackageVersion, now: number): Promise<Outcome<"new" | "known", "integrity_changed">>` (M3-S6-T04)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01, source)
 
 **Goal.** A version becomes the current version only after each harness test passes on a host of the person.
 
@@ -582,7 +588,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 2. `installation`: remove old test containers, then `exec([bin, "--version"])`. It passes if the output has the version as a word between spaces or line ends. Else the failure has the text `The program gives "<output>", expected <version>.`
 3. `start`: `openHarness` without a prompt. It passes if `waitForState(["idle"], 60_000)` gives `idle`. A different state gives the failure `The harness is <state>: <message>.` A definition without `status` passes if the harness still runs after `waitForState(["exited"], 10_000)` gave `not_seen`.
 4. `task_prompt`: the prompt is the line `--check "é" $HOME`, a line feed, and `second line <12 random letters>`. After `idle`, each of the two lines must occur exactly one time by `textInHarness`. Else the failure is `The line "<line>" is there <n> times.`
-5. `continuation`: start with a prompt that has 12 random letters, wait for `idle`, `closeHarness`, then `openHarness({ resume: true })`, wait for `idle`, and send `go on` and Enter with `type`. After the next `idle` it passes if `textInHarness` finds the letters, or the text `test.continued`. Without `resume` in the definition, give `not_applicable`.
+5. `continuation`: start with a prompt of 12 random letters, wait for `idle`, `closeHarness`, run `openHarness({ resume: true })`, wait for `idle`, then send `go on` and two line feeds with `type` (the scripted field ends at an empty line; M3-S3-T02). After the next `idle` it passes if `textInHarness` finds the letters, or `test.continued`. Without `resume`, give `not_applicable`.
 6. `continuation_from_current`: the same, but the first part runs in a container of `currentImage`, and `copyHome` goes into the container of the new image. Without `resume` or `currentImage`, give `not_applicable`.
 
 **Tests**
@@ -631,14 +637,14 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 1. Create `src/supervisor/test-provider/main.ts` with `runTestProvider`. It listens on `127.0.0.1` only; port 0 selects a free one. It is product code: it imports nothing from the test helpers. In `src/supervisor/main.ts`, the word `test-provider` starts it with `TEST_PROVIDER_PORT` or the value of `--port`.
 2. `POST /v1/messages` answers in the public form of the Messages interface with the text `MANAMURL-TEST-ANSWER`. Without `"stream": true`, it is one JSON object with `id`, `type` `message`, `role` `assistant`, `model`, `content`, `stop_reason` `end_turn` and `usage` with `input_tokens` and `output_tokens`.
 3. With `"stream": true`, send the server-sent events `message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_delta` and `message_stop` in this sequence, each with its JSON object.
-4. `POST /control` with a `ProviderControl` sets the answer of the next request, and `text` follows it. `tool` gives a `tool_use` block with the name, the input and `stop_reason` `tool_use`. `hang` never answers. A number gives this status with `{ "type": "error", "error": { "type": ..., "message": "test refusal" } }`; the types are `authentication_error`, `rate_limit_error` and `api_error`.
+4. `POST /control` with a `ProviderControl` sets the next answer; later requests get the text again. `tool` gives a `tool_use` block with the name, the input and `stop_reason` `tool_use`. `hang` never answers. A number gives its status with `{ "type": "error", "error": { "type": ..., "message": "test refusal" } }`: `401` is `authentication_error`, `429` is `rate_limit_error`, `500` is `api_error`.
 5. `GET /control` gives `ProviderRequests`, without a header value. Each other path, also `/v1/messages/count_tokens`, gives status 404 with a JSON error of the type `not_found_error`.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `the provider gives the text in its two forms` | `src/supervisor/test-provider/main.test.ts` | A request without `stream` has `content[0].text` `MANAMURL-TEST-ANSWER`. With `stream`, the names of the events are the six names of step 3 in this sequence. |
+| `the provider gives the text in its two forms` | `src/supervisor/test-provider/main.test.ts` | A request without `stream` has `content[0].text` `MANAMURL-TEST-ANSWER`. With `stream`, the event names are `message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_delta` and `message_stop` in this sequence. |
 | `the provider gives a tool, an error and no answer` | same | After `tool` with the name `Bash`, the answer has a `tool_use` block with this name, and the next one has the text. After 401, 429 and 500, the statuses are these numbers. After `hang`, a `fetch` with `AbortSignal.timeout(100)` is rejected. |
 | `the provider lists the requests without a header` | same | After a request with the model `m1`, the user text `hello` and the header `x-api-key: k-random`, `GET /control` has `m1` and `hello` and does not contain `k-random`. |
 
@@ -684,7 +690,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `test-container.ts`, start the program `test-provider` with `exec -d` after the link opens, if the harness has `test.env`. Add `provider` to `TestContainer`: it runs `curl -s` on `http://127.0.0.1:8099/control` in the container with `exec`. Without `test.env`, `requests` gives an empty list.
 2. In `test-steps-run.ts`, `textInHarness` counts in the newest provider request if there is one, and only else on the screen.
-3. In `test-steps-provider.ts`, export the step `model_option`: start with the model `manamurl-test-model` and a prompt. It passes if a request has this `model`. Else the failure is `The request has the model "<model>".` Without `modelFlag`, or without `test.env`, give `not_applicable`.
+3. In `test-steps-provider.ts`, export the step `model_option`: start with the model `manamurl-test-model` and a prompt. It passes if a request has this `model`. Else the failure is `The request has the model "<model>".` with the model of the request in `<model>`. Without `modelFlag`, or without `test.env`, give `not_applicable`.
 4. Export the step `skills`: write `manamurl-test-skill/SKILL.md` below the directory of `skills` in the home directory, with the front matter `name: manamurl-test-skill` and `description: <12 random letters>`, then start with the prompt `$ cat "$HOME"/<directory of skills>/*/SKILL.md`. It passes if `textInHarness` finds the letters. Without `skills`, give `not_applicable`.
 5. A model harness gets the same prompt: its request contains the descriptions of the skills that it found. The scripted harness runs the line and prints the file.
 
@@ -731,6 +737,8 @@ Expected: `9 pass`, `0 fail`; exit code 0.
   - `publishScriptedHarness` in `src/testing/scripted-package.ts`: `publishScriptedHarness(server: RegistryServer, version: string, options?: PublishOptions & { replace?: { from: string; to: string }; cutPrompt?: true }): Promise<void>` (M3-S6-T02)
   - `CONDITIONS` in `src/testing/status-fixtures/conditions.ts`: `const CONDITIONS: readonly { id: string; row: string; states: AgentState[]; background?: true }[]` (M3-S4-T10)
   - `AgentState` in `src/shared/agent-status.ts`: `type AgentState = (typeof AGENT_STATES)[number]` (M3-S3-T05)
+  - `TestContainer.provider` in `src/controller/harnesses/test-container.ts`: `provider: { control(next: ProviderControl): Promise<Outcome<true>>; requests(): Promise<Outcome<ProviderRequests>> }` (M3-S6-T08b)
+  - `SCRIPTED_PACKAGE` in `src/testing/scripted-package.ts`: `const SCRIPTED_PACKAGE: BuiltInHarness` (M3-S6-T02)
 
 **Goal.** A version without status fixtures of the release gets its status test from the conditions themselves.
 
@@ -910,6 +918,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `KnownHarness` in `src/controller/harnesses/definitions.ts`: `type KnownHarness = HarnessDefinition & { builtIn: boolean; updateOff: { args: string[]; env: Record<string, string> }; fixtures: "complete" | "incomplete" }` (M3-S3-T01)
   - `recordFoundVersion` in `src/controller/harnesses/version-store.ts`: `recordFoundVersion(store: Store, harnessId: string, found: PackageVersion, now: number): Promise<Outcome<"new" | "known", "integrity_changed">>` (M3-S6-T04)
   - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** Each start gets the current version, or the last version that operated on that host.
 
@@ -1014,6 +1024,8 @@ Expected: `1 pass`, `0 fail`; exit code 0.
   - `pruneImages` in `src/controller/images/prune.ts`: `pruneImages(engine: EngineAccess, keep: KeepRules): Promise<Outcome<PruneResult, EngineRefusal>>` (M1-S4-T02)
   - `KeepRules` in `src/controller/images/prune.ts`: `type KeepRules = { currentNames: ReadonlySet<string>; lastGood: ReadonlyMap<string, string>; keptVersions: ReadonlyMap<string, readonly string[]> }` (M1-S4-T02)
   - `versionsToKeep` in `src/controller/harnesses/version-selection.ts`: `versionsToKeep(store: Store, harnessId: string): string[]` (M3-S6-T11)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02, source)
+  - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01, source)
 
 **Goal.** The removal of old images knows the versions that a host can need again.
 
@@ -1303,7 +1315,7 @@ Expected: the last line `14 conditions recorded or absent`; `6 pass`, `0 fail`; 
 
 **Steps**
 1. In `src/shared/api/harnesses.ts`, export `HarnessView` and `VersionView` with their schemas, and define `harness.update` with `defineMethod`, the class `external` and the result `null`. The view is an addition to the specification: table 4 of Server interface has no field names for this row.
-2. In `harness-view.ts`, export `harnessViews`: one entry for each harness of the set. `testsAt` of a `waiting` version is `mayTestAt`. `failed` comes from `readFailedVersions`, `hosts` from `readHostVersions` with the name of the host, `pin` and `newest` from `readPinView`, and the times from the record of `harnessAnswerKind`. An absent fact is an absent field.
+2. In `harness-view.ts`, export `harnessViews`: one entry for each harness of the set. `testsAt` of `waiting` is `mayTestAt`. `failed` comes from `readFailedVersions`, `hosts` from `readHostVersions` with the host name, `pin` from `readPinView` (`ABSENT` without pin), and `newest`, `lastAnswerAt` and `lastFailure` from `harnessAnswerKind`. An absent fact is absent.
 3. In `state.ts`, put the result into the list `harness` of the objects of `state`.
 4. In `calls.ts`, add the handler of `harness.update`. It calls `repeatFailed` for the harness, or for each one, starts `askNow` and answers `null` at once. The questions and the tests continue. An unknown identifier gives `object-not-known`.
 
@@ -1361,7 +1373,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 1. In `harness.ts`, export `HARNESS_COMMANDS` and add them to `COMMANDS`. `manamurl harness` reads the list `harness` of `state` and prints `harnessText`. With `--json`, the data is `{ harnesses: HarnessView[] }`.
 2. `harnessText` prints `table` with the columns `HARNESS`, `CURRENT`, `NEWEST`, `STATE` and `LAST ANSWER`, one row for each harness. An absent value is `not known`, and for a harness without a package `-`. `STATE` is the state of the newest version; for `waiting` it is `waiting, tests at <ISO time>`.
 3. Below the table, print one line for each fact: `<harness> <version> failed the test <test>:` and the cause; `Host <host> uses <harness> <version>:` and the cause; `<harness> is pinned to <pin>. The newest version is <newest>.`
-4. Also `The package registry did not answer for <harness> at <ISO time>:` and the cause, and `<harness> has no structured status source.` Each cause is `quoteOutside(cause, <source>)`, with the source `harness` or `package registry`.
+4. Also `The package registry did not answer for <harness> at <ISO time>:` and the cause, and `<harness> has no structured status source.` Each cause is `quoteOutside(cause, <source>)`, with the source `harness` for the failed test and host lines and `package registry` for the package registry line.
 5. `manamurl harness update [name]` calls `harness.update`. Then it reads `state` each second, until `lastAnswerAt` or `lastFailure.at` of each asked harness is new, at most 15 seconds. It prints `harnessText` and the line `An agent gets a new version only after its harness tests pass.`
 6. `manamurl harness except <name> <version>` calls `harness.except` and prints `The tests of <name> <version> start without the wait.` This subcommand is an addition to the specification.
 7. Create `scripts/dev/demo-m3-s6.ts` with `registry-server` and a server on a temporary `MANAMURL_HOME`. Publish 1.0.0 with an old time and start an agent. Publish 1.1.0 now and show `waiting`. Give the exception, wait for `approved`, and start a second agent with 1.1.0. Publish a 1.2.0 with `replace` of `turn-end` by `turn-over`, give the exception, and show the failed test `status`.
