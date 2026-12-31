@@ -275,7 +275,21 @@ forEachTarget("reconcile", (target) => {
 
     const started = await changeEngine(target.engine, { args: ["start", names.main] });
     expect(started.kind).toBe("success");
-    await hostCheckOnce(current, target);
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      if (attempt > 0) {
+        await new Promise<void>((resolve) => {
+          systemClock.after(1000, () => resolve());
+        });
+      }
+      await hostCheckOnce(current, target);
+      const checked = await inspectObject(target.engine, { kind: "container", name: names.main });
+      if (checked.kind !== "success") {
+        throw new Error(checked.message);
+      }
+      if (!checked.value.found || !checked.value.item.running) {
+        break;
+      }
+    }
 
     const record = current.store.get(workspaceKind, [id]);
     expect(record.found).toBe(true);

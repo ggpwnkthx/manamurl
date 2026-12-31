@@ -29,6 +29,7 @@ import { makeStartSteps } from "../controller/lifecycle/start-steps";
 import { WorkspaceLinks } from "../controller/lifecycle/workspace-links";
 import { WorkspaceLocks } from "../controller/lifecycle/workspace-lock";
 import { openProjectRecords } from "../controller/projects/project-records";
+import { openSettingsFile } from "../controller/settings/settings-file";
 import { ownIdentity } from "../controller/store/controller-identity";
 import type { StoreFaults } from "../controller/store/faults";
 import { CONTROLLER_SCHEMA_VERSION, openStore, type Store } from "../controller/store/store";
@@ -1206,6 +1207,11 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
 
   const clock = new TestClock(1_000_000);
   const ids = new SequenceIdSource();
+  const settingsFile = openSettingsFile({
+    path: join(directory, "config.json"),
+    clock,
+    onChange() {},
+  });
 
   async function openBenchStore(): Promise<Store> {
     const opened = await openStore({
@@ -1476,6 +1482,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
       links,
       locks,
       registry,
+      settings: () => settingsFile.state(),
     };
   }
 
@@ -1490,6 +1497,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
     for (const stored of store.list(workspaceKind)) {
       links.close(stored.value.id);
     }
+    settingsFile.close();
     await refresher.stop();
     await store.close();
     await Promise.all(allSupervisors.map((supervisor) => supervisor.stop()));

@@ -44,7 +44,7 @@ Write what is done, what is left, and the command that fails now. The session th
 - [x] M2-S8 Stop, restart and reconciliation
 - [x] M2-S9 Ownership and takeover
 - [x] M2-S10 Nested engine
-- [ ] M2-S11 Carried parts of the workspace
+- [x] M2-S11 Carried parts of the workspace
 - [ ] M3-S1 Server core
 - [ ] M3-S2 Command line basics
 - [ ] M3-S3 Scripted harness and agent start
@@ -806,3 +806,32 @@ One line for each event, oldest first: `<date> <task> started|done|blocked <Q-n>
 2026-12-30 M2-S10-T12 done
 2026-12-30 M2-S10-T12b started
 2026-12-30 M2-S10-T12b done
+2026-12-31 M2-S11-T01 blocked Q-199
+2026-12-31 M2-S11-T11 blocked Q-200
+2026-12-31 M2-S11 prepared
+2026-12-31 M2-S11-T01 open
+2026-12-31 M2-S11-T11 open
+2026-12-31 M2-S11-T01 started
+2026-12-31 M2-S11-T01 done
+2026-12-31 M2-S11-T09 started
+2026-12-31 M2-S11-T09 done
+2026-12-31 M2-S11-T02 started
+2026-12-31 M2-S11-T02 done
+2026-12-31 M2-S11-T08 started
+2026-12-31 M2-S11-T08 done
+2026-12-31 M2-S11-T02b started
+2026-12-31 M2-S11-T02b done
+2026-12-31 M2-S11-T05 started
+2026-12-31 M2-S11-T07 started
+2026-12-31 M2-S11-T10 started
+2026-12-31 M2-S11-T06 started
+2026-12-31 M2-S11-T05 done
+2026-12-31 M2-S11-T06 done
+2026-12-31 M2-S11-T07 done
+2026-12-31 M2-S11-T10 done
+2026-12-31 M2-S11-T04 started
+2026-12-31 M2-S11-T03 started
+2026-12-31 M2-S11-T04 done
+2026-12-31 M2-S11-T11 started
+2026-12-31 M2-S11-T11 done
+2026-12-31 M2-S11-T03 done

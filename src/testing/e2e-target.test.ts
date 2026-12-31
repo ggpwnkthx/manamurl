@@ -185,16 +185,73 @@ async function checkContainerCleanupTargeting(): Promise<void> {
       { match: ["create"], answer: {} },
       { match: ["rm", "named"], answer: {} },
       { match: ["rm", "created"], answer: {} },
+      { match: ["rm", "workspace-created"], answer: {} },
+      { match: ["rm", "gate-created"], answer: {} },
+      { match: ["rm", "engine-created"], answer: {} },
+      { match: ["rm", "restart-created"], answer: {} },
+      { match: ["network", "rm", "network-created"], answer: {} },
     ]);
     const e2eUrl = new URL("./e2e-target.ts", import.meta.url).href;
     const engineUrl = new URL("../controller/engine-results/engine.ts", import.meta.url).href;
+    const containerSpecUrl = new URL("../controller/containers/container-spec.ts", import.meta.url)
+      .href;
+    const workspaceNetworkUrl = new URL(
+      "../controller/network-access/workspace-network.ts",
+      import.meta.url,
+    ).href;
     const run = await runProbeTest(
       engine,
       `import { test } from "bun:test";
 import { openE2eTarget } from ${JSON.stringify(e2eUrl)};
 import { changeEngine } from ${JSON.stringify(engineUrl)};
+import { renderCreateArgs } from ${JSON.stringify(containerSpecUrl)};
+import { networkCreateArgs } from ${JSON.stringify(workspaceNetworkUrl)};
 test("cleanup parser", async () => {
   const target = await openE2eTarget("podman@local");
+  const facts = {
+    engine: "podman",
+    version: "5.7.0",
+    architecture: "x86_64",
+    seccomp: "yes",
+    appArmor: "no",
+  };
+  const workspaceSpec = {
+    name: "workspace-created",
+    role: "workspace",
+    image: "image",
+    command: ["sleep", "infinity"],
+    network: { kind: "network", name: "workspace-network", address: "10.213.7.19" },
+    volumes: [{ name: "workspace-volume", at: "/workspace", readOnly: false }],
+    tmpfs: [{ at: "/tmp", sizeMiB: 64 }],
+    limits: { processes: 4096, memoryMiB: 1024, processors: 2 },
+    labels: { "manamurl.workspace": "workspace-created" },
+    env: { A: "B" },
+    interactive: true,
+  };
+  const gateSpec = {
+    name: "gate-created",
+    role: "egress",
+    image: "image",
+    command: ["sleep", "infinity"],
+    network: { kind: "network", name: "workspace-network", address: "10.213.7.18" },
+    volumes: [],
+    tmpfs: [{ at: "/tmp" }],
+    limits: { processes: 128, memoryMiB: 256 },
+    labels: { "manamurl.workspace": "workspace-created" },
+    env: { MANAMURL_GATE_SUBNET: "10.213.7.16/28" },
+  };
+  const engineSpec = {
+    name: "engine-created",
+    role: "engine",
+    image: "image",
+    command: ["sleep", "infinity"],
+    network: { kind: "container", name: "workspace-created" },
+    volumes: [{ name: "engine-volume", at: "/storage", readOnly: false }],
+    tmpfs: [{ at: "/tmp" }],
+    limits: { processes: 2048, memoryMiB: 512 },
+    labels: { "manamurl.workspace": "workspace-created" },
+    env: {},
+  };
   const commands = [
     ["run", "image", "tool", "--name", "unrelated"],
     ["run", "image", "--name=unrelated"],
@@ -204,7 +261,25 @@ test("cleanup parser", async () => {
     ["run", "--name", "unknown-option-target", "--unknown", "image"],
     ["run", "--name", "named", "image", "--name", "unrelated"],
     ["create", "--name", "created", "--user", "59000:59000", "--cap-drop", "ALL", "--read-only", "--network", "none", "image", "--name=unrelated"],
+    ["create", "--name", "restart-created", "--restart", "unless-stopped", "image"],
   ];
+  for (const spec of [workspaceSpec, gateSpec, engineSpec]) {
+    const rendered = renderCreateArgs(spec, facts);
+    if (rendered.kind !== "success") {
+      throw new Error("create args refused: " + rendered.message);
+    }
+    commands.push(rendered.value);
+  }
+  const network = networkCreateArgs(facts, {
+    name: "network-created",
+    subnet: "10.213.7.16/28",
+    internal: true,
+    labels: { "manamurl.managed": "1" },
+  });
+  if (network.kind !== "success") {
+    throw new Error("network args refused: " + network.message);
+  }
+  commands.push(network.value);
   try {
     for (const args of commands) {
       const result = await changeEngine(target.engine, { args });
@@ -228,12 +303,21 @@ test("cleanup parser", async () => {
       .calls()
       .map((call) => call.argv)
       .filter((argv) => argv[0] === "rm");
-    expect(rmCalls).toHaveLength(2);
+    expect(rmCalls).toHaveLength(6);
     expect(rmCalls).toContainEqual(["rm", "named"]);
     expect(rmCalls).toContainEqual(["rm", "created"]);
+    expect(rmCalls).toContainEqual(["rm", "workspace-created"]);
+    expect(rmCalls).toContainEqual(["rm", "gate-created"]);
+    expect(rmCalls).toContainEqual(["rm", "engine-created"]);
+    expect(rmCalls).toContainEqual(["rm", "restart-created"]);
     for (const call of rmCalls) {
       expect(call).not.toContain("unrelated");
     }
+    const networkRmCalls = engine
+      .calls()
+      .map((call) => call.argv)
+      .filter((argv) => argv[0] === "network" && argv[1] === "rm");
+    expect(networkRmCalls).toContainEqual(["network", "rm", "network-created"]);
   } finally {
     engine.remove();
   }

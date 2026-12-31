@@ -1,10 +1,9 @@
 import { accessSync, constants, readFileSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
-import { assertNever, Bug } from "../../shared/bug";
+import { assertNever } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import { makeError, renderError } from "../../shared/errors/error-message";
-import { DEFAULT_GLOBAL_SETTINGS } from "../../shared/global-settings";
 import type { IdSource } from "../../shared/id-source";
 import { ABSENT, type Found, failure, found, type Outcome, success } from "../../shared/outcome";
 import { ALL_RECORD_KINDS } from "../../shared/records/all-kinds";
@@ -24,7 +23,7 @@ import { ensureLocalHost, LOCAL_HOST_ID, openHostRecords } from "../hosts/host-r
 import { createHostService, type HostService, localAccess } from "../hosts/host-service";
 import { type EnginePrograms, enginePrograms } from "../hosts/select-engine";
 import { createImageBuilder } from "../images/image-builder";
-import { DEFAULT_OS_IMAGE } from "../images/pins";
+import { productBuild } from "../images/product-build";
 import {
   type ManamurlDirectories,
   makeDirectories,
@@ -47,6 +46,7 @@ import { tellSettings } from "../settings/settings-problems";
 import { decideIdentity, readIdentityFile, writeIdentityFile } from "../store/controller-identity";
 import { CONTROLLER_SCHEMA_VERSION, type OpenRefusal, openStore, type Store } from "../store/store";
 import { tellLastEnd } from "./fatal";
+import { countRunningOfProject } from "./project-count";
 
 export type Controller = {
   directories: ManamurlDirectories;
@@ -99,17 +99,6 @@ function nextStepForRefusal(refusal: OpenRefusal, stateDirectory: string): strin
       return "Install the newer version of Manamurl again.";
     default:
       return assertNever(refusal);
-  }
-}
-
-function processorType(): "x86_64" | "arm64" {
-  switch (process.arch) {
-    case "x64":
-      return "x86_64";
-    case "arm64":
-      return "arm64";
-    default:
-      throw new Bug(`the processor architecture ${process.arch} is not supported`);
   }
 }
 
@@ -350,7 +339,7 @@ export async function startController(options: {
       clock: options.clock,
       records: projectRecords,
       directories,
-      countRunning: () => 0,
+      countRunning: (projectId) => countRunningOfProject(store, projectId),
     });
     refresher.start();
     const engineOf = (hostId: string): Outcome<EngineAccess, "host_not_online"> => {
@@ -439,22 +428,20 @@ export async function startController(options: {
       projects: projectRecords,
       refresher,
       builder,
-      images: () => ({
-        settings: {
-          osImage: DEFAULT_OS_IMAGE,
-          registry: DEFAULT_GLOBAL_SETTINGS.build.registry,
-          certificates: [],
-          processor: processorType(),
-        },
-        programs: [
-          {
-            path: "/opt/manamurl/bin/manamurl",
-            mode: 0o755,
-            contents: new Uint8Array(readFileSync("dist/manamurl-container")),
-          },
-        ],
-      }),
+      images: async (host) =>
+        await productBuild(
+          settings.state().settings,
+          [
+            {
+              path: "/opt/manamurl/bin/manamurl",
+              mode: 0o755,
+              contents: new Uint8Array(readFileSync("dist/manamurl-container")),
+            },
+          ],
+          host.engine.facts.architecture,
+        ),
       accessOf,
+      settings: () => settings.state(),
       agent: options.agent ?? {
         first: () => ["bash"],
         resume: () => ["bash"],

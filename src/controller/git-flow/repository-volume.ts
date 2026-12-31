@@ -35,7 +35,9 @@ async function runInHelper(
     name,
     role: "helper",
     image: input.helperImage,
-    command: ["sleep", "infinity"],
+    // As process 1, sleep ignores SIGTERM, so `rm --force` waits the engine limit on each start.
+    // The shell traps TERM and INT; `rm --force` has no `--time` because Docker's rm has none.
+    command: ["sh", "-c", "trap 'exit 0' TERM INT; sleep infinity & wait"],
     network: { kind: "none" },
     volumes: [
       {

@@ -3015,3 +3015,79 @@ Answer: a. The test reads `HostConfig.Devices`. If the list is not empty, the se
 - Status: answered
 
 Answer: a. The orchestrator measured the two changes on the test machine (see Evidence). T11 can change `images/engine/Containerfile`: the word `nftables` at the end of the package list of the one call of `install-packages.sh`, and the line `keyring = false` after `events_logger = "file"` in `[containers]` of `/etc/containers/containers.conf`. No limit of an earlier card gets weaker: the profile still refuses `keyctl`.
+
+## Q-199 productBuild cannot have the signature of Gives, because buildSettingsOf and readCertificateFile give a Promise
+
+- Task: M2-S11-T01
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-11.md M2-S11-T01 Gives productBuild and step 1; also T02, T02b, T03, T04 and T08
+- Quote: "`productBuild(settings: GlobalSettings, programs: ManamurlFiles, processor: BuildSettings["processor"]): Outcome<ProductBuild, "file_not_readable" | "no_certificate">`"
+- Problem: Gives and every later Use give a synchronous Outcome, but the source functions readCertificateFile and buildSettingsOf are async and give a Promise; productBuild cannot read the certificate file synchronously. Step 1 now uses buildSettingsOf, which is async.
+- Options: (a) productBuild gives `Promise<Outcome<ProductBuild, ...>>`, `productImages` values and `LifecycleParts.images` give `Promise<Outcome<ProductBuild, string>>` and their callers await (b) T01 adds a synchronous certificate read and does not use readCertificateFile or buildSettingsOf
+- Proposal: (a), because Q-20 already made buildSettingsOf async and the source is the reference; the one way from GlobalSettings to BuildSettings stays buildSettingsOf.
+- Evidence: `src/controller/images/build-settings.ts` line 9 has `export async function buildSettingsOf(...): Promise<Outcome<BuildSettings, "file_not_readable" | "no_certificate">>`; `src/controller/images/certificates.ts` line 6 has `export async function readCertificateFile(...): Promise<Outcome<string[], ...>>`.
+- Status: answered
+
+Answer: a. `productBuild` gives `Promise<Outcome<ProductBuild, "file_not_readable" | "no_certificate">>`. `values` of `productImages` and `images` of `LifecycleParts` give `Promise<Outcome<ProductBuild, string>>`, and their callers wait for it. This is the signature for each later card that uses one of the three (T02, T02b, T03, T04, T08). The step `images` reads the values one time for each start.
+
+
+## Q-200 Step 1 requests a workspace before any project exists; step 2 makes the project
+
+- Task: M2-S11-T11
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-11.md M2-S11-T11 steps 1 and 2
+- Quote: "It requests a workspace and prints the failure, which has the path. ... Step 2 makes a project from `startGitServer`, stops this server, starts a workspace"
+- Problem: `createWorkspace` needs a project identifier and `makeWorkspaceRecord` gives failure `not_found` when the project is absent, but the only project is made in step 2 after step 1. Thus step 1 cannot show the certificate failure with the path.
+- Options: (a) step 1 makes the project from `startGitServer` before requesting the workspace, and step 2 stops that server and starts a workspace of the same project (b) step 1 makes a local project of its own and step 2 makes a second project from `startGitServer`
+- Proposal: (a), because the demonstration needs one project for the stopped-origin step and the output step, and no specification fixes the order of the project setup.
+- Evidence: `src/controller/lifecycle/create-workspace.ts` line 57 returns `failure("not_found", ...)` when `deps.projects.get(input.projectId)` is not found; T11 step 2 is the only step that makes a project.
+- Status: answered
+
+Answer: a. Step 1 makes the project from `startGitServer` before it requests the workspace. Step 2 stops this server and starts a workspace of the same project.
+
+## Q-201 The cleanup of the test target does not know the options with which the product makes a container
+
+- Task: M2-S11-T02b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-11.md M2-S11-T02b Files and step 3; src/testing/e2e-target.ts
+- Quote: "Thus `target.cleanup()` removes the objects."
+- Problem: `containerName` and `volumeOrNetworkName` in `e2e-target.ts` stop at an option that is not in their lists, and the product uses `--ip`, `--memory`, `--cpus`, `--pids-limit`, `--restart`, `--sysctl`, `--device` and `--disable-dns`. Thus the cleanup does not know the containers and the network of a started workspace, and the file is not in `Files`.
+- Options: (a) T02b adds these options to the lists of `e2e-target.ts` and a case to its test (b) each test removes its objects itself
+- Proposal: (a), because six cards of this sprint use this cleanup.
+- Evidence: `bun run test:e2e --jobs 1 tests/e2e/e2e-lifecycle.test.ts` on the test machine: `could not remove volume manamurl-<id>-home: object_in_use`; the two containers stayed.
+- Status: answered
+
+Answer: a. M2-S11-T02b may change `src/testing/e2e-target.ts` (only the option lists) and `src/testing/e2e-target.test.ts` (one more case). An option that is not in a list still ends the parse.
+
+## Q-202 A workspace whose first start ends before its ownership record can never be stopped or started
+
+- Task: M2-S9-T05
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-09.md M2-S9-T05 step 3; `runControlled` in src/controller/lifecycle/control.ts; found by M2-S11-T04 (IMG-24)
+- Quote: "For a record in `creating` with the mark `none`, `no_record` permits the work, because the step `containers` writes the record later."
+- Problem: A stop or a failure in the step `images` of the first start changes the state to `stopping` or `error`, while the mark stays `none` and no ownership record exists. Then `no_record` refuses each later stop and each later start, and the workspace stays in this state.
+- Options: (a) `no_record` permits the work for the mark `none` in each state (b) the first start writes the ownership record before the step `images`
+- Proposal: (a), because (b) needs the helper image, which the step `images` makes. With the mark `none`, the step `containers` did not complete, and it writes the record only if there is none, thus a different owner is still refused (STO-31, STO-33).
+- Evidence: `bun run test:e2e --jobs 1 tests/e2e/shared-build.test.ts`: `the stop of the first workspace failed with no_record: The workspace 89f6e254ec has no ownership record.`
+- Status: answered
+
+Answer: a. An assumption of the orchestrator: no specification text names the case. A record of a different owner stays `not_owner`, and a read without an answer stays `unknown`. The task `first-start-control` corrects it.
+
+## Q-203 The helper container of the repository volume ignores the stop signal, so each start waits 10 seconds
+
+- Task: M2-S7-T04
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: src/controller/git-flow/repository-volume.ts, the command of the helper container; src/testing/e2e-lifecycle.ts of M2-S11-T02b
+- Quote: "command: [\"sleep\", \"infinity\"]"
+- Problem: `sleep` as the first process of a container ignores SIGTERM, so `rm --force` waits the 10 seconds of the engine at each start and each refresh. `openE2eLifecycle` opens a second lifecycle with locks of its own, thus the host check of the controller continues a start of the test that takes longer than 45 seconds.
+- Options: (a) the helper runs a command that ends at SIGTERM, and the lifecycle of a test uses the locks of the controller (b) no change
+- Proposal: (a), because no behavior of the specification depends on the wait, and one controller has one set of locks.
+- Evidence: A trace of `tests/e2e/custom-start.test.ts` on the test machine: `rm --force manamurl-helper-...` took 10.1 of the 15 seconds of a start; with a build of 41 seconds, two starts of one workspace ran at the same time.
+- Status: answered
+
+Answer: a. An assumption of the orchestrator: no specification text names the case. The task `start-wait` corrects it.

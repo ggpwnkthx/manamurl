@@ -54,14 +54,14 @@ Expected: exit code 0; `0 requirements without a test`; `23`, the number of carr
   - `GlobalSettings` in `src/shared/global-settings.ts`: `type GlobalSettings = { baseImage?: string; build: { network?: string; registry: string; caFile?: string }; allow: string[]; modelCatalog: string; usageBias: Record<string, unknown>; automaticMoves: boolean; releaseCheck: boolean; keptTextDays: number; defaultSkillRepos?: boolean }` (M1-S5-T11)
   - `DEFAULT_GLOBAL_SETTINGS` in `src/shared/global-settings.ts`: `const DEFAULT_GLOBAL_SETTINGS: GlobalSettings` (M1-S5-T11)
   - `DEFAULT_OS_IMAGE` in `src/controller/images/pins.ts`: `const DEFAULT_OS_IMAGE: string` (M1-S3-T02)
-  - `readCertificateFile` in `src/controller/images/certificates.ts`: `readCertificateFile(path: string): Outcome<string[], "file_not_readable" | "no_certificate">` (M1-S3-T09)
+  - `buildSettingsOf` in `src/controller/images/build-settings.ts`: `buildSettingsOf(settings: GlobalSettings, processor: "x86_64" | "arm64"): Promise<Outcome<BuildSettings, "file_not_readable" | "no_certificate">>` (M1-S5-T11b, source)
   - `openSettingsFile` in `src/controller/settings/settings-file.ts`: `openSettingsFile(deps: { path: string; clock: Clock; onChange(state: SettingsState): void }): SettingsFile` (M1-S5-T12)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
 
 **Goal.** The images of a workspace use the values of the person, and a certificate file that is not readable stops the start before a build.
 
 **Steps**
-1. In `product-build.ts`, export `productBuild`. `osImage` is `baseImage`, or `DEFAULT_OS_IMAGE` without it. `network` and `registry` are those of `build`. `certificates` are the texts of `readCertificateFile(build.caFile)`, or an empty list without this setting. A `failure` of the file is the result.
+1. In `product-build.ts`, export `productBuild`. It gets the build settings from `buildSettingsOf(settings, processor)` and gives `ProductBuild` with these settings and the programs. A `failure` of `buildSettingsOf` is the result.
 2. In `start-images.ts`, let `values` get `context.host` and give an `Outcome`. A result other than `success` ends the step before each call of the builder, also for the engine image. For the kind `other_start` that keeps its image, do not call `values`.
 3. In `open-lifecycle.ts`, change `images` in the same way.
 4. In `start-controller.ts`, `images` calls `productBuild` with `state().settings` of the file that `openSettingsFile` opened there, the same programs as before, and `host.engine.facts.architecture`. It reads the state at each call. Remove the values that M2-S7-T02c wrote there.
@@ -111,13 +111,16 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `productBuild` in `src/controller/images/product-build.ts`: `productBuild(settings: GlobalSettings, programs: ManamurlFiles, processor: BuildSettings["processor"]): Outcome<ProductBuild, "file_not_readable" | "no_certificate">` (M2-S11-T01)
   - `mayStartProject` in `src/controller/projects/setting-problems.ts`: `mayStartProject(project: ProjectRecord, request: Partial<WorkspaceValues>, known: KnownValues): Outcome<true, "setting_not_correct">` (M1-S5-T07)
   - `KnownValues` in `src/shared/project-settings.ts`: `type KnownValues = { harness: string; hosts: ReadonlySet<string>; branches: ReadonlySet<string>; harnesses: ReadonlySet<string>; modelPermitted(harness: string, model: string): boolean }` (M1-S5-T05)
+  - `HostFacts` in `src/controller/hosts/examination.ts`: `type HostFacts = { engine: EngineFacts; system: SystemFacts; mark: Known<string>; at: number }` (M1-S2-T06, source)
+  - `known` in `src/shared/known.ts`: `known<T>(value: T, at: number): Known<T>` (M1-S2-T02, source)
+  - `notKnown` in `src/shared/known.ts`: `notKnown(cause: string): Known<never>` (M1-S2-T02, source)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `networkInputOf` in `src/controller/lifecycle/start.ts`: `networkInputOf(deps: LifecycleDeps, record: WorkspaceRecord): Outcome<WorkspaceNetworkInput, "bad_rule">` (M2-S7-T01c)
 
 **Goal.** No new workspace starts with settings that the person did not write.
 
 **Steps**
-1. Add the function `settings` to `LifecycleDeps` and to `LifecycleParts`. `openLifecycle` passes it on. In `start-controller.ts`, it is `state` of the file that `openSettingsFile` opened there. In `tests/e2e/start-image.test.ts`, it gives the same state with the default settings.
+1. Add the function `settings` to `LifecycleDeps` and `LifecycleParts`; `openLifecycle` passes it on. In `start-controller.ts` it is `state` of `openSettingsFile`. In `tests/e2e/start-image.test.ts` it is the default state. In `settings-refusal.test.ts`, give the bench host a status with good facts (`HostFacts`, `known`, `notKnown`).
 2. In `makeWorkspaceRecord`, read `settings().mayMakeWorkspace` before each other check. Its `failure` goes back unchanged: the message has the path of the file (PRJ-25). A start of a workspace that has a record does not read it. In `networkInputOf` of `start.ts`, `configuration` of the rules is now `settings().settings.allow`.
 3. In the bench, open the real file `<bench directory>/config.json` with `openSettingsFile` and the clock of the bench. An absent file gives the defaults. `stop` closes it.
 4. The file event of PRJ-24 comes in real time, and the delay after it is on the clock of the bench. Thus the test calls `clock.advance(100)` each 20 ms of real time until `settings().errors` has one entry. The limit is 5 seconds of real time.
@@ -128,7 +131,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `PRJ-25: a bad file at the start of the controller refuses a workspace` | `src/controller/lifecycle/settings-refusal.test.ts` | The bench gets a `directory` whose `config.json` has the text `{`. `createWorkspace` gives `failure` with `settings_not_correct`, and the text starts with `The global settings file <bench directory>/config.json is not correct.` The store has 0 workspaces, and `engine.calls()` is empty. |
 | `PRJ-24: a file that became bad keeps the last values for a new workspace` | same | The file has the registry `http://127.0.0.1:9` at first and then the text `{`. `createWorkspace` gives `success`, and `productBuild` with `settings().settings` has the registry `http://127.0.0.1:9`. |
-| `PRJ-18: a project setting that is not correct refuses the start` | same | The project record has the harness `harness-x`, and `known.harnesses` is an empty set. `createWorkspace` gives `failure` with `setting_not_correct`, and the text starts with `harness: harness-x is not correct.` The store has 0 workspaces, and `engine.calls()` is empty. |
+| `PRJ-18: a project setting that is not correct refuses the start` | same | The project record has the harness `harness-x`, and `known.harnesses` is an empty set. `createWorkspace` gives `failure` with `setting_not_correct`, and the text starts with `Harness: "harness-x" is not correct.` The store has 0 workspaces, and `engine.calls()` is empty. |
 
 **Acceptance**
 
@@ -163,16 +166,25 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `productBuild` in `src/controller/images/product-build.ts`: `productBuild(settings: GlobalSettings, programs: ManamurlFiles, processor: BuildSettings["processor"]): Outcome<ProductBuild, "file_not_readable" | "no_certificate">` (M2-S11-T01)
   - `AgentCommands` in `src/controller/lifecycle/agent-start.ts`: `type AgentCommands = { first(text: string): string[]; resume(): string[]; env: Record<string, string>; promptRoute: "argument" | "terminal" }` (M2-S7-T11)
   - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `buildContainerProgram` in `scripts/build.ts`: `buildContainerProgram(processor: "x64" | "arm64"): Promise<number>` (M2-S3-T02b, source)
+  - `createImageBuilder` in `src/controller/images/image-builder.ts`: `createImageBuilder(): ImageBuilder` (M1-S3-T04, source)
+  - `localAccess` in `src/controller/hosts/host-service.ts`: `localAccess(programs: EnginePrograms, clock: Clock, ids: IdSource): HostServiceDeps["accessOf"]` (M1-S2-T08, source)
+  - `EnginePrograms` in `src/controller/hosts/select-engine.ts`: `type EnginePrograms = { podman: EngineAccess; docker: EngineAccess }` (M1-S2-T04, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
+  - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07, source)
   - `createWorkspace` in `src/controller/lifecycle/create-workspace.ts`: `createWorkspace(deps: LifecycleDeps, input: CreateInput): Promise<Outcome<{ workspaceId: string }, string>>` (M2-S7-T02b)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
 
 **Goal.** Each later end-to-end test of the sprint gets the lifecycle on a real engine from one function.
 
 **Steps**
-1. In `e2e-lifecycle.ts`, export `openE2eLifecycle`. It starts `startController` with the `home` of the target and the agent command `["bash"]`, and waits until the local host is `online`, with a limit of 60 seconds.
-2. Make the parts from the services of this controller, with `controller.lifecycle.projects` as `projects`, and `images` with `productBuild` as `start-controller.ts` does. Then put the result of `options.change(parts)` over them. Give `openLifecycle(controller, parts)` as `deps`.
-3. `accessOf` gives the access of the host with `options.env` added to `route.env`, there and in each engine of `programs`. `observe` of these engines adds each command to `commands` and also calls `observe` of `target.engine`. Thus `target.cleanup()` removes the objects.
+1. In `e2e-lifecycle.ts`, export `openE2eLifecycle`. On `x64` and `arm64` it builds `dist/manamurl-container` with `buildContainerProgram`. It starts `startController` with the target `home`, `systemClock`, `systemIdSource`, `programs` made from `target.engine` for `podman` and `docker`, and `AgentCommands` for `["bash"]`; it waits for the local host `online`, at most 60 s.
+2. Make the parts: `clock`, `ids`, `hosts`, `controller.lifecycle.projects` as `projects`, `refresher`, `builder` from `createImageBuilder`, `settings: () => controller.settings.state()`, `images(host)` with `productBuild` and `host.engine.facts.architecture`, `accessOf` from `localAccess`, and `agent`. Put `options.change(parts)` over them; `deps` is `openLifecycle(controller, parts)`.
+3. `accessOf` gives the access of the host with `options.env` added to `route.env`, there and in each engine of `programs`. `observe` of these engines adds each command after its program word to `commands` and also calls `observe` of `target.engine`. Thus `target.cleanup()` removes the objects.
 4. `addProject` adds a project with `controller.projects.add({ kind: "person" }, { source })` and gives its identifier. A result that is not `success` throws an `Error` with the message.
 5. `close` closes the links and stops the controller. It removes no engine object.
 
@@ -180,7 +192,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `the lifecycle of a test starts a workspace and keeps its commands` | `tests/e2e/e2e-lifecycle.test.ts` | With a local git repository, `createWorkspace` gives `success`. `commands` has one `create` with the name `main` of `workspaceNames(id)`. After `close()` and `cleanup()`, `ps --all` shows no container of the workspace. |
+| `the lifecycle of a test starts a workspace and keeps its commands` | `tests/e2e/e2e-lifecycle.test.ts` | With a local git repository made by `makeGitRepository`, `addProject` and `createWorkspace` give `success`. `commands` has one `create` with the name `main` of `workspaceNames(id)`. After `close()` and `cleanup()`, the output of `ps --all --filter label=manamurl.workspace=<id> --format {{.Names}}` is empty. |
 
 **Acceptance**
 
@@ -216,7 +228,11 @@ Expected: `1 pass`, `0 fail`; exit code 0.
   - `WorkspaceLinks` in `src/controller/lifecycle/workspace-links.ts`: `class WorkspaceLinks { connect(workspaceId: string): Promise<Outcome<HelloAnswer, "not_owner">>; get(workspaceId: string): Found<WorkspaceLink>; close(workspaceId: string): void; refusal(workspaceId: string): Found<HelloRefused> } // also onStateEvent, onStatus, onEnd of M2-S7-T01b, M2-S8-T10` (M2-S9-T04b)
   - `startContainerRegistry` in `src/testing/container-registry.ts`: `startContainerRegistry(): Promise<ContainerRegistry>` (M1-S3-T07)
   - `ContainerRegistry` in `src/testing/container-registry.ts`: `type ContainerRegistry = { address: string; server: DownloadServer; push(name: string, tag: string, files: Record<string, string>): PushedImage; remove(name: string, digest: string): void; engineEnvironment(): Record<string, string>; stop(): Promise<void> }` (M1-S3-T07)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
+  - `requestRead` in `src/controller/transport/workspace-link.ts`: `requestRead(link: WorkspaceLink, method: string, params: unknown, tries: number): Promise<Outcome<unknown>>` (M2-S6-T05, source)
+  - `OLD_OS_IMAGE` in `src/testing/old-system.ts`: `const OLD_OS_IMAGE: string` (M1-S3-T12, source)
 
 **Goal.** A project with a custom image starts its workspaces from the stored digest, or not at all.
 
@@ -224,16 +240,17 @@ Expected: `1 pass`, `0 fail`; exit code 0.
 1. In `image-set.ts`, add the optional `custom` to `ImageSetRequest`, the request of `ensureWorkspaceImages`.
 2. With `custom`, make the base image and the helper image as before. Then call `getCustomImage`, and make the workspace image from `customWorkspaceImageDefinition` with `customImageReference(custom)` and the name of the base image. A result other than `success` of `getCustomImage` ends the function with this result.
 3. In `start-images.ts`, give `custom` from `settings.image`, `imageDigest` and `imageDigestAt` of the project record as `name`, `digest` and `at`, if the project has the three. The rules for the image of the last start stay as they are.
-4. In `custom-start.test.ts`, use `openE2eLifecycle`. Write the three image fields with `parts.projects.update`. For the test of IMG-47, give `engineEnvironment()` of the registry as `env`, and change no file of the person.
-5. The older system is the value `olderSystem` in the file "pins.json" of `tests/e2e/`. Its text has the form `<name>@<digest>`: the two parts are `settings.image` and `imageDigest`. If its test fails, copy the library that `ldd` names in the stage `bundle` of `bundle-programs.sh`. Install nothing in the custom image.
+4. In `custom-start.test.ts`, use `forEachTarget` and `openE2eLifecycle`. Make a local repository with `makeGitRepository`, add a project with `addProject`, make workspaces with `createWorkspace` on `LOCAL_HOST_ID`, and write the three image fields with `parts.projects.update`; `imageDigestAt` is the clock time.
+5. For IMG-47, give `engineEnvironment()` of the registry as `env`, and change no file of the person. After the tests, stop the controller and call `target.cleanup()`; it removes the engine container first, then the main container, the gates, the network and the volumes. Remove the images the test made and keep `OLD_OS_IMAGE`.
+6. The older system is the value `OLD_OS_IMAGE` in `src/testing/old-system.ts`. Its text has the form `<name>@<digest>`: the two parts are `settings.image` and `imageDigest`, and `imageDigestAt` is the clock time. If its test fails, copy the library that `ldd` names in the stage `bundle` of `bundle-programs.sh`. Install nothing in the custom image.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `IMG-47: the custom image comes before its workspace image` | `src/controller/images/image-set.test.ts` | The fake engine refuses `pull` with the text `manifest unknown`. The result is not `success` and has this text, and `calls()` has no `build` after the `pull`. |
-| `IMG-47: a start without the stored digest makes no container` | `tests/e2e/custom-start.test.ts` | The test pushes an image to `startContainerRegistry`, writes its digest into the project, and removes the digest from the registry. `createWorkspace` is not `success`, its result as JSON text contains the first 12 hexadecimal digits of the digest, and `ps --all` shows no container of the workspace. |
-| `IMG-8: the supervisor operates in the older system` | same | A workspace from `olderSystem` gets the state `running`, `ping` on its link gives `pong`, and `ldd --version` in the main container has `2.31` in its first line. |
+| `IMG-47: a start without the stored digest makes no container` | `tests/e2e/custom-start.test.ts` | The test pushes an image to `startContainerRegistry`, writes its digest into the project, and removes the digest from the registry. `createWorkspace` is not `success`, its result as JSON text contains the first 12 hexadecimal digits of the digest, and the output of `ps --all --filter label=manamurl.workspace=<id> --format {{.Names}}` is empty. |
+| `IMG-8: the supervisor operates in the older system` | same | A workspace from the project whose image fields come from `OLD_OS_IMAGE` gets the state `running`, `ping` on its link gives `pong`, and `ldd --version` in the main container has `2.31` in its first line. |
 
 **Acceptance**
 
@@ -267,15 +284,20 @@ Expected: `3 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `makeWorkspaceRecord` in `src/controller/lifecycle/create-workspace.ts`: `makeWorkspaceRecord(deps: LifecycleDeps, input: CreateInput): Promise<Outcome<CreatedStart, string>>` (M2-S7-T02b)
   - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
   - `stopWorkspace` in `src/controller/lifecycle/stop.ts`: `stopWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" }, string>>` (M2-S8-T01)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
+  - `failedStartKind` in `src/shared/records/runs.ts`: `const failedStartKind: RecordKind<FailedStartRecord>` (M0-S3-T05, source)
+  - `removeObject` in `src/controller/engine-results/end-object.ts`: `removeObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<true, EngineRefusal>>` (M1-S1-T11, source)
 
 **Goal.** Two real workspaces that start at the same time need one build, and a stop of the first one does not end it.
 
 **Steps**
-1. In `shared-build.test.ts`, use `openE2eLifecycle` for each test. With `change`, replace `images`: it calls `parts.images(host)` and adds one more file to `programs`, `/opt/manamurl/test-<random value>`, thus the images of the test are absent on the host.
+1. In `shared-build.test.ts`, use `forEachTarget` and `openE2eLifecycle`. Make a local repository with `makeGitRepository` and a project with `addProject`. With `change`, replace `images`: it calls `parts.images(host)` and adds one file to `programs`, `/opt/manamurl/test-<random value>`, chosen once per test, so both starts need the same absent image.
 2. The list of the asserts has the value of `--tag` of each command in `commands` whose first word is `build`.
-3. Make two workspaces with `makeWorkspaceRecord`. Then call `startWorkspace` with `first_start` for the two, without a wait between them.
-4. For IMG-24, wait for the first entry of the list with a limit of 60 seconds. Then call `stopWorkspace` for the first workspace, and wait for the second start.
+3. Make two workspaces with `makeWorkspaceRecord` in the project on `LOCAL_HOST_ID`. Then call `startWorkspace` with `first_start` for the two, without a wait between them.
+4. For IMG-24, wait for the first entry of the list with a limit of 60 seconds. Then call `stopWorkspace` for the first workspace, and wait for the second start. After each test, stop the controller and call `target.cleanup()`: it removes the engine container first, then the main container, the gates, the network and the volumes. Delete only the images that the `build` commands of the test tagged.
 5. If an assert fails because of a product file, do not change the assert. This card does not permit a change of that file: write a question with its path and the output.
 
 **Tests**
@@ -314,15 +336,19 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `ProjectRecords` in `src/controller/projects/project-records.ts`: `interface ProjectRecords { list(): StoredProject[]; get(id: string): Found<StoredProject>; add(id: string, make: (names: string[]) => Outcome<ProjectInput, string>): Promise<Outcome<StoredProject, string>>; update(id: string, change: ProjectChange): Promise<Outcome<StoredProject, string>> }` (M1-S5-T03b)
   - `WorkspaceValues` in `src/controller/projects/workspace-values.ts`: `type WorkspaceValues = { host: string; harness: string; model: string; nested: boolean; networkMode: "open" | "public" | "allowlist"; allow: string[]; memoryMb: Found<number>; cpus: Found<number>; pids: number }` (M1-S5-T06)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
+  - `inspectObject` in `src/controller/engine-results/objects.ts`: `inspectObject(engine: EngineAccess, object: EngineObject): Promise<Outcome<Found<ObjectData>, EngineRefusal>>` (M1-S1-T08, source)
 
 **Goal.** A real workspace has its programs in the one directory of Manamurl, the processor type of its host and the limits of its own values.
 
 **Steps**
-1. Create `started-workspace.test.ts` with `openE2eLifecycle`. Write the setting `memoryMb: 2048` into the project with `parts.projects.update`. Make workspace A with `values: { memoryMb: found(1024) }` and workspace B without `values`. Run each command with an engine `exec` in the main container.
-2. The supervisor is the process whose `/proc/<pid>/cmdline` has the word `supervisor` after the path of its program. Read its program with `readlink /proc/<pid>/exe`.
-3. The `manamurl` command of the agent is the same file as the program of the supervisor. Search all program files with `find / -xdev -type f -name 'manamurl*' -perm /111`.
-4. If an assert fails because of a product file, do not change the assert. This card does not permit a change of that file: write a question with its path and the output.
+1. Create `started-workspace.test.ts` with `forEachTarget` and `openE2eLifecycle`. Make a local repository with `makeGitRepository`, add a project with `addProject`, and write the setting `memoryMb: 2048` into the project with `parts.projects.update`.
+2. Make workspace A with `values: { memoryMb: found(1024) }` and workspace B without `values`, with `createWorkspace` on `LOCAL_HOST_ID`. Run each command with an engine `exec` in the main container. After the test, stop the controller and call `target.cleanup()`: it removes the engine container first, then the main container, the gates, the network and the volumes.
+3. The supervisor is the process whose `/proc/<pid>/cmdline` has the word `supervisor` after the path of its program. Read its program with `readlink /proc/<pid>/exe`.
+4. The `manamurl` command of the agent is the same file as the program of the supervisor. Search all program files with `find / -xdev -type f -name 'manamurl*' -perm /111`.
+5. If an assert fails because of a product file, do not change the assert. This card does not permit a change of that file: write a question with its path and the output.
 
 **Tests**
 
@@ -368,15 +394,19 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
 
 **Goal.** The mirror of a project follows its origin while a workspace of the project runs, and an origin that stopped does not stop a start.
 
 **Steps**
 1. In `project-count.ts`, export `countRunningOfProject`. It counts the workspace records of the project with the state `running`, also an adopted one, as the count of the host does. It reads the store at each call.
-2. In `start-controller.ts`, give this function as `countRunning` to `createRefresher`. Until now, the count was 0.
-3. In `refresh.test.ts`, make an origin with `startGitServer` and a workspace in `openE2eLifecycle`. Then make a second `createRefresher` with a `TestClock` as `clock`, `parts.projects` as `records`, `deps.dirs` as `directories` and `countRunningOfProject` as `countRunning`, and call its `start()`. Thus the test does not wait for 2 minutes.
-4. After `advance(120000)`, wait for the new commit in the mirror with a limit of 20 seconds of real time. Read it with `rev-parse refs/heads/main` in `controllerFiles(deps.dirs).mirror(projectId)`.
+2. In `start-controller.ts`, give `createRefresher` the function `countRunning: (projectId) => countRunningOfProject(store, projectId)`. Until now, the count was 0.
+3. In `refresh.test.ts`, use `forEachTarget`. Make a local repository with `makeGitRepository` and an origin with `startGitServer`, add a project with `addProject`, and make a workspace with `createWorkspace` on `LOCAL_HOST_ID` in `openE2eLifecycle`.
+4. Then make a second `createRefresher` with a `TestClock` as `clock`, `parts.projects` as `records`, `deps.dirs` as `directories` and `(projectId) => countRunningOfProject(deps.store, projectId)` as `countRunning`, and call its `start()`. Thus the test does not wait for 2 minutes.
+5. After `advance(120000)`, wait for the new commit in the mirror with a limit of 20 seconds of real time. Read it with `rev-parse refs/heads/main` in `controllerFiles(deps.dirs).mirror(projectId)`. Stop the second refresher and the git server at the end.
 
 **Tests**
 
@@ -414,14 +444,17 @@ Expected: `1 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `repositoryVolumeName` in `src/controller/data-model/object-names.ts`: `repositoryVolumeName(projectId: string): string` (M2-S1-T08)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `openE2eLifecycle` in `src/testing/e2e-lifecycle.ts`: `openE2eLifecycle(target: E2eTarget, options?: { change?(parts: LifecycleParts): Partial<LifecycleParts>; env?: Record<string, string> }): Promise<E2eLifecycle>` (M2-S11-T02b)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
 
 **Goal.** Each workspace reads the commits of its own origin, and only the helper container writes them.
 
 **Steps**
-1. In `repository-volume.test.ts`, make two projects with one local origin each, and one workspace of each project in one `openE2eLifecycle`.
+1. In `repository-volume.test.ts`, use `forEachTarget` and `openE2eLifecycle`, and keep the existing test `GIT-18`. Make two local repositories with `makeGitRepository`, add two projects with `addProject`, and make one workspace of each with `createWorkspace` on `LOCAL_HOST_ID`.
 2. Read the commits with `git -C /manamurl/repo rev-parse refs/heads/main` in the main container.
 3. For DAT-28, read the length of `commands`, add a commit to the first origin, and call `syncWorkspace` for its workspace. Find each later command with the word `create` and the name of the repository volume in an argument.
+4. After the tests, stop the controller and call `target.cleanup()`: it removes the engine container first, then the main container, the gates, the network and the volumes.
 
 **Tests**
 
@@ -457,6 +490,9 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `LifecycleHost` in `src/controller/lifecycle/start.ts`: `type LifecycleHost = { host: HostRecord; access: EngineAccess; engine: HostEngine; status(): HostStatus }` (M2-S7-T01)
   - `HostStatus` in `src/controller/hosts/host-state.ts`: `type HostStatus = { state: HostState; cause?: string; hint?: string; facts?: HostFacts; containers: Known<ContainerData[]>; lastGoodCheck?: number; load?: HostLoad }` (M1-S2-T11)
   - `HostLoad` in `src/controller/hosts/load.ts`: `type HostLoad = { processorLoad: Known<number>; freeMemoryBytes: Known<number>; freeVolumeBytes: Known<number>; startsInProgress: number; failedStarts: number }` (M1-S2-T11)
+  - `HostFacts` in `src/controller/hosts/examination.ts`: `type HostFacts = { engine: EngineFacts; system: SystemFacts; mark: Known<string>; at: number }` (M1-S2-T06, source)
+  - `known` in `src/shared/known.ts`: `known<T>(value: T, at: number): Known<T>` (M1-S2-T02, source)
+  - `notKnown` in `src/shared/known.ts`: `notKnown(cause: string): Known<never>` (M1-S2-T02, source)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `productImages` in `src/controller/lifecycle/start-images.ts`: `productImages(builder: ImageBuilder, values: (host: LifecycleHost) => Outcome<ProductBuild, string>): StartImages` (M2-S11-T01)
@@ -468,9 +504,9 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Goal.** A start makes no object after a read without an answer, and a load value that is not known does not stop it.
 
 **Steps**
-1. In `start-refusal.test.ts`, replace `hostOf` of the bench: it gives the host of the bench with a changed `status()`. Each test changes one value of the status and leaves the others good.
-2. For the network, use `answer` of the bench engine for `["network", "ls"]` and `["network", "inspect"]` with `unknown("timeout", "x")`. The bench writes a call of `inspect(kind, name)` as the words `<kind> inspect <name>`.
-3. For the image, call the function of `productImages` with a `StartContext` of a bench workspace, the kind `first_start` and `productBuild` with the default settings and no programs. Its `host.access` has the `program` of `makeFakeEngine("podman")` and a `TestClock`.
+1. In `start-refusal.test.ts`, replace `hostOf` of the bench: it gives the host of the bench with a changed `status()` that has good `facts` and `load`. Each test changes one value of the status and leaves the others good.
+2. For the network, use `answer` of the bench engine for `["network", "ls"]` and `["inspect", "network"]` with `unknown("timeout", "x")`. The bench writes a call of `inspect(kind, name)` as the words `inspect <kind> <name>`.
+3. For the image, call the function of `productImages` with a `StartContext` of a bench workspace, the kind `first_start` and `productBuild` with the default settings, no programs and `host.engine.facts.architecture`. Its `host.access` has the `program` of `makeFakeEngine("podman")` and a `TestClock`.
 4. There, the rule for `["image", "inspect"]` has the answer `{ hang: true }`. Wait until `calls()` has `image inspect`, then call `clock.advance(60000)`, the limit of a read.
 5. If an assert fails because of a product file, do not change the assert. This card does not permit a change of that file: write a question with its path and the output.
 
@@ -515,13 +551,15 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `WorkspaceLink` in `src/controller/transport/workspace-link.ts`: `class WorkspaceLink { start(): void; close(): void; status(): LinkStatus; request(method: string, params: unknown, limitMs?: number): Promise<Outcome<unknown, RequestReason>>; readonly terminals: TerminalClients } // also constructor, sendData of M2-S5-T07` (M2-S5-T10b)
   - `encodeFrame` in `src/shared/link/frames.ts`: `encodeFrame(frame: Frame): Outcome<Uint8Array, "too_large">` (M2-S5-T01)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `openHostStream` in `src/controller/transport/host-command.ts`: `openHostStream(route: HostRoute, argv: readonly string[]): ByteProcess` (M2-S5-T06b, source)
+  - `realEnvironment` in `src/testing/isolation.ts`: `const realEnvironment: Readonly<Record<string, string>>` (M1-S1-T12, source)
 
 **Goal.** A call to a supervisor gives success, failure or not known, and silence is never a failure.
 
 **Steps**
-1. In `supervisor-results.test.ts`, use `makeLinkPair()` for the test of ENG-1. It has the real supervisor and the real link.
-2. For the call without an answer, let `filter` drop each frame to the controller. Then move the clock by the limit of the request in `LINK_CATALOG`.
-3. For ENG-35, open a new `WorkspaceLink` to `startTestSupervisor` for each answer. The script gives one of three answers to `supervisor.report`: `{ silent: true }`, `{ ok: "text" }`, and `{ raw: <text> }` with the first 10 bytes of an `encodeFrame` answer as hexadecimal digits. The last one is an answer that has no end.
+1. In `supervisor-results.test.ts`, use `makeLinkPair()` for the test of ENG-1. It has the real supervisor and the real link; use its `clock`.
+2. For the call without an answer, let `filter` drop each frame to the controller. Then move `clock` by the limit of the request in `LINK_CATALOG`.
+3. For ENG-35, open a new `WorkspaceLink` to `startTestSupervisor` with `openHostStream({ kind: "local", env: realEnvironment }, supervisor.argv)` for each answer. The script gives one of three answers to `supervisor.report`: `{ silent: true }`, `{ ok: "text" }`, and `{ raw: <text> }` with the first 10 bytes of an `encodeFrame` answer as hex digits. The last one has no end.
 
 **Tests**
 
@@ -562,7 +600,9 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `requestRead` in `src/controller/transport/workspace-link.ts`: `requestRead(link: WorkspaceLink, method: string, params: unknown, tries: number): Promise<Outcome<unknown>>` (M2-S6-T05)
   - `requestChange` in `src/controller/transport/workspace-link.ts`: `requestChange(link: WorkspaceLink, method: string, params: unknown, op: string): Promise<Outcome<unknown>>` (M2-S6-T05)
   - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
 
 **Goal.** A person can read the last output of each container of a workspace, and the log of a supervisor has nothing of their work.
 
@@ -570,8 +610,9 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 1. In `container-outputs.ts`, export `workspaceOutputs`. It lists the containers with `ps --all --filter label=manamurl.workspace=<id> --format {{.Names}}`. A list or a host without an answer gives this result, never an empty list.
 2. For each container, call `containerOutput` with a read of `logs --tail 40 <name>` through `engine.read`. Its text is the standard output and then the standard error of the command. One read without an answer does not stop the others.
 3. The entries are in the sequence of the names. A container without output has `known: true` and an empty text.
-4. In `workspace-output.test.ts`, start a workspace with `openE2eLifecycle` and `values` `{ networkMode: "public" }`. Its task prompt is `zq91-prompt`. With `requestChange`, send `term.open` for the terminal `zq` with `argv` `["echo", "zq92-output"]`, `cwd` `/workspace`, 80 columns, 24 rows and `env` `{ ZQ_SECRET: "zq93-secret" }`.
-5. Write the file `/workspace/zq94-file` with an engine `exec`. Then send one request that fails, `term.read` for the terminal `absent`, and read `supervisor.log` with `requestRead`.
+4. In `workspace-output.test.ts`, use `forEachTarget` and `openE2eLifecycle`. Make a local repository with `makeGitRepository`, add a project with `addProject`, and start a workspace with `createWorkspace` on `LOCAL_HOST_ID`, with task prompt `zq91-prompt` and `values` `{ networkMode: "public" }`.
+5. With `requestChange` on the link of `deps.links.get(workspaceId)`, send `term.open` for terminal `zq` with `argv` `["echo", "zq92-output"]`, `cwd` `/workspace`, 80 columns, 24 rows and `env` `{ ZQ_SECRET: "zq93-secret" }`.
+6. Write the file `/workspace/zq94-file` with an engine `exec`. Then send one request that fails, `term.read` for the terminal `absent`, and read `supervisor.log` with `requestRead`. After the test, stop the controller and call `target.cleanup()`: it removes the engine container first, then the main container, the gates, the network and the volumes.
 
 **Tests**
 
@@ -613,7 +654,12 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string): Promise<GitServer>` (M1-S5-T02)
   - `workspaceOutputs` in `src/controller/diagnostics/container-outputs.ts`: `workspaceOutputs(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ container: string; output: { known: true; text: OutsideText } | { known: false; cause: string } }[], string>>` (M2-S11-T10)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
+  - `buildContainerProgram` in `scripts/build.ts`: `buildContainerProgram(processor: "x64" | "arm64"): Promise<number>` (M2-S3-T02b, source)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `LOCAL_HOST_ID` in `src/controller/hosts/host-records.ts`: `const LOCAL_HOST_ID = "local"` (M1-S2-T01, source)
+  - `repositoryVolumeName` in `src/controller/data-model/object-names.ts`: `repositoryVolumeName(projectId: string): string` (M2-S1-T08, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
 
 **Goal.** One script shows what a person gets from the carried parts, and the milestone still passes.
 
@@ -621,7 +667,7 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 1. Create `demo-m2-s11.ts` with a temporary `MANAMURL_HOME`. Step 1 writes a `build.caFile` that is absent into the settings file, `globalSettings` of `controllerFiles`, before the controller opens. It requests a workspace and prints the failure, which has the path. Then it writes `{}` and waits until `lifecycle.settings()` has no `caFile`.
 2. Step 2 makes a project from `startGitServer`, stops this server, starts a workspace, and prints `running` and the cause of the failed refresh.
 3. Step 3 prints the name and the first output line of each container of this workspace. Step 4 closes the controller, writes the text `{` into the settings file, opens a new controller, requests a workspace, and prints the refusal with the path of the file.
-4. Print `STEP <n> OK: <text>` for each step and `M2-S11 DEMO PASSED` at the end. Exit with 1 at the first step that fails. Remove all engine objects in each case.
+4. Print `STEP <n> OK: <text>` for each step and `M2-S11 DEMO PASSED` at the end. Exit with 1 at the first step that fails. Remove all engine objects in each case: the engine container first, then the main container, the gates, the network and the volumes, and the repository volume of the project.
 5. If the demonstration of the milestone below `scripts/demo/` fails, do not change it: write a question with the step and its output.
 
 **Tests**
