@@ -63,7 +63,7 @@ Expected: exit code 0; `0 requirements without a test`; `true`.
 
 **Steps**
 1. In `command.ts`, export the types and `COMMANDS`, which joins the lists of the files in `src/cli/commands/`. `--json` is an option of each command and is not in its `options`. `connect` of the context gives `failure("server-not-started", "The server is not there.")` until M3-S2-T03.
-2. Export `parseCommand`. Take the longest matching `path`, then use `parseArgs` of `node:util`. Give `failure("usage", ...)` with these texts: `Unknown command: <word>`, `Unknown option: <option>`, `The option <option> needs a value.`, `Too many arguments: <argument>`, `An argument is missing. Syntax: <syntax>`, or the text of `validate`.
+2. Export `parseCommand`. Take the longest matching `path`, then use `parseArgs` of `node:util`. Give `failure("usage", ...)` with the message one of these texts: `Unknown command: <word>`, `Unknown option: <option>`, `The option <option> needs a value.`, `Too many arguments: <argument>`, `An argument is missing. Syntax: <syntax>`, or the text of `validate`.
 3. Export `commandFailure`: an error with `outcome: "failure"`, `next` from `NEXT_STEP` and an empty `request`.
 4. Export `runCommand`. `help`, `help <command>`, `<command> help`, `--help` and `-h` print the syntax, the summary and each option on standard output and give 0. `help` without a command prints one line for each command. The word `help` counts only as the first or the last word.
 5. For each other input, `runCommand` calls `parseCommand` and then `run`. A usage failure prints its text on standard error and gives 1. A success or a wait prints `text` on standard output and gives 0. Each other result prints `what`, `cause` and `next` on standard error and gives 1. M3-S2-T04 replaces this output.
@@ -111,6 +111,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `manamurl status` in `src/cli/commands/status.ts`: `manamurl status [--json]`
 - Uses:
   - `readServerContact` in `src/controller/data-model/server-contact.ts`: `readServerContact(path: string): Promise<Outcome<Found<ServerContact>, "not_readable" | "not_correct">>` (M3-S1-T02)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
   - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms; agent?: AgentCommands; faults?: StoreFaults; openLink?: OpenLink }): Promise<Outcome<Controller, string>>` (M3-S1-T08b)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `ServerConnection` in `src/cli/api-client.ts`: `type ServerConnection = { address: string; token: Secret }` (M3-S1-T09)
@@ -126,10 +128,10 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** `manamurl serve` runs the server in the foreground, and `manamurl status` reads the hosts, projects and workspaces from it.
 
 **Steps**
-1. In `serve.ts`, export `SERVE_COMMANDS` with `serve [--port n] [--listen address] [--encrypted-route]`. It calls `startAndServe` with `startController` on `process.env` and with `enginePrograms({ kind: "local" }, <clock>)` as `programs`. It prints `Manamurl answers at <url>` on standard error and runs until `SIGINT` or `SIGTERM`. Then it stops the two and gives 0.
+1. In `serve.ts`, export `SERVE_COMMANDS` with `serve [--port n] [--listen address] [--encrypted-route]`. It calls `startAndServe` with `startController` on `context.env`, `context.clock`, `context.ids`, and `enginePrograms({ kind: "local" }, context.clock)` as `programs`. It prints `Manamurl answers at <url>` on standard error and runs until `SIGINT` or `SIGTERM`. Then it stops both and gives 0.
 2. With `--encrypted-route` and an address that is not loopback, print `This connection has no encryption of its own. Use an encrypted route.` on standard error (THR-8). A failure `address-not-permitted` or `address-in-use` prints its message and gives 1.
-3. In `server-connection.ts`, export `readConnection`. It calls `readServerContact`. An absent file is `success(ABSENT)`. A file that is not readable or not correct is a `failure`, not an absent file.
-4. Export `connectToServer`. It makes a client with `createApiClient` from the connection. Without a connection it gives `failure("server-not-started", "No server runs.")` until M3-S2-T03. `status` calls `connectToServer(context)`.
+3. In `server-connection.ts`, export `readConnection`. It calls `readServerContact` at `controllerFiles(directories).serverContact`. An absent file is `success(ABSENT)`. A file that is not readable or not correct is a `failure`, not an absent file.
+4. Export `connectToServer`. It takes the directories from `resolveDirectories` with `context.env` and calls `readConnection`. It makes a client with `createApiClient` from the connection. Without a connection it gives `failure("server-not-started", "No server runs.")` until M3-S2-T03. `status` calls `connectToServer(context)`.
 5. In `status.ts`, `status` calls `state` and prints three tables with the columns `HOST STATE`, `PROJECT SOURCE` and `WORKSPACE STATE`. A failure of the connection becomes `commandFailure("host-no-answer", "The server does not answer.", <message>)`.
 6. In `run-cli.ts`, export `startServe`. It starts `serve --port 0`, waits at most 20000 ms for the line `Manamurl answers at <url>`, and gives the URL. `stop` sends `SIGTERM` and gives the exit code.
 
@@ -168,6 +170,8 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `openBrowser` in `src/cli/browser.ts`: `openBrowser(url: string, tab: boolean, env: Record<string, string | undefined>): Promise<Outcome<true, "no-browser">>`
 - Uses:
   - `notKnown` in `src/shared/known.ts`: `notKnown(cause: string): Known<never>` (M1-S2-T02)
+  - `createApiClient` in `src/cli/api-client.ts`: `createApiClient(connection: ServerConnection, ids: IdSource, clock: Clock): ApiClient` (M3-S1-T09)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
   - `HostView` in `src/shared/host-view.ts`: `type HostView = { id: string; name: string; state: string; cause?: string; hint?: string; lastGoodCheck?: number; engine: Known<string>; containerCount: Known<number>; load?: HostViewLoad; warnings: string[] }` (M1-S2-T13)
   - `hostLines` in `src/shared/host-view.ts`: `hostLines(view: HostView, now: number): string[]` (M1-S2-T13)
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
@@ -181,7 +185,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `browser.ts`, export `openBrowser`. Without `tab`, start the first of `chromium`, `google-chrome`, `microsoft-edge` in `PATH` with `--app=<url>`. With `tab`, or without one of them, start `xdg-open <url>` (`open` on macOS). Without a program, give `no-browser`.
-2. Add the command with the empty path and the option `--tab` to `SERVE_COMMANDS`. It uses the server of `readConnection` if `/health` answers, else it does what `serve` does. Then it calls `login.code` and `openBrowser` with `<url>/#code=<code>`. For `no-browser`, print the link on standard error.
+2. Add the command with the empty path and the option `--tab` to `SERVE_COMMANDS`. It uses `resolveDirectories` on `context.env` and the server of `readConnection` if `/health` answers, else it does what `serve` does. It makes a client with `createApiClient`, calls `login.code`, and calls `openBrowser` with `<url>/#code=<code>`. For `no-browser`, print the link on standard error.
 3. For an `online` host with `containersKnown: false`, make a `HostView` from the `Host`, with `notKnown(cause)` for each value that the state does not have. Print the line of `hostLines` that starts with `containers:` below the tables (ENG-28).
 
 **Tests**
@@ -225,6 +229,8 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `readConnection` in `src/cli/server-connection.ts`: `readConnection(directories: ManamurlDirectories): Promise<Outcome<Found<ServerConnection>, "contact-file-not-readable">>` (M3-S2-T02)
   - `connectToServer` in `src/cli/server-connection.ts`: `connectToServer(context: CliContext): Promise<Outcome<ApiClient, "server-not-started" | "contact-file-not-readable">>` (M3-S2-T02)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
 
 **Goal.** A command finds the server or starts one, and never starts a second controller for one store.
 
@@ -242,7 +248,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `CLI-8: a command starts one server if none runs` | `src/cli/server-connection.test.ts` | On a new home, `runCli(["status"], { home })` gives `exitCode` 0. The process identifier in `store.owner` is the same after a second `status`. The test ends this process with `SIGTERM`. |
-| `CLI-8: a server that does not answer stops the command` | same | The program `store-child.ts` with the mode `hold` has the store. The contact file names a port of the test that accepts and never answers. `status` gives `exitCode` 1, `stderr` has `process <pid>` of that program, and `server-start.log` is absent. |
+| `CLI-8: a server that does not answer stops the command` | same | The program `store-child.ts` with the mode `hold` has the store. The contact file contains a port of the test that accepts and never answers. `status` gives `exitCode` 1, `stderr` has `process <pid>` of that program, and `server-start.log` is absent. |
 | `CLI-8: two commands at the same time start one server` | same | Two `runCli(["status"], { home })` with `Promise.all` on a new home each give `exitCode` 0, and the process in `store.owner` runs. |
 | `STO-25: the lock check changes nothing` | `src/controller/store/lock-check.test.ts` | For an open store the result is `held: true` with `process <process.pid>`. After `close()` it is `held: false`, and the SHA-256 of `store.db` is the same before and after the check. |
 
@@ -279,6 +285,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `Delivery` in `src/shared/api/delivery.ts`: `type Delivery = { status: "sent" | "waits" | "started" | "failed" | "maybe"; queueId?: string; position?: number; cause?: string }`
 - Uses:
   - `hostKind` in `src/shared/records/hosts.ts`: `const hostKind: RecordKind<HostRecord>` (M0-S3-T02)
+  - `METHODS` in `src/shared/api/method.ts`: `const METHODS: Map<string, MethodDefinition>` (M3-S1-T03)
+  - `createApiClient` in `src/cli/api-client.ts`: `createApiClient(connection: ServerConnection, ids: IdSource, clock: Clock): ApiClient` (M3-S1-T09)
   - `startServer` in `src/server/server.ts`: `startServer(options: ServerOptions): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted">>` (M3-S1-T01)
   - `CallTarget` in `src/shared/api/method.ts`: `interface CallTarget { call(method: string, params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T03)
   - `apiErrorSchema` in `src/shared/api/errors.ts`: `const apiErrorSchema: z.ZodType<ApiError>` (M3-S1-T04)
@@ -410,6 +418,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `productHandlers` in `src/controller/server-interface/state.ts`: `productHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
   - `hostObject` in `src/controller/server-interface/state.ts`: `hostObject(controller: Controller, record: HostRecord): Host` (M3-S1-T10)
   - `Host` in `src/shared/api/state.ts`: `type Host // the fields of table 16` (M3-S1-T10)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05, source)
 
 **Goal.** A client can add, change, examine and remove a host through the server interface.
 
@@ -462,6 +472,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `commandFailure` in `src/cli/command.ts`: `commandFailure(code: ErrorCode, what: string, cause: string): CommandResult` (M3-S2-T01)
   - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
+  - `table` in `src/cli/output.ts`: `table(columns: string[], rows: string[][]): string` (M3-S2-T04)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `selectHost` in `src/cli/select.ts`: `selectHost(name: string, hosts: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
   - `host.add` in `src/shared/api/hosts.ts`: `host.add({ target: string; name?: string; port?: number; identityFile?: string; engine?: "podman" | "docker"; logins?: boolean }): Host` (M3-S2-T06)
   - `host.update` in `src/shared/api/hosts.ts`: `host.update({ id: string; name?: string; engine?: "podman" | "docker"; logins?: boolean; maxWorkspaces?: number }): Host` (M3-S2-T06)
@@ -527,6 +539,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; registry: SecretRegistry; problems: Problems; hosts: HostService; projects: ProjectService; refresher: Refresher; lifecycle: LifecycleDeps; clock: Clock; ids: IdSource; stop(): Promise<void> }` (M3-S1-T02)
   - `productHandlers` in `src/controller/server-interface/state.ts`: `productHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
   - `projectObject` in `src/controller/server-interface/state.ts`: `projectObject(record: ProjectRecord): Project` (M3-S1-T10)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
   - `Project` in `src/shared/api/state.ts`: `type Project // the fields of table 16` (M3-S1-T10)
 
 **Goal.** A client can add a project and change its settings through the server interface.
@@ -577,7 +590,12 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `CommandSpec` in `src/cli/command.ts`: `type CommandSpec = { path: string[]; syntax: string; summary: string; positionals: { min: number; max: number }; options: OptionSpec[]; validate?(input: CommandInput): string | undefined; run(input: CommandInput, context: CliContext): Promise<CommandResult> }` (M3-S2-T01)
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `selectHost` in `src/cli/select.ts`: `selectHost(name: string, hosts: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
+  - `selectProject` in `src/cli/select.ts`: `selectProject(name: string, projects: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
+  - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
   - `project.add` in `src/shared/api/projects.ts`: `project.add({ source: string; name?: string; host?: string; harness?: string; egress?: Egress }): Project` (M3-S2-T07)
+  - `project.update` in `src/shared/api/projects.ts`: `project.update({ id: string; patch: Partial<Project> }): Project` (M3-S2-T07)
 
 **Goal.** A person adds a project and changes its settings from the command line.
 
@@ -585,7 +603,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 1. In `project.ts`, export `PROJECT_COMMANDS` and add it to `COMMANDS`. `project add <address or directory> [--name] [--host] [--harness] [--network mode]` makes a path of an existing directory absolute, and sends `project.add` with a time limit of 600000 ms, because the first copy can be large.
 2. `--network` accepts `public`, `allowlist` and `open` and goes into `egress: { mode, allow: [] }`. Another value is a usage failure. Without the option, send no `egress`: the controller then uses `public` (PRJ-52). `--host` takes a name and sends the identifier that `selectHost` gives.
 3. After a success, print the lines `Project: <name>`, `Main branch: <branch>` and `Network mode: <mode>`.
-4. `project set <project> <options>` has the options of `PROJECT_SETTINGS`, and makes its `options` from this list. Each given value goes to the field of the patch at the path that `PROJECT_FIELDS` has for its `key`.
+4. `project set <project> <options>` finds the project with `selectProject` in the answer of `state`, has the options of `PROJECT_SETTINGS`, and makes its `options` from this list. It sends `project.update` with each given value in the field of the patch at the path that `PROJECT_FIELDS` has for its `key`.
 5. The form of a value: `on` and `off` become `true` and `false`; `--allow` and `--ports` are lists with commas; `--memory`, `--cpus`, `--pids`, `--test-limit` and `--ports` are numbers, and a text that is not a number is a usage failure. An empty value sends `null`, which means the default.
 6. `project set` without an option is a usage failure. After a success, print one line `<label>: <value>` for each changed setting.
 
@@ -629,6 +647,9 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 - Uses:
   - `benchController` in `src/testing/test-controller.ts`: `benchController(bench: LifecycleBench): Promise<{ controller: Controller; stop(): Promise<void> }>` (M3-S1-T08c)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b, source)
+  - `OPERATION` in `src/shared/records/operation.ts`: `const OPERATION: RecordKind<StoredOperation>` (M0-S2-T11, source)
+  - `ProjectRecords` in `src/controller/projects/project-records.ts`: `interface ProjectRecords { list(): StoredProject[]; get(id: string): Found<StoredProject>; add(id: string, make: (names: string[]) => Outcome<ProjectInput, string>): Promise<Outcome<StoredProject, string>>; update(id: string, change: ProjectChange): Promise<Outcome<StoredProject, string>> }` (M1-S5-T03b, source)
   - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
   - `runBackgroundTask` in `src/controller/diagnostics/background.ts`: `runBackgroundTask(context: { logger: Logger; problems: Problems; ids: IdSource }, name: string, task: () => Promise<Outcome<true>>): Promise<void>` (M0-S4-T09)
   - `valuesForWorkspace` in `src/controller/projects/workspace-values.ts`: `valuesForWorkspace(request: Partial<WorkspaceValues>, project: ProjectRecord): WorkspaceValues` (M1-S5-T06)
@@ -644,9 +665,9 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `src/shared/api/workspaces.ts`, define `workspace.create` (class `host`) and `workspace.pin` (class `record`).
-2. In `src/shared/records/projects.ts`, add to the schema of `workspaceKind` the optional fields `operationId` (32 hexadecimal digits), `createdAt` and `pinnedAt`. `pinnedAt` takes the place of `pinned`: an entry with `pinned: true` and without a time counts as a pin with the time 0. They are an addition to the specification.
+2. In `src/shared/records/projects.ts`, add to `workspaceKind` the optional fields `operationId` (32 hexadecimal digits), `createdAt` and `pinnedAt`. Keep `pinned` optional for old records, because existing callers still write `pinned: false`. `pinnedAt` takes the place of `pinned`: `pinned: true` without a time counts as a pin at time 0. They are an addition to the specification.
 3. In `create-workspace.ts`, add the optional fields `id` and `operation` to `CreateInput`. The other fields stay. A given `id` is the identifier of the workspace; without it, `makeWorkspaceRecord` makes one as before. `makeWorkspaceRecord` stores it as `operationId`, and `clock.now()` as `createdAt`, in the transaction that makes the record. It stays the only function that makes a record.
-4. In `src/controller/lifecycle/calls.ts`, export `lifecycleHandlers`. `workspace.create` calls `makeWorkspaceRecord` with the prompt, `base` as `branch`, the host of the call or of `valuesForWorkspace`, and the other values as `values`. Then it runs `startWorkspace` with `first_start` in `runBackgroundTask` with the name `start:<id>`, and answers with `workspaceObject`.
+4. In `src/controller/lifecycle/calls.ts`, export `lifecycleHandlers`. `workspace.create` reads project from `controller.lifecycle.projects`, calls `makeWorkspaceRecord` with the prompt, `base` as `branch`, the call host or `valuesForWorkspace` host, and the other values as `values`, then runs `startWorkspace` with `first_start` in `runBackgroundTask` named `start:<id>` and answers `workspaceObject`.
 5. Map the reasons of `makeWorkspaceRecord` with `withCode`: `invalid` gives `parameter-not-valid`; `not_found`, `host_absent` and `project_absent` give `object-not-known`; `no_base_commit` gives `origin-no-answer`; `setting_not_correct` gives `settings-not-valid`; `host_not_online` gives `engine-no-answer`; each other `StartRefusal` gives `state-not-permitted`.
 6. `examine` of `workspace.create` looks for the workspace whose `operationId` is `context.operation`. It gives its `workspaceObject`, or `ABSENT`. If its state is `creating`, the continuation of the controller start does the rest.
 7. `workspace.pin` writes `pinnedAt` with `clock.now()`, or removes it for `pinned: false`. An unknown workspace gives `object-not-known`. Let `workspaceObject` give `pinnedAt`. Add `lifecycleHandlers` to `productHandlers`.
@@ -687,9 +708,10 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `manamurl new` in `src/cli/commands/workspaces.ts`: `manamurl new "<task>" [--project <name>] [--host <name>] [--harness <name>] [--model <name>] [--name <name>] [--base <branch>]`
   - `manamurl ls` in `src/cli/commands/workspaces.ts`: `manamurl ls [--archived] [--json]`
 - Uses:
-  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
-  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
-  - `Workspace` in `src/shared/api/state.ts`: `type Workspace // the fields of table 16, with AgentStatus and TerminalInfo` (M3-S1-T10)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
+  - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `commandFailure` in `src/cli/command.ts`: `commandFailure(code: ErrorCode, what: string, cause: string): CommandResult` (M3-S2-T01)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
@@ -699,13 +721,14 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `selectHost` in `src/cli/select.ts`: `selectHost(name: string, hosts: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
   - `findProject` in `src/cli/select.ts`: `findProject(option: string | undefined, repository: Outcome<Found<Repository>, "git-failed">, projects: readonly (NamedObject & { source: string })[]): Outcome<NamedObject, "absent" | "ambiguous" | "ask-for-project">` (M3-S2-T05)
   - `workspace.create` in `src/shared/api/workspaces.ts`: `workspace.create({ projectId: string; prompt?: string; name?: string; base?: string; hostId?: string; harness?: string; model?: string; nested?: boolean; egress?: Egress; limits?: Limits }): Workspace` (M3-S2-T08)
+  - `workspace.pin` in `src/shared/api/workspaces.ts`: `workspace.pin({ id: string; pinned?: boolean }): null` (M3-S2-T08)
 
 **Goal.** `manamurl new` starts a workspace on the selected host with the selected name, and `ls` lists the workspaces.
 
 **Steps**
 1. In `workspaces.ts`, export `WORKSPACE_COMMANDS` and add it to `COMMANDS`. `new "<task>" [--project] [--host] [--harness] [--model] [--name] [--base]` gets the project from `findProject` with the result of `readRepository`, and the host from `selectHost`.
 2. Send `workspace.create` with the task as `prompt` and only the given values. The text is `The start of <name> continues. Use "manamurl ls" to see its state.` An empty task is a usage failure.
-3. Export `sortWorkspaces`: first those with `pinnedAt`, the newest pin first, then the others by `stateAt`, the newest first. `ls` prints the columns `NAME`, `PROJECT`, `HOST`, `STATE` and `PIN`. `STATE` is the field `shown`, and `PIN` is `pin` or empty.
+3. Export `sortWorkspaces`: first those with `pinnedAt`, the newest pin first, then the others by `stateAt`, the newest first. `ls` prints the columns `NAME`, `PROJECT`, `HOST`, `STATE` and `PIN`. `STATE` is the field `shown`, and `PIN` is the text `pin` or empty.
 4. `ls` leaves out each workspace with `archivedAt`. `ls --archived` lists only those.
 5. `pin <workspace>` and `unpin <workspace>` use `selectWorkspace` and send `workspace.pin` with `pinned: true` or `false`. `model` is in the help and gives `commandFailure("function-not-available", ...)` until M5-S7.
 6. In `tests/e2e/command-line.test.ts`, use `forEachTarget("command line", ...)`. In `beforeAll`, call `startServe(target.home)`, make a repository with `makeGitRepository`, and run `runCli(["project", "add", <path>, "--name", "demo"], { home: target.home })`.
@@ -758,6 +781,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 - Uses:
   - `Store.put` in `src/controller/store/store.ts`: `put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>>` (M0-S2-T01b)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `newShortId` in `src/shared/records/identifiers.ts`: `newShortId(ids: IdSource): string` (M0-S3-T01)
   - `confirmationRequestKind` in `src/shared/records/texts.ts`: `const confirmationRequestKind: RecordKind<ConfirmationRequestRecord>` (M0-S3-T07c)
   - `ErrorCode` in `src/shared/errors/error-codes.ts`: `type ErrorCode = keyof typeof ERROR_CODES` (M0-S4-T06)
@@ -812,11 +836,14 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `confirmResult` in `src/cli/confirm.ts`: `confirmResult(outcome: Outcome<string, "refused" | "waits" | ErrorCode>): CommandResult`
 - Uses:
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
   - `ApiClient` in `src/cli/api-client.ts`: `interface ApiClient { call(method: string, params: object, options?: { operation?: string; timeoutMs?: number }): Promise<Outcome<unknown, ErrorCode> & { error?: ApiError }> }` (M3-S1-T09)
   - `CliContext` in `src/cli/command.ts`: `type CliContext = { env: Record<string, string | undefined>; stdin: NodeJS.ReadStream; stdout: NodeJS.WritableStream; stderr: NodeJS.WritableStream; cwd: string; clock: Clock; ids: IdSource; connect(): Promise<Outcome<ApiClient, string>> }` (M3-S2-T01)
   - `CommandResult` in `src/cli/command.ts`: `type CommandResult = { kind: "success" | "wait"; data: unknown; text: string } | { kind: "failure" | "not-known"; error: ApiError }` (M3-S2-T01)
+  - `CommandInput` in `src/cli/command.ts`: `type CommandInput = { args: string[]; options: Map<string, string | true>; json: boolean }` (M3-S2-T01)
   - `commandFailure` in `src/cli/command.ts`: `commandFailure(code: ErrorCode, what: string, cause: string): CommandResult` (M3-S2-T01)
   - `resultOf` in `src/cli/output.ts`: `resultOf<T>(outcome: Outcome<T> & { error?: ApiError }, what: string, toText: (value: T) => string): CommandResult` (M3-S2-T04)
+  - `finish` in `src/cli/output.ts`: `finish(result: CommandResult, input: CommandInput, context: CliContext): number` (M3-S2-T04)
   - `effect.get` in `src/shared/api/effects.ts`: `effect.get({ method: string; params: object }): Effect` (M3-S2-T09)
   - `confirmation.add` in `src/shared/api/effects.ts`: `confirmation.add({ method: string; params: object; effect: string }): { id: string; expiresAt: number }` (M3-S2-T09)
   - `Effect` in `src/shared/effect.ts`: `type Effect = EffectContent & { effect: string }` (M3-S2-T09)
@@ -1038,6 +1065,9 @@ Expected: `6 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `manamurl rm` in `src/cli/commands/remove.ts`: `manamurl rm <workspace> [--force]`
 - Uses:
   - `CommandSpec` in `src/cli/command.ts`: `type CommandSpec = { path: string[]; syntax: string; summary: string; positionals: { min: number; max: number }; options: OptionSpec[]; validate?(input: CommandInput): string | undefined; run(input: CommandInput, context: CliContext): Promise<CommandResult> }` (M3-S2-T01)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
+  - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
   - `selectWorkspace` in `src/cli/select.ts`: `selectWorkspace(name: string, workspaces: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
   - `WORKSPACE_COMMANDS` in `src/cli/commands/workspaces.ts`: `const WORKSPACE_COMMANDS: CommandSpec[]` (M3-S2-T08b)
   - `confirmation.add` in `src/shared/api/effects.ts`: `confirmation.add({ method: string; params: object; effect: string }): { id: string; expiresAt: number }` (M3-S2-T09)
@@ -1095,6 +1125,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `inlineOutside` in `src/cli/quote.ts`: `inlineOutside(text: string): string`
 - Uses:
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
+  - `table` in `src/cli/output.ts`: `table(columns: string[], rows: string[][]): string` (M3-S2-T04)
   - `CommandInput` in `src/cli/command.ts`: `type CommandInput = { args: string[]; options: Map<string, string | true>; json: boolean }` (M3-S2-T01)
   - `CliContext` in `src/cli/command.ts`: `type CliContext = { env: Record<string, string | undefined>; stdin: NodeJS.ReadStream; stdout: NodeJS.WritableStream; stderr: NodeJS.WritableStream; cwd: string; clock: Clock; ids: IdSource; connect(): Promise<Outcome<ApiClient, string>> }` (M3-S2-T01)
 
@@ -1211,6 +1242,8 @@ Expected: `19 pass`, `0 fail`; exit code 0.
   - `linkToWorkspace` in `src/controller/components/workspace-access.ts`: `linkToWorkspace(controller: Controller, workspaceId: string): Outcome<WorkspaceLink, "workspace-no-answer">` (M3-S1-T08b)
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; registry: SecretRegistry; problems: Problems; hosts: HostService; projects: ProjectService; refresher: Refresher; lifecycle: LifecycleDeps; clock: Clock; ids: IdSource; stop(): Promise<void> }` (M3-S1-T02)
   - `TerminalClients` in `src/controller/transport/terminal-clients.ts`: `class TerminalClients { add(terminal: string, client: TerminalClient): () => void; linkClosed(): void; attach(link: WorkspaceLink, terminal: { id: string; generation: number }, client: TerminalClient): Promise<Outcome<OpenTerminal, string>>; onData(frame: Frame): void }` (M3-S2-T13)
+  - `TerminalServerMessage` in `src/shared/api/terminals.ts`: `type TerminalServerMessage = { type: "reset"; snapshot: string; cols: number; rows: number } | { type: "ended"; exitCode?: number }` (M3-S2-T13)
+  - `TerminalClientMessage` in `src/shared/api/terminals.ts`: `type TerminalClientMessage = { cols: number; rows: number }` (M3-S2-T13)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
 
 **Goal.** A client opens one terminal of one workspace over `/ws/terminal`, gets its screen, sends input and gets output. This is the thin form that `attach` needs.
@@ -1251,7 +1284,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 - Depends on: M3-S2-T10, M3-S2-T13
 - Implements: none
 - Secondary: CLI-20
-- Read: docs/specs/interfaces/server-interface.md table 16 row `Check` and table 20 row `workspace.audit`; docs/specs/hosts/containers.md requirements ISO-21 to ISO-25
+- Read: docs/specs/interfaces/server-interface.md table 16 row `Check` and table 20 row `workspace.audit`; docs/specs/isolation/containers.md requirements ISO-21 to ISO-25
 - Files: change `src/shared/api/workspaces.ts`; change `src/controller/lifecycle/start-steps.ts`; change `src/controller/lifecycle/calls.ts`; change `src/controller/lifecycle/calls.test.ts`
 - Gives:
   - `workspace.audit` in `src/shared/api/workspaces.ts`: `workspace.audit({ id: string }): { at: number; containers: { name: string; role: string; checks: Check[] }[] }`
@@ -1270,7 +1303,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Define `workspace.audit` with the class `host` and `unanswered: "engine-no-answer"`.
-2. In `start-steps.ts`, move the body of the step `audit` into the exported function `auditWorkspace`. It does the audit of all containers with `createAudit`, whose `record` stores the result with `auditRecorder` and keeps it. It gives this `AuditResult` also when a check failed. The step gives `failure("audit_failed", ...)` if `passed` is `false`, as before.
+2. In `start-steps.ts`, move the body of the step `audit` into `auditWorkspace`. It audits all containers with `createAudit`, whose `record` stores the result with `auditRecorder` and keeps it. It gives this `AuditResult` also when a check failed. If `passed` is `false`, the step gives `failure("audit_failed", message)` with the failure text of `src/controller/containers/audit.ts`.
 3. In `calls.ts`, add the handler of `workspace.audit`. It works only for the stored state `running`; each other state gives `state-not-permitted`. It calls `auditWorkspace`.
 4. Each `AuditCheck` becomes a `Check`: `id` and `label` are its `id`. The state `ok` gives `ok`, `fail` gives `fail`, and `not_known` gives `not known`. The last two have `found` as the cause.
 5. `examine` gives `ABSENT`: an audit that was interrupted runs again, because it changes no object.
@@ -1312,8 +1345,13 @@ Expected: `13 pass`, `0 fail`; exit code 0.
   - `CommandSpec` in `src/cli/command.ts`: `type CommandSpec = { path: string[]; syntax: string; summary: string; positionals: { min: number; max: number }; options: OptionSpec[]; validate?(input: CommandInput): string | undefined; run(input: CommandInput, context: CliContext): Promise<CommandResult> }` (M3-S2-T01)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `readConnection` in `src/cli/server-connection.ts`: `readConnection(directories: ManamurlDirectories): Promise<Outcome<Found<ServerConnection>, "contact-file-not-readable">>` (M3-S2-T02)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
+  - `table` in `src/cli/output.ts`: `table(columns: string[], rows: string[][]): string` (M3-S2-T04)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
+  - `selectWorkspace` in `src/cli/select.ts`: `selectWorkspace(name: string, workspaces: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
   - `WORKSPACE_COMMANDS` in `src/cli/commands/workspaces.ts`: `const WORKSPACE_COMMANDS: CommandSpec[]` (M3-S2-T08b)
   - `terminal.shell` in `src/shared/api/terminals.ts`: `terminal.shell({ id: string }): TerminalInfo` (M3-S2-T13)
+  - `workspace.audit` in `src/shared/api/workspaces.ts`: `workspace.audit({ id: string }): { at: number; containers: { name: string; role: string; checks: Check[] }[] }` (M3-S2-T14)
 
 **Goal.** A person works in a terminal of a workspace from their own terminal, and reads the result of a new audit.
 
@@ -1360,14 +1398,22 @@ Expected: `2 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 - Gives:
   - `withRepeats` in `src/cli/repeat.ts`: `withRepeats(client: ApiClient, clock: Clock, ids: IdSource): ApiClient`
 - Uses:
-  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
-  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
-  - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09, source)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08, source)
+  - `METHODS` in `src/shared/api/method.ts`: `const METHODS: Map<string, MethodDefinition>` (M3-S1-T03)
+  - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
+  - `startServer` in `src/server/server.ts`: `startServer(options: ServerOptions): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted">>` (M3-S1-T01)
+  - `createApiClient` in `src/cli/api-client.ts`: `createApiClient(connection: ServerConnection, ids: IdSource, clock: Clock): ApiClient` (M3-S1-T09)
+  - `DropAnswerProxy` in `src/testing/drop-answer-proxy.ts`: `type DropAnswerProxy = { address: string; seen: { method: string; path: string; headers: Record<string, string> }[]; dropNext(count: number): void; close(): Promise<void> }` (M3-S1-T09)
+  - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01, source)
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `ApiClient` in `src/cli/api-client.ts`: `interface ApiClient { call(method: string, params: object, options?: { operation?: string; timeoutMs?: number }): Promise<Outcome<unknown, ErrorCode> & { error?: ApiError }> }` (M3-S1-T09)
   - `startDropAnswerProxy` in `src/testing/drop-answer-proxy.ts`: `startDropAnswerProxy(target: string, mode: "before" | "middle"): Promise<DropAnswerProxy>` (M3-S1-T09)
   - `connectToServer` in `src/cli/server-connection.ts`: `connectToServer(context: CliContext): Promise<Outcome<ApiClient, "server-does-not-answer" | "server-not-started" | "contact-file-not-readable">>` (M3-S2-T03)
   - `resultOf` in `src/cli/output.ts`: `resultOf<T>(outcome: Outcome<T> & { error?: ApiError }, what: string, toText: (value: T) => string): CommandResult` (M3-S2-T04)
+  - `finish` in `src/cli/output.ts`: `finish(result: CommandResult, input: CommandInput, context: CliContext): number` (M3-S2-T04)
   - `workspace.create` in `src/shared/api/workspaces.ts`: `workspace.create({ projectId: string; prompt?: string; name?: string; base?: string; hostId?: string; harness?: string; model?: string; nested?: boolean; egress?: Egress; limits?: Limits }): Workspace` (M3-S2-T08)
 
 **Goal.** A command that gets no answer to a change sends it again with the same operation identifier, and one script shows the sprint.
@@ -1379,7 +1425,7 @@ Expected: `2 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 4. Let `connectToServer` return `withRepeats(client, context.clock, context.ids)`.
 5. Create `demo-m3-s2.ts`. It uses `dist/manamurl` with `runProgram` and a temporary `MANAMURL_HOME`. Step 1 runs `--help`. Step 2 runs `serve --port 0` in the background and `status`. Step 3 runs `project add` for a repository of `makeGitRepository`. Step 4 runs `new "x" --name demo` and `ls` until `running`.
 6. Step 5 runs `attach demo --shell` in a pseudo terminal with the command `echo $((40+2))` and 0x1C. Step 6 runs `audit demo`. Step 7 runs `stop demo`, `start demo` and `ls --json`. Step 8 runs `rm demo --froce` and prints its exit code 1. Each step prints `STEP <n> OK: <text>`.
-7. At the end, also after a failed step, remove the containers, volumes and networks with the label `manamurl.workspace=<id of demo>`, stop the server, delete the directory, and then print `M3-S2 DEMO PASSED` if no step failed.
+7. At the end, also after a failed step, remove the containers, volumes and networks with the label `manamurl.workspace=<id of demo>`, stop the server, delete the directory, then print `M3-S2 DEMO PASSED` and exit 0 if no step failed, else exit 1 (docs/build/conventions.md section 8).
 
 **Tests**
 
