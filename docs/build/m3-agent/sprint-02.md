@@ -63,7 +63,7 @@ Expected: exit code 0; `0 requirements without a test`; `true`.
 
 **Steps**
 1. In `command.ts`, export the types and `COMMANDS`, which joins the lists of the files in `src/cli/commands/`. `--json` is an option of each command and is not in its `options`. `connect` of the context gives `failure("server-not-started", "The server is not there.")` until M3-S2-T03.
-2. Export `parseCommand`. Take the longest matching `path`, then use `parseArgs` of `node:util`. Give `failure("usage", ...)` with these texts: `Unknown command: <word>`, `Unknown option: <option>`, `The option <option> needs a value.`, `Too many arguments: <argument>`, `An argument is missing. Syntax: <syntax>`, or the text of `validate`.
+2. Export `parseCommand`. Take the longest matching `path`, then use `parseArgs` of `node:util`. Give `failure("usage", ...)` with the message one of these texts: `Unknown command: <word>`, `Unknown option: <option>`, `The option <option> needs a value.`, `Too many arguments: <argument>`, `An argument is missing. Syntax: <syntax>`, or the text of `validate`.
 3. Export `commandFailure`: an error with `outcome: "failure"`, `next` from `NEXT_STEP` and an empty `request`.
 4. Export `runCommand`. `help`, `help <command>`, `<command> help`, `--help` and `-h` print the syntax, the summary and each option on standard output and give 0. `help` without a command prints one line for each command. The word `help` counts only as the first or the last word.
 5. For each other input, `runCommand` calls `parseCommand` and then `run`. A usage failure prints its text on standard error and gives 1. A success or a wait prints `text` on standard output and gives 0. Each other result prints `what`, `cause` and `next` on standard error and gives 1. M3-S2-T04 replaces this output.
@@ -111,6 +111,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `manamurl status` in `src/cli/commands/status.ts`: `manamurl status [--json]`
 - Uses:
   - `readServerContact` in `src/controller/data-model/server-contact.ts`: `readServerContact(path: string): Promise<Outcome<Found<ServerContact>, "not_readable" | "not_correct">>` (M3-S1-T02)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
   - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms; agent?: AgentCommands; faults?: StoreFaults; openLink?: OpenLink }): Promise<Outcome<Controller, string>>` (M3-S1-T08b)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `ServerConnection` in `src/cli/api-client.ts`: `type ServerConnection = { address: string; token: Secret }` (M3-S1-T09)
@@ -126,10 +128,10 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** `manamurl serve` runs the server in the foreground, and `manamurl status` reads the hosts, projects and workspaces from it.
 
 **Steps**
-1. In `serve.ts`, export `SERVE_COMMANDS` with `serve [--port n] [--listen address] [--encrypted-route]`. It calls `startAndServe` with `startController` on `process.env` and with `enginePrograms({ kind: "local" }, <clock>)` as `programs`. It prints `Manamurl answers at <url>` on standard error and runs until `SIGINT` or `SIGTERM`. Then it stops the two and gives 0.
+1. In `serve.ts`, export `SERVE_COMMANDS` with `serve [--port n] [--listen address] [--encrypted-route]`. It calls `startAndServe` with `startController` on `context.env`, `context.clock` and `context.ids`, and with `enginePrograms({ kind: "local" }, context.clock)` as `programs`. It prints `Manamurl answers at <url>` on standard error and runs until `SIGINT` or `SIGTERM`. Then it stops the two and gives 0.
 2. With `--encrypted-route` and an address that is not loopback, print `This connection has no encryption of its own. Use an encrypted route.` on standard error (THR-8). A failure `address-not-permitted` or `address-in-use` prints its message and gives 1.
-3. In `server-connection.ts`, export `readConnection`. It calls `readServerContact`. An absent file is `success(ABSENT)`. A file that is not readable or not correct is a `failure`, not an absent file.
-4. Export `connectToServer`. It makes a client with `createApiClient` from the connection. Without a connection it gives `failure("server-not-started", "No server runs.")` until M3-S2-T03. `status` calls `connectToServer(context)`.
+3. In `server-connection.ts`, export `readConnection`. It calls `readServerContact` at `controllerFiles(directories).serverContact`. An absent file is `success(ABSENT)`. A file that is not readable or not correct is a `failure`, not an absent file.
+4. Export `connectToServer`. It takes the directories from `resolveDirectories` with `context.env` and calls `readConnection`. It makes a client with `createApiClient` from the connection. Without a connection it gives `failure("server-not-started", "No server runs.")` until M3-S2-T03. `status` calls `connectToServer(context)`.
 5. In `status.ts`, `status` calls `state` and prints three tables with the columns `HOST STATE`, `PROJECT SOURCE` and `WORKSPACE STATE`. A failure of the connection becomes `commandFailure("host-no-answer", "The server does not answer.", <message>)`.
 6. In `run-cli.ts`, export `startServe`. It starts `serve --port 0`, waits at most 20000 ms for the line `Manamurl answers at <url>`, and gives the URL. `stop` sends `SIGTERM` and gives the exit code.
 
@@ -168,6 +170,8 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `openBrowser` in `src/cli/browser.ts`: `openBrowser(url: string, tab: boolean, env: Record<string, string | undefined>): Promise<Outcome<true, "no-browser">>`
 - Uses:
   - `notKnown` in `src/shared/known.ts`: `notKnown(cause: string): Known<never>` (M1-S2-T02)
+  - `createApiClient` in `src/cli/api-client.ts`: `createApiClient(connection: ServerConnection, ids: IdSource, clock: Clock): ApiClient` (M3-S1-T09)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
   - `HostView` in `src/shared/host-view.ts`: `type HostView = { id: string; name: string; state: string; cause?: string; hint?: string; lastGoodCheck?: number; engine: Known<string>; containerCount: Known<number>; load?: HostViewLoad; warnings: string[] }` (M1-S2-T13)
   - `hostLines` in `src/shared/host-view.ts`: `hostLines(view: HostView, now: number): string[]` (M1-S2-T13)
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
@@ -181,7 +185,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `browser.ts`, export `openBrowser`. Without `tab`, start the first of `chromium`, `google-chrome`, `microsoft-edge` in `PATH` with `--app=<url>`. With `tab`, or without one of them, start `xdg-open <url>` (`open` on macOS). Without a program, give `no-browser`.
-2. Add the command with the empty path and the option `--tab` to `SERVE_COMMANDS`. It uses the server of `readConnection` if `/health` answers, else it does what `serve` does. Then it calls `login.code` and `openBrowser` with `<url>/#code=<code>`. For `no-browser`, print the link on standard error.
+2. Add the command with the empty path and the option `--tab` to `SERVE_COMMANDS`. It reads the directories with `resolveDirectories` from `context.env`, and uses the server of `readConnection` if `/health` answers, else it does what `serve` does. It makes a client with `createApiClient` from the connection, calls `login.code`, and calls `openBrowser` with `<url>/#code=<code>`. For `no-browser`, print the link on standard error.
 3. For an `online` host with `containersKnown: false`, make a `HostView` from the `Host`, with `notKnown(cause)` for each value that the state does not have. Print the line of `hostLines` that starts with `containers:` below the tables (ENG-28).
 
 **Tests**
