@@ -151,6 +151,40 @@ test("LFC-37: the explanation has the parts of table 4", async () => {
   }
 });
 
+test("LFC-37: the last output has the standard error of the container", async () => {
+  const bench = await makeLifecycleBench({
+    steps: [
+      {
+        name: "containers",
+        run: async (context): Promise<Outcome<true>> => {
+          const names = workspaceNames(context.workspaceId);
+          await context.host.engine.change([
+            "create",
+            "--name",
+            names.main,
+            "--label",
+            `manamurl.workspace=${context.workspaceId}`,
+            "w1",
+          ]);
+          return failure("refused", "the main container exited");
+        },
+      },
+    ],
+  });
+  try {
+    bench.engine.answer(
+      ["logs"],
+      success({ stdout: "out line", stderr: "the socket is in use\n" }),
+    );
+    const workspaceId = await bench.addWorkspace();
+    await startWorkspace(bench.deps, workspaceId, "first_start");
+    const explanation = bench.read(workspaceId).explanation ?? "";
+    expect(explanation).toContain("Last output:\nout line\nthe socket is in use");
+  } finally {
+    await bench.stop();
+  }
+});
+
 test("LFC-37: part 3 is absent if part 1 contains it", async () => {
   const bench = await makeLifecycleBench({
     steps: [failingStep("containers", "no space left")],

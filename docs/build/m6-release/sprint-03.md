@@ -654,7 +654,7 @@ Expected: `4 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `makeSampleData` in `src/controller/demo-mode/sample-data.ts`: `makeSampleData(now: number, ids: IdSource): SampleData` (M6-S3-T04)
   - `readConnection` in `src/cli/server-connection.ts`: `readConnection(directories: ManamurlDirectories): Promise<Outcome<Found<ServerConnection>, "contact-file-not-readable">>` (M3-S2-T02)
   - `createApiClient` in `src/cli/api-client.ts`: `createApiClient(connection: ServerConnection, ids: IdSource, clock: Clock): ApiClient` (M3-S1-T09)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
 
 **Goal.** The terminals and conversations of the sample data come from a recorded session, and a secret or a private name in the sample data stops each check of the project.
 

@@ -531,7 +531,7 @@ Expected: `1 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 - Uses:
   - `reviewHandlers` in `src/controller/review/calls.ts`: `reviewHandlers(controller: Controller): Map<string, Handler>` (M4-S7-T01b)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
   - `functionFor` in `src/shared/link/functions.ts`: `functionFor(method: string): LinkFunction | undefined` (M2-S5-T09)
@@ -816,7 +816,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
 
 **Goal.** The command `manamurl search` gives the same hits, gaps and limits as the Search page.
 

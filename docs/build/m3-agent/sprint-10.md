@@ -40,7 +40,7 @@ Expected: exit code 0; the last line is `M3-S9 DEMO PASSED`.
 - Size: medium
 - Depends on: none
 - Implements: GIT-41
-- Read: docs/specs/workspaces/git-flow.md sections 4.7, 4.8 and 4.10
+- Read: docs/specs/workspaces/git-flow.md sections 4.7, 4.8 and 4.10; docs/specs/interfaces/server-interface.md table 16
 - Files: create `src/testing/git-host-server.ts`; create `src/controller/git-flow/pull-request.ts`; change `src/shared/api/repository.ts`; create `src/controller/git-flow/pull-request.test.ts`
 - Gives:
   - `startGitHostServer` in `src/testing/git-host-server.ts`: `startGitHostServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitHostServer>`
@@ -65,6 +65,7 @@ Expected: exit code 0; the last line is `M3-S9 DEMO PASSED`.
   - `GitServer` in `src/testing/git-server.ts`: `type GitServer = { url(name: string): string; requests(): string[]; loginRequests(): string[]; hanging(): number; setMode(mode: GitServerMode): void; stop(): Promise<void> }` (M3-S9-T04)
   - `saveGitLogin` in `src/controller/logins/git-login.ts`: `saveGitLogin(controller: Controller, input: { url: string; token: string; user?: string }): Promise<Outcome<{ id: string; name: string }, "bad_address" | "insecure" | CredentialRefusal>>` (M3-S9-T04b)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
+  - `readOrigin` in `src/controller/git-flow/mirror.ts`: `readOrigin(clock: Clock, source: string, signal?: AbortSignal): Promise<Outcome<Origin, GitRefusal>>` (M1-S5-T02, source)
 
 **Goal.** One open pull request exists for a published branch, also after a lost answer of the git host.
 
@@ -75,7 +76,7 @@ Expected: exit code 0; the last line is `M3-S9 DEMO PASSED`.
 4. In `pull-request.ts`, export `gitHostOf`. For `github.com`, the interface is `https://api.github.com`. For a different host, ask `GET <scheme>://<host and port>/api/v3/meta` without a login. Status 200 with the header `X-GitHub-Enterprise-Version` gives `<scheme>://<host and port>/api/v3`, each other status `found: false`. The owner and the name are the last two parts of the path without `.git`.
 5. Export `askGitHost` with `fetch`, `redirect: "manual"`, a limit of 30 seconds on the `Clock`, and the headers `Authorization: Bearer <token of gitLoginFor>`, `Accept: application/vnd.github+json` and `X-GitHub-Api-Version: 2022-11-28`.
 6. Its results: status 401 gives `auth`, each other status from 300 gives `refused` with the text of the answer in `externalText`, and no answer gives `unknown`. `more` is `true` if the `Link` header has `rel="next"`. Export `findOpenPullRequest`: `/pulls?state=open&head=<owner>:<branch>`. Only an empty list gives `found: false`.
-7. Export `openPullRequest`. It searches first (GIT-41), and a found one is the result. `found: false` permits one `POST /pulls` with `title`, `head`, `base` (`settings.mainBranch` of the project, or the default branch) and `body`, through `runOperation`. Its `id` is the first 32 hexadecimal digits of the SHA-256 of `pr:<operation>`. An `unknown` or a `failure` of the search sends no `POST`.
+7. Export `openPullRequest`. It searches first (GIT-41), and a found one is the result. `found: false` permits one `POST /pulls` with `title`, `head`, `base` (`settings.mainBranch` of the project, or the `defaultBranch` of `readOrigin`) and `body`, through `runOperation`. Its `id` is the first 32 hexadecimal digits of the SHA-256 of `pr:<operation>`. An `unknown` or `failure` search sends no `POST`.
 8. After a `POST` without an answer, search one more time. An entry is the result, and each other answer stays `unknown`. Store `{ workspaceId, branch, number, address, state, stateAt }` with `pullRequestKind` and the key `[workspaceId, branch]`: `address` is `url`, and `stateAt` is `at` of the `PullRequest`.
 
 **Tests**
@@ -244,7 +245,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-44 GIT-55: 51 issues come in two pages` | `src/controller/git-flow/issues.test.ts` | On `startGitFlowBench` with a repository of `startGitHostServer` as `origin`, the server has 51 issues and 3 pull requests. Pages 1 and 2 together have the 51 issue numbers and no pull request. `more` is `true` for page 1 and `false` for page 2. |
+| `GIT-44 GIT-55: 51 issues come in two pages` | `src/controller/git-flow/issues.test.ts` | On `startGitFlowBench` with a repository of `startGitHostServer` as `origin`, the server has 51 issues and 3 pull requests (made with `POST /pulls` of the stand-in). Pages 1 and 2 together have the 51 issue numbers and no pull request. `more` is `true` for page 1 and `false` for page 2. |
 | `GIT-46: a git host without an answer gives not known` | same | After the stop of the server, `project.issues` gives `unknown`. With status 500, it gives `failure` `provider-refused`. |
 | `GIT-46: comments that are not known stop the read of an issue` | same | With status 403 for `comments`, `readIssue` gives `failure` `refused`. |
 
@@ -343,6 +344,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `listenOnFreePort` in `src/testing/free-port.ts`: `listenOnFreePort(): Promise<{ port: number; close(): Promise<void> }>` (M0-S1-T09)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `newShortId` in `src/shared/records/identifiers.ts`: `newShortId(ids: IdSource): string` (M0-S3-T01, source)
 
 **Goal.** The controller knows each address that a repository names, refuses unsafe forms, and stores the decision of a person for each project.
 
@@ -351,9 +353,9 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 2. Join each `submodule.<name>.path` with its entry. An address that starts with `./` or `../` is relative to `source`. `lfs.url` gives an address of the kind `lfs`. An entry without an address in `.gitmodules` has the address `""`.
 3. Export `checkExternalAddress`. Accept `https://`, `ssh://` and `<user>@<host>:<path>` (GIT-58). Each other form, an address that starts with `-`, and one with a password give `address_type`.
 4. Export `addressDecision`. The Git LFS address that comes from the source address is `same_origin`, also for a loopback address. For each other one, `checkExternalAddress` comes first. Each other address needs an approval, also on the same git host.
-5. An address without an entry in `externalAddresses` of the project record gets one entry `waiting` with its paths and an identifier of 10 hexadecimal digits. A second call adds only new paths.
+5. An address without an entry in `externalAddresses` of the project record gets one entry `waiting` with its paths and an identifier from `newShortId(controller.ids)` (10 hexadecimal digits). A second call adds only new paths.
 6. Export `decideAddress`. An actor whose `kind` is not `person` gives `not_a_person` (GIT-59). The decision is for the exact address and this project.
-7. In `projects.ts` of the records, add the optional field `externalAddresses: ExternalAddress[]` to the project record. An absent field is an empty list. Its approved entries are the source for `addressDecision`; `approvedAddresses` gets the same addresses. In `inbox.ts`, define `inbox.address` with the class `record`.
+7. In `projects.ts` of the records, add the optional field `externalAddresses: ExternalAddress[]` to the project record. An absent field is an empty list. Its entries are the source for `addressDecision`; `approvedAddresses` has the addresses of its approved entries. In `inbox.ts`, define `inbox.address` with the class `record`.
 
 **Tests**
 
@@ -392,7 +394,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `RequestEntry` in `src/shared/api/inbox.ts`: `type RequestEntry = { id: string; kind: "publication" | "confirmation" | "address"; workspaceId?: string; projectId?: string; title: string; at: number }` (M3-S9-T09b)
   - `inboxHandlers` in `src/controller/git-flow/inbox-calls.ts`: `inboxHandlers(controller: Controller): Map<string, Handler>` (M3-S9-T09b)
   - `inboxDecisions` in `src/cli/commands/inbox.ts`: `const inboxDecisions: Map<RequestEntry["kind"], InboxDecision>` (M3-S9-T12b)
-  - `InboxDecision` in `src/cli/commands/inbox.ts`: `type InboxDecision = { print(entry: RequestEntry, client: ApiClient): Promise<Outcome<{ text: string; commit?: string }, ErrorCode>>; send(entry: RequestEntry, approve: boolean, input: { commit?: string; reason?: string }, client: ApiClient): Promise<Outcome<unknown, ErrorCode>> }` (M3-S9-T12b)
+  - `InboxDecision` in `src/cli/commands/inbox.ts`: `type InboxDecision = { print(entry: RequestEntry, client: ApiClient): Promise<Outcome<{ text: string; summary?: string; commit?: string }, ErrorCode>>; send(entry: RequestEntry, approve: boolean, input: { commit?: string; reason?: string }, client: ApiClient): Promise<Outcome<unknown, ErrorCode>> }` (M3-S9-T12b)
   - `stateHandlers` in `src/controller/server-interface/state.ts`: `stateHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `addressDecision` in `src/controller/git-flow/external-addresses.ts`: `addressDecision(controller: Controller, projectId: string, address: NamedAddress): Promise<Outcome<"same_origin" | "approved" | "refused" | "waiting", "address_type">>` (M3-S10-T04)
@@ -404,7 +406,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `state.ts`, add each entry of `externalAddresses` with the state `waiting` to the list `inbox` as a `RequestEntry` with the kind `address`, `projectId` and the address as the title. Give the project in the state its `externalAddresses`.
 2. In `inbox-calls.ts`, add the handler of `inbox.address`. It calls `decideAddress` with the actor `{ kind: "person", client: context.client }`. `absent` gives `object-not-known`, and `not_a_person` gives `not-owner`.
-3. In `inbox.ts` of the CLI, add the entry `address` to `inboxDecisions`. `approve <entry>` prints the address and the paths through `inlineOutside`, and the line `Manamurl uses your login for this address. Each agent of <project> can then read its contents.` It asks `Approve it? [y/N]`.
+3. In `inbox.ts` of the CLI, add the entry `address` to `inboxDecisions`. `approve <entry>` prints the address and the paths through `inlineOutside`, and the line `Manamurl uses your login for this address. Each agent of <project> can then read its contents.` It asks `Approve it? [y/N] `.
 4. `--yes` omits the question for this kind of entry (addition to the specification). `refuse <entry>` stores the refusal: Manamurl does not ask again for this address and project.
 5. After an approval, print `The data comes with the next start of each workspace.`
 
@@ -464,7 +466,7 @@ Expected: `10 pass`, `0 fail`; exit code 0.
 2. In `lfs-client.ts`, export `askLfsServer`: `POST <address>/objects/batch` with `{ "operation", "transfers": ["basic"], "objects": [{ "oid", "size" }] }` and the media type `application/vnd.git-lfs+json` for `Accept` and `Content-Type`. The usual address is `<source address without .git>.git/info/lfs`.
 3. The login of `gitLoginFor` goes as basic authentication only to this address, never to the `href` of an action.
 4. Export `downloadLfs`. The object is at `<data directory>/lfs/<project identifier>/<first 2 digits>/<next 2 digits>/<oid>`. If it is there, use it. Else write a temporary file next to it, compare the size and the SHA-256, and rename it. A different hash gives `bad_hash` and leaves no file.
-5. If the origin is a directory, copy the object from `<git directory>/lfs/objects/<2>/<2>/<oid>` with the same check, and use no network.
+5. If the origin is a directory, copy the object from `<git directory>/lfs/objects/<2>/<2>/<oid>` with the same check, and use no network. `<git directory>` is the output of `runGit` `rev-parse --absolute-git-dir` in that directory.
 6. A request without a new byte for `GIT_TRANSFER_IDLE_LIMIT_MS` gives `unknown` `timeout`. Status 401 and 403 give `auth`, and 404 gives `absent`.
 7. In `projects.ts` of the records, add `AbsentItem` and the optional field `absentData: AbsentItem[] | "not_known"` of the workspace record (addition to the specification).
 8. Add the batch interface with upload, download and `verify` to `git-host-server.ts` below `/<o>/<r>.git/info/lfs`, with `setLfsMode("ok" | "403" | "hang" | "bad-data")` and `lfsObjects(): string[]`.
@@ -511,10 +513,11 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
   - `startGitHostServer` in `src/testing/git-host-server.ts`: `startGitHostServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitHostServer>` (M3-S10-T01)
   - `saveGitLogin` in `src/controller/logins/git-login.ts`: `saveGitLogin(controller: Controller, input: { url: string; token: string; user?: string }): Promise<Outcome<{ id: string; name: string }, "bad_address" | "insecure" | CredentialRefusal>>` (M3-S9-T04b)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `StartStep` in `src/controller/lifecycle/start.ts`: `type StartStep = { name: "images" | "repository" | "containers" | "audit" | "checkout" | "nested_engine" | "setup" | "agent"; run(context: StartContext): Promise<Outcome<true>> }` (M2-S7-T01)
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08, source)
 
 **Goal.** The files that Git LFS keeps have their full contents in `/workspace` when the agent starts.
 
@@ -522,7 +525,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 1. In `send-large-data.ts`, export `LARGE_DATA_LIMIT_BYTES` with the comment `// GIT-61`, and the pure function `planLargeData`. It adds complete items in the sequence of their paths while the sum is not above the limit. Each other item is absent with the cause `limit`, and a later smaller item can still fit.
 2. Export `sendLargeData` for the base commit of the workspace. The address is `lfs.url` of `readNamedAddresses` if there is one, else the usual one. `addressDecision` decides first: `waiting` gives the cause `waits_for_approval`, and `refused` and `address_type` give the cause with the same word.
 3. Download each object of the plan. `auth`, `bad_hash`, `refused` and `absent` (as `refused`) give their cause, and an `unknown` gives `no_answer`. One bad item does not stop the others.
-4. Send the objects as one `tar` stream with `changeEngine` and `exec -i --user 59000 <main container> tar -x -C /workspace/.git/lfs/objects` (make the directory first), without a temporary file of the full stream. Send nothing to the repository volume (GIT-60).
+4. Send the objects as one `tar` stream with `changeEngine` and `exec -i --user 59000` in `workspaceNames(workspaceId).main` with `tar -x -C /workspace/.git/lfs/objects` (make the directory first), without a temporary file of the full stream. Send nothing to the repository volume (GIT-60).
 5. Then run in `/workspace` with `exec`: `git lfs install --local --skip-repo`, which writes the filter settings and no hook, and `git lfs checkout`. `git status --porcelain` must be empty after it; else the result is `git_failed`.
 6. In `start.ts`, add the step name `large_data` to `StartStep`. Export `largeDataStep`, whose `run` calls `sendLargeData`. In `start-controller.ts`, put it into `controller.lifecycle.steps` after `checkout`. The other steps have no controller. A repository without a pointer sends nothing. A workspace whose agent ran before gets only the items of `absentData`.
 
@@ -627,7 +630,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `requestChange` in `src/controller/transport/workspace-link.ts`: `requestChange(link: WorkspaceLink, method: string, params: unknown, op: string): Promise<Outcome<unknown>>` (M2-S6-T05)
   - `openInside` in `src/supervisor/workspace-path.ts`: `openInside(roots: readonly string[], path: string, flags: number): Promise<Outcome<{ handle: FileHandle; realPath: string }, "outside" | "absent" | "not_readable">>` (M2-S6-T10)
   - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `startGitHostServer` in `src/testing/git-host-server.ts`: `startGitHostServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitHostServer>` (M3-S10-T01)
   - `openLink` in `src/controller/lifecycle/control.ts`: `openLink(controller: Pick<Controller, "lifecycle">, workspaceId: string): Found<WorkspaceLink>` (M2-S8-T10)
 
@@ -685,7 +688,7 @@ Expected: `1 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
   - `STATUS_COMMANDS` in `src/cli/commands/status.ts`: `const STATUS_COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `inlineOutside` in `src/cli/quote.ts`: `inlineOutside(text: string): string` (M3-S2-T12)
   - `startGitHostServer` in `src/testing/git-host-server.ts`: `startGitHostServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitHostServer>` (M3-S10-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `largeDataStep` in `src/controller/git-flow/send-large-data.ts`: `largeDataStep(controller: Controller): StartStep` (M3-S10-T05b)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
   - `Controller.news` in `src/controller/components/start-controller.ts`: `controller.news: NewsQueue` (M3-S5-T12)
@@ -744,7 +747,7 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `readNamedAddresses` in `src/controller/git-flow/external-addresses.ts`: `readNamedAddresses(controller: Controller, repository: string, commit: string, source: string): Promise<Outcome<NamedAddress[], "git_failed">>` (M3-S10-T04)
   - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
   - `startGitHostServer` in `src/testing/git-host-server.ts`: `startGitHostServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitHostServer>` (M3-S10-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
 
@@ -1030,7 +1033,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `DeliveryDeps` in `src/supervisor/delivery/deliver.ts`: `type DeliveryDeps = { state(): MachineState; terminalId(): string | undefined; write(bytes: Uint8Array): Promise<Outcome<true, "terminal-closed">>; record: DeliveryRecord; field(): FieldContent; drafts: TerminalDrafts; clock: Clock; taskPrompt(): string | undefined }` (M3-S5-T06b)
   - `StatusSignal` in `src/supervisor/agent-status/signals.ts`: `type StatusSignal = { source: "event" | "record"; at: number } & SignalData` (M3-S3-T07)
   - `withUndoPoint` in `src/supervisor/undo-guard.ts`: `withUndoPoint<T>(lossConfirmed: boolean, makeUndoPoint: () => Promise<Outcome<string>>, change: () => Promise<Outcome<T>>): Promise<Outcome<{ undoPoint: string | null; result: T }, string>>` (M2-S6-T11)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `requestRead` in `src/controller/transport/workspace-link.ts`: `requestRead(link: WorkspaceLink, method: string, params: unknown, tries: number): Promise<Outcome<unknown>>` (M2-S6-T05)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
@@ -1164,7 +1167,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 3. `checkpoint.restore` makes a new plan first. A different `effect` gives `effect-changed`. With `branch` and `move.ok` `false`, or with an agent state other than `idle` or `exited` and without `anyway`, it gives `state-not-permitted` with the cause. In each case nothing changes.
 4. After a restore, and unless `tell` is `false`, call `controller.news.add` with `A person restored the files of checkpoint <n>. Read a file again before you change it.`
 5. In `checkpoint.ts` of the CLI, export `CHECKPOINT_COMMANDS`. `checkpoints <workspace>` prints `N`, `TIME`, `CAUSE`, `BRANCH` and `LABEL`. `checkpoint <workspace> [label]` prints `Checkpoint <n>` and each omitted item with its cause.
-6. `restore <workspace> <n> [--move-branch] [--quiet] [--force] [--yes]` prints the omitted items first (SNP-32), then the files and the later commits, and asks `Restore? [y/N]`. `--force` sends `anyway`, and `--quiet` sends `tell` `false`. Without a terminal and without `--yes`, it changes nothing and exits with 1 (`--yes` is an addition to the specification).
+6. `restore <workspace> <n> [--move-branch] [--quiet] [--force] [--yes]` prints the omitted items first (SNP-32), then the files and the later commits, and asks `Restore? [y/N] `. `--force` sends `anyway`, and `--quiet` sends `tell` `false`. Without a terminal and without `--yes`, it changes nothing and exits with 1 (`--yes` is an addition to the specification).
 7. After a restore, print `Undo point: <n>`, `Go back with: manamurl restore <workspace> <n>`, and `Stayed the same: <path>` for each path of `stayed`. For `effect-changed`, print the new effect and ask again. A workspace without a link gives exit code 2, never an empty list.
 
 **Tests**
@@ -1272,7 +1275,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `quoteOutside` in `src/cli/quote.ts`: `quoteOutside(text: string, source: string): string` (M3-S2-T12)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `openLink` in `src/controller/lifecycle/control.ts`: `openLink(controller: Pick<Controller, "lifecycle">, workspaceId: string): Found<WorkspaceLink>` (M2-S8-T10)
 
 **Goal.** A person reads the terminal, the conversation and the changes of an agent without the window.
@@ -1331,7 +1334,7 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `selectWorkspace` in `src/cli/select.ts`: `selectWorkspace(name: string, workspaces: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `openLink` in `src/controller/lifecycle/control.ts`: `openLink(controller: Pick<Controller, "lifecycle">, workspaceId: string): Found<WorkspaceLink>` (M2-S8-T10)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
 
@@ -1348,7 +1351,7 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `CLI-26: run lists without a start and then starts one command` | `tests/e2e/cli-run.test.ts` | Two records `one` (`echo 1 > one; exit 3`) and `two` (`echo 2 > two`) are in the store. `run <workspace>` lists the two names, and the terminals of the workspace are the same as before. `run <workspace> one` exits with 3, `one` exists, `two` is absent, and the agent terminal has no new text. |
+| `CLI-26: run lists without a start and then starts one command` | `tests/e2e/cli-run.test.ts` | Two records `one` (`echo 1 > one; exit 3`) and `two` (`echo 2 > two`) are in the store. `run <workspace>` prints `NAME` and `COMMAND` with the rows `one` and `two`, and the terminals of the workspace are the same as before. `run <workspace> one` exits with 3, `one` exists, `two` is absent, and the agent terminal has no new text. |
 | `CLI-26: a command of a different project does not start` | `src/controller/projects/saved-commands.test.ts` | On `startTestController`, the answer is `object-not-known`, and the connected test supervisor got no `term.open`. |
 | `CLI-26: a lost link does not start the command again` | same | After `stop()` of the test supervisor during the wait, the answer is `unknown`, and the supervisor got one `term.open`. |
 

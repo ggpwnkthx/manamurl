@@ -381,7 +381,7 @@ The lines with `$ !` are directives. No card adds a directive that this table do
 | `$ !usage <percent> <minutes>` | writes usage figures as the harness of the first complete case does | M5-S6-T06 |
 | `$ !refuse [<minutes>]`, `$ !retry-ok` | a refusal of the provider with its end time; the end of the refusal | M5-S6-T06 |
 | `--continue` | continues the conversation record | M3-S3-T02 |
-| `--version` | prints the version of its package | M3-S4-T11 |
+| `--version` | prints `scripted-` and the first 12 digits of the SHA-256 of its program file | M3-S4-T11 |
 | `--model <name>` | uses that model name; the name `refused` prints `model refused` and exits with 1 | M5-S7-T06 |
 | `--answer --model <name>` | answers one question through `POST <SCRIPTED_PROVIDER>/answer` | M5-S9-T01 |
 | `SCRIPTED_HOME`, `SCRIPTED_UPDATE=off`, `SCRIPTED_KEY`, `SCRIPTED_TOKEN`, `SCRIPTED_PROVIDER` | the environment of the harness: its directory, no self-update mark, a secret, an account token, the provider address | M3-S3-T02, M3-S7, M5-S9-T01 |

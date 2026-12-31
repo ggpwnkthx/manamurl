@@ -60,6 +60,8 @@ Expected: exit code 0; the last line is `M3-S7 DEMO PASSED`.
   - `claudeFact` in `src/controller/harnesses/claude-facts.ts`: `claudeFact<T>(name: ClaudeFactName, schema: z.ZodType<T>): T` (M3-S6-T01)
   - `startAccountDestination` in `src/testing/account-server.ts`: `startAccountDestination(target: E2eTarget): Promise<{ attach(gate: string): Promise<void>; setMode(mode: AccountMode): Promise<void>; requests(): Promise<{ grant: "code" | "refresh"; at: number }[]>; cleanup(): Promise<void> }>` (M3-S7-T04)
   - `requestRead` in `src/controller/transport/workspace-link.ts`: `requestRead(link: WorkspaceLink, method: string, params: unknown, tries: number): Promise<Outcome<unknown>>` (M2-S6-T05)
+  - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01)
+  - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05, source)
 
 **Goal.** One function runs the renewal command of a harness in a separate room and gives back the new credential values.
 
@@ -325,19 +327,21 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `onlyPerson` in `src/controller/caller.ts`: `onlyPerson(caller: ActionCaller, action: string): Outcome<true, "person_only">` (M1-S5-T03b)
   - `ActionCaller` in `src/controller/caller.ts`: `type ActionCaller = { kind: "person" } | { kind: "agent"; workspaceId: string }` (M1-S5-T03b)
   - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
+  - `Store.put` in `src/controller/store/store.ts`: `put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>>` (M0-S2-T01b, source)
+  - `Store.transact` in `src/controller/store/store.ts`: `transact<R extends string>(change: (tx: Transaction) => Outcome<true, R>, options?: { requested: boolean }): Promise<Outcome<Committed, StoreRefusal | R>>` (M0-S2-T04, source)
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
   - `productHandlers` in `src/controller/server-interface/state.ts`: `productHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
-  - `stateHandlers` in `src/controller/server-interface/state.ts`: `stateHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
-  - `Handler` in `src/controller/server-interface/call-target.ts`: `type Handler = { run(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>>; examine?(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T08)
+  - `serveController` in `src/server/serve.ts`: `serveController(controller: Controller, options: ServeOptions): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted" | "file-not-writable">>` (M3-S1-T02)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
 
 **Goal.** A person can store a secret with a permitted name for one project or for all projects, and no client gets the value back.
 
 **Steps**
 1. In `secrets.ts`, export `checkSecretName`. A name that does not match `^[A-Za-z_][A-Za-z0-9_]*$` gives `bad_name`. Reserved are `PATH`, `HOME`, `USER`, `SHELL`, `TERM`, `BASH_ENV`, `ENV`, `DOCKER_HOST`, `CONTAINER_HOST`, `NODE_OPTIONS`, `NODE_EXTRA_CA_CERTS`, each name that starts with `LD_` or `MANAMURL_`, and `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and `ALL_PROXY` in capital or small letters.
 2. Export `openSecrets`. `set` calls `onlyPerson(by, "secret.set")` first (PRJ-19), then `checkSecretName`, then `parseSecret` for the value: an empty one gives `empty` (PRJ-32). A project that does not exist gives `no_project`.
-3. The value goes into the key file under the key `secret <scope> <name>`. A scope and a name have no space, thus the key has one meaning. In `credential-store.ts`, `keys.names()` leaves out each key with a space, and `secretKeys` gives the keys that start with `secret `. Write the file first, then the record of `secretKind` with the change time; its `range` is the scope, and `all` for `*`.
+3. The value goes into the key file under the key `secret <scope> <name>`; no space occurs in a scope or name. In `credential-store.ts`, `keys.names()` leaves out each key with a space, and `secretKeys` gives keys that start with `secret `. Write the file first, then the `secretKind` record with the change time; its `range` is the scope (`all` for `*`), and its `valueRef` is this key (M0-S3-T07).
 4. `all` gives the value of each key of `secretKeys`. A value without a record has `changedAt` 0.
-5. `delete` removes the record and then the value. A secret that is not there gives `absent`.
+5. `delete` calls `onlyPerson(by, "secret.delete")` first, then removes the record and then the value. A secret that is not there gives `absent`.
 6. In `src/shared/api/secrets.ts`, define `secret.set` and `secret.delete` with the class `record`. In `secret-calls.ts`, export `secretHandlers` and add it to `productHandlers`. The caller of a handler is `{ kind: "person" }`. `workspaces` is `[]` until M3-S8-T11.
 7. Map `bad_name`, `reserved_name` and `empty` to `parameter-not-valid`, `no_project` and `absent` to `object-not-known`, `not_readable` to `file-not-readable` and `not_writable` to `file-not-writable`. The message has the name and never the value. In `state.ts`, add the list `secret` with `name`, `scope` and `at` only (PRJ-33).
 
@@ -380,6 +384,9 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `KnownHarness` in `src/controller/harnesses/definitions.ts`: `type KnownHarness = HarnessDefinition & { builtIn: boolean; updateOff: { args: string[]; env: Record<string, string> }; fixtures: "complete" | "incomplete" }` (M3-S3-T01)
   - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01)
   - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M3-S1-T02, source)
+  - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10, source)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
 
 **Goal.** A secret that breaks a limit is refused when the person sets it, and the message has the limit.
 
@@ -387,9 +394,9 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 1. In `secret-limits.ts`, export `MAX_SECRETS_PER_PROJECT = 100 // PRJ-64`, `MAX_SECRET_BYTES = 65_536 // PRJ-64` and `MAX_WORKSPACE_SECRET_BYTES = 1_048_576 // PRJ-66`. The size of a secret is the number of bytes of its name and its value in UTF-8.
 2. Export `usedNames`: the names of `secrets` of the definition, and `keyVariable` and `variable` of each entry of `accounts`.
 3. Export the pure function `checkSecretLimits`. It puts the change in the place of the secret with the same scope and name. Above 100 secrets of the project, the message is `A project can have at most 100 secrets. <project> has 100.` A secret above the size gives `A secret can have at most 64 KiB, with its name. <name> has <n> bytes.`
-4. For the total, calculate each pair of a project and a harness: the secrets of the project, and those of all projects with a name in `usedNames`. For one name in the two, count only that of the project (PRJ-37). Above the limit, the message is `The secrets of one workspace can have at most 1 MiB. <project> with <harness> has <n> bytes.`
+4. For the total, calculate each pair of a project and a harness: the secrets of the project, and the `*` secrets whose name is in `usedNames`. For one name in the two, count only that of the project (PRJ-37). Above the limit, the message is `The secrets of one workspace can have at most 1 MiB. <project name> with <harness> has <n> bytes.`
 5. A change for all projects examines each project, also a project without a secret. A change to a smaller size of a secret that is there is always accepted.
-6. In `secrets.ts`, call it in `set` before the write. A refusal gives `failure` with its reason, and the server maps the three reasons to `parameter-not-valid`.
+6. In `secrets.ts`, add `too_many`, `too_large` and `total_too_large` to `SecretRefusal` and call `checkSecretLimits` in `set` before the write. A refusal gives `failure` with its reason, and the server maps the three reasons to `parameter-not-valid`.
 
 **Tests**
 
@@ -427,7 +434,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `buildHarnessEnvironment` in `src/controller/logins/harness-environment.ts`: `buildHarnessEnvironment(controller: Controller, harness: KnownHarness, workspace: WorkspaceRecord): Promise<Outcome<{ variables: Record<string, Secret>; hasAccountToken: boolean }, "not_readable" | "no_credential">>` (M3-S7-T03b)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `KeyStore` in `src/controller/logins/credential-store.ts`: `interface KeyStore { names(): Promise<Outcome<string[], "not_readable">>; get(name: string): Promise<Outcome<Found<Secret>, "not_readable">>; set(name: string, value: Secret): Promise<Outcome<true, CredentialRefusal>>; delete(name: string): Promise<Outcome<true, CredentialRefusal>> }` (M3-S7-T02)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `startAgent` in `src/controller/harnesses/start-agent.ts`: `startAgent(controller: Controller, workspace: WorkspaceRecord, options?: { resume?: boolean; prompt?: string; model?: string; operation?: string }): Promise<Outcome<{ runId: string }, "harness-not-available" | "start-refused">>` (M3-S3-T09)
@@ -481,7 +488,10 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `terminal.shell` in `src/shared/api/terminals.ts`: `terminal.shell({ id: string }): TerminalInfo` (M3-S2-T13)
   - `lifecycleHandlers` in `src/controller/lifecycle/calls.ts`: `lifecycleHandlers(controller: Controller): Map<string, Handler>` (M3-S2-T08)
   - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M3-S1-T02, source)
+  - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10, source)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
@@ -489,7 +499,7 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `select-secrets.ts`, export the pure function `selectSecrets`. Take each secret with the scope of this project (PRJ-35). Add a secret of `*` only if its name is in `usedNames` (PRJ-36). If the two have the name, the value of the project counts (PRJ-37). `leftOut` is `[]` until M3-S8-T10.
-2. Export `workspaceSecrets`. It calls `all` and `selectSecrets` for the project and the harness of the workspace. It then writes `secretsGiven` for this terminal into the workspace record: the names, the scopes and the change times, never a value or a hash of a value.
+2. Export `workspaceSecrets`. It calls `all` and `selectSecrets` for the project and the harness of the workspace. It then writes `secretsGiven` for this terminal into the workspace record: the names, the scopes and the change times, never a value or a hash of a value (replacement of earlier entries for the same terminal: see question 16).
 3. In `projects.ts` of the records, add `secretsGiven` (addition to the specification).
 4. In `harness-environment.ts`, add the result for the terminal `agent`. If a secret and a selected credential have the same name, the secret has priority: first that of the project, then that of all projects, then the login or the key.
 5. In the handler of `terminal.shell` in `calls.ts`, give the result for the terminal as `env` of `term.open`. A `failure` opens no shell and gives `file-not-readable` with the message of `all`.
@@ -533,7 +543,7 @@ Expected: `2 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
   - `runSetupCommand` in `src/controller/lifecycle/setup-command.ts`: `runSetupCommand(context: StartContext): Promise<Outcome<true>>` (M2-S7-T10)
   - `workspaceSecrets` in `src/controller/projects/select-secrets.ts`: `workspaceSecrets(controller: Controller, workspaceId: string, terminal: string): Promise<Outcome<Record<string, Secret>, "not_readable">>` (M3-S8-T09)
   - `setupCommandStart` in `src/shared/setup-command.ts`: `setupCommandStart(command: string): { argv: string[]; directory: string; terminal: string }` (M1-S5-T14b)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
 
 **Goal.** The setup command of a project gets the secrets of this project through the workspace link.
@@ -585,8 +595,14 @@ Expected: `1 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
   - `lifecycleHandlers` in `src/controller/lifecycle/calls.ts`: `lifecycleHandlers(controller: Controller): Map<string, Handler>` (M3-S2-T08)
   - `workspaceSecrets` in `src/controller/projects/select-secrets.ts`: `workspaceSecrets(controller: Controller, workspaceId: string, terminal: string): Promise<Outcome<Record<string, Secret>, "not_readable">>` (M3-S8-T09)
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `StoredSecret` in `src/controller/projects/secrets.ts`: `type StoredSecret = { scope: SecretScope; name: string; value: Secret; changedAt: number }` (M3-S8-T06)
+  - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M3-S1-T02, source)
+  - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10, source)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
+  - `hostKind` in `src/shared/records/hosts.ts`: `const hostKind: RecordKind<HostRecord>` (M0-S3-T02, source)
+  - `valuesForWorkspace` in `src/controller/projects/workspace-values.ts`: `valuesForWorkspace(request: Partial<WorkspaceValues>, project: ProjectRecord): WorkspaceValues` (M1-S5-T06, source)
 
 **Goal.** A host that the person does not trust gets only the secrets that the harness needs, and the answer has the names of the others.
 
@@ -638,11 +654,12 @@ Expected: `4 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
   - `workspace.create` in `src/shared/api/workspaces.ts`: `workspace.create({ projectId: string; prompt?: string; name?: string; base?: string; hostId?: string; harness?: string; model?: string; nested?: boolean; egress?: Egress; limits?: Limits }): Workspace & { secretsNotSent?: string[] }` (M3-S8-T10)
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `ErrorCode` in `src/shared/errors/error-codes.ts`: `type ErrorCode = keyof typeof ERROR_CODES` (M0-S4-T06)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
 
 **Goal.** The person knows which secrets are absent before a workspace starts on a host with the policy off.
 
 **Steps**
-1. In `workspaces.ts`, export `printOmittedSecrets`. It calls `secret.left` and prints on standard error `These secrets do not go to <host>, because its login policy is off: <names with commas>`. An empty list prints nothing.
+1. In `workspaces.ts`, export `printOmittedSecrets`. It calls `secret.left` and prints on standard error `These secrets do not go to <host>, because its login policy is off: <names joined by ", ">`. An empty list prints nothing.
 2. `manamurl new` calls it immediately before `workspace.create` (PRJ-61). `manamurl start`, `manamurl restart` and `manamurl launch` call it before their change, with the project, the harness and the host of the workspace from `state`.
 3. If the call gives a `failure` or an `unknown`, print its error, send no change, and exit with 1, or with 2 for `unknown`.
 
@@ -689,13 +706,15 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
   - `stateHandlers` in `src/controller/server-interface/state.ts`: `stateHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
   - `restartWorkspace` in `src/controller/lifecycle/restart.ts`: `restartWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "running" }, string>>` (M2-S8-T02)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M3-S1-T02, source)
+  - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10, source)
 
 **Goal.** After a change of a secret, the person sees which running workspaces still have the old value.
 
 **Steps**
-1. In `old-secrets.ts`, export `workspacesWithOldValue`. For each workspace with the state `running`, compare the entries of `secretsGiven` for this scope and name with the present record of `secretKind`. No value is read. An entry with an earlier `changedAt`, or without a present secret, is an old value.
+1. In `old-secrets.ts`, export `workspacesWithOldValue`. For each workspace with the state `running`, compare the entries of `secretsGiven` for this scope and name with the present record of `secretKind` (its range is `all` for the scope `*`, M3-S8-T06). No value is read. An entry with an earlier `changedAt`, or without a present secret, is an old value.
 2. Count only an entry whose terminal still runs in `terminals()` of `statusOf`. An entry with the terminal `agent` counts for each terminal for which `isAgentTerminal` is `true`, and is shown as `agent`. Without an open link, the terminals are `not_known`, and the workspace is in the list. It is never omitted.
 3. A new secret that no process has is not an old value.
 4. In `secret-calls.ts`, give the answers of the two methods the field `old` with the name of each workspace (addition to the specification), and fill `workspaces` of `secret.delete` with the same identifiers.
@@ -736,7 +755,6 @@ Expected: `3 pass`, `0 fail`; `7 pass`, `0 fail`; exit code 0.
 - Uses:
   - `secret.set` in `src/shared/api/secrets.ts`: `secret.set({ scope: SecretScope; name: string; value: string }): { name: string; scope: SecretScope; at: number; old: OldValue[] }` (M3-S8-T11)
   - `secret.delete` in `src/shared/api/secrets.ts`: `secret.delete({ scope: SecretScope; name: string }): { workspaces: string[]; old: OldValue[] }` (M3-S8-T11)
-  - `OldValue` in `src/shared/api/secrets.ts`: `type OldValue = { workspaceId: string; name: string; terminals: string[] | "not_known" }` (M3-S8-T11)
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `readSecretValue` in `src/cli/secret-input.ts`: `readSecretValue(prompt: string, context: CliContext): Promise<Outcome<Secret, "empty" | "interrupted">>` (M3-S2-T12)
   - `refuseSecretArgument` in `src/cli/secret-input.ts`: `refuseSecretArgument(input: CommandInput, count: number): string | undefined` (M3-S2-T12)
@@ -746,6 +764,7 @@ Expected: `3 pass`, `0 fail`; `7 pass`, `0 fail`; exit code 0.
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
 
 **Goal.** A person changes a secret only in the range that the command names, and never types the value as an argument.
 
@@ -795,13 +814,15 @@ Expected: `4 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `login.out` in `src/shared/api/logins.ts`: `login.out({ id: string }): { workspaces: string[] }` (M3-S7-T08b)
   - `login.renew` in `src/shared/api/logins.ts`: `login.renew({ id: string }): null` (M3-S8-T05)
   - `login.token` in `src/shared/api/logins.ts`: `login.token({ provider: string; token: string }): Login` (M3-S7-T03)
-  - `selectWorkspace` in `src/cli/select.ts`: `selectWorkspace(name: string, workspaces: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
   - `table` in `src/cli/output.ts`: `table(columns: string[], rows: string[][]): string` (M3-S2-T04)
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12, source)
 
 **Goal.** `manamurl login` tells what each credential is for, and `manamurl logout` ends its use.
 
@@ -809,7 +830,7 @@ Expected: `4 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 1. In `login.ts`, `manamurl login` prints for each login: `NAME`, `GROUP`, `ACCOUNT`, `EXPIRES`, `RENEWED`, `PROJECTS`, `HARNESSES` and `COPIES`. An absent expiration time is `no known end`. A login with a `problem` has a second line with the cause and `Sign in again with: manamurl login <provider>`.
 2. Below the table, print `The logins and the keys are in private files without encryption in <configuration directory>.` with the directory of the CLI settings.
 3. Export `findLogin`: the login with this identifier or name. Two matches give `ambiguous` with each match, and the command then changes nothing (CLI-2).
-4. `manamurl logout <name>` asks `End the access of <name>? [y/N]` on standard error; the option `--yes` omits the question. It sends `login.out` and prints `<workspace> had a copy.` for each workspace of the answer, and `It is not known if the copy is gone.` for a workspace whose route in `state` is not `ok`.
+4. `manamurl logout <name>` asks `End the access of <name>? [y/N] ` on standard error; the option `--yes` omits the question. It sends `login.out` and prints `<workspace> had a copy.` for each workspace of the answer, and `It is not known if the copy is gone.` for a workspace whose route in `state` is not `ok`.
 5. For each workspace that runs, print `A process of <workspace> can still have the value. Restart it with: manamurl restart <workspace>`.
 6. `manamurl login renew <name>` sends `login.renew`, reads the state again and prints `The login <name> ends at <ISO time>.` or the cause.
 
@@ -864,6 +885,9 @@ Expected: `5 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01)
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
+  - `Store.transact` in `src/controller/store/store.ts`: `transact<R extends string>(change: (tx: Transaction) => Outcome<true, R>, options?: { requested: boolean }): Promise<Outcome<Committed, StoreRefusal | R>>` (M0-S2-T04, source)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M3-S1-T02, source)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
 
 **Goal.** The controller keeps a model service that a person added, and gives its models only to selected projects and harnesses.
 
@@ -915,7 +939,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `selectProject` in `src/cli/select.ts`: `selectProject(name: string, projects: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
-  - `Login` in `src/shared/api/logins.ts`: `type Login = { id: string; name: string; group: "models" | "git" | "other"; signedIn: boolean; account?: string; at?: number; expiresAt?: number; renewedAt?: number; problem?: string; use: "login" | "key"; harnesses: string[]; projects?: string[] | "all"; copies: CredentialPlace[] }` (M3-S7-T03)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `resultOf` in `src/cli/output.ts`: `resultOf<T>(outcome: Outcome<T> & { error?: ApiError }, what: string, toText: (value: T) => string): CommandResult` (M3-S2-T04)
 
@@ -924,7 +948,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `login-provider.ts`, export `LOGIN_PROVIDER_COMMANDS` and add them to `COMMANDS` before the command `login <provider>`, so that the words `add`, `remove` and `share` win.
 2. `login add <name> --url <address> --models <a,b> [--speaks chat|responses|anthropic] [--key]` sends `service.put`. `--speaks` has the default `chat`. With `--key`, it reads the value with `readSecretValue`. A different value of `--speaks` is a usage error with the three permitted words.
-3. `login remove <name>` asks `Delete the provider <name> and its key? [y/N]`, or takes `--yes`, and sends `service.delete`.
+3. `login remove <name>` asks `Delete the provider <name> and its key? [y/N] `, or takes `--yes`, and sends `service.delete`.
 4. `login share <name> [--project <project>] [--for <harnesses with commas>] [--models on|off] [--off]` sends `login.update`. `--project` gives `projects` with this project added to a list, or only this project if the value was `all`. `--off` with `--project` removes it, and `--off` alone gives `[]`. `--for` gives `without` with each other harness. `--models off` gives `gitOnly: true`.
 5. `login share <name>` without an option prints `Projects: <names or all>` and `Harnesses: <names or all>`, and changes nothing. For a login of the group `git`, a change prints `Each agent of <project> can use the full token.` (THR-38).
 
@@ -968,6 +992,11 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
   - `selectCredentials` in `src/controller/logins/select-credentials.ts`: `selectCredentials(input: SelectionInput): CredentialSelection` (M3-S7-T05)
   - `buildHarnessEnvironment` in `src/controller/logins/harness-environment.ts`: `buildHarnessEnvironment(controller: Controller, harness: KnownHarness, workspace: WorkspaceRecord): Promise<Outcome<{ variables: Record<string, Secret>; hasAccountToken: boolean }, "not_readable" | "no_credential">>` (M3-S7-T03b)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `putProvider` in `src/controller/logins/provider-definitions.ts`: `putProvider(controller: Controller, input: ProviderInput): Promise<Outcome<{ id: string }, "bad_address" | "bad_name" | CredentialRefusal>>` (M3-S8-T14)
+  - `KnownHarness` in `src/controller/harnesses/definitions.ts`: `type KnownHarness = HarnessDefinition & { builtIn: boolean; updateOff: { args: string[]; env: Record<string, string> }; fixtures: "complete" | "incomplete" }` (M3-S3-T01)
+  - `Controller.credentials` in `src/controller/components/start-controller.ts`: `controller.credentials: CredentialStore` (M3-S7-T02)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M3-S1-T02, source)
+  - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10, source)
 
 **Goal.** The key of a provider that a person added goes only to the projects and the harnesses that the person selected.
 
@@ -1010,7 +1039,12 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms; agent?: AgentCommands; faults?: StoreFaults; openLink?: OpenLink; builtInHarnesses?: BuiltInHarness[] }): Promise<Outcome<Controller, string>>` (M3-S3-T01)
   - `buildScripted` in `src/testing/scripted-harness/definition.ts`: `buildScripted(): Promise<BuiltInHarness>` (M3-S3-T02b)
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12, source)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `systemIdSource` in `src/shared/id-source.ts`: `const systemIdSource: IdSource` (M0-S1-T08, source)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
 
 **Goal.** One script shows the deliveries of the sprint with the `manamurl` command and the account server.
 

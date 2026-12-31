@@ -22,7 +22,10 @@ Commands for a work session:
 Commands for more than one session at the same time (docs/build/parallel.md):
   schedule <sprint-id>   print each card of a sprint with the cards that it must come after: its `Depends on`,
                        and the card before it that has the same file in `Files`. With its skills and its state
+  schedule <milestone>   the same for the cards of all sprints of a milestone. A card then also comes after
+                       each card that gives a name of its `Uses`. `left` is the length of the sequence from it
   ready [<sprint-id>]  print the cards that can start now, each on one line `READY <task-id>`
+  ready <milestone>    the same for all sprints of a milestone, the longest sequence first
 
 Commands for a writer of the plan:
   check                        examine all plan files; print counts for each file and milestone
@@ -2191,11 +2194,22 @@ def schedule_of(plan, sprint):
     These are the cards of `Depends on`, and for each file of `Files` the nearest earlier card with the
     same file, if it is not before this card already. Thus two cards that can run at the same time
     never have the same file."""
-    cards = plan.sprints[sprint]["cards"]
+    return order_cards(plan.sprints[sprint]["cards"], False)
+
+
+def order_cards(cards, with_uses):
+    """The sequence of `schedule_of` for a list of cards. With `with_uses`, a card also comes after each card
+    of the list that gives a name of its `Uses`: the cards of more than one sprint need this."""
     after, closure, last = {}, {}, {}
+    order = {c["id"]: n for n, c in enumerate(cards)}
     for c in cards:
         cid = c["id"]
         direct = [d for d in deps(c) if d in after]
+        if with_uses:
+            for _, _, _, giver in c["uses"]:
+                m = re.match(r"(M\d-S\d+b?-T\d\d[b-d]?)", giver or "")
+                if m and m.group(1) in after:
+                    direct.append(m.group(1))
         seen = set()
         for d in direct:
             seen |= closure[d] | {d}
@@ -2206,8 +2220,7 @@ def schedule_of(plan, sprint):
                 seen |= closure[prev] | {prev}
         for _, path in c["files"]:
             last[path] = cid
-        order = [x["id"] for x in cards]
-        direct = sorted(set(direct), key=order.index)
+        direct = sorted(set(direct), key=order.get)
         after[cid] = [d for d in direct if not any(d in closure[o] for o in direct if o != d)]
         closure[cid] = seen
     return after
@@ -2234,7 +2247,63 @@ def open_sprint(arg):
     die("each sprint is done")
 
 
+def milestone_schedule(plan, pr, milestone):
+    """(cards of all sprints of a milestone in the sequence of the roadmap, the cards that each comes after,
+    the number of cards in sequence from each card to the end, itself included)"""
+    sprints = [s for s, _ in pr["sprints"] if s.startswith(milestone + "-") and s in plan.sprints]
+    if not sprints:
+        die("no sprint files for " + milestone)
+    cards = [c for s in sprints for c in plan.sprints[s]["cards"]]
+    after = order_cards(cards, True)
+    left = {}
+    for c in reversed(cards):
+        left[c["id"]] = left.get(c["id"], 1)
+        for d in after[c["id"]]:
+            left[d] = max(left.get(d, 1), left[c["id"]] + 1)
+    return cards, after, left
+
+
+def cmd_schedule_milestone(milestone):
+    plan, pr = Plan(), load_progress()
+    cards, after, left = milestone_schedule(plan, pr, milestone)
+    skills = {}
+    for sprint in sorted(set(c["id"].rsplit("-", 1)[0] for c in cards)):
+        skills.update(card_skills(sprint))
+    for c in cards:
+        cid = c["id"]
+        print("%-12s after: %-48s left: %-3d skills: %s  [%s]" % (
+            cid, ", ".join(after[cid]) or "none", left[cid], skills.get(cid, "none"), pr["state"].get(cid, "open")))
+    print("%s: %d cards, %d in sequence at the least" % (milestone, len(cards), max(left.values())))
+
+
+def cmd_ready_milestone(milestone):
+    """The cards of all sprints of a milestone that can start now, the longest sequence first."""
+    plan, pr = Plan(), load_progress()
+    for ms, done in pr["milestones"]:
+        if ms == milestone:
+            break
+        if not done:
+            print("MILESTONE-DEMO %s  A person runs its exit demonstration before a card of %s starts." % (ms, milestone))
+            return
+    cards, after, left = milestone_schedule(plan, pr, milestone)
+    state = pr["state"]
+    prepared = pr["prepared"] | set(NO_PREPARATION)
+    for sprint in dict.fromkeys(c["id"].rsplit("-", 1)[0] for c in cards):
+        if sprint not in prepared:
+            print("PREPARE %s  Prepare the sprint before its first task." % sprint)
+    ready = [c for c in cards if state.get(c["id"]) not in ("done", "started", "blocked")
+             and c["id"].rsplit("-", 1)[0] in prepared
+             and all(state.get(d) == "done" for d in after[c["id"]])]
+    for c in sorted(ready, key=lambda c: -left[c["id"]]):
+        print("READY %-12s left: %-3d %s" % (c["id"], left[c["id"]], c["title"]))
+    running = [c["id"] for c in cards if state.get(c["id"]) == "started"]
+    if running:
+        print("IN WORK " + ", ".join(running))
+
+
 def cmd_schedule(sprint):
+    if re.match(r"^M\d$", sprint):
+        return cmd_schedule_milestone(sprint)
     sprint = open_sprint(sprint)
     plan, pr = Plan(), load_progress()
     after, skills = schedule_of(plan, sprint), card_skills(sprint)
@@ -2251,6 +2320,8 @@ def cmd_schedule(sprint):
 
 
 def cmd_ready(sprint):
+    if re.match(r"^M\d$", sprint):
+        return cmd_ready_milestone(sprint)
     sprint = open_sprint(sprint)
     plan, pr = Plan(), load_progress()
     state = pr["state"]

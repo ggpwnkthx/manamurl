@@ -60,7 +60,7 @@ idJson=$(escape "$controllerId")
 nameJson=$(escape "$controllerName")
 tmp="$file.tmp.$$"
 printf '{"version":1,"controllerId":"%s","controllerName":"%s","revision":%s,"changedAt":%s}\n' "$idJson" "$nameJson" "$revision" "$changedAt" > "$tmp"
-sync "$tmp"
+sync -d "$tmp"
 mv -f "$tmp" "$file"
 exit 0`;
 

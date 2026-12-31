@@ -59,7 +59,10 @@ async function readOutput(engine: HostEngine, workspaceId: string): Promise<Outc
   const result = await engine.read(["logs", "--tail", "40", names.main]);
   switch (result.kind) {
     case "success": {
-      const cleaned = stripControlCharacters(outsideText(result.value.stdout, "service"));
+      const { stdout, stderr } = result.value;
+      const between = stdout === "" || stdout.endsWith("\n") || stderr === "" ? "" : "\n";
+      const both = stdout + between + stderr;
+      const cleaned = stripControlCharacters(outsideText(both, "service"));
       return success(outsideText(cleaned, "agent"));
     }
     case "failure":
