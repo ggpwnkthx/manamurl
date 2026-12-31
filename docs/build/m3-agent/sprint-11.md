@@ -886,8 +886,8 @@ Expected: `10 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 1. In `runs.ts`, change the schema and the type `RemovalRecord` to the form of `Gives`: `omitted` is a list of `OmittedItem`, and `mirror`, `confirmedLoss` and `report` are new. A recovery needs `report`. `saved` stays the prefix `refs/manamurl/<workspace identifier>/`. In the earlier tests that make such a record, correct only the values of these fields.
 2. In `caller.ts`, add the two kinds `orchestrator` and `automatic` to `ActionCaller`. `onlyPerson` refuses them, as it refuses an agent.
 3. In `removal-record.ts`, export the pure function `makeRemovalRecord`. `id` is the workspace identifier, `state` is the stored state, `by` is the value `by` of the input, and `why` is `reason`.
-4. With `savedWork: null`, `saved` and `report` are absent and `omitted` is `[]`: this is the fact that there is no saved work (SNP-28). `confirmedLoss` has the text of the loss that the person confirmed, and `lossConfirmed` is `true` exactly if it is there.
-5. Export `removalAnswer`. It gives the type `Removal`: the fields of the record with the same names, and `by` as a text: `person`, `agent <workspace identifier>`, `orchestrator <workspace identifier>` or `automatic <name>`.
+4. With `savedWork: null`, `saved` and `report` are absent and `omitted` is `[]`: this is the fact that there is no saved work (SNP-28). With `savedWork`, `saved` is `savedWork.prefix`, `report` is `savedWork.report` and `omitted` is `savedWork.report.omitted`. `confirmedLoss` has the text of the loss that the person confirmed, and `lossConfirmed` is `true` exactly if it is there.
+5. Export `removalAnswer`. It gives the type `Removal` with the fields of table 16 of `docs/specs/interfaces/server-interface.md` (not `confirmedLoss` or `report`), and `by` as a text: `person`, `agent <workspace identifier>`, `orchestrator <workspace identifier>` or `automatic <name>`.
 6. Do not write the record here. `removeWorkspaceRecords` of the data model does it: one transaction deletes the workspace record with its records and writes the removal record.
 
 **Tests**

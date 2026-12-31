@@ -120,3 +120,91 @@
 - Options: (a) `failure("copy_failed", <its message>)`, keeping the message of the store write; (b) one fixed message "The saved work could not be recorded in the store.".
 - Proposal: a, because the store failure already has a message that names why the record was not saved, as other cards keep the message of a failed store transaction.
 - Evidence: `plan.py check --warnings` reports WARNING [failure-text] for step 3 of M3-S11-T09b; `src/shared/outcome.ts` requires `message`.
+
+## M3-S11 question 12 The message of failure("container_failed", ...) in endInterruptedRuns is not given
+
+- Task: M3-S11-T10
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T10 step 3
+- Quote: "A `failure` of `stopContainers` gives `failure(\"container_failed\", ...)`, and `unknown` stays `unknown`. In the two cases, `snapshotRun` stays `true`."
+- Problem: The card gives the reason `container_failed` but no message, and `failure` requires one.
+- Options: (a) `failure("container_failed", <its message>)`, keeping the message of `stopContainers`; (b) one fixed message "The main container of the snapshot run could not be stopped.".
+- Proposal: a, because `stopContainers` has the failure reason `still_running` and a message that names the container state.
+- Evidence: `plan.py check --warnings` reports WARNING [failure-text] for step 3 of M3-S11-T10; `src/shared/outcome.ts` requires `message`.
+
+## M3-S11 question 13 The lock sequence name of endInterruptedRuns is not given
+
+- Task: M3-S11-T10
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T10 step 2
+- Quote: "it calls `stopContainers` in the lock of the workspace."
+- Problem: `WorkspaceLocks.run` needs a sequence name, and `busy` returns that name; the card gives no name.
+- Options: (a) `"snapshot_run"`; (b) `"snapshot"`; (c) `"reconcile"`.
+- Proposal: a, because it names the snapshot run that the lock protects, and the other cards use the same style of name (`host_online`, `route`, `takeover`).
+- Evidence: `src/controller/lifecycle/workspace-lock.ts` `run(workspaceId, sequence, work)`; Q-159 chose `host_online` for the same kind of missing lock name in onHostOnline.
+
+## M3-S11 question 14 The result of deps.hostOf in endInterruptedRuns is not given
+
+- Task: M3-S11-T10
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T10 steps 2 and 3
+- Quote: "For each workspace record of the host with `snapshotRun: true` and no snapshot run in this process, it calls `stopContainers` in the lock of the workspace."
+- Problem: `stopContainers` needs the engine of `deps.hostOf(record.hostId)`, which returns an `Outcome` and can give `failure` or `unknown`; the card gives no result for that case nor whether earlier workspaces keep their `snapshotRun` false.
+- Options: (a) a `failure` of `hostOf` gives `failure("container_failed", <its message>)`, an `unknown` goes back unchanged, and `snapshotRun` stays `true`; (b) both give `unknown("no_answer", "The main container of the snapshot run possibly still runs.")` and `snapshotRun` stays `true`.
+- Proposal: a, because it keeps the failure reason `container_failed` of the Gives signature and the cause of the host result, and stops the sequence before claiming that the container stopped.
+- Evidence: `LifecycleDeps.hostOf` returns `Outcome<LifecycleHost, string>`; `endInterruptedRuns` returns `Outcome<string[], "container_failed">`.
+
+## M3-S11 question 15 The handling of a non-success result of endInterruptedRuns in host-events is not given
+
+- Task: M3-S11-T10
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T10 step 4
+- Quote: "In `host-events.ts`, call `endInterruptedRuns` in `onHostOnline` and at each host check, before `reconcileHost`. A host that did not answer thus gets a new try at its next host check."
+- Problem: Both callers return `Promise<void>`, and the card does not say whether a `failure` or `unknown` of `endInterruptedRuns` is logged, stops the host check, or is ignored before `reconcileHost`.
+- Options: (a) await it and ignore a non-success result; continue with `reconcileHost`, with no log entry; (b) log a warn entry and continue; (c) stop the host check on a non-success.
+- Proposal: a, because the card gives no log fields, and the mark stays true so the next host check tries again; the next card can add a log entry if needed.
+- Evidence: `onHostOnline` and `ReconcileHost` return `Promise<void>` in `src/controller/lifecycle/host-events.ts`; step 4 names no log fields and no result handling.
+
+## M3-S11 question 16 Files does not name the earlier test files that must update a RemovalRecord
+
+- Task: M3-S11-T11
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T11 Files and step 1
+- Quote: "Files: change `src/shared/records/runs.ts`; change `src/controller/caller.ts`; create `src/controller/snapshot/removal-record.ts`; create `src/controller/snapshot/removal-record.test.ts`" / "In the earlier tests that make such a record, correct only the values of these fields."
+- Problem: Changing `RemovalRecord` to require `mirror` and to hold `OmittedItem[]` in `omitted` breaks five earlier test files that construct this record with `omitted: []` or strings and without `mirror`: `src/controller/data-model/missing-references.test.ts`, `src/controller/data-model/remove-others.test.ts`, `src/controller/data-model/remove.test.ts`, `src/controller/data-model/workspace-records.test.ts` and `src/controller/diagnostics/failed-starts.test.ts`. None of them is in Files.
+- Options: (a) add these five files to Files, only to add `mirror` and change the type of `omitted` (and the sample values in `workspace-records.test.ts`) in the records that they construct; (b) another owner decision.
+- Proposal: a, because TypeScript checks these test fixtures, and the card already asks for only the values of these fields to change.
+- Evidence: `grep -rn "omitted: \\[\\]" src` finds those five test files; `src/shared/records/runs.ts` has `mirror` and `omitted: z.array(z.string())` now.
+
+## M3-S11 question 17 The action text that deleteRemoval gives to onlyPerson is not given
+
+- Task: M3-S11-T12
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T12 step 3
+- Quote: "It calls `onlyPerson` first, thus an agent, an orchestrator and an automatic operation get `failure(\"person_only\", ...)` before a read of the mirror (SNP-63)."
+- Problem: `onlyPerson` builds the message `Only a person can ${action}.` and the card does not give the `action` text.
+- Options: (a) `action` is `"delete saved work"`, giving `Only a person can delete saved work.`; (b) `action` is `"delete a removal record"`.
+- Proposal: a, because SNP-63 and the reason of this check are about the deletion of saved work.
+- Evidence: `plan.py check --warnings` reports WARNING [failure-text] for step 3 of M3-S11-T12; `src/controller/caller.ts` line 11 has `failure("person_only", \`Only a person can ${action}.\`)`.
+
+## M3-S11 question 18 The mapping of the results of deleteRemovalRecord to the reasons of deleteRemoval is not given
+
+- Task: M3-S11-T12
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T12 step 4
+- Quote: "It calls `deleteRemovalRecord` with `work`, and `loss` as `lossConfirmed`. Its function `deleteSavedWork` deletes all references below `refs/manamurl/<id>/` in one `git update-ref --stdin` transaction with `runGit`. The record goes away only after this `success`."
+- Problem: `deleteRemovalRecord` gives `failure("absent", ...)` for a missing record and gives a store failure as its own reason; `runGit` can give `failure` `git_refused` or `git_absent`, or `unknown`. The card's Gives has `not_found`, `not_saved` and `git_refused` with no rule or messages for these results.
+- Options: (a) `absent` gives `failure("not_found", "There is no removal <workspaceId>.")`; `loss_not_confirmed` keeps its failure and message; a failure of `deleteSavedWork` or a store failure gives `failure("git_refused", "The saved work could not be deleted.", <its message>)` for the git reasons and `failure("not_saved", <its message>)` for a store failure; an `unknown` goes back unchanged; (b) another exact mapping and messages.
+- Proposal: a, because the Gives reasons match those three cases, and the git failure text stays in `externalText` while the message names the saved work.
+- Evidence: `src/controller/data-model/remove-others.ts` lines 148-176 return `failure("absent", ...)`, `failure("loss_not_confirmed", ...)`, the result of `deleteSavedWork`, or the result of `store.transact`; `src/controller/git-flow/run-git.ts` has `GitRefusal = "git_refused" | "git_absent"` and unknown causes.
+
+## M3-S11 question 19 runWithAnswer has no message texts for not_found and timeout
+
+- Task: M3-S11-T12
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T12 step 5
+- Quote: "An absent program gives `not_found`, `timeoutMs` (default 30000) gives `unknown(\"timeout\")`."
+- Problem: Both results need a message, and the card gives neither.
+- Options: (a) `failure("not_found", "The program <name> does not exist.")` and `unknown("timeout", "<name> did not end in <timeoutMs> ms.")`, as `runProgram` of `src/testing/run-program.ts` gives; (b) another exact pair.
+- Proposal: a, because `runWithAnswer` is a test helper next to `runProgram` and the two tests can assert the same sentences; the program name is `argv[0]`.
+- Evidence: `src/shared/outcome.ts` requires a message; `src/testing/run-program.ts` lines 27 and 51 give exactly those two messages.
