@@ -10,6 +10,7 @@ Commands for a work session:
   verify <sprint-id>   the same for all cards of a sprint, in short form (for the preparation of a sprint)
   prepare-done <sprint-id>   record that the preparation of a sprint is complete (its file must pass the check)
   question <task-id or sprint-id> <one line>   add an entry to questions.md; prints its number Q-<n>
+  answers <task-id>    print each answered question that names the card. An answer goes before the text of the card
   req <ID> [<ID> ...]  print requirements and their verification text
   start <task-id>      record that a task is in work
   done <task-id>       record that a task is complete
@@ -2247,6 +2248,18 @@ def open_sprint(arg):
     die("each sprint is done")
 
 
+def cmd_answers(task):
+    """The answered questions that name the card, in full. The oldest is first: a later answer goes before it."""
+    find_card(task)
+    text = "\n".join(read(os.path.join(BUILD, "questions.md")))
+    name = re.compile(re.escape(task) + r"(?![0-9a-z])")
+    found = [b for b in re.split(r"(?m)^(?=## )", text)
+             if re.match(r"## Q-\d+ ", b) and "\nAnswer:" in b and name.search(b)]
+    for block in found:
+        print(block.rstrip() + "\n")
+    print("%d answered questions name %s" % (len(found), task))
+
+
 def milestone_schedule(plan, pr, milestone):
     """(cards of all sprints of a milestone in the sequence of the roadmap, the cards that each comes after,
     the number of cards in sequence from each card to the end, itself included)"""
@@ -2350,6 +2363,8 @@ def main(argv):
         cmd_next()
     elif cmd == "card" and len(args) == 1:
         cmd_card(args[0])
+    elif cmd == "answers" and len(args) == 1:
+        cmd_answers(args[0])
     elif cmd == "req" and args:
         cmd_req(args)
     elif cmd in ("start", "done", "unblock") and len(args) == 1:
