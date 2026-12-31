@@ -56,7 +56,7 @@ Expected: exit code 0 for each command; the trace prints `0 requirements without
 
 **Steps**
 1. In `generic.ts`, export `GENERIC_RECORD_PATH` and `readGenericRecordLine`. A line has `at` (milliseconds) and `type`. `turn-start` and `turn-end` give signals with the source `record`; an absent `background` counts as 0. `prompt` and `output` give `undefined`. A line that is not JSON, or has a different `type`, gives `not-readable`.
-2. The clock of the record and of the event is the clock of the same container. Thus `at` of a signal is the smaller one of the field `at` and the time of the supervisor. Change `readGenericEvent` for this. An absent field `at` becomes the time of the supervisor.
+2. The clock of the record and of the event is the clock of the same container. Thus `at` of a signal is the smaller one of the field `at` and the time of the supervisor. Change `readGenericEvent` and `readGenericRecordLine` for this. An absent field `at` becomes the time of the supervisor.
 3. In `record-reader.ts`, export `RecordReader`. `start` begins at the present end of the file, because earlier turns are of an earlier agent run. Each 200 ms on the `Clock`, it reads the new bytes, gives each complete line to `readLine`, and keeps the rest until its line feed arrives.
 4. A file that is absent is no error: when it appears, read it from its start. A file that became shorter is read again from its start. A different error calls `onFailure` one time. A line of more than 1048576 bytes gives `not-readable`, and the reader continues at the next line.
 5. In `machine.ts`, add the fields `event` and `record` with the newest signal of each source. `step` ignores a signal that is older than the newest one of its own source.
