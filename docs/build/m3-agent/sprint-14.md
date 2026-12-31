@@ -61,14 +61,14 @@ Expected: exit code 0; a version of 27.1 or newer; a list with `name=seccomp` an
 **Steps**
 1. Write the output of `docker info --format json` of this machine to `docker-info-rootful.json`. Replace the values of `ID`, `Name`, `Labels`, `RegistryConfig` and `Swarm` by `"removed"`, so that no value identifies the machine.
 2. Give this file as the answer of the fake engine to `readEngineFacts`, and compare each field with the value in the file. If a field of a real Docker has a different name or type than `engine-facts.ts` expects, correct the `zod` schema for Docker there.
-3. The volume location is `DockerRootDir` with `/volumes` after it. The mode has root privileges if `SecurityOptions` has no `name=rootless`, and the user namespace is on only with `name=userns` or `name=rootless`.
+3. The volume location stays `DockerRootDir`, as M1-S2-T02 made it (Q-223). The mode has root privileges if `SecurityOptions` has no `name=rootless`, and the user namespace is on only with `name=userns` or `name=rootless`.
 4. In the end-to-end test, add a program `podman` first into `PATH` of the controller that writes its arguments to a file and starts the real one. Set the engine with `manamurl host set local --engine <engine of the target>` before the first read.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `HST-16: the facts of a rootful Docker are read` | `src/controller/hosts/docker-facts.test.ts` | The recorded answer gives its `ServerVersion`, `rootless` `false`, `userNamespace` `false`, `seccomp` `true`, and `volumeLocation` equal to `DockerRootDir` with `/volumes`. |
+| `HST-16: the facts of a rootful Docker are read` | `src/controller/hosts/docker-facts.test.ts` | The recorded answer gives its `ServerVersion`, `rootless` `false`, `userNamespace` `false`, `seccomp` `true`, and `volumeLocation` equal to `DockerRootDir`. |
 | `HST-17: an absent security list gives not known` | same | The answer without `SecurityOptions` gives `known: false` for `rootless`, `userNamespace`, `seccomp`, `apparmor` and `selinux`. |
 | `ENG-5: an answer without the engine service is unknown` | same | The answer with `ServerErrors: ["Cannot connect"]` and exit code 0 gives `unknown` with the cause `no_engine_service`. |
 | `PRD-26: Docker 27.0 gets no workspace` | same | `mayStartOn` with `27.0.3` and with `26.1.0` gives `engine_too_old` with `Cause: Docker 27.0.3 is older than 27.1.` and `Cause: Docker 26.1.0 is older than 27.1.` `27.1.0`, `27.10.0` and `28.0.0` give `success`. |
@@ -616,7 +616,7 @@ Expected: `0 fail` and `exit 0`; exit code 0; `5 pass`, `0 fail`; exit code 0.
 1. In `scripts/demo/m3.sh`, accept `docker@local`. The local host gets its engine with `manamurl host set local --engine docker` before its first workspace. Use the engine program of the target for each read of the script.
 2. Remove the text `target not supported before M3-S14`. A target of a different form prints `bad test target` and exits with 2.
 3. Print the target and the engine version in the text of step 1 of the demonstration. Print the manual step 7 one time, after the automatic steps.
-4. Create `demo-m3-s14.ts` for `docker@local`. The script makes its `E2eTarget` itself and imports only types from `e2e-target.ts` (Q-1897). Step 1 prints the engine, its version and mode from `manamurl status --json`. Step 2 starts a workspace and prints its state. Step 3 lets the agent run `id`, `touch /usr/x` and `curl --max-time 5 http://169.254.169.254/`, and prints that the last two fail.
+4. Create `demo-m3-s14.ts` for `docker@local`. The script makes its `E2eTarget` itself and imports only types from `e2e-target.ts` (Q-124). Step 1 prints the engine, its version and mode from `manamurl status --json`. Step 2 starts a workspace and prints its state. Step 3 lets the agent run `id`, `touch /usr/x` and `curl --max-time 5 http://169.254.169.254/`, and prints that the last two fail.
 5. Step 4 of the script runs a nested container and prints the user identifier of its process on the host. Step 5 prints the message of `mayStartOn` for the fake Docker 27.0. Step 6 removes the workspace and prints the empty lists of the engine.
 6. The two scripts remove their engine objects also after a failure, by the identifiers of their workspaces.
 
