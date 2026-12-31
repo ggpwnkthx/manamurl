@@ -13,7 +13,9 @@ USER_NAME=$(id -un)
 PIDFILE=$DIR/sshd.pid
 ENTRY="podman@ssh://$USER_NAME@127.0.0.1:$PORT"
 
-if [ ! -x /usr/sbin/sshd ]; then
+SSHD=${MANAMURL_E2E_SSHD:-/usr/sbin/sshd}
+
+if [ ! -f "$SSHD" ] || [ ! -x "$SSHD" ]; then
   printf 'openssh-server is not installed\n' >&2
   exit 1
 fi
@@ -101,7 +103,7 @@ EOF_BIN
 chmod 755 "$DIR/bin/ssh"
 
 : > "$DIR/sshd.log"
-if ! /usr/sbin/sshd -f "$DIR/sshd_config" > "$DIR/sshd.log" 2>&1; then
+if ! "$SSHD" -f "$DIR/sshd_config" > "$DIR/sshd.log" 2>&1; then
   cat "$DIR/sshd.log" >&2
   exit 1
 fi
