@@ -187,7 +187,7 @@ Rules:
 Only `outsideText(raw, source)` makes one. A function that builds a command, a prompt or a path takes `string`, so `OutsideText` does not compile there.
 `renderOutside(text)` removes the control characters and adds the mark that the specification of the reader gives.
 
-A request to the server of this machine, and each request that has a token, does not use the proxy variables of the environment: `fetch(..., { proxy: false })`.
+A request to the Manamurl server, which has the server token, does not use the proxy variables of the environment: `fetch(..., { proxy: false })`.
 Without it, Bun sends the request with its token to the program that `HTTP_PROXY` names, also for `127.0.0.1`.
 
 ### 5.4 Store first, and operations that can be done again
