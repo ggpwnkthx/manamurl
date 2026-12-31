@@ -3046,3 +3046,18 @@ Answer: a. `productBuild` gives `Promise<Outcome<ProductBuild, "file_not_readabl
 - Status: answered
 
 Answer: a. Step 1 makes the project from `startGitServer` before it requests the workspace. Step 2 stops this server and starts a workspace of the same project.
+
+## Q-201 The cleanup of the test target does not know the options with which the product makes a container
+
+- Task: M2-S11-T02b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-11.md M2-S11-T02b Files and step 3; src/testing/e2e-target.ts
+- Quote: "Thus `target.cleanup()` removes the objects."
+- Problem: `containerName` and `volumeOrNetworkName` in `e2e-target.ts` stop at an option that is not in their lists, and the product uses `--ip`, `--memory`, `--cpus`, `--pids-limit`, `--restart`, `--sysctl`, `--device` and `--disable-dns`. Thus the cleanup does not know the containers and the network of a started workspace, and the file is not in `Files`.
+- Options: (a) T02b adds these options to the lists of `e2e-target.ts` and a case to its test (b) each test removes its objects itself
+- Proposal: (a), because six cards of this sprint use this cleanup.
+- Evidence: `bun run test:e2e --jobs 1 tests/e2e/e2e-lifecycle.test.ts` on the test machine: `could not remove volume manamurl-<id>-home: object_in_use`; the two containers stayed.
+- Status: answered
+
+Answer: a. M2-S11-T02b may change `src/testing/e2e-target.ts` (only the option lists) and `src/testing/e2e-target.test.ts` (one more case). An option that is not in a list still ends the parse.
