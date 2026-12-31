@@ -3015,3 +3015,33 @@ Answer: a. The test reads `HostConfig.Devices`. If the list is not empty, the se
 - Status: answered
 
 Answer: a. The orchestrator measured the two changes on the test machine (see Evidence). T11 can change `images/engine/Containerfile`: the word `nftables` at the end of the package list of the one call of `install-packages.sh`, and the line `keyring = false` after `events_logger = "file"` in `[containers]` of `/etc/containers/containers.conf`. No limit of an earlier card gets weaker: the profile still refuses `keyctl`.
+
+## Q-199 productBuild cannot have the signature of Gives, because buildSettingsOf and readCertificateFile give a Promise
+
+- Task: M2-S11-T01
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-11.md M2-S11-T01 Gives productBuild and step 1; also T02, T02b, T03, T04 and T08
+- Quote: "`productBuild(settings: GlobalSettings, programs: ManamurlFiles, processor: BuildSettings["processor"]): Outcome<ProductBuild, "file_not_readable" | "no_certificate">`"
+- Problem: Gives and every later Use give a synchronous Outcome, but the source functions readCertificateFile and buildSettingsOf are async and give a Promise; productBuild cannot read the certificate file synchronously. Step 1 now uses buildSettingsOf, which is async.
+- Options: (a) productBuild gives `Promise<Outcome<ProductBuild, ...>>`, `productImages` values and `LifecycleParts.images` give `Promise<Outcome<ProductBuild, string>>` and their callers await (b) T01 adds a synchronous certificate read and does not use readCertificateFile or buildSettingsOf
+- Proposal: (a), because Q-20 already made buildSettingsOf async and the source is the reference; the one way from GlobalSettings to BuildSettings stays buildSettingsOf.
+- Evidence: `src/controller/images/build-settings.ts` line 9 has `export async function buildSettingsOf(...): Promise<Outcome<BuildSettings, "file_not_readable" | "no_certificate">>`; `src/controller/images/certificates.ts` line 6 has `export async function readCertificateFile(...): Promise<Outcome<string[], ...>>`.
+- Status: open
+
+Answer:
+
+## Q-200 Step 1 requests a workspace before any project exists; step 2 makes the project
+
+- Task: M2-S11-T11
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m2-workspace/sprint-11.md M2-S11-T11 steps 1 and 2
+- Quote: "It requests a workspace and prints the failure, which has the path. ... Step 2 makes a project from `startGitServer`, stops this server, starts a workspace"
+- Problem: `createWorkspace` needs a project identifier and `makeWorkspaceRecord` gives failure `not_found` when the project is absent, but the only project is made in step 2 after step 1. Thus step 1 cannot show the certificate failure with the path.
+- Options: (a) step 1 makes the project from `startGitServer` before requesting the workspace, and step 2 stops that server and starts a workspace of the same project (b) step 1 makes a local project of its own and step 2 makes a second project from `startGitServer`
+- Proposal: (a), because the demonstration needs one project for the stopped-origin step and the output step, and no specification fixes the order of the project setup.
+- Evidence: `src/controller/lifecycle/create-workspace.ts` line 57 returns `failure("not_found", ...)` when `deps.projects.get(input.projectId)` is not found; T11 step 2 is the only step that makes a project.
+- Status: open
+
+Answer:
