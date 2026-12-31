@@ -17,6 +17,8 @@ export type GitCall = {
   signal?: AbortSignal;
   transfer?: boolean;
   ext?: { env?: Readonly<Record<string, string>> };
+  env?: Readonly<Record<string, string>>;
+  settings?: readonly [string, string][];
 };
 
 // GIT-8: the variables that `git rev-parse --local-env-vars` prints.
@@ -60,6 +62,7 @@ const GIT_REFUSED_TEXTS = [
   "fsck error",
   "returned error: 4",
   "not allowed",
+  "couldn't find remote ref",
 ] as const;
 
 // GIT-8: text from a git command that means no connection came back.
@@ -116,15 +119,19 @@ function gitSshCommandFor(clock: Clock): Promise<string> {
   return gitSshCommand;
 }
 
-function gitEnvironment(sshCommand: string): Record<string, string> {
+function gitEnvironment(
+  sshCommand: string,
+  settings: readonly (readonly [string, string])[],
+): Record<string, string> {
+  const allSettings = [...GIT_CONFIG_SETTINGS, ...settings];
   const environment: Record<string, string> = {
-    GIT_CONFIG_COUNT: String(GIT_CONFIG_SETTINGS.length),
+    GIT_CONFIG_COUNT: String(allSettings.length),
     GIT_TERMINAL_PROMPT: "0",
     GIT_ALLOW_PROTOCOL: "file:git:http:https:ssh",
     GIT_NO_LAZY_FETCH: "1",
     GIT_SSH_COMMAND: sshCommand,
   };
-  GIT_CONFIG_SETTINGS.forEach(([key, value], index) => {
+  allSettings.forEach(([key, value], index) => {
     environment[`GIT_CONFIG_KEY_${index}`] = key;
     environment[`GIT_CONFIG_VALUE_${index}`] = value;
   });
@@ -150,12 +157,15 @@ export async function runGit(
   call: GitCall,
 ): Promise<Outcome<CommandOutput, GitRefusal>> {
   const sshCommand = await gitSshCommandFor(clock);
-  const environment = gitEnvironment(sshCommand);
+  const environment = gitEnvironment(sshCommand, call.settings ?? []);
   if (call.ext !== undefined) {
     environment.GIT_ALLOW_PROTOCOL = "ext";
     if (call.ext.env !== undefined) {
       Object.assign(environment, call.ext.env);
     }
+  }
+  if (call.env !== undefined) {
+    Object.assign(environment, call.env);
   }
   const route: HostRoute = {
     kind: "local",

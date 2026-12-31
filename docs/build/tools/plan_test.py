@@ -341,6 +341,11 @@ def build_cases(tmp):
            code == 0 and out.startswith("READY M0-S2-T01 ") and out.count("READY") == 1
            and "READY" not in out2 and "IN WORK M0-S2-T01" in out2
            and out3.startswith("READY M0-S2-T01b ") and "IN WORK" not in out3, out + out2 + out3)
+    with open(os.path.join(tmp, "docs", "build", "questions.md"), "a", encoding="utf-8") as f:
+        f.write("\n## Q-901 One\n\n- Task: M0-S2-T01b\n\nAnswer: a.\n\n## Q-902 Two\n\n- Task: M0-S2-T01\n\nAnswer: b.\n")
+    code, out = run_plan(tmp, "answers", "M0-S2-T01")
+    expect(bad, "answers gives the answered questions of this card and not of a card with a longer name",
+           code == 0 and "## Q-902 Two" in out and "Answer: b." in out and "Q-901" not in out, out)
     code, out = run_plan(tmp, "schedule", "M0")
     expect(bad, "schedule of a milestone has the cards of all its sprints, also after the cards that give their Uses",
            code == 0 and re.search(r"M0-S1-T01 +after: none ", out) is not None

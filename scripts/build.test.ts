@@ -101,12 +101,12 @@ test("the bun of the container program has the version of .bun-version", () => {
 });
 
 test(
-  "an unknown argument gives exit code 2",
+  "an unknown argument gives exit code 1",
   async () => {
     const result = await run(["nothing"]);
-    expect(result.exitCode).toBe(2);
+    expect(result.exitCode).toBe(1);
     expect(result.stdout).toBe("");
-    expect(result.stderr).toBe("manamurl: unknown command\n");
+    expect(result.stderr).toBe("Unknown command: nothing\n");
   },
   CHILD_TEST_LIMIT_MS,
 );

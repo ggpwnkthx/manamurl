@@ -1,0 +1,98 @@
+{
+  "version": "2.1.358",
+  "readAt": "2026-12-31T13:57:25Z",
+  "values": {
+    "npm": {
+      "value": "@anthropic-ai/claude-code",
+      "source": "help"
+    },
+    "bin": {
+      "value": "claude",
+      "source": "help"
+    },
+    "args": {
+      "value": ["--dangerously-skip-permissions"],
+      "source": "help"
+    },
+    "resume": {
+      "value": ["--continue"],
+      "source": "help"
+    },
+    "modelFlag": {
+      "value": "--model",
+      "source": "help"
+    },
+    "answerArgs": {
+      "value": ["-p", "--tools", ""],
+      "source": "help"
+    },
+    "permissionArgs": {
+      "value": ["--permission-mode", "default"],
+      "source": "help"
+    },
+    "skills": {
+      "value": ".claude/skills",
+      "source": "documentation"
+    },
+    "memory": {
+      "value": ".claude/CLAUDE.md",
+      "source": "documentation"
+    },
+    "settings": {
+      "value": ".claude/settings.json",
+      "source": "documentation"
+    },
+    "credentials": {
+      "value": ".claude/.credentials.json",
+      "source": "documentation"
+    },
+    "transcripts": {
+      "value": ".claude/projects",
+      "source": "documentation"
+    },
+    "keyVariable": {
+      "value": "ANTHROPIC_API_KEY",
+      "source": "documentation"
+    },
+    "accountVariable": {
+      "value": "CLAUDE_CODE_OAUTH_TOKEN",
+      "source": "documentation"
+    },
+    "baseUrlVariable": {
+      "value": "ANTHROPIC_BASE_URL",
+      "source": "documentation"
+    },
+    "noUpdateEnv": {
+      "value": {
+        "DISABLE_UPDATES": "1"
+      },
+      "source": "documentation"
+    },
+    "noPermissionQuestionSetting": {
+      "value": "skipDangerousModePermissionPrompt",
+      "source": "documentation"
+    },
+    "domains": {
+      "value": ["api.anthropic.com", "claude.ai", "claude.com", "platform.claude.com"],
+      "source": "documentation"
+    },
+    "endOfOptions": {
+      "value": "--",
+      "source": "run"
+    },
+    "firstStartFile": {
+      "value": {
+        "path": ".claude.json",
+        "contents": {
+          "hasCompletedOnboarding": true,
+          "projects": {
+            "/workspace": {
+              "hasTrustDialogAccepted": true
+            }
+          }
+        }
+      },
+      "source": "run"
+    }
+  }
+}

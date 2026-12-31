@@ -10,6 +10,8 @@ import {
   success,
   unknown,
 } from "../../shared/outcome";
+import type { EngineAccess } from "../engine-results/engine";
+import { engineAddress } from "./engine-address";
 import { type GitRefusal, runGit } from "./run-git";
 
 const WORKSPACE_ID_PATTERN = /^[a-z0-9]{6,32}$/;
@@ -92,7 +94,8 @@ export async function keepBase(
   }
 }
 
-export type CommitSource = { kind: "directory"; path: string };
+export type CommitSource =
+  { kind: "directory"; path: string } | { kind: "engine"; engine: EngineAccess; container: string };
 
 export async function takeCommits(
   clock: Clock,
@@ -102,6 +105,28 @@ export async function takeCommits(
   branch: string,
 ): Promise<Outcome<{ commit: string }, GitRefusal>> {
   const headRef = workspaceRef(workspaceId, "head");
+  let remote: string;
+  let ext: { env: Readonly<Record<string, string>> } | undefined;
+  switch (source.kind) {
+    case "directory":
+      remote = source.path;
+      break;
+    case "engine": {
+      const address = engineAddress(source.engine, [
+        "exec",
+        "-i",
+        source.container,
+        "git",
+        "upload-pack",
+        "/workspace",
+      ]);
+      remote = address.address;
+      ext = { env: address.env };
+      break;
+    }
+    default:
+      return assertNever(source);
+  }
   const fetched = await runGit(clock, {
     directory: mirror,
     args: [
@@ -110,10 +135,11 @@ export async function takeCommits(
       "--no-write-fetch-head",
       "--no-recurse-submodules",
       "--",
-      source.path,
+      remote,
       `+refs/heads/${branch}:${headRef}`,
     ],
     transfer: true,
+    ...(ext === undefined ? {} : { ext }),
   });
   switch (fetched.kind) {
     case "success":

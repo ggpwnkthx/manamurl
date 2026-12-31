@@ -33,7 +33,7 @@ import { machineIdentifier, readMachineValue } from "../installation/machine-id"
 import { examineEngines, firstStartText } from "../installation/machine-programs";
 import type { AgentCommands } from "../lifecycle/agent-start";
 import { connectLifecycle, onHostOnline } from "../lifecycle/host-events";
-import { openLifecycle } from "../lifecycle/open-lifecycle";
+import { type OpenLink, openLifecycle } from "../lifecycle/open-lifecycle";
 import type { LifecycleDeps } from "../lifecycle/start";
 import { openProjectRecords } from "../projects/project-records";
 import {
@@ -44,6 +44,7 @@ import {
 import { openSettingsFile, type SettingsFile, type SettingsState } from "../settings/settings-file";
 import { tellSettings } from "../settings/settings-problems";
 import { decideIdentity, readIdentityFile, writeIdentityFile } from "../store/controller-identity";
+import type { StoreFaults } from "../store/faults";
 import { CONTROLLER_SCHEMA_VERSION, type OpenRefusal, openStore, type Store } from "../store/store";
 import { tellLastEnd } from "./fatal";
 import { countRunningOfProject } from "./project-count";
@@ -108,6 +109,8 @@ export async function startController(options: {
   ids: IdSource;
   programs?: EnginePrograms;
   agent?: AgentCommands;
+  faults?: StoreFaults;
+  openLink?: OpenLink;
 }): Promise<Outcome<Controller, string>> {
   const getuid = process.getuid;
   if (getuid === undefined) {
@@ -155,6 +158,7 @@ export async function startController(options: {
       stateDirectory: directories.state,
       kinds: ALL_RECORD_KINDS,
       clock: options.clock,
+      ...(options.faults === undefined ? {} : { faults: options.faults }),
     });
     if (openedStore.kind !== "success") {
       const refusal: OpenRefusal =
@@ -448,6 +452,7 @@ export async function startController(options: {
         env: {},
         promptRoute: "terminal",
       },
+      ...(options.openLink === undefined ? {} : { openLink: options.openLink }),
     });
     lifecycleEvents = connectLifecycle(lifecycle);
     logger.log(logEvents.controllerStart(PRODUCT_VERSION));

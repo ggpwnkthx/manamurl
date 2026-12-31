@@ -41,7 +41,7 @@ python3 docs/build/tools/plan.py ready M3       # the cards that can start now, 
 - A card then comes after its `Depends on`, after each card of the milestone that gives a name of its `Uses`, and after the nearest earlier card with the same file. `left` is the number of cards in sequence from this card to the end: start the card with the largest number first.
 - `ready` gives a card only if its sprint is prepared and the exit demonstration of the milestone before it is recorded.
 - A sprint that was prepared before the source of the earlier sprints existed was compared with the cards of those sprints. Step 3 of the working loop (`plan.py verify <id>`) compares each card with the real source before its first test. If this shows a difference that changes the behavior of the card, the session stops with a question.
-- An answer in `questions.md` can permit a card to change a file that is not in its line `Files`. The schedule does not know these files. The orchestrator gives the answers of the sprint with the order, and corrects a merge conflict in such a file.
+- An answer in `questions.md` can permit a card to change a file that is not in its line `Files`. The schedule does not know these files. The session reads them with `plan.py answers <id>`, and the orchestrator corrects a merge conflict in such a file.
 - The section Order in `docs/build/reviews/<sprint>-questions.md` names what the preparation found about the sequence: a card that needs a name of a card that its lines do not name also waits for that card.
 - The orchestrator runs the sprint checks in the sequence of `roadmap.md`, each when all cards of its sprint are merged. The tree can then have cards of later sprints. One pull request goes out for each completed sprint.
 

@@ -32,6 +32,7 @@ export type LifecycleData = {
   agentOp?: string;
   images?: StartedImages;
   mainEnd?: MainEnd;
+  stateAt?: number;
 };
 
 const stopCauseSchema: z.ZodType<StopCause> = z.enum([
@@ -70,6 +71,7 @@ export const lifecycleDataSchema = z.strictObject({
     })
     .optional(),
   mainEnd: mainEndSchema.optional(),
+  stateAt: Timestamp.optional(),
 }) as z.ZodType<LifecycleData>;
 
 export function lifecycleOf(record: { lifecycle?: LifecycleData }): LifecycleData {

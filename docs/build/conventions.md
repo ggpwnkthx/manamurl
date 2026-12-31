@@ -187,6 +187,9 @@ Rules:
 Only `outsideText(raw, source)` makes one. A function that builds a command, a prompt or a path takes `string`, so `OutsideText` does not compile there.
 `renderOutside(text)` removes the control characters and adds the mark that the specification of the reader gives.
 
+A request to the Manamurl server, which has the server token, does not use the proxy variables of the environment: `fetch(..., { proxy: false })`.
+Without it, Bun sends the request with its token to the program that `HTTP_PROXY` names, also for `127.0.0.1`.
+
 ### 5.4 Store first, and operations that can be done again
 
 An operation that changes a remote object uses `runOperation` of `src/controller/store/` (M0-S2 makes it):
@@ -287,7 +290,7 @@ The default test configuration has no address of a public server (TST-4).
 - If a test target does not answer, the run fails with the name of the target. An end-to-end test never skips itself because an engine is absent.
   Reason: design rule 1. A skipped test reads as a pass.
 - The first engine is rootless Podman on the local machine. Up to M3-S12, each end-to-end test must pass on `podman@local` only.
-- The SSH test target (M3-S13): `sh scripts/e2e/sshd-start.sh` starts an `sshd` without privileges on `127.0.0.1:2222` with a temporary host key and a temporary client key, and prints the entry for `MANAMURL_E2E_HOSTS`. `sh scripts/e2e/sshd-stop.sh` ends it. The remote host is thus the same machine, reached through SSH.
+- The SSH test target (M3-S13): `sh scripts/e2e/sshd-start.sh` starts an `sshd` without privileges on `127.0.0.1:2222` with a temporary host key and a temporary client key, and prints the entry for `MANAMURL_E2E_HOSTS`. `sh scripts/e2e/sshd-stop.sh` ends it. The remote host is thus the same machine, reached through SSH. `MANAMURL_E2E_SSHD` is the absolute path of a different `sshd` program, for a machine without the package `openssh-server`; the default is `/usr/sbin/sshd`. Without root on Debian 12: download `openssh-server` and `libwrap0` from the package pool of Debian, unpack each one with `dpkg-deb -x` into a directory of its own below `/tmp`, set the variable to `<directory>/usr/sbin/sshd` and `LD_LIBRARY_PATH` to the directory of `libwrap.so.0`. Nothing of it goes into the build tree.
 - The Docker test target (M3-S14) is `docker@local`. A person installs Docker 27.1 or newer and lets the build user run `docker`.
 - Image builds take minutes. The end-to-end suite builds the images one time for each target and reuses them by their content names.
 

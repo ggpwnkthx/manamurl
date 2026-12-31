@@ -9464,3 +9464,33 @@ Answer: a, without `openE2eTarget`: a demonstration makes its own `E2eTarget` va
 - Status: answered
 
 Answer: a. The script removes only the objects with the identifiers of its own workspaces and its own project. The list `Uses` of the card stays as it is; the builder can import the names of the question from their source files.
+
+## Q-606 the card has no dependency on the commands and the real Docker that it needs
+
+- Task: M3-S14-T01
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-14.md M3-S14-T01, line `Depends on` and step 1
+- Quote: "Write the output of `docker info --format json` of this machine to `docker-info-rootful.json`."
+- Problem: The end-to-end test uses `manamurl status --json` and `manamurl host set --engine`, but the card depended on nothing. The workspaces of the agents have no rootful Docker, and an agent then invented the file.
+- Options: (a) add the dependencies, and do the card only with an output of a real rootful Docker 27.1 or newer that a person gives (b) accept an invented file
+- Proposal: a, because a test on an invented answer examines only the invention
+- Evidence: `docker version --format '{{.Server.Version}}'` gives `5.7.0`, which is Podman
+- Status: answered
+
+Answer: a. `Uses` names M3-S2-T03 and M3-S2-T06b, thus the card comes after them. The orchestrator starts it only when a person gave the output. The builder never writes a value into the file that is not in this output, except `"removed"`.
+
+## Q-607 startTestController cannot be imported outside the test runner
+
+- Task: M3-S1-T11
+- Date: 2026-12-31
+- Kind: card fault
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T11 step 1; src/testing/test-controller.ts
+- Quote: "starts the controller with `startTestController({ home, clock: systemClock, ids: systemIdSource })`, calls `seed()`"
+- Problem: `src/testing/test-controller.ts` imports `src/testing/isolation.ts`, which calls `beforeAll` at module level (Q-124). `seed()` also made identifiers of 8 letters and digits, but `agent.seen` accepts only a short identifier.
+- Options: (a) the script starts the controller with `startController` and writes the two records itself (b) the script replaces the isolation module with a mock
+- Proposal: a, because Q-124 has the same answer
+- Evidence: bun scripts/dev/demo-m3-s1.ts: error: Cannot use beforeAll() outside of the test runner
+- Status: answered
+
+Answer: a. The script uses `startController` with `systemClock` and `systemIdSource`, and writes one project and one workspace with `newShortId`, in the same form as `seed()`. It uses no mock and does not import `bun:test`. A machine without `/etc/machine-id` gets `MANAMURL_MACHINE_VALUE` from the person that runs the script, not from the script. `seed()` now makes correct short identifiers.

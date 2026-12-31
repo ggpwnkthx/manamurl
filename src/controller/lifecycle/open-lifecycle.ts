@@ -23,6 +23,8 @@ import { makeStartSteps } from "./start-steps";
 import { WorkspaceLinks } from "./workspace-links";
 import { WorkspaceLocks } from "./workspace-lock";
 
+export type OpenLink = (workspaceId: string) => Outcome<ByteProcess>;
+
 export type LifecycleParts = {
   clock: Clock;
   ids: IdSource;
@@ -34,6 +36,7 @@ export type LifecycleParts = {
   accessOf: HostServiceDeps["accessOf"];
   agent: AgentCommands;
   settings(): SettingsState;
+  openLink?: OpenLink;
 };
 
 function hostNotOnline(): Outcome<never, "host_not_online"> {
@@ -82,37 +85,38 @@ export function openLifecycle(controller: Controller, parts: LifecycleParts): Li
     });
   };
 
+  const defaultOpen = (workspaceId: string): Outcome<ByteProcess> => {
+    const stored = controller.store.get(workspaceKind, [workspaceId]);
+    if (!stored.found) {
+      return failure("absent", `There is no workspace ${workspaceId}.`);
+    }
+    const hostResult = hostOf(stored.item.hostId);
+    switch (hostResult.kind) {
+      case "failure":
+        return failure(hostResult.reason, hostResult.message, hostResult.externalText);
+      case "unknown":
+        return failure(hostResult.cause, hostResult.message, hostResult.externalText);
+      case "success":
+        break;
+      default:
+        return assertNever(hostResult);
+    }
+    const names = workspaceNames(workspaceId);
+    return success(
+      hostResult.value.engine.openStream([
+        "exec",
+        "-i",
+        names.main,
+        "/opt/manamurl/bin/manamurl",
+        "connect",
+      ]),
+    );
+  };
   const links = new WorkspaceLinks({
     clock: parts.clock,
     controllerId: ownIdentity(controller.store).controllerId,
     handle: requestHandlerOf(controller),
-    open: (workspaceId: string): Outcome<ByteProcess> => {
-      const stored = controller.store.get(workspaceKind, [workspaceId]);
-      if (!stored.found) {
-        return failure("absent", `There is no workspace ${workspaceId}.`);
-      }
-      const hostResult = hostOf(stored.item.hostId);
-      switch (hostResult.kind) {
-        case "failure":
-          return failure(hostResult.reason, hostResult.message, hostResult.externalText);
-        case "unknown":
-          return failure(hostResult.cause, hostResult.message, hostResult.externalText);
-        case "success":
-          break;
-        default:
-          return assertNever(hostResult);
-      }
-      const names = workspaceNames(workspaceId);
-      return success(
-        hostResult.value.engine.openStream([
-          "exec",
-          "-i",
-          names.main,
-          "/opt/manamurl/bin/manamurl",
-          "connect",
-        ]),
-      );
-    },
+    open: parts.openLink ?? defaultOpen,
   });
 
   return {
