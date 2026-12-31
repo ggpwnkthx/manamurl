@@ -166,7 +166,8 @@ export async function openE2eLifecycle(
     };
     const changed = options?.change?.(baseParts);
     const parts: LifecycleParts = changed === undefined ? baseParts : { ...baseParts, ...changed };
-    const deps = openLifecycle(controller, parts);
+    // One controller has one set of locks; a second set would let its host check continue a long start.
+    const deps = { ...openLifecycle(controller, parts), locks: controller.lifecycle.locks };
 
     let closed = false;
     const close = async (): Promise<void> => {
