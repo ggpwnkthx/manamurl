@@ -53,6 +53,7 @@ Expected: exit code 0; a version of 27.1 or newer; a list with `name=seccomp` an
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `serveController` in `src/server/serve.ts`: `serveController(controller: Controller, options: ServeOptions): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted" | "file-not-writable">>` (M3-S1-T02)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b, source)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
 
 **Goal.** The host examination gives the correct facts for rootful Docker, and no workspace starts on a Docker version below 27.1.
@@ -71,7 +72,7 @@ Expected: exit code 0; a version of 27.1 or newer; a list with `name=seccomp` an
 | `HST-17: an absent security list gives not known` | same | The answer without `SecurityOptions` gives `known: false` for `rootless`, `userNamespace`, `seccomp`, `apparmor` and `selinux`. |
 | `ENG-5: an answer without the engine service is unknown` | same | The answer with `ServerErrors: ["Cannot connect"]` and exit code 0 gives `unknown` with the cause `no_engine_service`. |
 | `PRD-26: Docker 27.0 gets no workspace` | same | `mayStartOn` with `27.0.3` and with `26.1.0` gives `engine_too_old` with `Cause: Docker 27.0.3 is older than 27.1.` and `Cause: Docker 26.1.0 is older than 27.1.` `27.1.0`, `27.10.0` and `28.0.0` give `success`. |
-| `HST-10 HST-16: the status shows the selected engine and its version` | `tests/e2e/docker-host.test.ts` | On each target, `manamurl status --json` has the engine of the target, its version and the state `online`. On `docker@local`, the file of the `podman` program has 0 lines. |
+| `HST-10 HST-16: the status shows the selected engine and its version` | `tests/e2e/docker-host.test.ts` | On each target, the host of `manamurl status --json` has `state: "online"`, `facts.engine` equal to the engine of the target and `facts.engineVersion` equal to its version (table 16 of docs/specs/interfaces/server-interface.md). On `docker@local`, the file of the `podman` program has 0 lines. |
 
 **Acceptance**
 
