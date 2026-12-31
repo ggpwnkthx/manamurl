@@ -66,7 +66,7 @@ Expected: exit code 0; exit code 0; one exact version number.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `the account facts are complete` | `src/controller/harnesses/claude-facts.test.ts` | `claudeFacts.values` has the 7 names of steps 2 to 6. `credentialFields` has six texts, and `expiresUnit` is `ms` or `s`. `accountIdentity` is a text or `null`. |
+| `the account facts are complete` | `src/controller/harnesses/claude-facts.test.ts` | `claudeFacts.values` has `signInCommand`, `statusCommand`, `longTokenCommand`, `renewCommand`, `renewVariables`, `credentialFields` and `accountIdentity`. `credentialFields` has six texts, and `expiresUnit` is `ms` or `s`. `accountIdentity` is a text or `null`. |
 
 **Acceptance**
 
@@ -121,7 +121,7 @@ Expected: `3 pass`, `0 fail`; a line that starts with the version of the facts f
 **Steps**
 1. In `credentials.ts` of the records, extend the schema of `loginKind` to `LoginRecord`. The new fields `group`, `account`, `without`, `gitOnly`, `git` and `at` have no private value. The key stays `[id, provider]`. A model account has the provider identifier as its login identifier.
 2. In `credential-store.ts`, export `openCredentialStore`. It opens `controllerFiles(directories).loginFile` and `keyFile` with `openPrivateValues`. In the login file, each key is a login identifier, and its value is the JSON text of the `LoginValues`. In the key file, each key is the name of an environment variable. In `private-values.ts`, add `keys`, the names of the file, for `names`.
-3. `values`, `keys.names` and `keys.get` read the file at each call. A file that is `not_readable` or `damaged` gives `failure("not_readable", ...)`, never an empty answer. An absent file has no values. Each write then also gives `not_readable` and changes nothing.
+3. `values`, `keys.names` and `keys.get` read the file at each call. A file that is `not_readable` or `damaged` gives `failure("not_readable", <the message of the PrivateValues failure>)`, never an empty answer (the messages are those of `openPrivateValues` in `src/controller/components/private-values.ts`). An absent file has no values. Each write then also gives `not_readable` and changes nothing.
 4. `save` writes the values first and then the record. With `values`, `revision` goes up by 1 from 1, and `at` is the present time. Without `values`, only the record changes, and the two stay.
 5. `removeLogin` removes the record first and then the values. Give each token and each file text of read `LoginValues` to `registry.add`, so that no log has it.
 6. Put the changes in one sequence (a promise chain), so that two changes at the same time lose nothing. In `start-controller.ts`, make `controller.credentials`.
@@ -324,6 +324,9 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
   - `SCRIPTED` in `src/testing/scripted-harness/definition.ts`: `const SCRIPTED: BuiltInHarness` (M3-S3-T02b)
   - `HarnessDefinition` in `src/shared/harness-definition.ts`: `type HarnessDefinition // z.infer of harnessDefinitionSchema: the names and types of table 10 of docs/specs/interfaces/data-model.md; only id is not optional` (M0-S3-T13)
+  - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
+  - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
+  - `testImages` in `src/testing/workspace-target.ts`: `testImages(target: E2eTarget): Promise<{ workspace: string; helper: string }>` (M2-S1-T02)
 
 **Goal.** A test has a sign-in service that gives and renews random tokens, and the scripted harness signs in to it.
 
@@ -376,7 +379,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `statusOf` in `src/controller/components/workspace-access.ts`: `statusOf(controller: Controller, workspaceId: string): Found<WorkspaceStatus>` (M3-S1-T08c)
   - `createNetwork` in `src/controller/network-access/workspace-network.ts`: `createNetwork(engine: HostEngine, ids: IdSource, input: { name: string; internal: boolean; labels: (subnet: string) => Record<string, string> }): Promise<Outcome<{ name: string; subnet: string }, NetworkReason>>` (M2-S3-T01b)
   - `createGate` in `src/controller/network-access/gate-container.ts`: `createGate(engine: HostEngine, input: GateInput): Promise<Outcome<true, GateReason>>` (M2-S3-T03)
-  - `ensureOutNetwork` in `src/controller/network-access/gate-container.ts`: `ensureOutNetwork(engine: HostEngine, ids: IdSource): Promise<Outcome<true, NetworkReason>>` (M2-S3-T03)
+  - `ensureOutNetwork` in `src/controller/network-access/gate-container.ts`: `ensureOutNetwork(engine: HostEngine, ids: IdSource): Promise<Outcome<true, GateReason>>` (M2-S3-T03, source)
   - `gateRules` in `src/controller/network-access/rule-sources.ts`: `gateRules(mode: "public" | "allowlist", sources: RuleSources): Outcome<GateRules, "bad_rule">` (M2-S3-T09)
   - `proxyVariables` in `src/controller/network-access/workspace-access.ts`: `proxyVariables(gateAddress: string | undefined): Record<string, string>` (M2-S3-T10)
   - `createContainer` in `src/controller/containers/create-container.ts`: `createContainer(engine: HostEngine, spec: ContainerSpec): Promise<Outcome<{ name: string }, CreateReason>>` (M2-S1-T05)
