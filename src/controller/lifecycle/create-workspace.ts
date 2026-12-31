@@ -55,6 +55,17 @@ export async function makeWorkspaceRecord(
   deps: LifecycleDeps,
   input: CreateInput,
 ): Promise<Outcome<CreatedStart, string>> {
+  const settings = deps.settings().mayMakeWorkspace;
+  switch (settings.kind) {
+    case "success":
+      break;
+    case "failure":
+      return settings;
+    case "unknown":
+      return settings;
+    default:
+      return assertNever(settings);
+  }
   const storedProject = deps.projects.get(input.projectId);
   if (!storedProject.found) {
     return failure("not_found", `There is no project ${input.projectId}.`);

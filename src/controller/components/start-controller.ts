@@ -440,6 +440,7 @@ export async function startController(options: {
           host.engine.facts.architecture,
         ),
       accessOf,
+      settings: () => settings.state(),
       agent: options.agent ?? {
         first: () => ["bash"],
         resume: () => ["bash"],

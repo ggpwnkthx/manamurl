@@ -12,6 +12,7 @@ import type { HostService, HostServiceDeps } from "../hosts/host-service";
 import type { ImageBuilder } from "../images/image-builder";
 import type { ProductBuild } from "../images/product-build";
 import type { ProjectRecords } from "../projects/project-records";
+import type { SettingsState } from "../settings/settings-file";
 import { ownIdentity } from "../store/controller-identity";
 import type { ByteProcess } from "../transport/host-command";
 import { requestHandlerOf } from "../transport/supervisor-requests";
@@ -32,6 +33,7 @@ export type LifecycleParts = {
   images(host: LifecycleHost): Promise<Outcome<ProductBuild, string>>;
   accessOf: HostServiceDeps["accessOf"];
   agent: AgentCommands;
+  settings(): SettingsState;
 };
 
 function hostNotOnline(): Outcome<never, "host_not_online"> {
@@ -127,5 +129,6 @@ export function openLifecycle(controller: Controller, parts: LifecycleParts): Li
     links,
     locks: new WorkspaceLocks(),
     registry: controller.registry,
+    settings: parts.settings,
   };
 }

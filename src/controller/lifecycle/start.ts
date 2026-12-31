@@ -19,6 +19,7 @@ import { decideNestedEngine } from "../nested-engine/host-conditions";
 import { gateRules } from "../network-access/rule-sources";
 import type { WorkspaceNetworkInput } from "../network-access/workspace-access";
 import type { ProjectRecords } from "../projects/project-records";
+import type { SettingsState } from "../settings/settings-file";
 import type { Store } from "../store/store";
 import { abortableEngine } from "./abortable-engine";
 import { closeLink } from "./close-link";
@@ -76,13 +77,13 @@ export type LifecycleDeps = {
   links: WorkspaceLinks;
   locks: WorkspaceLocks;
   registry: SecretRegistry;
+  settings(): SettingsState;
 };
 
 export function networkInputOf(
   deps: LifecycleDeps,
   record: WorkspaceRecord,
 ): Outcome<WorkspaceNetworkInput, "bad_rule"> {
-  void deps;
   const mode = record.startSettings.networkMode;
   if (mode === "open") {
     return success({ mode: "open" });
@@ -96,7 +97,7 @@ export function networkInputOf(
     workspace: allow,
     harness: [],
     logins: [],
-    configuration: [],
+    configuration: deps.settings().settings.allow,
   });
   switch (rules.kind) {
     case "success":
