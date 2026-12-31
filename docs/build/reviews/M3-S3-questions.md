@@ -142,3 +142,55 @@
 - Proposal: a, because each names the problem to a person and contains no body of the event.
 - Evidence: no text for ignored hooks exists in `docs/specs/agents/agent-status.md` section 4.3 or in `src/`; the card only requires the cause not to contain the body.
 - Status: open
+
+## M3-S3 question 12 readGenericEvent gives no validation rule for a missing or non-string event field
+
+- Task: M3-S3-T07
+- Date: 2026-12-31
+- Kind: unclear requirement
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T07 steps 2 and 3; `readGenericEvent` in `src/supervisor/agent-status/generic.ts`
+- Quote: "An unknown word, or a field with a wrong type, gives `not-readable` with the cause `The event <word> is not known.` or `The event <word> is not complete.` An absent `background` counts as 0."
+- Problem: For a text that is JSON but not an object, or an object whose `event` field is absent or not a string (the test gives `{"event":5}`), `<word>` does not exist. The card also does not say which other fields are required for each event name or whether unknown extra fields are refused.
+- Options: (a) a non-object or an `event` field that is not a string gives `not-readable` with `The event <word> is not complete.` where `<word>` is `String(value)` for a present value and `missing` when absent; the required fields are those of `SignalData`, with `background` and `text` optional; extra fields are ignored; or (b) another exact rule
+- Proposal: a, because it keeps the card's two cause templates, fixes a value for every input, and follows the fields that `SignalData` already declares.
+- Evidence: `{"event":5}` is required by the test `AST-18: the generic adapter reads each event name` to give `not-readable`, and step 3 gives only the two templates with `<word>`.
+- Status: open
+
+## M3-S3 question 13 The 32-hex run identifier of T05 does not fit the agentRunKind schema's 10-hex ShortId
+
+- Task: M3-S3-T08b
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T08b step 5 and test `AST-7: state has the exit code`; M3-S3-T05 step 5; `src/shared/records/runs.ts` lines 6-12
+- Quote: T05 step 5: "`open` makes a new `AgentRun` whose identifier has 32 hexadecimal digits of the `IdSource`"; T08b step 5: "write a record of `agentRunKind` with the workspace, the `runId` ..."; source `agentRunSchema`: `runId: ShortId` (10 of `0-9a-f`)
+- Problem: `Store.put` validates the record with `agentRunSchema` and refuses a 32-hex `runId` as `invalid`, so the record write and AST-7's `endedAt` check fail. Neither T05's nor T08b's Files include `src/shared/records/runs.ts` to widen the schema.
+- Options: (a) change `AgentRunRecord.runId` in `src/shared/records/runs.ts` from `ShortId` to `LongId` (32 hex) and add that file to T08b's Files, because the supervisor makes the run identifier without a controller request as data-model section 4 says for long identifiers; (b) keep the schema and make T05 use a 10-hex `newShortId`
+- Proposal: a, because T05 specifies 32 hexadecimal digits and the supervisor makes the value independently, while the current source schema allowed only a controller short identifier.
+- Evidence: `src/shared/records/runs.ts`: `runId: ShortId`; `src/shared/records/identifiers.ts`: `ShortId` is `^[0-9a-f]{10}$` and `LongId` is `^[0-9a-f]{32}$`.
+- Status: open
+
+## M3-S3 question 14 WorkspaceStatus has no way to get the Clock of the link
+
+- Task: M3-S3-T08b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T08b Files and step 2; `WorkspaceStatus` constructor in `src/controller/transport/workspace-status.ts`
+- Quote: "Add `agent()`: this object after `agentStatusSchema`, with `receivedAt` from the `Clock` of the link" and Files do not include `src/controller/transport/workspace-link.ts`
+- Problem: `WorkspaceStatus` currently takes only `{ onBadEvent? }`, and the existing link creates it without a clock (or does not create it at all in the present source). T08b's Files cannot change `workspace-link.ts` so the link cannot pass its `Clock`, yet AST-2 requires `receivedAt` of the `TestClock`.
+- Options: (a) add an optional `clock?: Clock` to the `WorkspaceStatus` constructor (default `systemClock`) and add `workspace-link.ts` to `Files` so the link passes its `deps.clock`; (b) keep the constructor and add a `clock` parameter to `agent(receivedAt)`? (but the Gives signature has no parameter); (c) use `systemClock` always
+- Proposal: a, because the link already has a `Clock` in `LinkDeps` and tests can pass `TestClock` to the same constructor while production and link tests use the link's clock.
+- Evidence: `src/controller/transport/workspace-status.ts` lines 78-80: `constructor(options?: { onBadEvent?: (name: string) => void })`; `src/controller/transport/workspace-link.ts` line 115 has `private readonly stateEvents = new StateEventReader()` and no `WorkspaceStatus`.
+- Status: open
+
+## M3-S3 question 15 The startedAt and endedAt values of the agentRun record are not given
+
+- Task: M3-S3-T08b
+- Date: 2026-12-31
+- Kind: unclear requirement
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T08b steps 5 and 6
+- Quote: "After its answer, write a record of `agentRunKind` with the workspace, the `runId`, the `harness` and the `model` of its start settings, `harnessVersion: \"not known\"` and `startedAt`." and "`noteAgentEnd` ... writes `endedAt` into this record if `agent()` has the state `exited`."
+- Problem: `AgentRunRecord.startedAt` is a required Timestamp, but the `term.open` answer gives only a `runId` (T05 step 1); the card does not say whether `startedAt` is the controller's time of the answer or a supervisor time, nor which clock gives `endedAt`. A controller clock and a host clock can differ (agent-status section 4.6).
+- Options: (a) both values are `controller.clock.now()` at the moment the answer arrives and at the moment `noteAgentEnd` observes `exited`; (b) `startedAt` comes from the supervisor (add it to the `term.open` answer) and `endedAt` is the controller's time; (c) another exact source
+- Proposal: a, because the controller writes this record, `Clock` is the controller's only clock in hand, and the card's test only requires `endedAt` to be present and time limits are not exact.
+- Evidence: `src/shared/records/runs.ts` requires `startedAt: Timestamp`; T05 step 1 lists only `runId` as added to the `term.open` answer.
+- Status: open

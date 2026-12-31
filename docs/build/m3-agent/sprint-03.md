@@ -625,7 +625,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `SupervisorPart.onGuestLine` in `src/supervisor/supervisor.ts`: `onGuestLine?(line: string): Promise<string | undefined>`
   - `startGuestSocket` in `src/supervisor/guest-socket.ts`: `startGuestSocket(path: string, answer: (line: string) => Promise<string | undefined>): Promise<Outcome<{ stop(): Promise<void> }, "cannot_listen">>`
 - Uses:
-  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen">>` (M2-S5-T05)
+  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen" | "not_readable">>` (M2-S5-T05, source)
   - `SupervisorPart` in `src/supervisor/supervisor.ts`: `type SupervisorPart = { handlers?(session: LinkSession): LinkHandlers; hello?(): Partial<HelloAnswer>; onData?(session: LinkSession, frame: Frame): void; onLinkClosed?(session: LinkSession): void; onStart?(events: StateEvents): void }` (M2-S6-T08)
   - `startGuestSocket` in `src/supervisor/guest-socket.ts`: `startGuestSocket(path: string): Promise<Outcome<{ stop(): Promise<void> }, "cannot_listen">>` (M2-S5-T05b)
   - `AgentRuns` in `src/supervisor/agent-status/agent-run.ts`: `class AgentRuns implements SupervisorPart { constructor(deps: { clock: Clock; ids: IdSource }); open(params: AgentOpenParams): OpenedRun; newest(): AgentRun | undefined; onChange(listener: (run: AgentRun, params: AgentOpenParams) => void): () => void }` (M3-S3-T05)
