@@ -45,7 +45,7 @@ Write what is done, what is left, and the command that fails now. The session th
 - [x] M2-S9 Ownership and takeover
 - [x] M2-S10 Nested engine
 - [x] M2-S11 Carried parts of the workspace
-- [ ] M3-S1 Server core
+- [x] M3-S1 Server core
 - [ ] M3-S2 Command line basics
 - [ ] M3-S3 Scripted harness and agent start
 - [ ] M3-S4 Agent status
