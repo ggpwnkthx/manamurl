@@ -232,8 +232,6 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `pushCommit` in `src/controller/git-flow/push.ts`: `pushCommit(controller: Controller, project: ProjectRecord, commit: string, branch: string): Promise<Outcome<{ note?: string }, PushRefusal>>` (M3-S9-T02)
   - `checkTargetBranch` in `src/controller/git-flow/check-branch.ts`: `checkTargetBranch(controller: Controller, project: ProjectRecord, branch: string): Promise<Outcome<true, "main_branch" | "bad_name">>` (M3-S9-T02)
   - `runOperation` in `src/controller/store/run-operation.ts`: `runOperation<T>(store: Store, clock: Clock, request: { id: string; method: string; object: string; paramsHash: string }, action: () => Promise<Outcome<T>>): Promise<Outcome<T>>` (M0-S2-T11)
-  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
-  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
   - `publishedBranchKind` in `src/shared/records/connections.ts`: `const publishedBranchKind: RecordKind<PublishedBranchRecord>` (M0-S3-T05b)
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
   - `Handler` in `src/controller/server-interface/call-target.ts`: `type Handler = { run(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>>; examine?(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T08)
@@ -246,7 +244,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 **Goal.** A person publishes the commit of a workspace that they saw, and the push goes from the mirror to the origin.
 
 **Steps**
-1. In `publish.ts`, export `publishCommit`. It reads the workspace record with `workspaceKind` and its project record with `projectKind` from `controller.store` (M0-S3-T02b). The default branch name is `manamurl/<workspace name>`. It calls `checkTargetBranch`, then `pushCommit` through `runOperation`, and after a success stores the record of `publishedBranchKind`. The `id` for `runOperation` is the first 32 hexadecimal digits of the SHA-256 of `push:<operation>`: the server has a record with `operation` itself.
+1. In `publish.ts`, export `publishCommit`. It reads the workspace and project records from `controller.store`. The default branch is `manamurl/<workspace name>`. It calls `checkTargetBranch`, then `pushCommit` through `runOperation`, then stores `publishedBranchKind`. Its `runOperation` id is the first 32 hex digits of SHA-256 of `push:<operation>`: the server has a record with `operation`.
 2. Export `publishAsPerson`. It calls `fetchWorkspaceHead` first. If the commit of the mirror is not `commit`, it gives `failure("newer_commit", ...)` with the commit of the mirror, and no push starts.
 3. In `src/shared/api/repository.ts`, define `workspace.publish` with the class `external` and the result `Published`. With `pr` `true`, `prError` has the code `function-not-available`, the outcome `failure`, the cause `No git host interface is available for this origin.`, the operation identifier as `request`, and a text for `what` and `next`, until M3-S10.
 4. In the same file, define `repo.status` with the class `read` and the result `RepositoryStatus`. The fields `commits`, `dirtyFiles` and `causes` and the value `not_known` are an addition to the specification. In `catalog.ts`, give the link method with the same name the parameters `{}` and the answer `{ dirty: boolean; files: number }`.
@@ -562,7 +560,7 @@ Expected: `10 pass`, `0 fail`; exit code 0.
 - Uses:
   - `runOriginCommand` in `src/controller/git-flow/origin-command.ts`: `runOriginCommand(controller: Controller, address: string, call: OriginCall): Promise<Outcome<CommandOutput, OriginRefusal>>` (M3-S9-T05)
   - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
-  - `Refresher` in `src/controller/git-flow/refresh.ts`: `interface Refresher { refresh(projectId: string): Promise<Outcome<true, GitRefusal | "not_found" | "not_saved">>; baseForStart(projectId: string, branch: string): Promise<Outcome<StartBase, "no_base_commit" | "not_found">>; start(): void; stop(): Promise<void> }` (M1-S5-T09)
+  - `Refresher` in `src/controller/git-flow/refresh.ts`: `interface Refresher { refresh(projectId: string): Promise<Outcome<true, GitRefusal | "not_found">>; baseForStart(projectId: string, branch: string): Promise<Outcome<StartBase, "no_base_commit" | "not_found">>; start(): void; stop(): Promise<void> }` (M1-S5-T09)
   - `ProjectService` in `src/controller/projects/project-service.ts`: `interface ProjectService // add, knownValues, set, problems, updateImage, setSource and preview have their own member signatures` (M1-S5-T14c)
   - `pushCommit` in `src/controller/git-flow/push.ts`: `pushCommit(controller: Controller, project: ProjectRecord, commit: string, branch: string): Promise<Outcome<{ note?: string }, PushRefusal>>` (M3-S9-T02)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitServer>` (M3-S9-T04)
@@ -572,9 +570,6 @@ Expected: `10 pass`, `0 fail`; exit code 0.
   - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
   - `CommandOutput` in `src/controller/transport/host-command.ts`: `type CommandOutput = { exitCode: number; stdout: Uint8Array; stderr: string }` (M1-S1-T01)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
-  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
-  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
-  - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
 
 **Goal.** The refresh, the first copy and the push use the stored login on the machine of the person, and no host or workspace gets it.
 
@@ -674,14 +669,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `originAddress` in `src/controller/git-flow/push.ts`: `originAddress(controller: Controller, project: ProjectRecord): Promise<Outcome<string, "git_failed">>` (M3-S9-T02)
   - `publishCommit` in `src/controller/git-flow/publish.ts`: `publishCommit(controller: Controller, input: PublishInput, operation: string): Promise<Outcome<Published, PublishRefusal>>` (M3-S9-T02b)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitServer>` (M3-S9-T04)
-  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
-  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
   - `publishedBranchKind` in `src/shared/records/connections.ts`: `const publishedBranchKind: RecordKind<PublishedBranchRecord>` (M0-S3-T05b)
-  - `Store.put` in `src/controller/store/store.ts`: `put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>>` (M0-S2-T01b)
-  - `Store.transact` in `src/controller/store/store.ts`: `transact<R extends string>(change: (tx: Transaction) => Outcome<true, R>, options?: { requested: boolean }): Promise<Outcome<Committed, StoreRefusal | R>>` (M0-S2-T04)
-  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
-  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
-  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
   - `PublishInput` in `src/controller/git-flow/publish.ts`: `type PublishInput = { workspaceId: string; commit: string; branch?: string; title?: string; body?: string; pr?: boolean }` (M3-S9-T02b)
   - `GitServer` in `src/testing/git-server.ts`: `type GitServer = { url(name: string): string; requests(): string[]; loginRequests(): string[]; hanging(): number; setMode(mode: GitServerMode): void; stop(): Promise<void> }` (M3-S9-T04)
@@ -694,10 +682,10 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `verify-operation.ts`, export `verifyPush`. It calls `controller.runOrigin(address, { args: (a) => ["ls-remote", "--", a, "refs/heads/<branch>"] })` with the address of `originAddress`. A line that starts with the commit is `done`, a different or absent line is `not_done`. Each result that is not a `success` gives `unknown("connection_lost", <its message>)`.
-2. Export `verifyFetch`. It reads the workspace record with `workspaceKind` and its project record with `projectKind` from `controller.store` (M0-S3-T02b). It runs `git ls-remote <address> refs/heads/<branch>` as `fetchWorkspaceHead` runs its command, with the address of `engineAddress` and its `ext`, and compares the commit with `readRef` of `refs/manamurl/<workspace identifier>/head` in the mirror. Equal commits are `done`, others `not_done`. A read that is not a `success` gives `unknown` with its cause.
+2. Export `verifyFetch`. It reads the workspace and project records from `controller.store`. It runs `git ls-remote <address> refs/heads/<branch>` as `fetchWorkspaceHead` does, with `engineAddress` and its `ext`, and compares the commit with `readRef` of `refs/manamurl/<workspace identifier>/head` in the mirror. Equal is `done`, others `not_done`; a read not `success` gives `unknown` with its cause.
 3. Export `openPublicationKind` with the name `openPublication`, the key `[workspaceId, branch]` and `refs` with the workspace (addition to the specification). In `start-controller.ts`, add it at the end of the kinds that the store gets. `publishCommit` puts this record before the push. It deletes it in the `transact` that writes the record of `publishedBranchKind`, or after a `failure`.
 4. In `publishCommit`, call `verifyPush` after an `unknown` push. `done` is a success. `not_done` permits one more push. An `unknown` check, or a second `unknown` push, gives `unknown("connection_lost", "It is not known if <branch> is at the origin. Look at the branch before you publish again.")` and keeps the open record. No other push starts.
-5. Export `continuePublications`. It reads each record of `openPublicationKind`, reads its workspace record with `workspaceKind` and its project record with `projectKind`, and calls `verifyPush`. `done` writes the record of `publishedBranchKind` and deletes the open record in one `transact`. `not_done` deletes the open record. It never starts a push. `start-controller.ts` calls it one time after the start and does not wait for it.
+5. Export `continuePublications`. For each `openPublicationKind` record it reads its workspace and project records and calls `verifyPush`. `done` writes `publishedBranchKind` and deletes the open record in one `transact`. `not_done` deletes the open record. It never starts a push. `start-controller.ts` calls it once after the start without waiting.
 6. An `unknown` keeps the record and calls `controller.problems.raise("open-publication:<workspace identifier>:<branch>", error)`. `error` has the code `git-failed`, the outcome `not known`, `what` = the text of step 4, `cause` = the message of the check, `next` = `Look at the branch at the origin.` and an empty `request`. A later known result ends this problem.
 7. In `fetchWorkspaceHead`, call `verifyFetch` after an `unknown` copy. `done` is a success with the commit of the mirror. `not_done` permits one more copy, and its result is the result of the function, also an `unknown`. An `unknown` check gives the `unknown` of the first copy.
 
@@ -739,11 +727,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 - Uses:
   - `RepositoryStatus` in `src/shared/api/repository.ts`: `type RepositoryStatus = { branch: string; head: string; base: string; ahead: number | "not_known"; commits: Commit[]; files: ChangedFile[]; cut: boolean; dirty: boolean | "not_known"; dirtyFiles: number | "not_known"; causes: string[] }` (M3-S9-T02b)
   - `repo.status` in `src/shared/api/repository.ts`: `repo.status({ id: string }): RepositoryStatus` (M3-S9-T02b)
-  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
-  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
   - `fetchWorkspaceHead` in `src/controller/git-flow/fetch-workspace.ts`: `fetchWorkspaceHead(controller: Controller, workspaceId: string): Promise<Outcome<{ commit: string }, "no_branch" | "bad_object" | "git_failed">>` (M3-S9-T01)
-  - `readRef` in `src/controller/git-flow/workspace-refs.ts`: `readRef(clock: Clock, mirror: string, ref: string): Promise<Outcome<Found<string>, GitRefusal>>` (M1-S5-T10)
-  - `workspaceRef` in `src/controller/git-flow/workspace-refs.ts`: `workspaceRef(workspaceId: string, name: "base" | "head"): string` (M1-S5-T10)
   - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
   - `requestRead` in `src/controller/transport/workspace-link.ts`: `requestRead(link: WorkspaceLink, method: string, params: unknown, tries: number): Promise<Outcome<unknown>>` (M2-S6-T05)
   - `LinkHandlers` in `src/shared/link/session.ts`: `type LinkHandlers = Record<string, (params: unknown) => Promise<Outcome<unknown, string>>>` (M2-S5-T03)
@@ -753,15 +737,13 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `openLink` in `src/controller/lifecycle/control.ts`: `openLink(controller: Pick<Controller, "lifecycle">, workspaceId: string): Found<WorkspaceLink>` (M2-S8-T10)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
-  - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
-  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
 
 **Goal.** A client gets the commits and the files of a workspace from the mirror, and a number that cannot be calculated is shown as not known.
 
 **Steps**
 1. In `repository-status.ts` of the supervisor, export `readWorkingChanges`. It counts the entries of `git --no-optional-locks status --porcelain=v2 -z --untracked-files=all`. A rename is one entry with two paths. An error gives `git_failed`. Answer the link method `repo.status` with it for `/workspace`, and add the handler in `supervisor.ts`.
 2. In `repository-status.ts` of the controller, export `countCommits` with `rev-list --count <from>..<to>` in `controllerFiles(controller.directories).mirror(<project>)`. Output that is no number gives `git_failed`. An error is never 0 (GIT-30).
-3. Export `readRepositoryStatus`. It reads the workspace record with `workspaceKind` and its project record with `projectKind` from `controller.store` (M0-S3-T02b). Without `commit`, it calls `fetchWorkspaceHead`. Read the base from the reference `base` of `workspaceRef`, the commits with `log -z --format=%H%x1f%ct%x1f%s -n 200 <base>..<head>`, and the files with `diff --raw --numstat -z --find-renames --no-ext-diff --no-textconv <base> <head>`, cut at 1000 files with `cut` `true`. `hash` is the new blob.
+3. Export `readRepositoryStatus`. It reads the workspace and project records from `controller.store`. Without `commit` it calls `fetchWorkspaceHead`. Read base from `base`, commits with `log -z --format=%H%x1f%ct%x1f%s -n 200 <base>..<head>`, and files with `diff --raw --numstat -z --find-renames --no-ext-diff --no-textconv <base> <head>`, cut at 1000 with `cut` `true`. `hash` is the new blob.
 4. If the base or a command fails, `ahead` is `not_known`, and `causes` has the cause. Ask the link of `openLink` for `repo.status` with `requestRead`. Without a link or an answer, `dirty` and `dirtyFiles` are `not_known`, and `causes` has the cause.
 5. In `calls.ts`, give the handler of `repo.status` the result of `readRepositoryStatus`. A `failure` gives the code `git-failed`.
 
@@ -808,18 +790,15 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `ProjectRecord` in `src/shared/records/projects.ts`: `type ProjectRecord = { id: string; name: string; source: string; settings: Record<string, unknown>; imageDigest?: string; imageDigestAt?: number; approvedAddresses: string[]; refreshedAt?: number; refreshFailure?: string }` (M0-S3-T02b)
   - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
   - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
-  - `Store.list` in `src/controller/store/store.ts`: `list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]` (M0-S2-T10)
-  - `Store.put` in `src/controller/store/store.ts`: `put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>>` (M0-S2-T01b)
   - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
-  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `RecordActor` in `src/shared/records/common.ts`: `const RecordActor: z.ZodType<RecordActor>; type RecordActor = { kind: "person" | "agent" | "orchestrator" | "automatic"; workspaceId?: string; name?: string; via?: string }` (M0-S3-T02)
 
 **Goal.** The publication setting decides if a request of an agent waits for a person, is refused, or publishes at once.
 
 **Steps**
 1. In `messages.ts`, add `state` and `decidedAt` to `PublicationRequestRecord` and to the schema of `publicationRequestKind` (addition to the specification). Give the record of `message-records.test.ts` the two fields.
-2. In `publication-request.ts`, export `requestPublication`. It reads the workspace record with `workspaceKind` and its project record with `projectKind` from `controller.store`, and reads `settings.publish` of the project record at each request (M0-S3-T02b). An absent value is `ask`. `deny`, and each value that is not `ask` or `allow`, gives `failure("denied", "The project does not permit a publication by an agent.")` and stores nothing (GIT-32).
+2. In `publication-request.ts`, export `requestPublication`. It reads the workspace and project records from `controller.store`, and reads `settings.publish` at each request. Absent is `ask`. `deny`, and each value that is not `ask` or `allow`, gives `failure("denied", "The project does not permit a publication by an agent.")` and stores nothing (GIT-32).
 3. The branch is `input.branch`, or `manamurl/<workspace name>`. For each setting, it must start with `manamurl/` and have one more character after it (GIT-38), and must pass `checkTargetBranch`. Else give `bad_name` or `main_branch`.
 4. For `ask`, call `fetchWorkspaceHead`, store the request with the commit of the mirror and the state `open`, and answer `open`. Do not push (GIT-31). An open request of the same workspace and branch keeps its identifier and gets the new values.
 5. For `allow`, call `fetchWorkspaceHead` and `publishCommit`, and store the request with the state `published`, the decision `approved` and `by` with the kind `automatic` and the name `publish setting` (GIT-54). A failed push stores no request.
@@ -866,7 +845,6 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `registerSupervisorRequests` in `src/controller/transport/supervisor-requests.ts`: `registerSupervisorRequests(controller: object, prefix: string, handler: SupervisorRequestHandler): void` (M2-S5-T11)
   - `PublicationAnswer` in `src/controller/git-flow/publication-request.ts`: `type PublicationAnswer = { state: "open"; requestId: string; branch: string } | { state: "published"; branch: string; commit: string }` (M3-S9-T08)
   - `publicationRequestKind` in `src/shared/records/messages.ts`: `const publicationRequestKind: RecordKind<PublicationRequestRecord>` (M0-S3-T06b)
-  - `Store.list` in `src/controller/store/store.ts`: `list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]` (M0-S2-T10)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
@@ -915,11 +893,6 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `RequestView` in `src/controller/git-flow/decide-request.ts`: `type RequestView = { id: string; workspaceId: string; request: PublicationRequestRecord; status: RepositoryStatus }`
 - Uses:
   - `publicationRequestKind` in `src/shared/records/messages.ts`: `const publicationRequestKind: RecordKind<PublicationRequestRecord>` (M0-S3-T06b)
-  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
-  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
-  - `Store.list` in `src/controller/store/store.ts`: `list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]` (M0-S2-T10)
-  - `Store.put` in `src/controller/store/store.ts`: `put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>>` (M0-S2-T01b)
-  - `Store.transact` in `src/controller/store/store.ts`: `transact<R extends string>(change: (tx: Transaction) => Outcome<true, R>, options?: { requested: boolean }): Promise<Outcome<Committed, StoreRefusal | R>>` (M0-S2-T04)
   - `RepositoryStatus` in `src/shared/api/repository.ts`: `type RepositoryStatus = { branch: string; head: string; base: string; ahead: number | "not_known"; commits: Commit[]; files: ChangedFile[]; cut: boolean; dirty: boolean | "not_known"; dirtyFiles: number | "not_known"; causes: string[] }` (M3-S9-T02b)
   - `readRepositoryStatus` in `src/controller/git-flow/repository-status.ts`: `readRepositoryStatus(controller: Controller, workspaceId: string, commit?: string): Promise<Outcome<RepositoryStatus, "no_branch" | "git_failed">>` (M3-S9-T07b)
   - `fetchWorkspaceHead` in `src/controller/git-flow/fetch-workspace.ts`: `fetchWorkspaceHead(controller: Controller, workspaceId: string): Promise<Outcome<{ commit: string }, "no_branch" | "bad_object" | "git_failed">>` (M3-S9-T01)
@@ -931,7 +904,6 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `PublicationRequestRecord` in `src/shared/records/messages.ts`: `type PublicationRequestRecord = { workspaceId: string; id: string; commit: string; branch: string; title: string; body: string; at: number; state: "open" | "approved" | "refused" | "published"; decision?: "approved" | "refused"; by?: RecordActor; decidedAt?: number; reason?: string }` (M3-S9-T08)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
   - `Controller.runOrigin` in `src/controller/components/start-controller.ts`: `runOrigin: (address: string, call: { directory?: string; args: (address: string) => string[]; transfer?: boolean; signal?: AbortSignal }) => Promise<Outcome<CommandOutput, string>> // the type OriginRunner` (M3-S9-T05b)
-  - `requestPublication` in `src/controller/git-flow/publication-request.ts`: `requestPublication(controller: Controller, workspaceId: string, input: { branch?: string; title?: string; body?: string }, operation: string): Promise<Outcome<PublicationAnswer, PublishRefusal | "denied">>` (M3-S9-T08)
 
 **Goal.** The approval of a person publishes exactly the commit and the branch that the person saw, and nobody else can approve.
 
@@ -984,8 +956,6 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `publishCommit` in `src/controller/git-flow/publish.ts`: `publishCommit(controller: Controller, input: PublishInput, operation: string): Promise<Outcome<Published, PublishRefusal>>` (M3-S9-T02b)
   - `RepositoryStatus` in `src/shared/api/repository.ts`: `type RepositoryStatus = { branch: string; head: string; base: string; ahead: number | "not_known"; commits: Commit[]; files: ChangedFile[]; cut: boolean; dirty: boolean | "not_known"; dirtyFiles: number | "not_known"; causes: string[] }` (M3-S9-T02b)
   - `publicationRequestKind` in `src/shared/records/messages.ts`: `const publicationRequestKind: RecordKind<PublicationRequestRecord>` (M0-S3-T06b)
-  - `Store.list` in `src/controller/store/store.ts`: `list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]` (M0-S2-T10)
-  - `requestPublication` in `src/controller/git-flow/publication-request.ts`: `requestPublication(controller: Controller, workspaceId: string, input: { branch?: string; title?: string; body?: string }, operation: string): Promise<Outcome<PublicationAnswer, PublishRefusal | "denied">>` (M3-S9-T08)
   - `Handler` in `src/controller/server-interface/call-target.ts`: `type Handler = { run(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>>; examine?(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T08)
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
   - `productHandlers` in `src/controller/server-interface/state.ts`: `productHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
@@ -993,7 +963,6 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `Actor` in `src/controller/delivery/authorization.ts`: `type Actor = { kind: "person"; client: string } | { kind: "agent"; workspaceId: string } | { kind: "automatic"; name: string }` (M3-S5-T11)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
-  - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
 
 **Goal.** Each client can list the open requests, read the full contents of one, and send the decision of the person.
 
@@ -1042,7 +1011,6 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `inbox.publish` in `src/shared/api/inbox.ts`: `inbox.publish({ id: string; commit: string; approve: boolean; reason?: string }): { approved: boolean; at: number }` (M3-S9-T09b)
   - `inbox.publication` in `src/shared/api/inbox.ts`: `inbox.publication({ id: string }): PublicationView` (M3-S9-T09b)
   - `publicationRequestKind` in `src/shared/records/messages.ts`: `const publicationRequestKind: RecordKind<PublicationRequestRecord>` (M0-S3-T06b)
-  - `Store.list` in `src/controller/store/store.ts`: `list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]` (M0-S2-T10)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
@@ -1104,22 +1072,18 @@ Expected: `1 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
   - `publishCommit` in `src/controller/git-flow/publish.ts`: `publishCommit(controller: Controller, input: PublishInput, operation: string): Promise<Outcome<Published, PublishRefusal>>` (M3-S9-T02b)
   - `publishAsPerson` in `src/controller/git-flow/publish.ts`: `publishAsPerson(controller: Controller, input: PublishInput, operation: string): Promise<Outcome<Published, PublishRefusal | "newer_commit">>` (M3-S9-T02b)
   - `publishedBranchKind` in `src/shared/records/connections.ts`: `const publishedBranchKind: RecordKind<PublishedBranchRecord>` (M0-S3-T05b)
-  - `Store.get` in `src/controller/store/store.ts`: `get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>` (M0-S2-T10)
   - `Controller.runOrigin` in `src/controller/components/start-controller.ts`: `runOrigin: (address: string, call: { directory?: string; args: (address: string) => string[]; transfer?: boolean; signal?: AbortSignal }) => Promise<Outcome<CommandOutput, string>> // the type OriginRunner` (M3-S9-T05b)
-  - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
   - `requestPublication` in `src/controller/git-flow/publication-request.ts`: `requestPublication(controller: Controller, workspaceId: string, input: { branch?: string; title?: string; body?: string }, operation: string): Promise<Outcome<PublicationAnswer, PublishRefusal | "denied">>` (M3-S9-T08)
   - `gitFlowHandlers` in `src/controller/git-flow/calls.ts`: `gitFlowHandlers(controller: Controller): Map<string, Handler>` (M3-S9-T02b)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitServer>` (M3-S9-T04)
   - `PushRefusal` in `src/controller/git-flow/push.ts`: `type PushRefusal = "rejected" | "refused_by_origin" | "auth" | "git_failed"` (M3-S9-T02)
   - `ProjectRecord` in `src/shared/records/projects.ts`: `type ProjectRecord = { id: string; name: string; source: string; settings: Record<string, unknown>; imageDigest?: string; imageDigestAt?: number; approvedAddresses: string[]; refreshedAt?: number; refreshFailure?: string }` (M0-S3-T02b)
-  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
-  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
 
 **Goal.** Manamurl never writes to a branch of another source without a question, and force never removes a commit that the person did not see.
 
 **Steps**
-1. In `target-branch.ts`, export `examineTarget`. It reads the branch with `ls-remote` through `runOrigin` of the controller. It reads the record of `publishedBranchKind` with key `[workspaceId, branch]` from `controller.store` (M0-S3-T05b). `madeByManamurl` is `true` only if the published branch record of this workspace has the same commit. An origin without an answer gives `unknown`, never `exists: false`.
+1. In `target-branch.ts`, export `examineTarget`. It reads the branch with `ls-remote` through `runOrigin` of the controller. `madeByManamurl` is `true` only if the `publishedBranchKind` record of this workspace and branch has the same commit. An origin without an answer gives `unknown`, never `exists: false`.
 2. In `publishCommit`, call it before the push. If the branch exists, `madeByManamurl` is `false` and `replaces` is absent, give `failure("foreign_branch", "<branch> at the origin leads to <commit>, which this workspace did not publish.")` with the commit in `externalText`, and push nothing (GIT-39).
 3. With `replaces`, `pushCommit` adds `--force-with-lease=refs/heads/<branch>:<replaces>` (GIT-40). A porcelain line with `stale info` gives `branch_moved` with the new commit at the origin. Repeat nothing. Without `replaces`, the push stays a usual push.
 4. The handler of `workspace.publish` gives `replaces` to `publishAsPerson`. `foreign_branch` and `branch_moved` give the code `confirmation-necessary`, with the commit at the origin in the detail.
@@ -1227,8 +1191,6 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
-  - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
-  - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
 
@@ -1279,8 +1241,6 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
   - `workspace.pull` in `src/shared/api/repository.ts`: `workspace.pull({ id: string; folder: string; everything?: boolean }): Pulled`
 - Uses:
   - `fetchWorkspaceHead` in `src/controller/git-flow/fetch-workspace.ts`: `fetchWorkspaceHead(controller: Controller, workspaceId: string): Promise<Outcome<{ commit: string }, "no_branch" | "bad_object" | "git_failed">>` (M3-S9-T01)
-  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
-  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
   - `readRepositoryStatus` in `src/controller/git-flow/repository-status.ts`: `readRepositoryStatus(controller: Controller, workspaceId: string, commit?: string): Promise<Outcome<RepositoryStatus, "no_branch" | "git_failed">>` (M3-S9-T07b)
   - `countCommits` in `src/controller/git-flow/repository-status.ts`: `countCommits(controller: Controller, projectId: string, from: string, to: string): Promise<Outcome<number, "git_failed">>` (M3-S9-T07b)
   - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
@@ -1288,7 +1248,6 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
   - `gitFlowHandlers` in `src/controller/git-flow/calls.ts`: `gitFlowHandlers(controller: Controller): Map<string, Handler>` (M3-S9-T02b)
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
-  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
 
@@ -1341,6 +1300,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
