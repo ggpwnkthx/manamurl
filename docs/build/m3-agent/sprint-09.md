@@ -865,8 +865,11 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `TestSupervisor` in `src/testing/test-supervisor.ts`: `type TestSupervisor = { argv: string[]; received(): Promise<{ method: string; id: number; params: unknown }[]>; answers(): Promise<unknown[]>; send(step: ScriptedStep): Promise<void>; stop(): Promise<void> }` (M2-S5-T04)
   - `registerSupervisorRequests` in `src/controller/transport/supervisor-requests.ts`: `registerSupervisorRequests(controller: object, prefix: string, handler: SupervisorRequestHandler): void` (M2-S5-T11)
   - `PublicationAnswer` in `src/controller/git-flow/publication-request.ts`: `type PublicationAnswer = { state: "open"; requestId: string; branch: string } | { state: "published"; branch: string; commit: string }` (M3-S9-T08)
+  - `publicationRequestKind` in `src/shared/records/messages.ts`: `const publicationRequestKind: RecordKind<PublicationRequestRecord>` (M0-S3-T06b)
+  - `Store.list` in `src/controller/store/store.ts`: `list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]` (M0-S2-T10)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
+  - `defaultScript` in `src/testing/test-supervisor.ts`: `defaultScript(change?: Partial<SupervisorScript>): SupervisorScript` (M2-S5-T04)
 
 **Goal.** The controller answers `agent.publish` for the workspace of the link, and refuses each other request as before.
 
@@ -912,6 +915,11 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `RequestView` in `src/controller/git-flow/decide-request.ts`: `type RequestView = { id: string; workspaceId: string; request: PublicationRequestRecord; status: RepositoryStatus }`
 - Uses:
   - `publicationRequestKind` in `src/shared/records/messages.ts`: `const publicationRequestKind: RecordKind<PublicationRequestRecord>` (M0-S3-T06b)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
+  - `Store.list` in `src/controller/store/store.ts`: `list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]` (M0-S2-T10)
+  - `Store.put` in `src/controller/store/store.ts`: `put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>>` (M0-S2-T01b)
+  - `Store.transact` in `src/controller/store/store.ts`: `transact<R extends string>(change: (tx: Transaction) => Outcome<true, R>, options?: { requested: boolean }): Promise<Outcome<Committed, StoreRefusal | R>>` (M0-S2-T04)
   - `RepositoryStatus` in `src/shared/api/repository.ts`: `type RepositoryStatus = { branch: string; head: string; base: string; ahead: number | "not_known"; commits: Commit[]; files: ChangedFile[]; cut: boolean; dirty: boolean | "not_known"; dirtyFiles: number | "not_known"; causes: string[] }` (M3-S9-T02b)
   - `readRepositoryStatus` in `src/controller/git-flow/repository-status.ts`: `readRepositoryStatus(controller: Controller, workspaceId: string, commit?: string): Promise<Outcome<RepositoryStatus, "no_branch" | "git_failed">>` (M3-S9-T07b)
   - `fetchWorkspaceHead` in `src/controller/git-flow/fetch-workspace.ts`: `fetchWorkspaceHead(controller: Controller, workspaceId: string): Promise<Outcome<{ commit: string }, "no_branch" | "bad_object" | "git_failed">>` (M3-S9-T01)
@@ -923,12 +931,13 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `PublicationRequestRecord` in `src/shared/records/messages.ts`: `type PublicationRequestRecord = { workspaceId: string; id: string; commit: string; branch: string; title: string; body: string; at: number; state: "open" | "approved" | "refused" | "published"; decision?: "approved" | "refused"; by?: RecordActor; decidedAt?: number; reason?: string }` (M3-S9-T08)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
   - `Controller.runOrigin` in `src/controller/components/start-controller.ts`: `runOrigin: (address: string, call: { directory?: string; args: (address: string) => string[]; transfer?: boolean; signal?: AbortSignal }) => Promise<Outcome<CommandOutput, string>> // the type OriginRunner` (M3-S9-T05b)
+  - `requestPublication` in `src/controller/git-flow/publication-request.ts`: `requestPublication(controller: Controller, workspaceId: string, input: { branch?: string; title?: string; body?: string }, operation: string): Promise<Outcome<PublicationAnswer, PublishRefusal | "denied">>` (M3-S9-T08)
 
 **Goal.** The approval of a person publishes exactly the commit and the branch that the person saw, and nobody else can approve.
 
 **Steps**
 1. In `decide-request.ts`, export `readRequestView`: the request and `readRepositoryStatus` for the commit of the request. If `ahead` is `not_known`, the result is `unknown`: a person cannot see what they approve (GIT-33).
-2. Export `decideRequest`. An actor whose `kind` is not `person` gives `failure("not_a_person", ...)` as the first check (GIT-36). A request that is not open gives `decided` without an effect.
+2. Export `decideRequest`. An actor whose `kind` is not `person` gives `failure("not_a_person", ...)` as the first check (GIT-36). It finds the request among the records of `publicationRequestKind` in `controller.store`; an absent request gives `no_request`. A request that is not open gives `decided` without an effect.
 3. For an approval, call `fetchWorkspaceHead`. If its commit is not the commit of the request, write the new commit into the request and give `newer_commit` with it (GIT-35). If `commit` is not the commit of the request, give `newer_commit` also. If the workspace does not answer, continue with the request: its commit is in the mirror.
 4. Read `readRequestView`. An `unknown` view gives `view_not_known`, and nothing is published.
 5. Store the state and the decision `approved`, `by` with the kind `person` and the client as `via`, and `decidedAt`. Then call `publishCommit` with the commit and the branch of the request (GIT-34), then store `published`. A `failure` of the push stores the state `open` again.

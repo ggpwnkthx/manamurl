@@ -272,3 +272,55 @@
 - Proposal: a, because `runGit` is the existing mirror reader and `log -1 --format=%s` gives exactly the subject; an empty title is valid in the record schema.
 - Evidence: T07b step 3 uses the same format field `%s` for subjects; `PublicationRequestRecord.title` is `string` in `src/shared/records/messages.ts`.
 - Status: open
+
+## M3-S9 question 22 no card says where the repeated agent.publish operation is recorded
+
+- Task: M3-S9-T08b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T08b step 4, M3-S9-T08 steps 4 and 5, and `Files`
+- Quote: "The same `op` two times gives the same answer and stores one request."
+- Problem: `requestPublication` receives `operation`, but T08 steps 4 and 5 do not use it to record an operation or a result, and T08b step 2 only passes `op` to `requestPublication`; T08b Files does not name `src/controller/git-flow/publication-request.ts`, so the handler cannot add the record there either. `docs/specs/interfaces/link-messages.md` LNK-16 and LNK-17 require the receiver to record a change with its operation identifier before it starts and the result after it ends.
+- Options: (a) T08 wraps the body of `requestPublication` in `runOperation` with `id` = `operation`, `method` = `"agent.publish"`, `object` = `workspaceId` and `paramsHash` = the SHA-256 of the JSON of `input` with sorted keys, and T08b adds `src/controller/git-flow/publication-request.ts` to its Files if any change remains (b) T08b `agentPublish` wraps the call in `runOperation` with those fields (c) another exact place and set of fields
+- Proposal: a, because `requestPublication` already takes `operation` and owns the store write of the request, so one record covers the store write and the answer for both the `open` and `published` cases; no new file is needed if T08 does it.
+- Evidence: T08 Gives `requestPublication(controller, workspaceId, input, operation)` and has no mention of `operation` in its steps; T08b step 2 says it returns the `Outcome` of `requestPublication`; T08b Files lists only catalog, agent-publish, start-controller and the test.
+- Status: open
+
+## M3-S9 question 23 The not_a_person failure of decideRequest has no message text
+
+- Task: M3-S9-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T09 step 2
+- Quote: "An actor whose `kind` is not `person` gives `failure(\"not_a_person\", ...)` as the first check (GIT-36)."
+- Problem: The message of the `not_a_person` failure is not given, and the person or client sees it.
+- Options: (a) `Only a person can decide about a publication.` (b) `Only a person can approve or refuse a publication request.`
+- Proposal: a, because the same check covers approval and refusal and names the restriction of GIT-36.
+- Evidence: `check --warnings` reports `[failure-text] step 2 gives a failure without the text of its message: not_a_person`; no message was found in docs/specs or earlier questions.
+- Status: open
+
+## M3-S9 question 24 decideRequest gives no operation identifier to publishCommit
+
+- Task: M3-S9-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T09 step 5 and `publishCommit` in M3-S9-T02b
+- Quote: "Then call `publishCommit` with the commit and the branch of the request (GIT-34), then store `published`."
+- Problem: `publishCommit(controller, input, operation)` requires an operation identifier, but `decideRequest(controller, requestId, input, actor)` has no operation parameter and the step does not say which identifier it passes. The value also determines the identifier of the `runOperation` record in T02b step 1.
+- Options: (a) pass the `requestId` (b) make a new operation identifier with `newOperationId(controller.ids, controller.clock)` for each approval (c) add an `operation` parameter to `decideRequest` in the Gives and pass the operation of `inbox.publish`
+- Proposal: b, because two publications of two different requests must not share one `runOperation` identifier, and a repeated call of one approval returns `decided` before a push.
+- Evidence: T09 `decideRequest` signature has no operation; T02b `publishCommit` has `operation: string` and derives `runOperation` id from `push:<operation>`; `newOperationId` is in `src/shared/records/identifiers.ts`.
+- Status: open
+
+## M3-S9 question 25 decideRequest and continuePublications leave open their results for failures and unknowns
+
+- Task: M3-S9-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T09 steps 3, 4, 5 and 6
+- Quote: "If the workspace does not answer, continue with the request: its commit is in the mirror." and "A `failure` of the push stores the state `open` again." and "In `continuePublications`, a request in the state `approved` becomes `published` if `verifyPush` gives `done`, and `open` again if it gives `not_done`."
+- Problem: Several non-success results are not mapped: (1) a known `failure` or `unknown` of `fetchWorkspaceHead` in step 3, (2) a `failure` or `unknown` of `readRepositoryStatus` in `readRequestView` in steps 1 and 4, (3) the returned `Outcome` when `publishCommit` fails or gives `unknown` in step 5, and (4) the state and problem when `verifyPush` gives `unknown` for an `approved` request in `continuePublications` step 6.
+- Options: (a) step 3: only an `unknown` of `fetchWorkspaceHead` continues with the request, and a `failure` returns that failure reason; readRequestView maps `no_branch` and `git_failed` to `git_failed`, an `unknown` stays, and `ahead: \"not_known\"` gives `unknown(\"no_answer\", <first cause>)`; a failed or unknown push is returned unchanged and a `failure` sets `open` while an `unknown` keeps `approved`; continuePublications keeps an `approved` request and raises no problem on an unknown check (b) another exact mapping for each of the four cases
+- Proposal: a, because it keeps GIT-35's commit check and GIT-29's "not known" apart, and leaves the open `approved` request for the next controller start as required by the open-publication record.
+- Evidence: `fetchWorkspaceHead` and `readRepositoryStatus` have failure and unknown results; `publishCommit` returns `Outcome<Published, PublishRefusal>` which includes `unknown`; `verifyPush` returns `Promise<Outcome<\"done\" | \"not_done\">>` which also includes `unknown`.
+- Status: open
