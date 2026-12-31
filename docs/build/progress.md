@@ -817,3 +817,5 @@ One line for each event, oldest first: `<date> <task> started|done|blocked <Q-n>
 2026-12-31 M2-S11-T09 done
 2026-12-31 M2-S11-T02 started
 2026-12-31 M2-S11-T02 done
+2026-12-31 M2-S11-T08 started
+2026-12-31 M2-S11-T08 done
