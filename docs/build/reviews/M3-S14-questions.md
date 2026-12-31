@@ -26,6 +26,19 @@
 - Evidence: `src/testing/e2e-target.ts` lines 88-115 list `CONTAINER_VALUE_OPTIONS` without `--pull`, and `containerName` returns `undefined` for `--pull=never` (line 179); `src/testing/e2e-target.test.ts` line 211 uses Podman facts with `renderCreateArgs` and expects the parsed names.
 - Status: open
 
+## M3-S14 question 3 The demo-m3-s14 nested step needs a nested workspace, which startScriptedWorkspace cannot make
+
+- Task: M3-S14-T11
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-14.md M3-S14-T11 step 4 (Step 4 of the script) and Uses; `src/testing/scripted-workspace.ts` M3-S3-T03 and `src/shared/project-settings.ts`
+- Quote: "Step 4 of the script runs a nested container and prints the user identifier of its process on the host." and `startScriptedWorkspace(target, options: { prompt: string; name?: string })`
+- Problem: A nested container needs a workspace whose start setting `nested` is `true`, whose project default is `false`, and `startScriptedWorkspace` has no option to request `nested` and only starts a workspace on the default project. The nested setup needs the helpers `makeLinkedWorkspace(..., { nestedEngine: true })`, `ensureEngineImage`, `createEngineContainer`, `createImageBuilder`, `targetBuildSettings`, `readEngineFacts`, `readSystemFacts`, `known`, and `requestRead` (as in M2-S10-T11), which do not fit in the 12-entry `Uses` limit together with the existing entries of this card.
+- Options: (a) make T11 use a nested workspace through a small helper or through the existing `makeLinkedWorkspace`/`ensureEngineImage`/`createEngineContainer` path, allowing the necessary `Uses` entries by dropping unused `scripts/e2e/sshd-start.sh` and `parseTestTargets` and adding the nested helpers; (b) give `startScriptedWorkspace` a `nested` option in M3-S3-T03 and let T11 call it; (c) have the demo start the workspace with `manamurl` and `--containers` after setting the project setting.
+- Proposal: b, because it keeps the demonstration on the `manamurl` command and `startScriptedWorkspace` remains the test helper that starts a workspace; it is one option more in M3-S3-T03 and requires no nested-engine setup in the demo.
+- Evidence: `src/shared/project-settings.ts` sets the default of `nested` to `false`; `src/testing/scripted-workspace.ts` does not exist yet, and its card M3-S3-T03 gives only `{ prompt, name? }`; the nested setup plus the existing entries exceeded the 12-entry Uses limit (`plan.py check`: 14 entries in Uses, the maximum is 12).
+- Status: open
+
 ## Order
 
 - (a) Cards that need a name, file or behavior of another card not in `Depends on` or `Uses`:

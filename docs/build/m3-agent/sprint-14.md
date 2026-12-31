@@ -427,7 +427,7 @@ Expected: `0 fail`; `4 pass`, `0 fail`; exit code 0.
 1. Run the first acceptance command one time. The steps below name the causes that a failed test can have.
 2. Rootful Docker has no user namespace. The engine image thus gets 65536 subordinate identifiers from `2000000000` (NST-16). The argument `SUBORDINATE_IDS` of the image has them. It is a build input: the image has a different name than the one for rootless Podman.
 3. The engine container on Docker has `--security-opt systempaths=unconfined` (NST-25), and `--security-opt apparmor=unconfined` if the host uses AppArmor (NST-27). It has no `unmask` option, which is for Podman (NST-26).
-4. The end-to-end test makes the workspace with `makeLinkedWorkspace(target, { nestedEngine: true })`, the engine image with `ensureEngineImage` and the engine container with `createEngineContainer`, and waits for the nested engine with `requestRead` of `engine.wait` (as in M2-S10-T11). It runs `sleep 300` in a nested container of that workspace. It finds the process on the host by its command in `/proc/*/cmdline` and reads the first number of the line `Uid:` in `/proc/<pid>/status`.
+4. The end-to-end test makes the workspace with `makeLinkedWorkspace(target, { nestedEngine: true })`, the engine image and container with `ensureEngineImage` and `createEngineContainer`, and sends `engine.wait` with `requestRead`. It runs `sleep 300` in a nested container, finds the process in `/proc/*/cmdline` and reads the first number of `Uid:` in `/proc/<pid>/status`.
 5. Correct only the files of `Files`. If the nested engine does not start, do not use `--privileged` and do not add a capability. Write a question into `docs/build/questions.md` with the output and the host conditions of table 2 of Hosts.
 
 **Tests**
@@ -509,6 +509,8 @@ Expected: `0 fail`; `0 fail` and the same number of `pass` as the first command;
   - `manamurl rm` in `src/cli/commands/remove.ts`: `manamurl rm <workspace> [--force]` (M3-S2-T11)
   - `manamurl project rm` in `src/cli/commands/project.ts`: `manamurl project rm <project> [--agents]` (M3-S12-T09c)
   - `runWithAnswer` in `src/testing/run-with-answer.ts`: `runWithAnswer(argv: string[], answers: string[], options?: { env?: Record<string, string>; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; output: string }, "not_found">>` (M3-S11-T12)
+  - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07, source)
+  - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07, source)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
@@ -604,6 +606,9 @@ Expected: `0 fail` and `exit 0`; exit code 0; `5 pass`, `0 fail`; exit code 0.
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `manamurl rm` in `src/cli/commands/remove.ts`: `manamurl rm <workspace> [--force]` (M3-S2-T11)
   - `manamurl status` in `src/cli/commands/status.ts`: `manamurl status [--json]` (M3-S2-T02)
+  - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
+  - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
+  - `readEngineFacts` in `src/controller/hosts/engine-facts.ts`: `readEngineFacts(engine: EngineAccess): Promise<Outcome<EngineFacts, EngineRefusal>>` (M1-S2-T02, source)
 
 **Goal.** `sh scripts/demo/m3.sh` passes with each of the three test targets, and one script shows the limits of a workspace on Docker.
 
@@ -611,7 +616,7 @@ Expected: `0 fail` and `exit 0`; exit code 0; `5 pass`, `0 fail`; exit code 0.
 1. In `scripts/demo/m3.sh`, accept `docker@local`. The local host gets its engine with `manamurl host set local --engine docker` before its first workspace. Use the engine program of the target for each read of the script.
 2. Remove the text `target not supported before M3-S14`. A target of a different form prints `bad test target` and exits with 2.
 3. Print the target and the engine version in the text of step 1 of the demonstration. Print the manual step 7 one time, after the automatic steps.
-4. Create `demo-m3-s14.ts` for `docker@local`. Step 1 prints the engine, its version and its mode from `manamurl status --json`. Step 2 starts a workspace and prints its state. Step 3 lets the agent run `id`, `touch /usr/x` and `curl --max-time 5 http://169.254.169.254/`, and prints that the last two fail.
+4. Create `demo-m3-s14.ts` for `docker@local`. The script makes its `E2eTarget` itself and imports only types from `e2e-target.ts` (Q-1897). Step 1 prints the engine, its version and mode from `manamurl status --json`. Step 2 starts a workspace and prints its state. Step 3 lets the agent run `id`, `touch /usr/x` and `curl --max-time 5 http://169.254.169.254/`, and prints that the last two fail.
 5. Step 4 of the script runs a nested container and prints the user identifier of its process on the host. Step 5 prints the message of `mayStartOn` for the fake Docker 27.0. Step 6 removes the workspace and prints the empty lists of the engine.
 6. The two scripts remove their engine objects also after a failure, by the identifiers of their workspaces.
 
