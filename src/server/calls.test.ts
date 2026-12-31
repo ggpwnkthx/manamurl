@@ -1,7 +1,11 @@
 import { afterEach, expect, test } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
 import { connect } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { z } from "zod";
-import type { Logger } from "../controller/diagnostics/logger";
+import { createLogger, type Logger } from "../controller/diagnostics/logger";
+import { createSecretRegistry } from "../controller/diagnostics/redact";
 import { defineMethod, type MethodClass } from "../shared/api/method";
 import { parseSecret, type Secret } from "../shared/secret";
 import { RecordingTarget } from "../testing/recording-target";
@@ -36,10 +40,14 @@ const silentLogger: Logger = {
 };
 
 const runningServers: RunningServer[] = [];
+const directories: string[] = [];
 
 afterEach(async () => {
   for (const server of runningServers.splice(0)) {
     await server.stop();
+  }
+  for (const directory of directories.splice(0)) {
+    rmSync(directory, { force: true, recursive: true });
   }
 });
 
@@ -58,12 +66,13 @@ function readyToken(text = TOKEN_TEXT): TokenState {
 async function launch(
   target: RecordingTarget,
   token: TokenState = readyToken(),
+  logger: Logger = silentLogger,
 ): Promise<RunningServer> {
   const started = await startServer({
     port: 0,
     clock: new TestClock(0),
     ids: new SequenceIdSource(),
-    logger: silentLogger,
+    logger,
     token,
     target,
   });
@@ -245,4 +254,67 @@ test("API-11: the method and the parameters are examined first", async () => {
   });
   expect(invalid.status).toBe(400);
   expect(target.calls).toHaveLength(0);
+});
+
+test("CMP-38: an error in one request does not stop the others", async () => {
+  const target = new RecordingTarget();
+  target.answers.set("test.read", async () => {
+    throw new Error("path /secret");
+  });
+  const server = await launch(target);
+
+  const failed = await fetch(`${server.url}/api/test.read`, {
+    method: "POST",
+    headers: authorizedHeaders(),
+    body: JSON.stringify({ id: "a" }),
+  });
+  expect(failed.status).toBe(500);
+  const failedText = await failed.text();
+  expect(failedText).not.toContain("/secret");
+  const failedBody = JSON.parse(failedText) as { error: { code: string } };
+  expect(failedBody.error.code).toBe("internal-error");
+
+  const body = JSON.stringify({ id: "b" });
+  const raw = [
+    "POST /api/test.record HTTP/1.1",
+    `Host: 127.0.0.1:${server.port}`,
+    `Authorization: Bearer ${TOKEN_TEXT}`,
+    "Content-Type: application/json",
+    `Content-Length: ${Buffer.byteLength(body)}`,
+    "Connection: close",
+    "",
+    body,
+  ].join("\r\n");
+  const next = await rawRequest(server.port, raw);
+  expect(next.startsWith("HTTP/1.1 200")).toBe(true);
+});
+
+test("DGN-4: the log entry has the request identifier of the answer", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "manamurl-calls-"));
+  directories.push(directory);
+  const logFile = join(directory, "controller.log");
+  const logger = createLogger({
+    file: logFile,
+    component: "server",
+    clock: new TestClock(0),
+    registry: createSecretRegistry(),
+    onLogFailure: () => undefined,
+  });
+  const target = new RecordingTarget();
+  const server = await launch(target, readyToken(), logger);
+
+  const response = await fetch(`${server.url}/api/test.read`, {
+    method: "POST",
+    headers: authorizedHeaders("test-toker"),
+    body: JSON.stringify({ id: "a" }),
+  });
+  expect(response.status).toBe(401);
+  const body = (await response.json()) as { error: { request: string } };
+  expect(body.error.request).toMatch(/^[0-9a-f]{6}$/);
+
+  const lines = (await Bun.file(logFile).text()).trim().split("\n");
+  expect(lines).toHaveLength(1);
+  const entry = JSON.parse(lines[0] ?? "") as { request?: string; code?: string };
+  expect(entry.request).toBe(body.error.request);
+  expect(entry.code).toBe("token-not-valid");
 });

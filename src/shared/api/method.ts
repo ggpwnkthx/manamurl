@@ -2,6 +2,7 @@ import type { z } from "zod";
 import { Bug } from "../bug";
 import type { ErrorCode } from "../errors/error-codes";
 import type { Outcome } from "../outcome";
+import type { OutsideSource } from "../outside-text";
 
 export type MethodClass = "read" | "record" | "host" | "external" | "delivery";
 
@@ -11,6 +12,8 @@ export type MethodDefinition = {
   params: z.ZodType;
   result: z.ZodType;
   what: string;
+  unanswered?: ErrorCode;
+  outside?: Record<string, OutsideSource>;
 };
 
 export type CallContext = { request: string; client: string; operation?: string };
