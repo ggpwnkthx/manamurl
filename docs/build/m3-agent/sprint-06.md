@@ -159,12 +159,13 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 - Uses:
   - `startRegistryServer` in `src/testing/registry-server.ts`: `startRegistryServer(options?: { port?: number }): Promise<RegistryServer>` (M3-S6-T02)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `stripControlCharacters` in `src/shared/outside-text.ts`: `stripControlCharacters(text: OutsideText): string` (M0-S1-T07, source)
 
 **Goal.** One function asks the package registry for the newest version of a package and gives one of three results.
 
 **Steps**
 1. Export `readNewestVersion`. It gets `<registry>/<package name>` with `fetch`, with `/` in the name written as `%2f`. The registry address can end with `/` or not. `REGISTRY_TIME_LIMIT_MS = 10_000 // HRN-17` limits the full answer, on the given `Clock`; at the limit, end the request with an `AbortController`.
-2. Check the body with a `zod` schema that needs `dist-tags.latest`, `versions` and permits unknown fields. Accept `dist-tags.latest` only if it matches `EXACT_VERSION`. Else give `failure("bad_version", "The package registry gave no exact version.")` with the received text in `externalText` through `outsideText(text, "service")`, cut to 100 characters.
+2. Check the body with a `zod` schema that needs `dist-tags.latest`, `versions` and permits unknown fields. Accept `dist-tags.latest` only if it matches `EXACT_VERSION`. Else give `failure("bad_version", "The package registry gave no exact version.")` with the received text in `externalText` through `stripControlCharacters(outsideText(text, "service"))`, cut to 100 characters.
 3. If `versions[<v>].dist.integrity` is absent or does not match `^sha512-[A-Za-z0-9+/]+={0,2}$`, give `failure("no_integrity", ...)` (TST-64). An absent `time[<v>]`, or one that is not a date, gives `publishedAt: null`.
 4. A status of 400 to 499 gives `failure("refused", ...)`. No answer at the limit gives `unknown("timeout", ...)`. A closed connection gives `unknown("connection_lost", ...)`. A status of 500 or more, or a body that the schema refuses, gives `unknown("bad_answer", ...)`.
 5. Export `readExactVersion`: the same request and the same checks for the given version in place of `dist-tags.latest`. A version that `versions` does not have gives `failure("refused", ...)`.
@@ -174,7 +175,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `HRN-16: an answer that is not an exact version is refused` | `src/controller/harnesses/registry-query.test.ts` | With `setMode({ latest: "latest; rm -rf /" })`, then with `^1.0.0`, the result is `failure` `bad_version`, and `externalText.text` is the received text. |
+| `HRN-16: an answer that is not an exact version is refused` | `src/controller/harnesses/registry-query.test.ts` | With `setMode({ latest: "latest; rm -rf /" })`, then with `^1.0.0`, the result is `failure` `bad_version`, and `externalText` is the received text, cut to 100 characters. |
 | `HRN-17: a registry without an answer gives unknown after 10 seconds` | same | In the mode `hang`, after `advance(9_999)` of the `TestClock` the promise is still open. After `advance(1)` it gives `unknown` `timeout`. |
 | `HRN-17: an error of the server is not known` | same | The modes `error` and `cut` each give `unknown` `bad_answer`. A stopped server gives `unknown` `connection_lost`. |
 | `TST-64: a version without an integrity value is refused` | same | A version that was published with `integrity: null` gives `failure` `no_integrity`. |
