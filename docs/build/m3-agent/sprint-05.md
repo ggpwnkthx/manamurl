@@ -697,7 +697,7 @@ Expected: `26 pass`, `0 fail`; exit code 0.
 **Goal.** One delivery can start the next turn of an agent in the state `limited`.
 
 **Steps**
-1. In `src/shared/delivery.ts`, add the optional field `limitTry: boolean` to `TellRequest`.
+1. In `src/shared/delivery.ts`, add the optional field `limitTry: boolean` to `TellRequest` and to `tellRequestSchema`.
 2. In `input-check.ts`, `checkInput` gives `success(true)` in the state `limited` if `limitTry` and `automatic` are `true` and the new parameter `limitUsed` is `false`. Each other request in `limited` keeps `not-idle`.
 3. `Deliveries` keeps the value `since` of the period `limited` in which it submitted a `limitTry`. A second one with the same `since` has `limitUsed: true`.
 4. All other checks stay: the draft, the task prompt, and the second `checkInput` before 0x0D.

@@ -101,3 +101,29 @@
 - Proposal: a, because the person must see every draft that the restart deletes, and M3-S2-T10 step 6 already treats unknown process data as an unknown effect.
 - Evidence: M3-S2-T10 step 6 "If the processes are not known, the effect is not known."; M3-S5-T06c step 4 gives no result for a failed draft read.
 - Status: open
+
+## M3-S5 question 9 The new queue record types break tests and helpers of M0-S3 that the card does not list in Files
+
+- Task: M3-S5-T07
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T07 Gives rows `QueueEntryRecord` and `queueStatusKind`, step 1 and line Files
+- Quote: "`type QueueEntryRecord = { ... deliveryStatus: \"waits\" | \"maybe\"; cause?: string }`" and "`const queueStatusKind: RecordKind<{ workspaceId: string; paused: boolean; revision: number; lastSubmitAt?: number; active?: { entryId?: string; group?: string; deliveryId: string } }>`"
+- Problem: The source types of M0-S3-T06b accept any text in `deliveryStatus` and a queue status with only `workspaceId` and `paused`. Existing source files `src/controller/data-model/message-records.test.ts`, `remove.test.ts`, `remove-others.test.ts` and `revisions.test.ts` use values `delivered`, `queued`, `waiting`, `sent` and queue status objects without `revision`. Narrowing `deliveryStatus` to a union and making `revision` required fails their type check and schema use, and T07 Files does not name those files.
+- Options: (a) add those test files to M3-S5-T07 Files so that their fixture values become `waits` or `maybe` and their queue status fixtures get `revision: 0`, without changing what the tests assert; (b) make `deliveryStatus` remain `string` in the record schema and accept a missing `revision` as 0; (c) let the failing tests be changed by a later card
+- Proposal: a, because the card wants the narrower record type and the additions are only valid fixture data; the plan forbids weakening tests but not correcting fixture values to a new schema.
+- Evidence: `src/controller/data-model/message-records.test.ts` line 84 `deliveryStatus: "delivered"` and line 86 queueStatus without `revision`; `remove.test.ts` line 100 `deliveryStatus: "waiting"` and lines 103-106 queueStatus without `revision`; `remove-others.test.ts` line 304 `deliveryStatus: "waiting"`; `revisions.test.ts` lines 111 and 121 `deliveryStatus: "queued"`.
+- Status: open
+
+## M3-S5 question 10 The messages and the unknown-identifier results of MessageQueue changes are not given
+
+- Task: M3-S5-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T07 steps 3, 5, 6 and 7
+- Quote: "`parameter-not-valid`", "`revision-old`", "`state-not-permitted`" and "`object-not-known`" in `QueueRefusal`
+- Problem: `Q<T>` is `Promise<Outcome<T, QueueRefusal>>` and `Outcome` failure needs a `message` for a person. Steps 4 gives the two `resource-limit` messages, but the card gives no message for an empty text, an old revision, a state-not-permitted change or an absent entry, and it does not say which methods give `object-not-known` for an unknown entry identifier or an out-of-range `to` for `move`.
+- Options: (a) give each sentence in the card: `The message is empty.`, `The queue changed. Read it again.`, `The message is being delivered or changed.`, `The queue has no such entry.`, and for `move` with `to` below 1 or above the number of entries `parameter-not-valid` with `The position is not in the queue.`; (b) use the same messages as the CLI in M3-S5-T14b for position errors and rely on `revision-old` and `state-not-permitted` from the server-interface error table
+- Proposal: a, because every `QueueRefusal` must carry one exact message before T07b maps it to an error code, and the CLI messages of T14b are about a person's position, not the queue internal bounds.
+- Evidence: `Outcome.failure(reason, message)` requires a message (docs/build/conventions.md section 5.1); M3-S5-T07 step 4 gives messages only for `resource-limit`; T07b step 3 maps each `QueueRefusal` reason to an error code without a message.
+- Status: open
