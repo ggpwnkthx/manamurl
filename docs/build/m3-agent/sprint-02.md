@@ -1133,6 +1133,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `inlineOutside` in `src/cli/quote.ts`: `inlineOutside(text: string): string`
 - Uses:
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
+  - `table` in `src/cli/output.ts`: `table(columns: string[], rows: string[][]): string` (M3-S2-T04)
   - `CommandInput` in `src/cli/command.ts`: `type CommandInput = { args: string[]; options: Map<string, string | true>; json: boolean }` (M3-S2-T01)
   - `CliContext` in `src/cli/command.ts`: `type CliContext = { env: Record<string, string | undefined>; stdin: NodeJS.ReadStream; stdout: NodeJS.WritableStream; stderr: NodeJS.WritableStream; cwd: string; clock: Clock; ids: IdSource; connect(): Promise<Outcome<ApiClient, string>> }` (M3-S2-T01)
 
@@ -1249,6 +1250,8 @@ Expected: `19 pass`, `0 fail`; exit code 0.
   - `linkToWorkspace` in `src/controller/components/workspace-access.ts`: `linkToWorkspace(controller: Controller, workspaceId: string): Outcome<WorkspaceLink, "workspace-no-answer">` (M3-S1-T08b)
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; registry: SecretRegistry; problems: Problems; hosts: HostService; projects: ProjectService; refresher: Refresher; lifecycle: LifecycleDeps; clock: Clock; ids: IdSource; stop(): Promise<void> }` (M3-S1-T02)
   - `TerminalClients` in `src/controller/transport/terminal-clients.ts`: `class TerminalClients { add(terminal: string, client: TerminalClient): () => void; linkClosed(): void; attach(link: WorkspaceLink, terminal: { id: string; generation: number }, client: TerminalClient): Promise<Outcome<OpenTerminal, string>>; onData(frame: Frame): void }` (M3-S2-T13)
+  - `TerminalServerMessage` in `src/shared/api/terminals.ts`: `type TerminalServerMessage = { type: "reset"; snapshot: string; cols: number; rows: number } | { type: "ended"; exitCode?: number }` (M3-S2-T13)
+  - `TerminalClientMessage` in `src/shared/api/terminals.ts`: `type TerminalClientMessage = { cols: number; rows: number }` (M3-S2-T13)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
 
 **Goal.** A client opens one terminal of one workspace over `/ws/terminal`, gets its screen, sends input and gets output. This is the thin form that `attach` needs.

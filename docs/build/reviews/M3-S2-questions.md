@@ -263,3 +263,51 @@
 - Proposal: a, because the card fixes the next step and the command-line rules say each error prints its cause and next step.
 - Evidence: none
 - Status: open
+
+## M3-S2 question 23 The message texts of the `readSecretValue` failures are not given
+
+- Task: M3-S2-T12
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T12 steps 1 and 2
+- Quote: "`Ctrl-C` gives `failure(\"interrupted\", ...)`." and "An empty value gives `failure(\"empty\", ...)`."
+- Problem: Both failures need their message text, and neither the card nor the command-line specification gives the text of `interrupted` or `empty`.
+- Options: (a) give the exact message text of both failures (b) state that the text of `parseSecret` is reused for `empty` and give only `interrupted`
+- Proposal: a, because the check flags both elided texts and a person can see them on standard error.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m3-agent/sprint-02.md --warnings` prints WARNING [failure-text] at M3-S2-T12 steps 1 and 2.
+- Status: open
+
+## M3-S2 question 24 The `unknown` result of `terminal.shell` without an open link has no cause or message
+
+- Task: M3-S2-T13
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T13 step 5
+- Quote: "`examine` looks for this terminal in `terminals()` of `statusOf`, and gives `ABSENT` without it. Without an open link, it gives `unknown`."
+- Problem: An `unknown` outcome needs its cause and message, and the card gives neither when `statusOf` is absent because no link is open. It also does not say whether the `TerminalInfo` of a found terminal is built only from `TerminalDetails` or from the method result.
+- Options: (a) give `unknown("no_answer", <message>)` with the exact message, for example the message of `linkToWorkspace`, and say that a found terminal gives `TerminalInfo` with `id` the terminal, title `Shell`, kind `shell`, its cols and rows, `running` from the state and `exitCode` when it is not null (b) give another exact unknown and mapping
+- Proposal: a, because the method's `unanswered` code is `workspace-no-answer` and `statusOf` is absent exactly when `linkToWorkspace` has no open link.
+- Evidence: none
+- Status: open
+
+## M3-S2 question 25 The close reasons of the terminal socket are not given
+
+- Task: M3-S2-T13b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T13b steps 2 and 3
+- Quote: "close the socket with the code 1008 and the cause." and "`onLinkClosed` and an answer other than `success` close with 1011."
+- Problem: `ServerSocket.close(code, reason)` needs a reason text, and the card gives none for the 1008 refusal, for the 1011 close, or for the close with 1000 after `ended`. The tests check the codes, so the exact reason text is undecided.
+- Options: (a) give the exact reason text for each close (b) state that the reason is the message of the failure or an empty text where there is none
+- Proposal: a, because the reason can be shown by the client and the card states "and the cause" as if it were decided.
+- Evidence: none
+- Status: open
+
+## M3-S2 question 26 `ServeOptions` has no `sockets` field, although T13b must register a socket route with it
+
+- Task: M3-S2-T13b
+- Kind: cards disagree
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T13b step 1; docs/build/m3-agent/sprint-01.md M3-S1-T02 Gives `ServeOptions` and M3-S1-T07 Gives `ServerOptions`; src/server/serve.ts (to be created)
+- Quote: "Register it in `serveController` with the option `sockets`."
+- Problem: M3-S1-T02 gives `ServeOptions = { address?: string; port?: number; encryptedRoute?: boolean }`, and no card adds `sockets` to it; only `ServerOptions` in M3-S1-T07 has `sockets?: SocketRoutes`. T13b may change `src/server/serve.ts`, but its Gives line does not name a changed `ServeOptions`.
+- Options: (a) T13b adds `sockets?: SocketRoutes` to `ServeOptions` in `src/server/serve.ts` and passes it to `startServer` (b) `terminalRoute` is registered another way without changing `ServeOptions`
+- Proposal: a, because `/ws/terminal` must be served by the server that `serveController` starts and `ServerOptions` already accepts `sockets`.
+- Evidence: `docs/build/m3-agent/sprint-01.md` lines 110 and 420 give the two types, and only `ServerOptions` has `sockets`.
+- Status: open
