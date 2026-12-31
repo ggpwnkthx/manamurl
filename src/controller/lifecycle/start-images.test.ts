@@ -1,8 +1,13 @@
 import { expect, test } from "bun:test";
+import { DEFAULT_GLOBAL_SETTINGS } from "../../shared/global-settings";
+import { failure, success } from "../../shared/outcome";
 import { makeLifecycleBench } from "../../testing/lifecycle-bench";
 import type { HostEngine } from "../containers/host-engine";
 import { workspaceNames } from "../data-model/object-names";
+import type { ImageBuilder } from "../images/image-builder";
+import { productBuild } from "../images/product-build";
 import { startWorkspace } from "./start";
+import { productImages } from "./start-images";
 
 test("LFC-3: the images of a start are in the record", async () => {
   const bench = await makeLifecycleBench();
@@ -66,6 +71,55 @@ test("LFC-3: the images of a start are in the record", async () => {
       workspace: "w1",
       helper: "h1",
     });
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("IMG-18: a start with an absent certificate file starts no build", async () => {
+  let builds = 0;
+  const builder: ImageBuilder = {
+    async ensure() {
+      builds += 1;
+      return failure("refused", "The builder was called.");
+    },
+  };
+  const images = productImages(
+    builder,
+    async (host) =>
+      await productBuild(
+        {
+          ...DEFAULT_GLOBAL_SETTINGS,
+          build: { ...DEFAULT_GLOBAL_SETTINGS.build, caFile: "/absent/ca.pem" },
+        },
+        [],
+        host.engine.facts.architecture,
+      ),
+  );
+  const bench = await makeLifecycleBench({
+    steps: [
+      {
+        name: "images",
+        run: async (context) => {
+          const result = await images(context);
+          if (result.kind !== "success") {
+            return result;
+          }
+          return success(true);
+        },
+      },
+    ],
+  });
+  try {
+    const workspaceId = await bench.addWorkspace();
+    const started = await startWorkspace(bench.deps, workspaceId, "first_start");
+    expect(started.kind).toBe("failure");
+    if (started.kind !== "failure") {
+      throw new Error("the start with an absent certificate file did not fail");
+    }
+    expect(started.message).toContain("/absent/ca.pem");
+    expect(builds).toBe(0);
+    expect(bench.commands().some((call) => call.argv[0] === "create")).toBe(false);
   } finally {
     await bench.stop();
   }
