@@ -18,16 +18,30 @@ type HookEvent =
 
 type InputMode = "field" | "command" | "ask";
 
-const argv = process.argv.slice(2);
-let continueFlag = false;
-let initialPrompt: string | undefined;
-for (const arg of argv) {
-  if (arg === "--continue") {
-    continueFlag = true;
-  } else if (arg !== "--") {
-    initialPrompt = arg;
+function commandLineArguments(): string[] {
+  try {
+    const raw = readFileSync("/proc/self/cmdline", "utf8").split("\0");
+    while (raw.length > 0 && raw[raw.length - 1] === "") {
+      raw.pop();
+    }
+    if (raw[1] === process.argv[1] && process.argv[1] === import.meta.path) {
+      return raw.slice(2);
+    }
+    return raw.slice(1);
+  } catch (error) {
+    if (error instanceof Error) {
+      return process.argv.slice(2);
+    }
+    throw error;
   }
 }
+
+const argv = commandLineArguments();
+const separatorIndex = argv.indexOf("--");
+const optionArgs = separatorIndex >= 0 ? argv.slice(0, separatorIndex) : argv;
+const promptArgs = separatorIndex >= 0 ? argv.slice(separatorIndex + 1) : [];
+const continueFlag = optionArgs.includes("--continue");
+const initialPrompt = promptArgs.length > 0 ? promptArgs[promptArgs.length - 1] : undefined;
 
 const scriptedHome =
   process.env.SCRIPTED_HOME !== undefined && process.env.SCRIPTED_HOME !== ""
@@ -59,7 +73,7 @@ const inputField = new InputField();
 const pendingPrompts: string[] = [];
 let inputMode: InputMode = "field";
 let promptWaiter: (() => void) | undefined;
-let askResolver: ((key: string) => void) | undefined;
+let askResolver: ((key: string | undefined) => void) | undefined;
 let currentCommandKill: (() => void) | undefined;
 let turnInterrupted = false;
 let turnOutput = "";
@@ -204,7 +218,7 @@ function runCommand(command: string, pgids: number[]): Promise<{ output: string 
   });
 }
 
-function readOneKey(): Promise<string> {
+function readOneKey(): Promise<string | undefined> {
   return new Promise((resolve) => {
     inputMode = "ask";
     askResolver = (key) => {
@@ -241,6 +255,10 @@ async function runTurn(promptText: string, n: number): Promise<void> {
         emit(`? ${question} [y/n]\n`);
         sendHook({ event: "prompt-open", at: Date.now(), prompt: promptId, text: question });
         const key = await readOneKey();
+        if (key === undefined) {
+          turnInterrupted = true;
+          break;
+        }
         sendHook({ event: "prompt-answer", at: Date.now(), prompt: promptId });
         emit(`answer: ${key}\n`);
         continue;
@@ -296,13 +314,31 @@ process.stdin.on("data", (chunk: Uint8Array | string) => {
     }
     const resolver = askResolver;
     askResolver = undefined;
+    inputMode = "command";
+    if (bytes.includes(0x03)) {
+      turnInterrupted = true;
+      resolver(undefined);
+      return;
+    }
     resolver(String.fromCharCode(bytes[0] ?? 13));
     return;
   }
   if (inputMode === "command") {
-    if (bytes.includes(0x03)) {
+    const hasInterrupt = bytes.includes(0x03);
+    if (hasInterrupt) {
       turnInterrupted = true;
       currentCommandKill?.();
+    }
+    const remaining = hasInterrupt ? bytes.filter((byte) => byte !== 0x03) : bytes;
+    if (remaining.length > 0) {
+      const result = inputField.feed(remaining);
+      for (const prompt of result.submitted) {
+        pendingPrompts.push(prompt);
+      }
+      if (result.submitted.length > 0) {
+        promptWaiter?.();
+      }
+      writeShow();
     }
     return;
   }
