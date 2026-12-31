@@ -194,3 +194,81 @@
 - Proposal: a, because `runHostCommand` owns the `Bun.spawn` call and the current `process_.kill` cannot send a signal to the child of an `ext::` engine command.
 - Evidence: `src/controller/transport/host-command.ts:246-253` spawns without a new process group; `stop()` at lines 360-368 calls `process_.kill("SIGTERM")` and `process_.kill("SIGKILL")` with `KILL_DELAY_MS = 1500`.
 - Status: open
+
+## M3-S9 question 16 verifyPush leaves open the result when originAddress fails
+
+- Task: M3-S9-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T07 step 1 and `verifyPush` in `src/controller/git-flow/verify-operation.ts`
+- Quote: "It calls `controller.runOrigin(address, { args: (a) => [\"ls-remote\", \"--\", a, \"refs/heads/<branch>\"] })` with the address of `originAddress`. ... Each result that is not a `success` gives `unknown(\"connection_lost\", <its message>)`."
+- Problem: `originAddress` returns `Outcome<string, \"git_failed\">`, and can itself be a `failure` or an `unknown`. The step gives a result for a non-success result of `runOrigin` only, not for a non-success result of `originAddress`.
+- Options: (a) a non-success `originAddress` gives `unknown(\"connection_lost\", <its message>)` (b) a `failure` gives `failure(\"git_failed\", <its message>)` and an `unknown` stays `unknown` (c) another exact result
+- Proposal: a, because `verifyPush` has no failure reason in its result type, and a check that cannot find the origin address is a check without an answer.
+- Evidence: `originAddress` in T02 step 1 returns `Promise<Outcome<string, \"git_failed\">>`; `verifyPush` in T07 Gives returns `Promise<Outcome<\"done\" | \"not_done\">>`.
+- Status: open
+
+## M3-S9 question 17 verifyFetch does not say which unknown it gives for a failed or absent readRef
+
+- Task: M3-S9-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T07 step 2 and `verifyFetch` in `src/controller/git-flow/verify-operation.ts`
+- Quote: "compares the commit with `readRef` of `refs/manamurl/<workspace identifier>/head` in the mirror. Equal commits are `done`, others `not_done`. A read that is not a `success` gives `unknown` with its cause."
+- Problem: `readRef` returns `Outcome<Found<string>, GitRefusal>`, whose non-success results are `failure` with a reason (`git_refused` or `git_absent`) and `unknown` with an `UnknownCause`. `unknown()` accepts only an `UnknownCause`, so "with its cause" does not define a value for a `failure`, and it also does not say whether an absent head (`Found` with `found: false`) is `not_done` or an `unknown`.
+- Options: (a) `found: false` is `not_done`; an `unknown` stays the same; a `failure` gives `unknown(\"connection_lost\", <its message>)` (b) `found: false` gives `unknown(\"bad_answer\", <message>)`; an `unknown` stays; a `failure` gives `unknown(\"connection_lost\", <its message>)` (c) another exact mapping
+- Proposal: a, because an absent reference is a fact and means the mirror does not have the commit, while a failed read of the mirror gives no answer.
+- Evidence: `readRef` in `src/controller/git-flow/workspace-refs.ts` returns `Outcome<Found<string>, GitRefusal>`; `unknown(cause, message)` in `src/shared/outcome.ts`.
+- Status: open
+
+## M3-S9 question 18 readRepositoryStatus gives no result for bad_object or unknown of fetchWorkspaceHead
+
+- Task: M3-S9-T07b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T07b step 3 and `readRepositoryStatus` in `src/controller/git-flow/repository-status.ts`
+- Quote: "Without `commit`, it calls `fetchWorkspaceHead`." and `readRepositoryStatus(...): Promise<Outcome<RepositoryStatus, "no_branch" | "git_failed">>`
+- Problem: `fetchWorkspaceHead` returns failure reasons `no_branch`, `bad_object` and `git_failed`, and can return `unknown`. The result type of `readRepositoryStatus` has no `bad_object` reason and the step does not say what a failure or unknown of `fetchWorkspaceHead` becomes.
+- Options: (a) `no_branch` stays `no_branch`, `bad_object` and `git_failed` become `failure("git_failed", <its message>, <its externalText>)`, and an `unknown` stays `unknown` (b) add `bad_object` to the failure type of `readRepositoryStatus` and keep every reason (c) every failure becomes `git_failed`
+- Proposal: a, because the existing failure type has `no_branch` and `git_failed`, and an unknown cannot become a failure without an answer from git.
+- Evidence: `fetchWorkspaceHead` in T01 has `Outcome<{ commit: string }, "no_branch" | "bad_object" | "git_failed">`; `readRepositoryStatus` in T07b Gives has `"no_branch" | "git_failed"`.
+- Status: open
+
+## M3-S9 question 19 a failed log or diff command leaves commits or files with no result value
+
+- Task: M3-S9-T07b
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T07b steps 3 and 4 and `RepositoryStatus` in `src/shared/api/repository.ts`
+- Quote: "If the base or a command fails, `ahead` is `not_known`, and `causes` has the cause."
+- Problem: `RepositoryStatus.commits` is `Commit[]` and `RepositoryStatus.files` is `ChangedFile[]` with no `not_known` value. The card does not say what these fields hold when the `log` or `diff` command fails, and `docs/build/conventions.md` section 5.1 says a failed read never becomes an empty list; the card also says `ahead` is `not_known` for such a failure, so returning a failure is not what the step says.
+- Options: (a) add `"not_known"` to `commits` and `files` in `RepositoryStatus`, and set the failed field to `"not_known"` while `causes` gets the cause (b) return `failure("git_failed", ...)` for a failed log or diff command, and keep `ahead: "not_known"` only for a failed base or count (c) keep an empty list with the cause in `causes`
+- Proposal: a, because this follows the value `not_known` that the same card adds for `ahead`, `dirty` and `dirtyFiles`, and it does not turn a failed read into a clean empty result.
+- Evidence: `RepositoryStatus` in T02b Gives has arrays for `commits` and `files`; `docs/build/conventions.md` section 5.1 rule 2.
+- Status: open
+
+## M3-S9 question 20 requestPublication does not give id, at or decidedAt values for a request record
+
+- Task: M3-S9-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T08 steps 4 and 5 and `PublicationRequestRecord` in `src/shared/records/messages.ts`
+- Quote: "store the request with the commit of the mirror and the state `open`" and "store the request with the state `published`, the decision `approved` and `by` with the kind `automatic` and the name `publish setting`"
+- Problem: The card does not say how the identifier of a new request is made, which time goes into `at`, whether an updated open request gets a new `at`, or which `decidedAt` the `published` request of the `allow` setting gets. `PublicationRequestRecord` has `at: number`, `decidedAt?: number`, and `id` of type `LongId`.
+- Options: (a) `id` is `newLongId(controller.ids)`, `at` is `controller.clock.now()` on each request also for an open request that is updated, and `decidedAt` is that same time for a `published` record (b) another exact set of values
+- Proposal: a, because `LongId` is the identifier type of the record, the clock gives the time, and GIT-54 publishes without a person at that moment.
+- Evidence: `publicationRequestSchema` in `src/shared/records/messages.ts` has `id: LongId`, `at: Timestamp` and an optional `decidedAt`; `newLongId` is in `src/shared/records/identifiers.ts`.
+- Status: open
+
+## M3-S9 question 21 requestPublication does not say how it reads the subject of the commit
+
+- Task: M3-S9-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T08 step 6
+- Quote: "Without a title, use the subject of the commit."
+- Problem: The step does not name a function or a git command that reads the subject of the commit from the mirror, nor what the title is if that read fails. The mirror path is known from `controllerFiles(controller.directories).mirror(project.id)`.
+- Options: (a) `runGit(controller.clock, { directory: mirror, args: ["log", "-1", "--format=%s", commit] })`, use its trimmed standard output, and if it is not `success` or the text is empty use the empty title (b) another exact command and fallback
+- Proposal: a, because `runGit` is the existing mirror reader and `log -1 --format=%s` gives exactly the subject; an empty title is valid in the record schema.
+- Evidence: T07b step 3 uses the same format field `%s` for subjects; `PublicationRequestRecord.title` is `string` in `src/shared/records/messages.ts`.
+- Status: open
