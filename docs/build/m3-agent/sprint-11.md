@@ -73,7 +73,7 @@ Expected: exit code 0; `true`.
 4. If `workTree` and `indexTree` are both equal to the tree of `head`, set `snapshot` to `head`. Else make a commit of `workTree` with `git commit-tree <workTree> -p <head> -m snapshot`. For `head: null`, omit `-p`.
 5. Run `git update-ref refs/manamurl/snapshot/snapshot <commit>` and put `{ name: "snapshot", commit }` into `refs`.
 6. Copy `omitted` of `findOmittedItems` and the answer of `listIgnored` into the report. Set `result` to `incomplete` if `omitted` has an item, else to `complete`. Set `nested` and `lfs` to `[]`: T07 and T08 fill them.
-7. If a git command gives `failure`, return a report with `result: "failed"`, `snapshot: null`, `refs: []` and the message of `runSafeGit` as `failure`. Do the same for `unknown`: its message has the text `gave no answer`.
+7. If a git command gives `failure`, return a report with `result: "failed"`, `snapshot: null`, `refs: []` and the message of `runSafeGit` as `failure`. Do the same for `unknown`: its message has the text `gave no answer`. The other fields are the empty values of Q-217: `branch`, `head` and `index` `null`, `omitted`, `nested` and `lfs` `[]`, `ignored` `{ paths: [], more: 0, bytes: 0 }`.
 
 **Tests**
 
@@ -125,11 +125,12 @@ Expected: `7 pass`, `0 fail`; exit code 0.
   - `snapshotEventSchema` in `src/shared/link/snapshot-event.ts`: `const snapshotEventSchema: z.ZodType<SnapshotEvent>` (M2-S6-T13)
   - `changeAnswerSchema` in `src/shared/link/change-answer.ts`: `const changeAnswerSchema: z.ZodType<ChangeAnswer>` (M2-S6-T04)
   - `ChangeAnswer` in `src/shared/link/change-answer.ts`: `type ChangeAnswer = { state: "done"; result: unknown } | { state: "not_known"; message: string }` (M2-S6-T04)
+  - `stateEventSchema` in `src/shared/link/schemas.ts`: `const stateEventSchema: z.ZodType<StateEvent>` (M2-S5-T02b, source)
 
 **Goal.** The controller can start a snapshot with one link request, sees its progress, and a repeat of the request starts nothing.
 
 **Steps**
-1. In `src/shared/link/catalog.ts`, replace the `notReady` schemas of the rows `repo.snapshot` and `snapshot` of `LINK_CATALOG` . `repo.snapshot` has the form of `Gives` as the result of `changeAnswerSchema`, and the event has `snapshotEventSchema`. `op` is the operation identifier that the controller selects.
+1. In `src/shared/link/catalog.ts`, replace the `notReady` schemas of rows `repo.snapshot` and `snapshot`: `repo.snapshot` has parameters `{ op: string }` and answer `changeAnswerSchema`; `snapshot` has `params: stateEventSchema` (the wrapper of `src/shared/link/schemas.ts`, as the other state events, so `isStateEventEntry` of `workspace-link.ts` routes it), and `watchSnapshot` parses its `changes.set` with `snapshotEventSchema`. `op` is the operation identifier.
 2. In `snapshot-request.ts`, export `makeSnapshotHandler`. `take` is `takeSnapshot` by default, so that a test can give a different function.
 3. For a new `op`, make a `SnapshotProgress` with `clock`, `events` and `op`, start `take(repo, { onProgress })` without a wait for its end, and answer at once with `{ state: "done", result: { operation: op } }`.
 4. Give each value of `onProgress` to `examined` and `saved` of the `SnapshotProgress`. At the end, keep the report in memory with its `op`, then call `finish` with `ok: true`, the reference of `snapshot`, `complete` and the paths of `omitted`. A failed report gives `ok: false` and `failure` as the message.
