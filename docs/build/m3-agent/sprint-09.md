@@ -188,7 +188,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `GIT-37: the main branch and the default branch are refused` | `src/controller/git-flow/push.test.ts` | On `startGitFlowBench`, `settings.mainBranch` is `next`, and the default branch of the origin is `main`. `next`, `main` and `refs/heads/main` give `failure` `main_branch`. `manamurl/x` gives `success`. |
+| `GIT-37: the main branch and the default branch are refused` | `src/controller/git-flow/push.test.ts` | On `startGitFlowBench` with an origin whose branches are `main` and `next` and whose default branch is `main`, the test sets `settings.mainBranch` to `next` through `controller.projects.set` (M1-S5-T05b). `next`, `main` and `refs/heads/main` give `failure` `main_branch`. `manamurl/x` gives `success`. |
 | `GIT-37: an origin that does not answer is not a permission` | same | With an origin address of a closed port, `checkTargetBranch` for `manamurl/x` gives `kind` `unknown`. |
 | `CMP-3: a push changes one branch of the origin` | same | After `pushCommit` for `manamurl/x`, `for-each-ref` of the bare origin has one new line with this commit, and no name below `refs/manamurl/`. |
 | `CMP-3: a refusal of the origin is a failure with its text` | same | A `pre-receive` hook of the origin prints `not today` and exits with 1. The result is `refused_by_origin`, and `externalText` has `not today`. |
@@ -232,6 +232,8 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `pushCommit` in `src/controller/git-flow/push.ts`: `pushCommit(controller: Controller, project: ProjectRecord, commit: string, branch: string): Promise<Outcome<{ note?: string }, PushRefusal>>` (M3-S9-T02)
   - `checkTargetBranch` in `src/controller/git-flow/check-branch.ts`: `checkTargetBranch(controller: Controller, project: ProjectRecord, branch: string): Promise<Outcome<true, "main_branch" | "bad_name">>` (M3-S9-T02)
   - `runOperation` in `src/controller/store/run-operation.ts`: `runOperation<T>(store: Store, clock: Clock, request: { id: string; method: string; object: string; paramsHash: string }, action: () => Promise<Outcome<T>>): Promise<Outcome<T>>` (M0-S2-T11)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
   - `publishedBranchKind` in `src/shared/records/connections.ts`: `const publishedBranchKind: RecordKind<PublishedBranchRecord>` (M0-S3-T05b)
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
   - `Handler` in `src/controller/server-interface/call-target.ts`: `type Handler = { run(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>>; examine?(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T08)
@@ -244,7 +246,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 **Goal.** A person publishes the commit of a workspace that they saw, and the push goes from the mirror to the origin.
 
 **Steps**
-1. In `publish.ts`, export `publishCommit`. The default branch name is `manamurl/<workspace name>`. It calls `checkTargetBranch`, then `pushCommit` through `runOperation`, and after a success stores the record of `publishedBranchKind`. The `id` for `runOperation` is the first 32 hexadecimal digits of the SHA-256 of `push:<operation>`: the server has a record with `operation` itself.
+1. In `publish.ts`, export `publishCommit`. It reads the workspace record with `workspaceKind` and its project record with `projectKind` from `controller.store` (M0-S3-T02b). The default branch name is `manamurl/<workspace name>`. It calls `checkTargetBranch`, then `pushCommit` through `runOperation`, and after a success stores the record of `publishedBranchKind`. The `id` for `runOperation` is the first 32 hexadecimal digits of the SHA-256 of `push:<operation>`: the server has a record with `operation` itself.
 2. Export `publishAsPerson`. It calls `fetchWorkspaceHead` first. If the commit of the mirror is not `commit`, it gives `failure("newer_commit", ...)` with the commit of the mirror, and no push starts.
 3. In `src/shared/api/repository.ts`, define `workspace.publish` with the class `external` and the result `Published`. With `pr` `true`, `prError` has the code `function-not-available`, the outcome `failure`, the cause `No git host interface is available for this origin.`, the operation identifier as `request`, and a text for `what` and `next`, until M3-S10.
 4. In the same file, define `repo.status` with the class `read` and the result `RepositoryStatus`. The fields `commits`, `dirtyFiles` and `causes` and the value `not_known` are an addition to the specification. In `catalog.ts`, give the link method with the same name the parameters `{}` and the answer `{ dirty: boolean; files: number }`.
