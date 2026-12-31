@@ -62,3 +62,34 @@ export async function serveController(
   }
   return success(server);
 }
+
+export async function startAndServe(
+  start: () => Promise<Outcome<Controller, string>>,
+  options: ServeOptions,
+): Promise<Outcome<{ controller: Controller; server: RunningServer }, string>> {
+  const started = await start();
+  switch (started.kind) {
+    case "failure":
+      return failure(started.reason, started.message);
+    case "unknown":
+      return failure(started.cause, started.message);
+    case "success":
+      break;
+    default:
+      return assertNever(started);
+  }
+  const controller = started.value;
+  const served = await serveController(controller, options);
+  switch (served.kind) {
+    case "failure":
+      await controller.stop();
+      return failure(served.reason, served.message);
+    case "unknown":
+      await controller.stop();
+      return failure(served.cause, served.message);
+    case "success":
+      return success({ controller, server: served.value });
+    default:
+      return assertNever(served);
+  }
+}
