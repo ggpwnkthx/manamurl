@@ -252,3 +252,47 @@
 - Options: (a) summary of `removed`: "Lists the removal records with the location and the size of the saved work."; summary of `removed rm`: "Deletes a removal record. With `--work`, also deletes its saved work."; help of `--work`: "Also delete the saved work."; (b) another set of texts.
 - Proposal: a, because the two summaries are the descriptions of the two rows of section 4 of `docs/specs/interfaces/command-line.md`, and the help repeats the condition of `--work`.
 - Evidence: `docs/specs/interfaces/command-line.md` lines 314-316; `CommandSpec` and `OptionSpec` in M3-S2-T01 have `summary` and `help` as required strings.
+
+## M3-S11 question 24 The failure messages of not_empty and bad_report in recoverWork are not given
+
+- Task: M3-S11-T13
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T13 steps 1 and 6
+- Quote: "Refuse a repository that has files other than `.git` with `failure(\"not_empty\", ...)`." / "an absolute path, a part `..` or `.git`, or a parent that is a symbolic link gives `failure(\"bad_report\", ...)`."
+- Problem: The card gives the two reasons but no message for either, and `failure` requires one; Q-48 gives a bad_report sentence for an engine report, not for a snapshot report.
+- Options: (a) `failure("not_empty", "The repository is not empty.")` and `failure("bad_report", "The report of the snapshot is not valid.")`; (b) another exact pair.
+- Proposal: a, because each sentence names the refused condition, and the snapshot report is not an engine report.
+- Evidence: `plan.py check --warnings` reports WARNING [failure-text] for steps 1 and 6 of M3-S11-T13; `src/shared/outcome.ts` requires `message`.
+
+## M3-S11 question 25 The refspec for a nested recovery and the rule for an empty nested path are not given
+
+- Task: M3-S11-T13
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T13 steps 1 and 6
+- Quote: "Each commit of `report.refs` is already in the repository below `RECOVERY_REFS<name>`, and each one of a nested report below `RECOVERY_REFS` + `nested/<number>/<name>`." / "fetch `RECOVERY_REFS` + `nested/<number>/*` from `repo`, and call `recoverWork` there with its report"
+- Problem: `recoverWork` of a nested repository looks for its references below `RECOVERY_REFS<name>`, but the parent has them below `RECOVERY_REFS nested/<number>/<name>`; the card gives no destination for the fetch. It also does not say whether an empty nested path is refused with `bad_report` as in M3-S11-T07b.
+- Options: (a) fetch into the nested repository with `+refs/manamurl/recovery/nested/<number>/*:refs/manamurl/recovery/*`; an empty nested path gives `failure("bad_report", "The report of the snapshot is not valid.")`; (b) another refspec and rule.
+- Proposal: a, because `recoverWork` then finds its own references at the one location that step 1 gives, and M3-S11-T07b already refuses an empty path from the agent.
+- Evidence: step 1 names `RECOVERY_REFS<name>` for `report.refs`; step 6 gives no `:refs/...` destination; T07b step 1 refuses an empty path.
+
+## M3-S11 question 26 The supervisor handler drops prepare and recovery, and supervisor.ts is not in Files
+
+- Task: M3-S11-T14
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T14 Files and step 1
+- Quote: "Files: change `src/shared/link/catalog.ts`; change `src/supervisor/repository-init.ts`; change `src/supervisor/repository-init.test.ts`" / "add the optional fields `prepare` and `recovery` to `RepositoryInit`, thus to the parameters of the row `repo.init`."
+- Problem: The `repo.init` handler in `src/supervisor/supervisor.ts` builds a new `RepositoryInit` with only `branch`, `base`, `mainBranch`, `authorName` and `authorEmail`; without a change there, the new `prepare` and `recovery` values are dropped before `initRepository` receives them. `supervisor.ts` is not in Files.
+- Options: (a) add `src/supervisor/supervisor.ts` to Files and copy `prepare` and `recovery` when present into the `input` of `repo.init`; (b) another owner decision.
+- Proposal: a, because the link request cannot reach `initRepository` otherwise, and the card's tests do not cover the link path.
+- Evidence: `src/supervisor/supervisor.ts` lines 529-540 build `input` from `params` without `prepare` or `recovery`.
+
+## M3-S11 question 27 The Acceptance count of T14 is 9, but the file has 7 tests and the card adds 3
+
+- Task: M3-S11-T14
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T14 Acceptance
+- Quote: "Expected: `9 pass`, `0 fail`; exit code 0."
+- Problem: `src/supervisor/repository-init.test.ts` has 7 tests, and the table of T14 adds 3 tests to that file; the Done when line requires the 7 earlier tests to stay, so the count is 10.
+- Options: (a) change the expected count to `10 pass`; (b) another owner decision about a test to remove.
+- Proposal: a, because all 7 existing tests stay and the card adds 3 rows.
+- Evidence: `grep -n '^test(' src/supervisor/repository-init.test.ts` prints 7 tests; the Tests table of M3-S11-T14 has 3 rows in that file.
