@@ -47,3 +47,63 @@
 - Proposal: a, because `selectionFailure` prints the message to the person and the three selectors should agree in form.
 - Evidence: `python3 docs/build/tools/plan.py check docs/build/m3-agent/sprint-02.md --warnings` prints WARNING [failure-text] at M3-S2-T05 step 4.
 - Status: open
+
+## M3-S2 question 5 The mapping and labels of the five `host.probe` checks are not given
+
+- Task: M3-S2-T06
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T06 step 5
+- Quote: "`host.probe` calls `examine` and gives five checks in this sequence: `engine`, `seccomp`, `user-namespaces`, `control-groups` and `processor`. A fact that is known and good is `ok`, one that is known and bad is `fail`, and one that is not known is `not known` with its cause."
+- Problem: The card gives the identifiers but not the `label` text of each `Check`, not which field of `HostFacts` gives each check, and not which value is good or bad. `HostFacts` in `src/controller/hosts/examination.ts` has no control-groups fact, so `control-groups` cannot be mapped without choosing a rule.
+- Options: (a) give for each of the five checks the label, the fact path and the good and bad values (b) give a rule from the table 16 `HostFacts` fields to the five checks, with the label text
+- Proposal: a, because the check result is shown to a person and compared by later tests.
+- Evidence: `src/controller/hosts/examination.ts` `HostFacts` has `engine` and `system` fields, and `src/controller/hosts/system-facts.ts` has no control-groups field.
+- Status: open
+
+## M3-S2 question 6 The `function-not-available` error of `host.probe --deep` has no message text
+
+- Task: M3-S2-T06
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T06 step 6
+- Quote: "`deep: true` gives `failure(\"function-not-available\", ...)` until M6-S4."
+- Problem: A failure needs its message text, and neither the card nor the host specifications give it for the temporary deep-probe answer.
+- Options: (a) give the exact message text (b) state that the temporary failure may use a fixed text chosen by the implementer
+- Proposal: a, because the text is printed to a person and the check flags the elided text.
+- Evidence: `python3 docs/build/tools/plan.py check docs/build/m3-agent/sprint-02.md --warnings` prints WARNING [failure-text] at M3-S2-T06 step 6.
+- Status: open
+
+## M3-S2 question 7 The placeholder `function-not-available` results of `doctor --deep` and `host login` have no message text
+
+- Task: M3-S2-T06b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T06b step 7
+- Quote: "`doctor --deep` and `host login` are in the help and give `commandFailure(\"function-not-available\", ...)`."
+- Problem: `commandFailure` takes `what` and `cause`, but the card gives neither text for these two temporary commands, and no specification gives them.
+- Options: (a) give the exact `what` and `cause` for each of the two commands (b) state that the temporary results may use fixed texts chosen by the implementer
+- Proposal: a, because both results are shown to a person and help text does not decide the error text.
+- Evidence: none
+- Status: open
+
+## M3-S2 question 8 The usage text of `host set` without an option is not given
+
+- Task: M3-S2-T06b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T06b step 3
+- Quote: "Without an option, it is a usage failure."
+- Problem: The `validate` function of `CommandSpec` returns the usage message, and the card does not give its text. The command-line specification gives no text for this case.
+- Options: (a) give the exact usage message (b) state that the generic message of `parseCommand` is used
+- Proposal: a, because the command line prints this text on standard error for CLI-6.
+- Evidence: none
+- Status: open
+
+## M3-S2 question 9 No card gives the types `Egress` and `Limits`
+
+- Task: M3-S2-T07
+- Kind: cards disagree
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T07 Gives `project.add`, M3-S2-T08 Gives `workspace.create`, M3-S2-T15 Uses `workspace.create`; docs/build/m3-agent/sprint-01.md M3-S1-T10 Gives `Project`
+- Quote: "`project.add({ source: string; name?: string; host?: string; harness?: string; egress?: Egress }): Project`" and "`workspace.create({ ...; egress?: Egress; limits?: Limits }): Workspace`"
+- Problem: The signatures use the types `Egress` and `Limits` of table 16, but no card lists them in `Gives`; `plan.py verify` reports both as `NOT FOUND`. M3-S1-T10 creates `src/shared/api/state.ts` with the types of table 16, but its Gives name only `Host`, `Project`, `Workspace`, `AgentStatus` and `TerminalInfo`.
+- Options: (a) M3-S1-T10 exports the schemas and types `Egress` and `Limits` from `src/shared/api/state.ts` (b) M3-S2-T07 defines and exports `Egress` and M3-S2-T08 defines and exports `Limits` in their new API files
+- Proposal: a, because both types belong to table 16 and are nested fields of `Project`, which M3-S1-T10 already owns.
+- Evidence: `python3 docs/build/tools/plan.py verify M3-S2` prints `NOT FOUND Egress` and `NOT FOUND Limits`.
+- Status: open

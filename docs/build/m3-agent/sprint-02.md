@@ -418,6 +418,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `productHandlers` in `src/controller/server-interface/state.ts`: `productHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
   - `hostObject` in `src/controller/server-interface/state.ts`: `hostObject(controller: Controller, record: HostRecord): Host` (M3-S1-T10)
   - `Host` in `src/shared/api/state.ts`: `type Host // the fields of table 16` (M3-S1-T10)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05, source)
 
 **Goal.** A client can add, change, examine and remove a host through the server interface.
 
@@ -470,6 +472,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `commandFailure` in `src/cli/command.ts`: `commandFailure(code: ErrorCode, what: string, cause: string): CommandResult` (M3-S2-T01)
   - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
+  - `table` in `src/cli/output.ts`: `table(columns: string[], rows: string[][]): string` (M3-S2-T04)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `selectHost` in `src/cli/select.ts`: `selectHost(name: string, hosts: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
   - `host.add` in `src/shared/api/hosts.ts`: `host.add({ target: string; name?: string; port?: number; identityFile?: string; engine?: "podman" | "docker"; logins?: boolean }): Host` (M3-S2-T06)
   - `host.update` in `src/shared/api/hosts.ts`: `host.update({ id: string; name?: string; engine?: "podman" | "docker"; logins?: boolean; maxWorkspaces?: number }): Host` (M3-S2-T06)
@@ -535,6 +539,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; registry: SecretRegistry; problems: Problems; hosts: HostService; projects: ProjectService; refresher: Refresher; lifecycle: LifecycleDeps; clock: Clock; ids: IdSource; stop(): Promise<void> }` (M3-S1-T02)
   - `productHandlers` in `src/controller/server-interface/state.ts`: `productHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
   - `projectObject` in `src/controller/server-interface/state.ts`: `projectObject(record: ProjectRecord): Project` (M3-S1-T10)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
   - `Project` in `src/shared/api/state.ts`: `type Project // the fields of table 16` (M3-S1-T10)
 
 **Goal.** A client can add a project and change its settings through the server interface.
