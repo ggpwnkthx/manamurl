@@ -69,3 +69,51 @@
 - Options: (a) add `change src/shared/api/state.ts` and an optional `externalAddresses: ExternalAddress[]` field to the `Project` schema (an addition to the specification) (b) do not put `externalAddresses` on the state project and let clients read it from another method
 - Proposal: a, because the card requires the state to give `externalAddresses` and M3-S15-T08 changes `src/shared/api/state.ts` in the same way for its optional `notes` field.
 - Evidence: `src/shared/api/state.ts` does not exist yet; M3-S1-T10 gives `state` and `Project` there and its step 1 says the schema has exactly the fields of table 16.
+
+## M3-S10 question 7 T05 adds methods to GitHostServer without a Gives entry for the changed type
+
+- Task: M3-S10-T05
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T05 step 8 and Gives
+- Quote: "Add the batch interface with upload, download and `verify` to `git-host-server.ts` below `/<o>/<r>.git/info/lfs`, with `setLfsMode(\"ok\" | \"403\" | \"hang\" | \"bad-data\")` and `lfsObjects(): string[]`."
+- Problem: `GitHostServer` is given by M3-S10-T01 without these two members, and T05 has no Gives entry for its changed signature. T05's own tests and the tests of T05b, T06, T07, T08 and T15b call `setLfsMode` and `lfsObjects` on values returned by `startGitHostServer`, so they have no declared members.
+- Options: (a) add a Gives entry for the changed `GitHostServer` in T05 with `setLfsMode(mode: "ok" | "403" | "hang" | "bad-data"): void; lfsObjects(): string[]` (b) add a separate helper type or function for the LFS stand-in
+- Proposal: a, because `GitHostServer` is the type that `startGitHostServer` returns and the later cards call these members on it.
+- Evidence: none
+
+## M3-S10 question 8 askLfsServer has no mapping for HTTP statuses other than 401, 403 and 404
+
+- Task: M3-S10-T05
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T05 step 6
+- Quote: "Status 401 and 403 give `auth`, and 404 gives `absent`."
+- Problem: `LfsRefusal` has the value `refused`, but the step gives no status that produces it; a status such as 500 or 422 has no result. The specification does not give this mapping.
+- Options: (a) each status from 300 that is not 401, 403 or 404 gives `refused`, with the answer text in `externalText` (b) only 5xx gives `refused` and another mapping for 3xx/4xx
+- Proposal: a, because `refused` is the remaining refusal of `LfsRefusal`, as in `askGitHost` (M3-S10-T01 step 6) where each other status from 300 gives `refused`.
+- Evidence: none
+
+## M3-S10 question 9 adding the step name large_data to StartStep has no Gives entry
+
+- Task: M3-S10-T05b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T05b step 6 and Gives
+- Quote: "In `start.ts`, add the step name `large_data` to `StartStep`."
+- Problem: `StartStep` is given by M2-S7-T01 with the old union of names, and T05b has no Gives entry for the changed type. `largeDataStep` returns `StartStep`, so the new name is not part of its declared return type, and later cards that use `StartStep` see the old union.
+- Options: (a) add a Gives entry for the changed `StartStep` in T05b with the name union including `large_data` (b) keep the old type and use a separate type for the new step
+- Proposal: a, because the card changes the exported type in `src/controller/lifecycle/start.ts` and all start steps share it.
+- Evidence: none
+
+## M3-S10 question 10 planLargeData cannot know the kind of an AbsentItem
+
+- Task: M3-S10-T05b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T05b Gives and step 1; M3-S10-T06b step 1
+- Quote: "`planLargeData<T extends { path: string; size: number }>(items: readonly T[], limit: number): { send: T[]; absent: AbsentItem[] }`" and "Each other item is absent with the cause `limit`"
+- Problem: `AbsentItem` requires `kind: "lfs" | "submodule"`, but the input type of `planLargeData` has only `path` and `size`, and its callers in T06b pass both LFS pointers and submodules. The function cannot choose `kind` for an item that does not fit the limit.
+- Options: (a) add a `kind: "lfs" | "submodule"` field to the input constraint of `planLargeData` (the two callers add it) (b) pass the kind as a second parameter to `planLargeData`
+- Proposal: a, because the return type already requires `kind`, and both callers know whether their item is an LFS file or a submodule.
+- Evidence: none

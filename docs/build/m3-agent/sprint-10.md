@@ -466,7 +466,7 @@ Expected: `10 pass`, `0 fail`; exit code 0.
 2. In `lfs-client.ts`, export `askLfsServer`: `POST <address>/objects/batch` with `{ "operation", "transfers": ["basic"], "objects": [{ "oid", "size" }] }` and the media type `application/vnd.git-lfs+json` for `Accept` and `Content-Type`. The usual address is `<source address without .git>.git/info/lfs`.
 3. The login of `gitLoginFor` goes as basic authentication only to this address, never to the `href` of an action.
 4. Export `downloadLfs`. The object is at `<data directory>/lfs/<project identifier>/<first 2 digits>/<next 2 digits>/<oid>`. If it is there, use it. Else write a temporary file next to it, compare the size and the SHA-256, and rename it. A different hash gives `bad_hash` and leaves no file.
-5. If the origin is a directory, copy the object from `<git directory>/lfs/objects/<2>/<2>/<oid>` with the same check, and use no network.
+5. If the origin is a directory, copy the object from `<git directory>/lfs/objects/<2>/<2>/<oid>` with the same check, and use no network. `<git directory>` is the output of `runGit` `rev-parse --absolute-git-dir` in that directory.
 6. A request without a new byte for `GIT_TRANSFER_IDLE_LIMIT_MS` gives `unknown` `timeout`. Status 401 and 403 give `auth`, and 404 gives `absent`.
 7. In `projects.ts` of the records, add `AbsentItem` and the optional field `absentData: AbsentItem[] | "not_known"` of the workspace record (addition to the specification).
 8. Add the batch interface with upload, download and `verify` to `git-host-server.ts` below `/<o>/<r>.git/info/lfs`, with `setLfsMode("ok" | "403" | "hang" | "bad-data")` and `lfsObjects(): string[]`.
@@ -517,6 +517,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `StartStep` in `src/controller/lifecycle/start.ts`: `type StartStep = { name: "images" | "repository" | "containers" | "audit" | "checkout" | "nested_engine" | "setup" | "agent"; run(context: StartContext): Promise<Outcome<true>> }` (M2-S7-T01)
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08, source)
 
 **Goal.** The files that Git LFS keeps have their full contents in `/workspace` when the agent starts.
 
@@ -524,7 +525,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 1. In `send-large-data.ts`, export `LARGE_DATA_LIMIT_BYTES` with the comment `// GIT-61`, and the pure function `planLargeData`. It adds complete items in the sequence of their paths while the sum is not above the limit. Each other item is absent with the cause `limit`, and a later smaller item can still fit.
 2. Export `sendLargeData` for the base commit of the workspace. The address is `lfs.url` of `readNamedAddresses` if there is one, else the usual one. `addressDecision` decides first: `waiting` gives the cause `waits_for_approval`, and `refused` and `address_type` give the cause with the same word.
 3. Download each object of the plan. `auth`, `bad_hash`, `refused` and `absent` (as `refused`) give their cause, and an `unknown` gives `no_answer`. One bad item does not stop the others.
-4. Send the objects as one `tar` stream with `changeEngine` and `exec -i --user 59000 <main container> tar -x -C /workspace/.git/lfs/objects` (make the directory first), without a temporary file of the full stream. Send nothing to the repository volume (GIT-60).
+4. Send the objects as one `tar` stream with `changeEngine` and `exec -i --user 59000` in `workspaceNames(workspaceId).main` with `tar -x -C /workspace/.git/lfs/objects` (make the directory first), without a temporary file of the full stream. Send nothing to the repository volume (GIT-60).
 5. Then run in `/workspace` with `exec`: `git lfs install --local --skip-repo`, which writes the filter settings and no hook, and `git lfs checkout`. `git status --porcelain` must be empty after it; else the result is `git_failed`.
 6. In `start.ts`, add the step name `large_data` to `StartStep`. Export `largeDataStep`, whose `run` calls `sendLargeData`. In `start-controller.ts`, put it into `controller.lifecycle.steps` after `checkout`. The other steps have no controller. A repository without a pointer sends nothing. A workspace whose agent ran before gets only the items of `absentData`.
 
