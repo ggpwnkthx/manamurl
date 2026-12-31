@@ -773,7 +773,7 @@ Expected: `5 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `projects.ts`, add the optional field `savedWork` to the workspace record, with the schema of `SavedWork` and the field `valid: boolean`.
 2. In `save-work.ts`, export `saveWork`. It calls `saveRunningWork` for the stored state `running`, and `runForSnapshot` for `stopped`, `error` and `removing`. Each other state gives `failure("not_permitted", "The state <state> permits no snapshot.")`.
-3. After a `success`, store `savedWork` with `valid: true`. If this write fails, return `failure("copy_failed", ...)`.
+3. After a `success`, store `savedWork`. `valid` is `true` only after `runForSnapshot`; after `saveRunningWork` it is `false`, because the agent continues and can change the work (SNP-23). If this write fails, return `failure("copy_failed", ...)`.
 4. After a `failure` or an `unknown`, leave the earlier `savedWork` as it is.
 5. In `startWorkspace`, set `savedWork.valid` to `false` in the transaction that stores `creating`, before the first engine command: a main container that runs can change the work.
 6. `runForSnapshot` sets `savedWork.valid` to `false` in the write that sets `snapshotRun`.
@@ -785,7 +785,7 @@ Expected: `5 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 | `SNP-39 SNP-40: a stopped workspace is saved without an agent` | `tests/e2e/snapshot-run.test.ts` | The agent writes `new.txt`. Stop the workspace and call `saveWork`. `git -C <mirror> show refs/manamurl/<id>/snapshot:new.txt` prints the text, and the log of the scripted harness has one start. |
 | `SNP-39: a workspace whose main container is absent is saved` | same | Remove the main container with `rm` of the engine, then call `saveWork`. The mirror has `new.txt`. |
 | `SNP-39: a workspace in error is saved` | `src/controller/snapshot/snapshot-run.test.ts` | A bench workspace in `error` gives `success`, and the stored state is still `error`. |
-| `SNP-39: a start makes the saved work old` | same | After `saveWork`, `savedWork.valid` is `true`. At the first engine command of `startWorkspace`, it is `false`. |
+| `SNP-39: a start makes the saved work old` | same | After `saveWork` of a `running` workspace, `savedWork.valid` is `false`. After `saveWork` of a `stopped` one, it is `true`. At the first engine command of `startWorkspace`, it is `false`. |
 
 **Acceptance**
 

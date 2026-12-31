@@ -629,9 +629,9 @@ Expected: `16 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
 - Files: change `src/controller/hosts/lost-host.ts`; change `src/controller/hosts/lost-host.test.ts`
 - Gives:
   - `lostHostEffect` in `src/controller/hosts/lost-host.ts`: `lostHostEffect(deps: LifecycleDeps, hostId: string): Promise<Outcome<{ effect: RemovalEffect; id: string }, "not_found" | "not_offline">>`
-  - `forgetWorkspacesOfLostHost` in `src/controller/hosts/lost-host.ts`: `forgetWorkspacesOfLostHost(deps: LifecycleDeps, hostId: string, command: { by: ActionCaller; effect: string }, operationId: string): Promise<Outcome<Removal[], "not_offline" | "person_only" | "not_found" | "not_saved" | "effect_changed">>`
+  - `forgetWorkspacesOfLostHost` in `src/controller/hosts/lost-host.ts`: `forgetWorkspacesOfLostHost(deps: LifecycleDeps, hostId: string, command: { by: ActionCaller; effect: string }): Promise<Outcome<Removal[], "not_offline" | "person_only" | "not_found" | "not_saved" | "effect_changed">>`
 - Uses:
-  - `forgetWorkspacesOfLostHost` in `src/controller/hosts/lost-host.ts`: `forgetWorkspacesOfLostHost(deps: LifecycleDeps, hostId: string, by: ActionCaller, operationId: string): Promise<Outcome<Removal[], "not_offline" | "person_only" | "not_found" | "not_saved">>` (M3-S12-T08)
+  - `forgetWorkspacesOfLostHost` in `src/controller/hosts/lost-host.ts`: `forgetWorkspacesOfLostHost(deps: LifecycleDeps, hostId: string, by: ActionCaller): Promise<Outcome<Removal[], "not_offline" | "person_only" | "not_found" | "not_saved">>` (M3-S12-T08)
   - `RemovalEffect` in `src/controller/lifecycle/removal/removal-effect.ts`: `type RemovalEffect = { items: EffectItem[]; losses: OmittedItem[]; failure?: string }` (M3-S12-T03)
   - `stableEffect` in `src/controller/server-interface/effects.ts`: `stableEffect(effect: RemovalEffect): RemovalEffect // each item has an empty name` (M3-S12-T04)
   - `effectIdentifier` in `src/shared/effect.ts`: `effectIdentifier(content: EffectContent): string` (M3-S2-T09)
@@ -696,7 +696,7 @@ Expected: `9 pass`, `0 fail`; exit code 0.
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; registry: SecretRegistry; problems: Problems; hosts: HostService; projects: ProjectService; refresher: Refresher; lifecycle: LifecycleDeps; clock: Clock; ids: IdSource; stop(): Promise<void> }` (M3-S1-T02)
   - `Effects` in `src/controller/server-interface/effects.ts`: `class Effects { register(method: string, read: (params: unknown) => Promise<Outcome<EffectContent, ErrorCode>>): void; get(method: string, params: unknown): Promise<Outcome<Effect, ErrorCode>>; check(method: string, params: unknown, effect: string): Promise<Outcome<true, ErrorCode>> }` (M3-S2-T09)
   - `lostHostEffect` in `src/controller/hosts/lost-host.ts`: `lostHostEffect(deps: LifecycleDeps, hostId: string): Promise<Outcome<{ effect: RemovalEffect; id: string }, "not_found" | "not_offline">>` (M3-S13-T10)
-  - `forgetWorkspacesOfLostHost` in `src/controller/hosts/lost-host.ts`: `forgetWorkspacesOfLostHost(deps: LifecycleDeps, hostId: string, command: { by: ActionCaller; effect: string }, operationId: string): Promise<Outcome<Removal[], "not_offline" | "person_only" | "not_found" | "not_saved" | "effect_changed">>` (M3-S13-T10)
+  - `forgetWorkspacesOfLostHost` in `src/controller/hosts/lost-host.ts`: `forgetWorkspacesOfLostHost(deps: LifecycleDeps, hostId: string, command: { by: ActionCaller; effect: string }): Promise<Outcome<Removal[], "not_offline" | "person_only" | "not_found" | "not_saved" | "effect_changed">>` (M3-S13-T10)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
 
@@ -705,7 +705,7 @@ Expected: `9 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `src/shared/api/hosts.ts`, define `host.lost` with the class `record`. `loss` is `z.literal(true)`: a call without it gives `parameter-not-valid`.
 2. In `src/controller/hosts/calls.ts`, register the effect of `host.lost` with `controller.effects.register`. Its function calls `lostHostEffect`.
-3. In `hostHandlers`, add `host.lost`. It calls `forgetWorkspacesOfLostHost` with `by: { kind: "person" }` and the effect of the call. The operation identifier is the first 32 hexadecimal digits of the SHA-256 of `host-lost:<operation>`.
+3. In `hostHandlers`, add `host.lost`. It calls `forgetWorkspacesOfLostHost` with `by: { kind: "person" }` and the effect of the call.
 4. Map the reasons of `lostHostEffect` in the registered effect and of `forgetWorkspacesOfLostHost` in the handler: `not_found` to `object-not-known`, `not_offline` to `state-not-permitted`, `effect_changed` to `effect-changed`, `not_saved` to `store-not-writable`, `person_only` to `internal-error`.
 
 **Tests**
@@ -788,7 +788,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 - Files: change `src/controller/hosts/lost-host.ts`; change `src/controller/hosts/lost-host.test.ts`; create `tests/e2e/lost-host.test.ts`
 - Gives: none
 - Uses:
-  - `forgetWorkspacesOfLostHost` in `src/controller/hosts/lost-host.ts`: `forgetWorkspacesOfLostHost(deps: LifecycleDeps, hostId: string, command: { by: ActionCaller; effect: string }, operationId: string): Promise<Outcome<Removal[], "not_offline" | "person_only" | "not_found" | "not_saved" | "effect_changed">>` (M3-S13-T10)
+  - `forgetWorkspacesOfLostHost` in `src/controller/hosts/lost-host.ts`: `forgetWorkspacesOfLostHost(deps: LifecycleDeps, hostId: string, command: { by: ActionCaller; effect: string }): Promise<Outcome<Removal[], "not_offline" | "person_only" | "not_found" | "not_saved" | "effect_changed">>` (M3-S13-T10)
   - `endStart` in `src/controller/lifecycle/start.ts`: `endStart(deps: LifecycleDeps, workspaceId: string, cause: "stop_command" | "removal_command"): Promise<void>` (M2-S8-T03)
   - `WorkspaceLocks` in `src/controller/lifecycle/workspace-lock.ts`: `class WorkspaceLocks { run<T>(workspaceId: string, sequence: string, work: (signal: AbortSignal) => Promise<T>): Promise<T>; busy(workspaceId: string): Found<string>; abort(workspaceId: string, cause: string): Promise<void> }` (M2-S7-T02)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)

@@ -365,8 +365,8 @@ Expected: `3 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
 1. In `final-snapshot.ts`, export `finalSnapshot`. It returns `null` immediately for the decision `no_work`.
 2. Call `deps.links.close`, and `stopContainers` with the `engine` of `deps.hostOf`. Continue only after its `success`. An `unknown` goes back unchanged. A `failure` gives `failure("snapshot_failed", <its message>)`.
 3. If `decision.snapshotFailed` is `true`, return `null`: the person confirmed a failed snapshot, and SNP-23 has no effect.
-4. If the stored `workspaceKind` record has `savedWork.valid` equal to `true`, return that saved work: T09b made it invalid when a main container ran after the snapshot.
-5. Else call `runForSnapshot` with `newOperationId(deps.ids, deps.clock)`. A `failure` gives `failure("snapshot_failed", <its message>)`.
+4. If the stored `workspaceKind` record has `savedWork.valid` equal to `true`, return that saved work. M3-S11-T09b sets `true` only after a snapshot run, and `false` for a save of a workspace that runs: such a workspace always gets a new snapshot here (SNP-23).
+5. Else call `saveWork` of `src/controller/snapshot/save-work.ts` with `newOperationId(deps.ids, deps.clock)`. For the state `removing`, it calls `runForSnapshot` and stores the result, so that a removal that continues after a restart finds it. A `failure` gives `failure("snapshot_failed", <its message>)`.
 6. If the new report has an omitted path that is not in `decision.losses`, return `failure("effect_changed", "New items are not in the saved work: <paths>")`.
 7. In `removeWorkspace`, call `finalSnapshot` after the state `removing` and before `deleteWorkspaceObjects`. Use its result for the two and for the removal record. After a `failure`, do the transition `T15` to `error` with the message as the explanation, and delete no volume. After an `unknown`, keep `removing`.
 
@@ -624,7 +624,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 - Files: change `src/controller/data-model/remove-others.ts`; create `src/controller/hosts/lost-host.ts`; create `src/controller/hosts/lost-host.test.ts`; change `src/controller/lifecycle/adoption.ts`; change `src/controller/lifecycle/adoption.test.ts`
 - Gives:
   - `removeLostHostRecords` in `src/controller/data-model/remove-others.ts`: `removeLostHostRecords(store: Store, hostId: string, removalFor: (workspace: WorkspaceRecord) => RemovalRecord, options?: { keepHost: boolean }): Promise<Outcome<Committed, StoreRefusal | "absent">>`
-  - `forgetWorkspacesOfLostHost` in `src/controller/hosts/lost-host.ts`: `forgetWorkspacesOfLostHost(deps: LifecycleDeps, hostId: string, by: ActionCaller, operationId: string): Promise<Outcome<Removal[], "not_offline" | "person_only" | "not_found" | "not_saved">>`
+  - `forgetWorkspacesOfLostHost` in `src/controller/hosts/lost-host.ts`: `forgetWorkspacesOfLostHost(deps: LifecycleDeps, hostId: string, by: ActionCaller): Promise<Outcome<Removal[], "not_offline" | "person_only" | "not_found" | "not_saved">>`
 - Uses:
   - `LifecycleDeps` in `src/controller/lifecycle/start.ts`: `type LifecycleDeps = { store: Store; clock: Clock; ids: IdSource; logger: Logger; problems: Problems; projects: ProjectRecords; refresher: Refresher; dirs: ManamurlDirectories; hostOf(hostId: string): Outcome<LifecycleHost, string>; steps: StartStep[]; links: WorkspaceLinks; locks: WorkspaceLocks }` (M2-S7-T02)
   - `onlyPerson` in `src/controller/caller.ts`: `onlyPerson(caller: ActionCaller, action: string): Outcome<true, "person_only">` (M1-S5-T03b)
