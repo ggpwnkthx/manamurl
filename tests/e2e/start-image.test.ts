@@ -361,11 +361,11 @@ forEachTarget("start image", (target) => {
       projects: openProjectRecords(controller.store),
       refresher: controller.refresher,
       builder: createImageBuilder(),
-      images: () => {
+      images: async () => {
         if (settings === undefined) {
           throw new Error("the build settings are not set");
         }
-        return { settings, programs: currentPrograms };
+        return success({ settings, programs: currentPrograms });
       },
       accessOf: localAccess(programs, systemClock, systemIdSource),
       agent,

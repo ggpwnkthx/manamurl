@@ -2,19 +2,18 @@ import { assertNever, Bug } from "../../shared/bug";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import type { StartedImages } from "../../shared/records/lifecycle-data";
 import { workspaceKind } from "../../shared/records/projects";
-import type { BuildSettings } from "../images/base-image";
 import { ensureEngineImage } from "../images/engine-image-set";
 import type { ImageBuilder } from "../images/image-builder";
 import { ensureWorkspaceImages, type ImageProgress } from "../images/image-set";
+import type { ProductBuild } from "../images/product-build";
 import { selectImage } from "../images/select-image";
-import type { ManamurlFiles } from "../images/workspace-image";
-import type { StartContext } from "./start";
+import type { LifecycleHost, StartContext } from "./start";
 
 export type StartImages = (context: StartContext) => Promise<Outcome<StartedImages>>;
 
 export function productImages(
   builder: ImageBuilder,
-  values: () => { settings: BuildSettings; programs: ManamurlFiles },
+  values: (host: LifecycleHost) => Promise<Outcome<ProductBuild, string>>,
 ): StartImages {
   return async (context: StartContext): Promise<Outcome<StartedImages>> => {
     const stored = context.deps.store.get(workspaceKind, [context.workspaceId]);
@@ -107,7 +106,18 @@ export function productImages(
       });
     };
 
-    const product = values();
+    const valuesResult = await values(context.host);
+    switch (valuesResult.kind) {
+      case "success":
+        break;
+      case "failure":
+        return failure(valuesResult.reason, valuesResult.message, valuesResult.externalText);
+      case "unknown":
+        return unknown(valuesResult.cause, valuesResult.message, valuesResult.externalText);
+      default:
+        return assertNever(valuesResult);
+    }
+    const product = valuesResult.value;
     const built = await ensureWorkspaceImages(builder, {
       hostId: context.host.host.id,
       engine: context.host.access,
