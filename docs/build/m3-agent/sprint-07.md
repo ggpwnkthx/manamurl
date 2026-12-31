@@ -277,6 +277,8 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `ensureWorkspaceImages` in `src/controller/images/image-set.ts`: `ensureWorkspaceImages(builder: ImageBuilder, request: ImageSetRequest): Promise<ImageResult<ImageSet>>` (M1-S3-T15)
   - `KnownHarness` in `src/controller/harnesses/definitions.ts`: `type KnownHarness = HarnessDefinition & { builtIn: boolean; updateOff: { args: string[]; env: Record<string, string> }; fixtures: "complete" | "incomplete" }` (M3-S3-T01)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `recordFoundVersion` in `src/controller/harnesses/version-store.ts`: `recordFoundVersion(store: Store, harnessId: string, found: PackageVersion, now: number): Promise<Outcome<"new" | "known", "integrity_changed">>` (M3-S6-T04)
+  - `makeCurrent` in `src/controller/harnesses/version-store.ts`: `makeCurrent(store: Store, harnessId: string, version: string, change: Partial<Omit<HarnessVersionRecord, "integrity" | "current">>): Promise<Outcome<true, "absent">>` (M3-S6-T04)
 
 **Goal.** A container that belongs to no project, for example a room for a sign-in, gets the images of its harness.
 
@@ -289,7 +291,7 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `HRN-25: a harness with a package gets the images of its version` | `src/controller/harnesses/harness-images.test.ts` | On `startTestController`, `controller.versionImages` of a copy of the controller has a stand-in for `builder`. With a current version, the names are those of the images with this version. Without one, the result is `failure` `no_image`. |
+| `HRN-25: a harness with a package gets the images of its version` | `src/controller/harnesses/harness-images.test.ts` | On `startTestController`, `controller.versionImages` of a copy of the controller has a stand-in for `builder`. With a current version `1.0.0`, `workspace` and `helper` equal the values that the stand-in `images` returned for that version. Without one, the result is `failure` `no_image`. |
 | `HRN-25: a harness without a package gets the normal images` | same | For the definition `shell`, the stand-in got no request of the type `harness`, and the two names are those that it gave for `workspace` and `helper`. |
 | `HRN-25: an engine without an answer is not an absent image` | same | The stand-in gives `unknown("timeout", ...)`. The result is `unknown`. |
 
@@ -894,7 +896,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 1. In `import-login.ts`, export `importLogin`. It calls `onlyPerson(caller, "login.adopt")`, reads the files of `accounts` of the harness of the workspace with `login.look` over `linkToWorkspace`, and calls `readAccountFile` for the first one that is there. No file gives `no_sign_in`. A `failure` or an `unknown` of the read changes no stored login.
 2. Store the values with `saveAccount` under the provider identifier. Log the actor, the workspace and the provider, and no value.
 3. Then replace the file in this workspace, although the record of the supervisor does not have it (LGN-46): in `send-logins.ts`, give `loginListOf` the optional parameter `also: string[]` with provider identifiers whose `makeWorkspaceCopy` goes into the list, also if the harness gets the account in a variable. The next lists of this workspace keep it.
-4. If the element has `needsRefresh: true`, send for this path a copy with the content `{}`, or remove the entry, and select no account (LGN-46).
+4. If the element has `needsRefresh: true`, send for this path a copy with the content `{}` (as the test below asserts) and select no account (LGN-46).
 5. No timer and no event writes a value of a workspace into the login file (LGN-4).
 6. Define `login.adopt` with the class `external`, and add its handler: `no_sign_in` and `bad_file` give `login-absent`, `no_link` gives `workspace-no-answer`.
 
@@ -948,7 +950,7 @@ Expected: `2 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `host-service.ts`, an absent `logins` in `add` stores `logins: false`, the login policy off, for a host with an SSH target (HST-54). The record of the local host has `true`.
 2. In `host.ts`, `host add` without `--logins` asks on standard error if standard input is a terminal: `Can your account logins go to this host? An administrator of the host can read them. [y/N] `. Only `y` or `yes` sends `logins: true`. An empty answer, a closed input and a command without a terminal send `logins: false` (HST-55).
-3. After the addition, print `Account logins: on` or `Account logins: off`. For `off`, print also `To permit them: manamurl host set <name> --logins on` (HST-39).
+3. After the addition, print `Account logins: on` or `Account logins: off`. For `off`, print also `To permit them: manamurl host set <name> --logins on`, with the name of the added host in place of `<name>` (HST-39).
 4. `host set <host> --logins off` calls `host.update`. Then it prints `Account logins: off` and `These keys still go to the host: <names with commas>`, or `No key is stored.` The names are those of the entries with `use` `key` in the list `login` of `state` (HST-40). It prints no value.
 5. In `status.ts`, the table of the hosts has the column `LOGINS` with `on`, `off` or `not known`.
 
@@ -1154,7 +1156,7 @@ Expected: `3 pass`, `0 fail`; the last line is `M3-S7 DEMO PASSED`; exit code 0.
   - `StartExtras` in `src/controller/lifecycle/start-steps.ts`: `type StartExtras = { ruleSources?(workspaceId: string): Promise<Outcome<RuleSources, string>> }`
   - `makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands | AgentStep, extras?: StartExtras): StartStep[]`
 - Uses:
-  - `LifecycleParts` in `src/controller/lifecycle/open-lifecycle.ts`: `type LifecycleParts = { clock: Clock; ids: IdSource; hosts: HostService; projects: ProjectRecords; refresher: Refresher; builder: ImageBuilder; images(host: LifecycleHost): Outcome<ProductBuild, string>; accessOf: HostServiceDeps["accessOf"]; agent: AgentCommands }` (M2-S11-T01)
+  - `LifecycleParts` in `src/controller/lifecycle/open-lifecycle.ts`: `type LifecycleParts = { clock: Clock; ids: IdSource; hosts: HostService; projects: ProjectRecords; refresher: Refresher; builder: ImageBuilder; images(host: LifecycleHost): Promise<Outcome<ProductBuild, string>>; accessOf: HostServiceDeps["accessOf"]; agent: AgentCommands }` (M2-S11-T01, source)
   - `RuleSources` in `src/controller/network-access/rule-sources.ts`: `type RuleSources = { workspace: string[]; harness: string[]; logins: string[]; configuration: string[] }` (M2-S3-T09)
   - `gateRules` in `src/controller/network-access/rule-sources.ts`: `gateRules(mode: "public" | "allowlist", sources: RuleSources): Outcome<GateRules, "bad_rule">` (M2-S3-T09)
   - `selectCredentials` in `src/controller/logins/select-credentials.ts`: `selectCredentials(input: SelectionInput): CredentialSelection` (M3-S7-T05)
@@ -1170,7 +1172,7 @@ Expected: `3 pass`, `0 fail`; the last line is `M3-S7 DEMO PASSED`; exit code 0.
 **Goal.** In the mode `allowlist`, the gate permits the hosts that the harness and its logins need, and no others.
 
 **Steps**
-1. In `workspace-rules.ts`, export `workspaceRuleSources`. `workspace` is `startSettings.allow` of the workspace record, `harness` is `domains` of its harness, and `configuration` is `allow` of the global settings.
+1. In `workspace-rules.ts`, export `workspaceRuleSources`. `workspace` is the texts of `startSettings.allow` of the workspace record, `harness` is `domains` of its harness, and `configuration` is the `allow` of `controller.settings.state().settings` (as the lifecycle reads them today).
 2. `logins` has the host of `git` of each login that `selectCredentials` gives in `projectLogins`, with the policy of the host. A login that does not go to the workspace adds no host.
 3. In `start-steps.ts`, export `StartExtras`, the third parameter of `makeStartSteps`. The step `containers` gives the result of `ruleSources` to `gateRules` in the place of its present sources; without the function, these stay. A `failure` stops the start with the message of the rule.
 4. In `open-lifecycle.ts`, add the optional part `extras` to `LifecycleParts`. In `start-controller.ts`, its `ruleSources` calls `workspaceRuleSources`.
