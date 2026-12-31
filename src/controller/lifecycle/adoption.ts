@@ -184,6 +184,7 @@ async function adoptOne(
         adopted: true,
         promptTyped: false,
         images: { workspace: workspaceImage, helper: helperImage },
+        stateAt: deps.clock.now(),
       },
     };
     tx.put(workspaceKind, workspace);
