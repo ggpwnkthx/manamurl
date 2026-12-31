@@ -6,7 +6,7 @@ import { parseSecret } from "../shared/secret";
 import { RecordingTarget } from "../testing/recording-target";
 import { SequenceIdSource, TestClock } from "../testing/test-clock";
 import { type RunningServer, startServer } from "./server";
-import type { SocketRoute, SocketRoutes } from "./sockets";
+import type { ServerSocket, SocketRoute, SocketRoutes } from "./sockets";
 import type { TokenState } from "./token";
 
 const TOKEN_TEXT = "socket-test-token";
@@ -266,13 +266,39 @@ test("API-6: a WebSocket with a foreign origin gives 403", async () => {
 });
 
 test("CMP-38: an error in one WebSocket does not close the others", async () => {
-  const sockets: SocketRoutes = new Map([["/ws/echo", echoRoute()]]);
+  const openedSockets: ServerSocket[] = [];
+  const messageSockets: ServerSocket[] = [];
+  const closeSockets: ServerSocket[] = [];
+  let resolveTwoClosed: () => void = () => undefined;
+  const twoClosed = new Promise<void>((resolve) => {
+    resolveTwoClosed = resolve;
+  });
+  const route: SocketRoute = {
+    open(socket) {
+      openedSockets.push(socket);
+    },
+    message(socket, data) {
+      messageSockets.push(socket);
+      if (typeof data === "string" && data === "throw") {
+        throw new Error("The test route failed.");
+      }
+      socket.send(data);
+    },
+    close(socket) {
+      closeSockets.push(socket);
+      if (closeSockets.length === 2) {
+        resolveTwoClosed();
+      }
+    },
+  };
+  const sockets: SocketRoutes = new Map([["/ws/echo", route]]);
   const target = new RecordingTarget();
   const server = await launch({ sockets, target });
   const url = `ws://127.0.0.1:${server.port}/ws/echo`;
 
   const first = await connectSocket(url, ["manamurl", TOKEN_TEXT]);
-  const closed = new Promise<{ code: number; reason: string }>((resolve) => {
+  const second = await connectSocket(url, ["manamurl", TOKEN_TEXT]);
+  const firstClosed = new Promise<{ code: number; reason: string }>((resolve) => {
     first.addEventListener(
       "close",
       (event) => {
@@ -281,11 +307,14 @@ test("CMP-38: an error in one WebSocket does not close the others", async () => 
       { once: true },
     );
   });
+  const secondClosed = new Promise<void>((resolve) => {
+    second.addEventListener("close", () => resolve(), { once: true });
+  });
+
   first.send("throw");
-  const closeEvent = await closed;
+  const closeEvent = await firstClosed;
   expect(closeEvent.code).toBe(1011);
 
-  const second = await connectSocket(url, ["manamurl", TOKEN_TEXT]);
   const received = nextMessage(second);
   second.send("abc");
   expect(await received).toBe("abc");
@@ -299,4 +328,17 @@ test("CMP-38: an error in one WebSocket does not close the others", async () => 
     body: JSON.stringify({}),
   });
   expect(response.status).toBe(200);
+
+  second.close();
+  await secondClosed;
+  await twoClosed;
+
+  expect(openedSockets).toHaveLength(2);
+  expect(messageSockets).toHaveLength(2);
+  expect(closeSockets).toHaveLength(2);
+  expect(openedSockets[1]).not.toBe(openedSockets[0]);
+  expect(messageSockets[0]).toBe(openedSockets[0]);
+  expect(messageSockets[1]).toBe(openedSockets[1]);
+  expect(closeSockets[0]).toBe(openedSockets[0]);
+  expect(closeSockets[1]).toBe(openedSockets[1]);
 });

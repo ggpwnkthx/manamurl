@@ -163,6 +163,7 @@ type SocketData = {
   route: SocketRoute;
   query: URLSearchParams;
   path: string;
+  socket: ServerSocket | undefined;
 };
 
 function serverSocket(ws: Bun.ServerWebSocket<SocketData>): ServerSocket {
@@ -174,6 +175,16 @@ function serverSocket(ws: Bun.ServerWebSocket<SocketData>): ServerSocket {
       ws.close(code, reason);
     },
   };
+}
+
+function socketOf(ws: Bun.ServerWebSocket<SocketData>): ServerSocket {
+  const existing = ws.data.socket;
+  if (existing !== undefined) {
+    return existing;
+  }
+  const socket = serverSocket(ws);
+  ws.data.socket = socket;
+  return socket;
 }
 
 function handleSocketError(
@@ -248,7 +259,7 @@ export async function startServer(
           }
           const upgraded = server.upgrade(request, {
             headers: { "Sec-WebSocket-Protocol": "manamurl" },
-            data: { route, query: url.searchParams, path: url.pathname },
+            data: { route, query: url.searchParams, path: url.pathname, socket: undefined },
           });
           if (!upgraded) {
             return new Response(null, { status: 400 });
@@ -278,7 +289,7 @@ export async function startServer(
       },
       websocket: {
         open(ws) {
-          const socket = serverSocket(ws);
+          const socket = socketOf(ws);
           try {
             ws.data.route.open(socket, ws.data.query);
           } catch (error) {
@@ -286,7 +297,7 @@ export async function startServer(
           }
         },
         message(ws, message) {
-          const socket = serverSocket(ws);
+          const socket = socketOf(ws);
           try {
             ws.data.route.message(socket, message);
           } catch (error) {
@@ -294,7 +305,7 @@ export async function startServer(
           }
         },
         close(ws) {
-          const socket = serverSocket(ws);
+          const socket = socketOf(ws);
           try {
             ws.data.route.close(socket);
           } catch (error) {
