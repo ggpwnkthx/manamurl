@@ -344,6 +344,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `listenOnFreePort` in `src/testing/free-port.ts`: `listenOnFreePort(): Promise<{ port: number; close(): Promise<void> }>` (M0-S1-T09)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `newShortId` in `src/shared/records/identifiers.ts`: `newShortId(ids: IdSource): string` (M0-S3-T01, source)
 
 **Goal.** The controller knows each address that a repository names, refuses unsafe forms, and stores the decision of a person for each project.
 
@@ -352,9 +353,9 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 2. Join each `submodule.<name>.path` with its entry. An address that starts with `./` or `../` is relative to `source`. `lfs.url` gives an address of the kind `lfs`. An entry without an address in `.gitmodules` has the address `""`.
 3. Export `checkExternalAddress`. Accept `https://`, `ssh://` and `<user>@<host>:<path>` (GIT-58). Each other form, an address that starts with `-`, and one with a password give `address_type`.
 4. Export `addressDecision`. The Git LFS address that comes from the source address is `same_origin`, also for a loopback address. For each other one, `checkExternalAddress` comes first. Each other address needs an approval, also on the same git host.
-5. An address without an entry in `externalAddresses` of the project record gets one entry `waiting` with its paths and an identifier of 10 hexadecimal digits. A second call adds only new paths.
+5. An address without an entry in `externalAddresses` of the project record gets one entry `waiting` with its paths and an identifier from `newShortId(controller.ids)` (10 hexadecimal digits). A second call adds only new paths.
 6. Export `decideAddress`. An actor whose `kind` is not `person` gives `not_a_person` (GIT-59). The decision is for the exact address and this project.
-7. In `projects.ts` of the records, add the optional field `externalAddresses: ExternalAddress[]` to the project record. An absent field is an empty list. Its approved entries are the source for `addressDecision`; `approvedAddresses` gets the same addresses. In `inbox.ts`, define `inbox.address` with the class `record`.
+7. In `projects.ts` of the records, add the optional field `externalAddresses: ExternalAddress[]` to the project record. An absent field is an empty list. Its entries are the source for `addressDecision`; `approvedAddresses` has the addresses of its approved entries. In `inbox.ts`, define `inbox.address` with the class `record`.
 
 **Tests**
 

@@ -45,3 +45,27 @@
 - Options: (a) take the head commit from the successful `/pulls/<n>` answer and, without one, put `checks` and `state` into `unknown` without sending the checks request (b) use the stored workspace branch as the commit reference of the check-runs request
 - Proposal: a, because the check-runs request is for the head commit that the pull request state names, and `b` would ask the host about a branch name when the state is not known.
 - Evidence: none
+
+## M3-S10 question 5 workspace.fromIssue gives no ErrorCode for the failures of readIssue
+
+- Task: M3-S10-T03b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T03b step 3
+- Quote: "If the issue is not `success`, it makes no workspace."
+- Problem: `readIssue` can fail with `refused`, `auth`, `not_supported` or `incomplete`, and the handler returns an `ErrorCode`; the step does not say which code each reason gives. The project.issues handler of M3-S10-T03 maps `refused`, `auth` and `not_supported` but has no mapping for `incomplete` either.
+- Options: (a) use the mapping of project.issues: `refused` -> `provider-refused`, `auth` -> `login-absent`, `not_supported` -> `function-not-available`, and map `incomplete` to `result-not-known` or `provider-refused` (b) another exact mapping
+- Proposal: a with `incomplete` -> `provider-refused`, because the git host refused to give the full list of comments and the operation did not start.
+- Evidence: none
+
+## M3-S10 question 6 the state project cannot get externalAddresses without changing src/shared/api/state.ts
+
+- Task: M3-S10-T04b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T04b step 1 and Files
+- Quote: "Give the project in the state its `externalAddresses`."
+- Problem: The `Project` type and the schema of the `state` method are in `src/shared/api/state.ts` (M3-S1-T10 step 1), and the Files of this card name only `src/controller/server-interface/state.ts`. A field added in the controller state handler is refused or absent from the state schema.
+- Options: (a) add `change src/shared/api/state.ts` and an optional `externalAddresses: ExternalAddress[]` field to the `Project` schema (an addition to the specification) (b) do not put `externalAddresses` on the state project and let clients read it from another method
+- Proposal: a, because the card requires the state to give `externalAddresses` and M3-S15-T08 changes `src/shared/api/state.ts` in the same way for its optional `notes` field.
+- Evidence: `src/shared/api/state.ts` does not exist yet; M3-S1-T10 gives `state` and `Project` there and its step 1 says the schema has exactly the fields of table 16.
