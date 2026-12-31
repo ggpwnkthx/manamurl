@@ -7175,7 +7175,7 @@ Answer: | Check | Label | `ok` | `fail` |
 | `control-groups` | `Control groups` | never in this sprint | never in this sprint |
 | `processor` | `Processor` | `system.processor` is known | never |
 
-Each other case is `not known` with the cause of the fact. For `control-groups` this is always so, with the cause `The host examination does not read this value.`, because `HostFacts` has no such fact: a check must not say `ok` without a value. The exit code of `doctor` follows HST-32 and not step 6 of M3-S2-T06b: it is 0 only if the checks `engine` and `seccomp` are `ok`. Else it is 1 if one of the two is `fail`, and 2 if not. The table goes to standard output in each case. In the test `CLI-9: doctor gives a result for each check`, the check with `ok` is `engine`, a second one `seccomp` is also `ok`, and `fail` and `not known` are two other checks; the exit code is then 0. Add the test `HST-32: doctor without seccomp does not end with 0` to `src/cli/commands/host.test.ts`; the expected number is one higher.
+Each other case is `not known` with the cause of the fact. For `control-groups` this is always so, with the cause `The host examination does not read this value.`, because `HostFacts` has no such fact: a check must not say `ok` without a value. The exit code of `doctor` stays 0, as step 6 of M3-S2-T06b says: M6-S4 adds the exit code of HST-32 with its test.
 
 ## Q-456 The `function-not-available` error of `host.probe --deep` has no message text
 
