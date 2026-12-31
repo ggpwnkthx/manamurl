@@ -189,3 +189,51 @@
 - Options: (a) call `collectLfsData` before the push and map `absent_object` and `bad_hash` to `failure("git_refused", ...)` with their message, and if `sendLfsObjects` is not `success` map a failure to `git_refused` and an unknown to unknown with the same cause (b) add `absent_object` and `bad_hash` to the `handOver` failure type and keep its result
 - Proposal: a, because the existing failure union has only `GitRefusal` for git content failures and GIT-63 says the receiver gets the full contents, so a missing object must be a failure before the push.
 - Evidence: none
+
+## M3-S10 question 17 the Checkpoint field id is not given a value anywhere
+
+- Task: M3-S10-T09b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T09b Gives `Checkpoint`, step 3 and step 5
+- Quote: "`type Checkpoint = { n: number; why: CheckpointCause; at: number; id: string; head: string; branch: string; prompt?: string; label?: string }`"
+- Problem: Table 16 of Server interface requires `id: Text`, but the JSON line of the checkpoint commit names only `n`, `why`, `at`, `head`, `branch`, `prompt`, `label`, `conflict` and `omitted`, and no step says what `id` contains or how `listCheckpoints` and `readCheckpoint` fill it. Every client of `checkpoint.list` and `checkpoint.take` sees this field.
+- Options: (a) `id` is the full commit identifier of the checkpoint commit (the second commit made by `takeCheckpoint`) (b) `id` is the git reference text `refs/manamurl/checkpoints/<n>` (c) another value
+- Proposal: a, because the checkpoint is a commit and `head` already holds the branch commit that is its first parent, so the two identifiers are different and `id` names the checkpoint itself.
+- Evidence: none
+
+## M3-S10 question 18 the Checkpoint branch is not given when buildTrees returns a null branch
+
+- Task: M3-S10-T09b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T09b step 2; M3-S10-T09 Gives `Trees`
+- Quote: "Without a commit in the repository, `head` is an empty text."
+- Problem: `Trees.branch` is `string | null` (M3-S10-T09 Gives), but `Checkpoint.branch` is a required `string` and step 2 only decides `head` for a repository without a commit or on a detached HEAD.
+- Options: (a) `branch` is an empty text when `Trees.branch` is null (as for `head`) (b) `branch` is the name that `git symbolic-ref --short HEAD` gives when there is one, and an empty text otherwise
+- Proposal: a, because it is consistent with the empty `head` text and the card gives no command for the branch.
+- Evidence: none
+
+## M3-S10 question 19 the failed checkpoint of takeCheckpoint has no exact cause text
+
+- Task: M3-S10-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T10 step 7
+- Quote: "For `failed`, the checkpoint stays, and `omitted` has one item `other` with the path `.` and the cause."
+- Problem: The step ends at "and the cause" without giving the text, and no requirement or source gives it. The cause is shown to the person and the agent as an omitted item.
+- Options: (a) use the message of the failed step, for example `Git did not save this file.` or the `git_failed` message (b) use a fixed text `The checkpoint could not be compared with the repository.`
+- Proposal: b, because a fixed text tells the person that the whole tree was not checked and does not depend on which of the three steps failed.
+- Evidence: none
+
+## M3-S10 question 20 compareTree has two cause texts but no rule which difference gives which
+
+- Task: M3-S10-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T10 step 5
+- Quote: "A difference that no omitted item explains gives an item `other` with the cause `The file changed while Manamurl saved it.` or `Git did not save this file.`"
+- Problem: The step gives two causes for the same result and no condition that selects between them. SNP-8 only requires a path and a cause.
+- Options: (a) use `The file changed while Manamurl saved it.` when the second hash of the file differs from the first, and `Git did not save this file.` when the file is absent from the tree or its saved hash is not the disk hash (b) always use one of the two texts, for example `Git did not save this file.`
+- Proposal: a, because step 4 says to compare a different file one more time, which tells whether the disk changed during the save.
+- Evidence: none
