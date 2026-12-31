@@ -194,3 +194,29 @@
 - Proposal: a, because the controller writes this record, `Clock` is the controller's only clock in hand, and the card's test only requires `endedAt` to be present and time limits are not exact.
 - Evidence: `src/shared/records/runs.ts` requires `startedAt: Timestamp`; T05 step 1 lists only `runId` as added to the `term.open` answer.
 - Status: open
+
+## M3-S3 question 16 AgentContext drops the signal that runAgentStep and openAgentTerminal use
+
+- Task: M3-S3-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T09 Gives (`AgentContext`, `startAgent`, `launchAgent`) and step 2; `src/controller/lifecycle/agent-start.ts`
+- Quote: "`AgentContext = Pick<StartContext, \"workspaceId\" | \"deps\" | \"hello\">`" and "let `runAgentStep` and `openAgentTerminal` take an `AgentContext`"
+- Problem: Both functions use `context.signal` for `interrupted()`, the 500/1000 ms wait ticks and `waitForAgentEnd`. `AgentContext` has no `signal`, and `startAgent(controller, workspace, options?)` has no signal parameter, so `agentStepOf` cannot pass the start's `StartContext.signal` and `launchAgent` cannot pass the signal from `WorkspaceLocks.run`. Removing those checks changes cancellation behavior, but the card does not say to remove them.
+- Options: (a) add `signal: AbortSignal` to `AgentContext`, give `startAgent` a signal (or read it from `options`/an added parameter) from `agentStepOf`'s `StartContext` and from `launchAgent`'s lock, and pass it to `runAgentStep`/`openAgentTerminal`; (b) keep `AgentContext` without `signal` and use a never-aborted signal (`new AbortController().signal`) in both functions
+- Proposal: a, because a start must still stop at an interruption and `WorkspaceLocks.run` and `StartContext` both supply a signal.
+- Evidence: `src/controller/lifecycle/agent-start.ts` uses `context.signal` at lines 40, 49, 114, 129, 147, 177, 190, 198, 210, 254, 285, 300, 331, 348, 363, 377, 391, 414, 419, 442.
+- Status: open
+
+## M3-S3 question 17 launchAgent cannot see a running agent terminal before a link is open
+
+- Task: M3-S3-T09
+- Date: 2026-12-31
+- Kind: unclear requirement
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T09 steps 3 and 5; `statusOf` in `src/controller/components/workspace-access.ts`
+- Quote: "An agent terminal whose process runs gives `agent_runs`. Then it calls `startAgent` with its options."
+- Problem: `statusOf` gives `ABSENT` without an open link (M3-S1-T08c), and `startAgent` is the function that calls `links.connect`. If a controller restarts while an agent runs, the link is closed; `launchAgent` would not see the running agent from `statusOf` and could call `startAgent`, which opens a link and starts a second agent, violating LFC-15.
+- Options: (a) `launchAgent` calls `links.connect` first (inside the lock) and checks the `hello.terminals` list for a running agent terminal, then passes that `hello`/link to `startAgent`; (b) keep `statusOf` and treat `ABSENT` as `workspace-no-answer` or `agent_runs` instead of allowing a start
+- Proposal: a, because the supervisor keeps each running terminal in its `hello` list (lifecycle section 4.7) and `links.connect` is the only source of that list before a link is open.
+- Evidence: `src/controller/components/workspace-access.ts` returns `ABSENT` when `openLink` finds no open link; `src/controller/lifecycle/workspace-links.ts` `connect` sends `hello` and returns `terminals` in `HelloAnswer`.
+- Status: open
