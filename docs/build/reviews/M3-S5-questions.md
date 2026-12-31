@@ -218,3 +218,55 @@
 - Proposal: a, because Done when row 2 forbids a `failed` answer that leaves an entry, and the cause texts already exist in M3-S5-T01b and M3-S5-T04b for the reasons that can arrive.
 - Evidence: M3-S5-T01b step 4 gives `The agent terminal closed.` for `terminal-closed`; M3-S5-T04b steps 2 and 4 give `refusalError` for prompt reasons; M3-S5-T10 step 5 names only the prompt reasons and Done when row 2 forbids `failed` with an entry.
 - Status: open
+
+## M3-S5 question 18 The failure messages of authorize and Authorization.useFor are not given
+
+- Task: M3-S5-T11
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T11 steps 1 and 2, Gives rows `Authorization` and `authorize`
+- Quote: "`force` from an actor other than `person` gives `not-permitted` (DLV-48)." and "A different `deliveryId` gives `used` (DLV-47)."
+- Problem: `authorize` returns `Outcome<Authorization | undefined, "not-permitted">` and `useFor` returns `Outcome<string, "used">`; both are `failure` results of the shared `Outcome` type, which requires a message for a person. The card gives neither message, and no specification or source decides them.
+- Options: (a) `failure("not-permitted", "Only a person can permit input to a terminal.")` for `authorize`, and `failure("used", "The input authorization was already used for another message.")` for `useFor`; (b) use `failure("not-permitted", "The input authorization does not come from a person.")` and `failure("used", "This authorization is for one message only.")`
+- Proposal: a, because each sentence names the refused actor or the reason in the terms of DLV-47 and DLV-48.
+- Evidence: docs/build/conventions.md section 5.1 `failure<R extends string>(reason: R, message: string, ...)`; M3-S5-T11 steps 1 and 2 name only the reasons.
+- Status: open
+
+## M3-S5 question 19 The exact log entry for each authorization is not given
+
+- Task: M3-S5-T11
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T11 step 4 and Done when row 2
+- Quote: "Write one log entry for each authorization, with the workspace and the terminal and without the text of the message." and "- [ ] The log has each authorization with the workspace and without the text."
+- Problem: `Logger.log` needs a `level`, an `event` name and a `message` (M0-S4-T04), and the card gives none of them, nor whether the entry is written for a successful authorization, a refusal, or each use of an `Authorization`. It also does not say which call site writes it, because `authorize` has no logger or workspace, while the person call sites in `queue-calls.ts`, `sendAsPerson` and `say` have the controller and workspace.
+- Options: (a) the callers write one entry at level `info` with event `delivery.authorization`, message `The person authorized input to terminal <terminal>.`, `workspace: <workspaceId>`, without text, once for each successful `authorize` with a force (and an entry with level `warn` only if a refusal is logged); (b) put the logger and workspace in `Authorize` context and log inside `authorize` for every success and refusal; (c) log one entry each time `useFor` is called with a delivery identifier
+- Proposal: a, because the existing log entries use short event names and workspace fields (M0-S4-T04/T07), the authorization is granted by `authorize`, and a refusal has no terminal authorization to log. The call sites have the workspace and controller logger.
+- Evidence: M3-S5-T11 step 4 names only the required fields; `authorize(actor, force)` has no `Logger` or workspace parameter; docs/build/conventions.md section 5.5 and `src/shared/log/log-entry.ts` require level, event and message.
+- Status: open
+
+## M3-S5 question 20 The order of news messages with equal time and the value of a group identifier are not given
+
+- Task: M3-S5-T12
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T12 steps 3 and 4, and test `DLV-29: all waiting news go in one delivery`
+- Quote: "Else it puts all messages without a group into a new group in one transaction, with one new `deliveryId` (DLV-29)." and "`text` is `[Manamurl]`, a line feed, and the messages by their time with one empty line between them."
+- Problem: The card does not give the value of the new `group` field (`string`), and it orders messages only "by their time". `AgentMessageRecord` has only `at` and a random `id` from `newLongId`, so two messages added at the same `TestClock` time have no defined order; the test expects `a`, `b`, `c` in the order of the three `add` calls.
+- Options: (a) `group` and `deliveryId` are both `newLongId(ids)` values (two new identifiers), and messages with equal `at` keep the order in which `Store.list(agentMessageKind)` returns them, with the store key `[receiverId, id]` deciding that order; (b) `group` is the new `deliveryId`, and a new field or the insertion order in the store decides the order of equal times; (c) the test advances the `TestClock` between `add` calls and production leaves equal-time order undefined
+- Proposal: b, because the text must be the same at each call for the same group, and an order that a person wrote should follow the order of writing; equal `at` can be resolved by the `LongId` order only if the ids are time-ordered, which `newLongId` is not.
+- Evidence: `newLongId(ids)` is `hexOf(ids.randomBytes(16))` (`src/shared/records/identifiers.ts`), not time-ordered; M0-S3-T06b `agentMessageKind` key is `[receiverId, id]`; M3-S5-T12 test DLV-29 expects `[Manamurl]\na\n\nb\n\nc`.
+- Status: open
+
+## M3-S5 question 21 The error body of the news-not-known problem and the failure results of NewsQueue are not given
+
+- Task: M3-S5-T12
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T12 step 6 and Gives row `NewsQueue`
+- Quote: "After `maybe`, call `markMaybe`: the scheduler does not send the group again, and one problem `news-not-known` tells the person." and "`class NewsQueue { add(...): Promise<Outcome<string, \"store-not-writable\">>; nextBatch(...): Promise<Outcome<Found<NewsBatch>>>; sent(batch): Promise<Outcome<true>>; markMaybe(batch): Promise<Outcome<true>> }`"
+- Problem: `Problems.raise(key, error: ErrorBody)` requires `what`, `cause`, `next`, `code`, `outcome` and `request` (M0-S4-T06/T08), but the card gives only the key `news-not-known`. It also gives no failure reason or message for `nextBatch`, `sent` and `markMaybe` when a store transaction is refused.
+- Options: (a) for the problem use code `result-not-known`, outcome `"not known"`, what `The Manamurl news did not reach the agent.`, cause `The answer of the agent to the news is not known.`, next `Look at the agent terminal before you send the news again.`; for a store refusal all three methods give `failure("store-not-writable", <the store message>)`; (b) another exact body and another exact failure reason
+- Proposal: a, because `result-not-known` is the table-28 code for an effect that is not known, the words name the effect and the next action, and the store message is already a sentence from M0-S2.
+- Evidence: M3-S4-T08 problem example in M3-S1-T08c/M3-S4 cards uses `makeError` with all six fields; `Problems.raise` signature in M0-S4-T08; M3-S5-T12 step 6 gives only the key.
+- Status: open

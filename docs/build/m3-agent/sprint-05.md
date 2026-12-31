@@ -1040,6 +1040,10 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `SendNow` in `src/controller/delivery/send-now.ts`: `type SendNow = { workspaceId: string; id?: string; text?: string; authorization?: Authorization }`
   - `sendAsPerson` in `src/controller/delivery/send-now.ts`: `sendAsPerson(controller: Controller, input: { workspaceId: string; text: string }, force: string | undefined): Promise<Outcome<Delivery, ErrorCode>>`
 - Uses:
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
+  - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `Delivery` in `src/shared/api/delivery.ts`: `type Delivery = { status: "sent" | "waits" | "started" | "failed" | "maybe"; queueId?: string; position?: number; cause?: string }` (M3-S2-T04)
   - `hasStructuredSource` in `src/shared/harness-definition.ts`: `hasStructuredSource(definition: HarnessDefinition): boolean` (M3-S3-T01)
   - `say` in `src/controller/delivery/say.ts`: `say(controller: Controller, workspaceId: string, text: string, authorization?: string): Promise<Outcome<Delivery, ErrorCode>>` (M3-S5-T01b)
@@ -1099,6 +1103,9 @@ Expected: `2 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
   - `AgentMessageRecord` in `src/shared/records/messages.ts`: `type AgentMessageRecord = { receiverId: string; id: string; text: SourcedText; source: RecordActor; at: number; group?: string; deliveryId?: string; maybe?: true }`
   - `Controller.news` in `src/controller/components/start-controller.ts`: `controller.news: NewsQueue`
 - Uses:
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `SourcedText` in `src/shared/records/common.ts`: `const SourcedText: z.ZodType<SourcedText>; type SourcedText = { text: string; source: OutsideSource }` (M0-S3-T08)
   - `agentMessageKind` in `src/shared/records/messages.ts`: `const agentMessageKind: RecordKind<AgentMessageRecord>` (M0-S3-T06b)
   - `AgentMessageRecord` in `src/shared/records/messages.ts`: `type AgentMessageRecord = { receiverId: string; id: string; text: SourcedText; source: RecordActor; at: number; group?: string }` (M0-S3-T08)
