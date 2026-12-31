@@ -167,3 +167,51 @@
 - Proposal: a, because the text is printed on standard error for CLI-6.
 - Evidence: none
 - Status: open
+
+## M3-S2 question 15 `confirmResult` has no `what` text and no full error for its refused and other failures
+
+- Task: M3-S2-T09b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T09b step 5
+- Quote: "`waits` gives a wait (exit code 3) with the message as its text, `refused` a `commandFailure` with `confirmation-necessary`, and each other result goes through `resultOf`."
+- Problem: `commandFailure` needs `what` and `cause`, and `resultOf` needs a `what` string, which `confirmResult` does not receive. The card also does not give the `data` of the wait result, and `readEffect` returns an `Outcome` without the server `error`, so a failure passed to `resultOf` has no `ApiError` to keep unless the card gives the fields.
+- Options: (a) give the exact `what`, `cause`, `code` and `next` for `refused` and for other failures, and the `data` of `waits` (b) add the `what` and `error` as parameters to `confirmResult`
+- Proposal: a, because the CLI prints these texts and the server `ApiError` should stay the source of the code and next step where it exists.
+- Evidence: none
+- Status: open
+
+## M3-S2 question 16 The link message `others` has no schemas and no card may change the catalog
+
+- Task: M3-S2-T10
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T10 step 1 and M3-S2-T10b step 5; src/shared/link/catalog.ts row `others`; src/shared/link/session.ts
+- Quote: "It sends the link request `others` and gives its `processes`. An answer without this list is `unknown(\"bad_answer\", ...)`."
+- Problem: The catalog entry `others` in `src/shared/link/catalog.ts` is still `makeEntry(\"controller\", 10, \"read\")`, so its params and answer are `notReady`. `LinkSession` refuses a request when `answer === notReady` and refuses a handler when `params === notReady`, and neither T10 nor T10b names `src/shared/link/catalog.ts` or `src/shared/link/schemas.ts` in `Files`. The card also gives no message text for the `bad_answer` unknown.
+- Options: (a) let T10 or T10b change `src/shared/link/catalog.ts` and `src/shared/link/schemas.ts`: params `{}` and answer `{ processes: string[]; drafts: string[] }`, and give the exact `bad_answer` message text (b) name another place that defines the link schemas
+- Proposal: a, because M2-S5-T05 states that the sprint which makes an operation writes its schemas, and the test `CLI-18: a renew needs the present effect` needs the answer to pass `LinkSession`.
+- Evidence: `src/shared/link/session.ts` line 312 refuses when `entry.answer === notReady`, and `src/shared/link/catalog.ts` line 189 has `others: makeEntry("controller", 10, "read")`.
+- Status: open
+
+## M3-S2 question 17 `archivedAt` has no stored field, no writer and no named file change
+
+- Task: M3-S2-T10
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T10 tests `LFC-57` and `LFC-56`, M3-S2-T08b step 4; src/shared/records/projects.ts; src/controller/lifecycle/marks.ts; docs/specs/interfaces/server-interface.md table 16 row `Workspace`
+- Quote: "`workspace.archive` gives a `Workspace` with `archivedAt`" and "`ls` leaves out each workspace with `archivedAt`."
+- Problem: The workspace record stores only the boolean `archived`; there is no `archivedAt` field in `WorkspaceRecord`, and `archiveWorkspace` sets only `archived: true`. T10's `Files` line does not include `src/shared/records/projects.ts`, `src/controller/lifecycle/marks.ts` or `src/controller/server-interface/state.ts`, so no card can store or emit the time that table 16 and the tests require.
+- Options: (a) T10 adds optional `archivedAt` to the workspace record, sets `clock.now()` in `archiveWorkspace` and removes it in `unarchiveWorkspace`, and `workspaceObject` outputs it (b) derive `archivedAt` from another existing field
+- Proposal: a, because table 16 gives the field as `Time` and the archive and unarchive calls are where it starts and ends.
+- Evidence: `src/shared/records/projects.ts` line 52 has `archived: z.boolean()` and no `archivedAt`; `src/controller/lifecycle/marks.ts` sets only `archived: true` and `archived: false`.
+- Status: open
+
+## M3-S2 question 18 The container items of the `workspace.renew` effect are not defined
+
+- Task: M3-S2-T10
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T10 step 6
+- Quote: "Register the effect of `workspace.renew` with `controller.effects.register`: one item `container` with `replace` for each container of the workspace, and one item `process` with `stop` for each text of `processesThatEnd` on the link of `linkToWorkspace`."
+- Problem: The card does not say where the containers of the workspace are read, which containers count (running only, main, gate, engine), what `id` and `name` each `EffectItem` has, or what the effect is when the container list is not known. `WorkspaceView` has no container list and `HostService.status` gives `Known<ContainerData[]>` only for the whole host.
+- Options: (a) use the known container list of `controller.hosts.status(record.hostId)` and take each container whose label `manamurl.workspace` is the workspace identifier, with `id` the container identifier and `name` its name; if the list is not known, the effect is not known (b) derive the names from `workspaceNames` and inspect them
+- Proposal: a, because the host container list already carries the labels needed to select one workspace's containers and gives a `Known` value with its cause.
+- Evidence: `src/controller/lifecycle/workspace-view.ts` `WorkspaceView` has no container field; `src/controller/engine-results/container-list.ts` `ContainerData` has `id`, `name` and `labels`.
+- Status: open
