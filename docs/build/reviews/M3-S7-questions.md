@@ -116,3 +116,120 @@
 - Proposal: a, because it uses the server-interface parameter and produces every required field of `NewLogin` without a second value.
 - Evidence: `NewLogin` in T02 requires `name`, `without` and `gitOnly`; T04c step 3 mentions only paths and sizes; T04c step 6 does not mention `files`.
 - Status: open
+
+## M3-S7 question 10 M3-S7-T05: buildHarnessEnvironment has no result for an absent key or an unreadable login value
+
+- Task: M3-S7-T05
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-07.md M3-S7-T05 step 6 and the Gives of `buildHarnessEnvironment`
+- Quote: "In `buildHarnessEnvironment`, use the function with the names of `keys.names()` in the place of the selection by name. `hasAccountToken` is `true` if one entry comes from a login."
+- Problem: The card does not say what `buildHarnessEnvironment` returns when a selected key name is absent from `keys.get`, when `values(loginId)` gives `failure("not_readable")`, or when a selected login has no `accessToken`; it also does not say whether `hasAccountToken` requires a token value or only a login entry.
+- Options: (a) an absent key is omitted; `failure("not_readable")` of `values` goes back as `failure("not_readable", <its message>)`; a login entry with no `accessToken` is omitted; `hasAccountToken` is `true` only when an environment variable was filled from a login (b) another exact behavior
+- Proposal: a, because T03b already says an absent key is an absent variable and a not-readable file must not become an empty environment.
+- Evidence: `KeyStore.get` returns `Found<Secret>`; `CredentialStore.values` returns `Outcome<Found<LoginValues>, "not_readable">`; step 6 stops at the empty-credential refusal.
+- Status: open
+
+## M3-S7 question 11 M3-S7-T06: makeWorkspaceCopy has no message text for bad_file
+
+- Task: M3-S7-T06
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-07.md M3-S7-T06 step 1
+- Quote: "Without `file` in the element, or without an access token in the values, it gives `[]` or `failure(\"bad_file\", ...)`."
+- Problem: The failure reason `bad_file` needs a message and no requirement or source file decides it; the sentence also does not say which of the two conditions gives the empty list and which gives the failure.
+- Options: (a) without `file` gives `success([])`; without an access token gives `failure("bad_file", "The login has no access token.")` (b) another exact pair
+- Proposal: a, because the order of the two conditions matches the two results and the message names the missing value for a person.
+- Evidence: `Outcome<LoginCopy[], "bad_file">` in Gives; `failure` requires a message; T04c's `readAccountFile` uses the same reason for an incomplete file.
+- Status: open
+
+## M3-S7 question 12 M3-S7-T06: the expiry field has no unit for a workspace copy
+
+- Task: M3-S7-T06
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-07.md M3-S7-T06 step 2, M3-S7-T04 `AccountElement`, and M3-S7-T01 step 5
+- Quote: "`content` is a new JSON object with only the fields that `file.fields` names: ... the expiration time and the account if they are known."
+- Problem: T01 finds `expiresUnit` (`ms` or `s`) and T04c reads an expiry below 10^11 as seconds, but `AccountElement.file` has no `expiresUnit` field and `LoginRecord.expiresAt` has no stated unit, so `makeWorkspaceCopy` cannot know whether to write milliseconds or seconds for a harness that expects seconds.
+- Options: (a) add `expiresUnit?: "ms" | "s"` to `AccountElement.file` (Gives of T04), set it in the Claude definition from `credentialFields.expiresUnit`, store `LoginRecord.expiresAt` in milliseconds, and convert in `makeWorkspaceCopy` to the field's unit (b) declare that every workspace copy writes milliseconds and remove the `expiresUnit` conversion (c) another owner decision
+- Proposal: a, because T01 already records the unit as a fact and T04c already normalizes the stored time to milliseconds by threshold.
+- Evidence: `credentialFields` in T01 has `expiresUnit`; `AccountElement` in T04 has only `fields: { access, refresh?, expires?, account? }`.
+- Status: open
+
+## M3-S7 question 13 M3-S7-T07: not_permitted and bad_target have no exact message texts
+
+- Task: M3-S7-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-07.md M3-S7-T07 steps 3 and 5 and Done when
+- Quote: "An empty `controller`, an empty `revision` or a different controller than `owner` gives `failure(\"not_permitted\", ...)`." / "If the file is not a JSON object, change nothing and give `failure(\"bad_target\", <path>)`."
+- Problem: The card gives no message text for any `not_permitted` failure, no exact form of the `bad_target` message, and no reason or message when an existing entry file cannot be read (its Done when only says it is a failure).
+- Options: (a) `failure("not_permitted", "The login request is not for this workspace.")`; `failure("bad_target", `${path} is not a JSON object.`)`; a file that `openInside` refuses gives `failure("not_permitted", <openInside message>)` and an unreadable existing JSON file gives `failure("bad_target", <the message of openInside>)` (b) another exact set
+- Proposal: a, because LNK-30 only requires refusal and the message names the path or the scope check, in the form of the source `openInside` messages.
+- Evidence: T07 step 3 uses `...`; step 5 writes a placeholder `<path>`; `installLogins` reasons are `not_permitted | bad_target | not_writable`.
+- Status: open
+
+## M3-S7 question 14 M3-S7-T07: installLogins has no rule for a failed git setting, a failed removal or an absent owner
+
+- Task: M3-S7-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-07.md M3-S7-T07 steps 7 and 8
+- Quote: "With `gitStore`, run `git config --global credential.helper store`. If it is `false` and the record has `true`, unset it." / "`owner` is the `controllerId` that `owner()` of the `OwnerGate` gives."
+- Problem: The card gives no result or message when the git command fails, when `removeCopy` of an omitted copy fails during `installLogins`, or when `owner()` gives `failure`, `unknown` or an absent record.
+- Options: (a) a failed git command gives `failure("not_writable", <git error text>)`; a failed removal gives `failure` with the `removeCopy` reason and message and keeps the rest of the list written; an absent owner record or a non-success of `owner()` gives `failure("not_permitted", "The workspace has no ownership record.")` or the failure/unknown of `owner()` unchanged (b) another exact set
+- Proposal: a, because a change that cannot complete must fail closed and the removal reason already exists in `removeCopy`.
+- Evidence: `OwnerGate.owner()` returns `Promise<Outcome<Found<OwnershipRecord>>>`; `removeCopy` returns `Outcome<true, "bad_target" | "not_writable">`; T07 steps 7 and 8 leave the results open.
+- Status: open
+
+## M3-S7 question 15 M3-S7-T08: no_link has no message and the login-copies problem has no fields
+
+- Task: M3-S7-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-07.md M3-S7-T08 steps 4 and 5
+- Quote: "Without a link it gives `failure(\"no_link\", ...)`." / "It raises the problem `login-copies:<workspace id>` with the cause, and the next step `Start the agent again with: manamurl launch <workspace>`."
+- Problem: The card gives no message for `no_link`, and `Problems.raise` needs an `ErrorBody` whose `what`, `code`, `outcome` and `request` are not given; `<workspace>` in the next step is also not decided (identifier or name).
+- Options: (a) `failure("no_link", "The workspace has no link.")`; problem uses `code: "login-copies-not-sent"`, `outcome: "failure"`, `what: "The login copies of workspace ${workspaceId} were not sent."`, `cause: { known: true, text: <message of the failure or unknown> }`, `next: "Start the agent again with: manamurl launch ${workspaceName}."`, `request: newRequestId(controller.ids)` (b) another exact set
+- Proposal: a, because the message matches the `workspace-no-answer` text of M3-S1-T08b and the CLI selects a workspace by its name.
+- Evidence: T08 step 4 has `...`; `Problems.raise(key, error: ErrorBody)` in M0-S4-T08 requires all fields; T08 step 5 writes a placeholder.
+- Status: open
+
+## M3-S7 question 16 M3-S7-T08: the copies assertion conflicts with sendLogins and copy records cannot be linked to logins
+
+- Task: M3-S7-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-07.md M3-S7-T08 step 4, Gives and test `LGN-13: an empty list of projects gives no copy`
+- Quote: "`sendLogins(...): Promise<Outcome<{ copies: number }, ...>>`" / "With `projects` `[]`, `copies` is `[]`. With `all`, it has one entry for each of the two projects."
+- Problem: `copies` in the Gives is a number, while the test treats it as a list of two entries for two projects; moreover `LoginPutParams.copies` carries only path, entry, content and revision, so step 4 cannot tell which login identifier each copy belongs to when it writes `credentialCopyKind` records.
+- Options: (a) the test means the `copies` array of the `login.put` request for each of two workspaces (empty for `projects: []`, one entry per workspace for `all`), and `sendLogins` keeps its `{ copies: number }` count; for the copy records, `loginListOf` also returns the login identifiers and record revisions for the selected copies (b) change the Gives and test to another shape (c) another owner decision
+- Proposal: a, because it keeps the published Gives of `sendLogins` and makes the credential copy records possible; the person can correct the test wording to name the request's `copies`.
+- Evidence: `credentialCopyKind` requires `credential` and numeric `revision`; `LoginPutParams.copies[].revision` is a text and has no login identifier.
+- Status: open
+
+## M3-S7 question 17 M3-S7-T08b: login.put, login.update and login.out have no exact what, messages or error codes
+
+- Task: M3-S7-T08b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-07.md M3-S7-T08b steps 3, 4, 5 and 6
+- Quote: "define the three methods with `defineMethod` and the class `record`." / "`use` gives `function-not-available` in this sprint."
+- Problem: The card gives no `what` texts or failure messages for the three methods and no error code or result when `login.put` has an unknown `id`, when paths are invalid, when `login.update` or `login.out` has an unknown id, or when `use` is given.
+- Options: (a) `what` texts `The login was not stored.`, `The login was not changed.`, `The login was not deleted.`; unknown or invalid `id` gives `object-not-known` with `The login is not known.`; bad path or size gives `parameter-not-valid` with `A file path or size is not permitted.`; `use` gives `function-not-available` with `The use of a login cannot be changed yet.` (b) another exact set
+- Proposal: a, because the code names follow the existing server error codes and the sentences say which operation refused.
+- Evidence: `MethodDefinition` requires `what`; step 4 names `parameter-not-valid` only; step 5 names only `function-not-available`.
+- Status: open
+
+## M3-S7 question 18 M3-S7-T08b: sendToAll does not say which sendLogins failures go to waits or how an initial start resends
+
+- Task: M3-S7-T08b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-07.md M3-S7-T08b steps 1 and 2
+- Quote: "A workspace without a link, or with an `unknown`, goes into `waits` and into a set of the class." / "`onLinkOpen` sends the list again to a workspace of this set, and to each workspace after a start of the controller."
+- Problem: `sendLogins` can return `failure("no_link")`, `failure("not_readable")`, `failure("refused")` or `unknown`; the card mentions only "without a link" and `unknown`, leaving the other three results unclear. It also does not say how the controller sends to each workspace after a start, because `onLinkOpen` only fires when a link opens.
+- Options: (a) `no_link` and `unknown` go into `waits`; `not_readable` and `refused` go into `waits` too because the next link open may succeed; `onLinkOpen` is registered at start and each workspace that already has an open link gets `sendLogins` once, and a workspace in the set is sent again only when its link opens (b) only `no_link` and `unknown` go into `waits`, and the other failures are only logged (c) another exact decision
+- Proposal: a, because LGN-21 says the controller must try on each link presentation and a refusal of one link does not make the next list old.
+- Evidence: `sendLogins` Gives has four result reasons; `onLinkOpen` in `src/controller/lifecycle/control.ts` only calls its listener on a status change to `open`.
+- Status: open

@@ -517,8 +517,8 @@ Expected: `2 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
 2. An account with `needsRefresh: true` is never selected, with the cause `needs_refresh_token` (LGN-44). If `keyVariable` of the element is in `keyNames`, the key is selected and the account has the cause `key_selected` (LGN-11).
 3. A login with `gitOnly` has the cause `git_only` (LGN-15). For the provider `github`, if the element of the harness has no `keyVariable`, `hasModels` decides: `false` gives `no_models` (LGN-12), and `not_known` gives `models_not_known`.
 4. A selected account with `variable` goes into `environment` with the full access token (LGN-14). A selected account with only `file` goes into `files`. A login with the group `git` or `other` whose `projects` has the project goes into `projectLogins`.
-5. In `claude-definition.ts`, add `accounts` with the provider `claude`: `variable` is the fact `accountVariable`, `file` has the path `credentials` and the fields of `credentialFields`, `keyVariable` is the fact `keyVariable`, and `needsRefresh` is `false`. Add the element "signIn" with the fact `signInCommand`.
-6. In `buildHarnessEnvironment`, use the function with the names of `keys.names()` in the place of the selection by name. `hasAccountToken` is `true` if one entry comes from a login. If the definition has `accounts` or `secrets`, a login was left out with `needs_refresh_token` and `environment` and `files` are empty, give `failure("no_credential", "<harness> needs an API key.")`.
+5. In `claude-definition.ts`, add `accounts` `{ claude }`: `variable` is fact `accountVariable`; `file` has path `credentials`, `entry` and `fields` (`access`, `refresh`, `expires`) from `credentialFields`, and `account` from `accountIdentity` when a text (T01, T04c); `keyVariable` is fact `keyVariable`; `needsRefresh` is `false`. Add "signIn" with fact `signInCommand`.
+6. In `buildHarnessEnvironment`, use the function with the names of `keys.names()` in the place of the selection by name. `hasAccountToken` is `true` if one entry comes from a login. If the definition has `accounts` or `secrets`, a login was left out with `needs_refresh_token` and `environment` and `files` are empty, give `failure("no_credential", `${harness.id} needs an API key.`)`.
 7. There, `hasModels` is `() => "not_known"`: no part of the product knows the models of an account yet.
 8. Give `HarnessView` the field `accounts`, and fill it in `harness-view.ts` from `accounts` of the definition (addition to the specification).
 
@@ -615,7 +615,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `runRecordedChange` in `src/supervisor/run-recorded-change.ts`: `runRecordedChange(record: OperationRecord, request: { op: string; method: string; params: unknown }, examine: () => Promise<Outcome<Found<unknown>>>, act: () => Promise<Outcome<unknown>>): Promise<Outcome<ChangeAnswer>>` (M2-S6-T05)
   - `OwnerGate` in `src/supervisor/owner-gate.ts`: `class OwnerGate { constructor(readRecord: () => Promise<Outcome<Found<OwnershipRecord>>>); check(controllerId: string | undefined): Promise<Outcome<true, "not_owner" | "no_record">>; owner(): Promise<Outcome<Found<OwnershipRecord>>> }` (M2-S9-T04)
   - `LINK_CATALOG` in `src/shared/link/catalog.ts`: `const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>>` (M2-S5-T02)
-  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen">>` (M2-S5-T05)
+  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen" | "not_readable">>` (M2-S5-T05, source)
   - `openInside` in `src/supervisor/workspace-path.ts`: `openInside(roots: readonly string[], path: string, flags: number): Promise<Outcome<{ handle: FileHandle; realPath: string }, "outside" | "absent" | "not_readable">>` (M2-S6-T10)
   - `OperationRecord` in `src/supervisor/operation-record.ts`: `type OperationRecord = { begin(id: string, method: string, params: unknown): Outcome<Seen, "different_data" | "bad_identifier" | "not_saved">; end(id: string, ended: Ended): Outcome<true, "not_saved">; close(): void }` (M2-S6-T04)
 
@@ -736,6 +736,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `Login` in `src/shared/api/logins.ts`: `type Login = { id: string; name: string; group: "models" | "git" | "other"; signedIn: boolean; account?: string; at?: number; expiresAt?: number; renewedAt?: number; problem?: string; use: "login" | "key"; harnesses: string[]; projects?: string[] | "all"; copies: CredentialPlace[] }` (M3-S7-T03)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `keyNameOf` in `src/controller/logins/login-view.ts`: `keyNameOf(harnesses: KnownHarness[], provider: string): Found<string>` (M3-S7-T03)
 
 **Goal.** After a change of a login, each running workspace gets the new list, also after a lost link.
 
@@ -744,7 +745,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 2. `onLinkOpen` sends the list again to a workspace of this set, and to each workspace after a start of the controller. It always makes the list again and never repeats an old one. In `start-controller.ts`, connect it with the function `onLinkOpen` of `control.ts`.
 3. In `src/shared/api/logins.ts`, define the three methods with `defineMethod` and the class `record`.
 4. `login.put` stores a login of the group `other` with a new identifier of 10 hexadecimal digits, or changes the given one. Each path of `files` is below the home directory: an absolute path, `..` or more than 1 MiB for one file gives `parameter-not-valid`.
-5. `login.update` changes the given fields of the record. `use` gives `function-not-available` in this sprint. `login.out` calls `removeLogin` for a login, or `keys.delete` for a key, and gives the workspaces that had a copy.
+5. `login.update` changes the given fields of the record. `use` gives `function-not-available` in this sprint. `login.out` calls `removeLogin` for a login, or `keys.delete` for a key with the variable name that `keyNameOf` gives for the provider identifier as `id`, and gives the workspaces that had a copy.
 6. After each of the three, and after `login.token` and `login.save`, call `sendToAll` (LGN-21). The answer of the call does not wait for it.
 
 **Tests**
@@ -833,7 +834,7 @@ Expected: `1 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `LINK_CATALOG` in `src/shared/link/catalog.ts`: `const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>>` (M2-S5-T02)
   - `openInside` in `src/supervisor/workspace-path.ts`: `openInside(roots: readonly string[], path: string, flags: number): Promise<Outcome<{ handle: FileHandle; realPath: string }, "outside" | "absent" | "not_readable">>` (M2-S6-T10)
   - `readCopyRecord` in `src/supervisor/logins/copy-record.ts`: `readCopyRecord(home: string): Promise<Outcome<Found<CopyRecord>, "not_readable">>` (M3-S7-T07)
-  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen">>` (M2-S5-T05)
+  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen" | "not_readable">>` (M2-S5-T05, source)
   - `installLogins` in `src/supervisor/logins/login-put.ts`: `installLogins(home: string, params: LoginPutParams, owner: string): Promise<Outcome<{ written: string[]; kept: string[]; removed: string[] }, "not_permitted" | "bad_target" | "not_writable">>` (M3-S7-T07)
 
 **Goal.** The supervisor gives the credential files that the controller names, and tells which copies changed.
