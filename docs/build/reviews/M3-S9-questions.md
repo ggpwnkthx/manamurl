@@ -51,3 +51,55 @@
 - Proposal: a, because the record belongs to the publication operation of that workspace and the commit and branch are the two values that GIT-34 fixes.
 - Evidence: `runOperation` compares `request.method` and `request.paramsHash` with the stored record (`src/controller/store/run-operation.ts`).
 - Status: open
+
+## M3-S9 question 5 saveGitLogin gives no identifier, provider or rule for replacing an old login
+
+- Task: M3-S9-T04b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T04b step 2 and `saveGitLogin` in `src/controller/logins/git-login.ts`
+- Quote: "Save the login with the identifier and the name `<host>` or `<host>:<port>`, the group `git`, `git` `{ host, user }`, `projects` `[]` and `gitOnly` `true`. ... A login for the same host is replaced."
+- Problem: The step names neither the login `id` nor its `provider` value, and `CredentialStore.save` keys a login by `[id, provider]`; it also does not say whether replacing a login for the same host reuses the old identifier or removes the old record.
+- Options: (a) `provider` is `"git"`, `id` is the old login identifier for the same scheme, host and port, or `newShortId(controller.ids)` when there is none, and the save uses that key (b) `provider` is `"git"`, a new `newShortId(controller.ids)` is made on each save and `removeLogin` removes the old login for the same host first (c) another exact set
+- Proposal: a, because `provider` must pass `ProviderId` (it cannot hold a host name with dots), and reusing the identifier keeps copies and records that name the login valid.
+- Evidence: `LoginRecord.id` is a `ShortId` and `LoginRecord.provider` is a `ProviderId` in `src/shared/records/identifiers.ts`; `NewLogin` and `CredentialStore.save` are in M3-S7-T02.
+- Status: open
+
+## M3-S9 question 6 GitAccount has no place for the scheme and the port that gitLoginFor compares
+
+- Task: M3-S9-T04b
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T04b steps 2 and 3, and `GitAccount` in `src/shared/records/credentials.ts`
+- Quote: "`git` `{ host, user }`" and "It compares the scheme, the host and the port of `address` with the logins of the group `git`."
+- Problem: `GitAccount` in M3-S7-T02 has only `host` and `user`, and the card Files does not include `src/shared/records/credentials.ts`, yet `gitLoginFor` must compare the scheme and the port as well as the host. The name field has only the host and port, so the scheme has no place.
+- Options: (a) `GitAccount.host` holds the origin `scheme://host[:port]` (for example `https://git.example` or `http://127.0.0.1:99`), and `gitLoginFor` compares that origin with the address, while `name` keeps `<host>` or `<host>:<port>` (b) change `GitAccount` in `src/shared/records/credentials.ts` to `{ origin, host, port?, user }` and add that file to the card Files (c) another exact encoding
+- Proposal: a, because the card Files cannot change the record schema and a loopback `http` login and an `https` login of one host need different matches.
+- Evidence: `GitAccount` is `{ host: string; user: string }` in the M3-S7-T02 Gives; step 2 of T04b says `git { host, user }`.
+- Status: open
+
+## M3-S9 question 7 The insecure failure of saveGitLogin and gitLoginFor has no message text
+
+- Task: M3-S9-T04b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T04b steps 1 and 3 and the tests of GIT-14
+- Quote: "`http` gives `insecure`, except for `127.0.0.1`, `[::1]` and `localhost` (GIT-14)." and "gives `failure(\"insecure\", ...)`."
+- Problem: Both `saveGitLogin` and `gitLoginFor` return `failure` with reason `insecure`, but the card gives no message text, and the person sees that message.
+- Options: (a) `The address does not use encryption.` for both (b) a message that names the address and the three loopback exceptions
+- Proposal: a, because the same refusal applies to both functions and does not need to repeat an address that can contain a user name.
+- Evidence: `check --warnings` reports `[failure-text] step 3 gives a failure without the text of its message: insecure`; no message was found in docs/specs or earlier questions.
+- Status: open
+
+## M3-S9 question 8 The git.login handler gives no code for a CredentialRefusal
+
+- Task: M3-S9-T04b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T04b step 4 and `git.login` in `src/shared/api/logins.ts`
+- Quote: "Define `git.login` with the class `external` and add its handler. `bad_address` and `insecure` give `parameter-not-valid`."
+- Problem: `saveGitLogin` also returns `CredentialRefusal` (`not_readable`, `not_writable`, `store_refused`), and the step does not say which error code each gives, although the handler must return an `ErrorCode`.
+- Options: (a) use the same mapping as the login handlers of M3-S7-T03: `not_readable` gives `file-not-readable`, `not_writable` and `store_refused` give `file-not-writable` or `store-not-writable` (b) `not_readable` gives `file-not-readable`, `not_writable` gives `file-not-writable`, `store_refused` gives `store-not-writable`
+- Proposal: b, because `store_refused` is the store refusing the record, not the private files, and table 28 has `store-not-writable` for that case.
+- Evidence: `CredentialRefusal` has the three reasons in M3-S7-T02; T04b step 4 names codes for only `bad_address` and `insecure`.
+- Status: open
