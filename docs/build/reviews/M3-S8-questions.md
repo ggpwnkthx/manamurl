@@ -142,3 +142,68 @@
 - Proposal: a, because each sentence names the secret or project and never `value`, as step 7 requires, and keeps the reason words from step 1.
 - Evidence: `docs/specs/controller/projects.md` section 4.6 and requirements PRJ-31, PRJ-32, PRJ-33 contain no message text; `src/controller/caller.ts` `onlyPerson` uses its own message.
 - Status: open
+
+## M3-S8 question 12 Files does not name secret-calls.ts, which must map the three new secret limits
+
+- Task: M3-S8-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T07 Files and step 6
+- Quote: "A refusal gives `failure` with its reason, and the server maps the three reasons to `parameter-not-valid`."
+- Problem: The server mapping of `SecretRefusal` reasons is in `src/controller/projects/secret-calls.ts`, which M3-S8-T06 creates and M3-S8-T07's Files does not name. Without editing that file, the three new reasons `too_many`, `too_large` and `total_too_large` have no code in the handler.
+- Options: (a) add `src/controller/projects/secret-calls.ts` to Files and map the three reasons to `parameter-not-valid` there (b) move the reason-to-code map into `secrets.ts`
+- Proposal: a, because the handler map belongs with the other secret handler mappings in `secret-calls.ts`.
+- Evidence: M3-S8-T06 step 7 maps the reasons in `secret-calls.ts`; M3-S8-T07 Files lists only `secret-limits.ts`, `secrets.ts` and `secret-limits.test.ts`.
+- Status: open
+
+## M3-S8 question 13 The <project> placeholder in the too_many message is not defined
+
+- Task: M3-S8-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T07 step 3
+- Quote: "Above 100 secrets of the project, the message is `A project can have at most 100 secrets. <project> has 100.`"
+- Problem: The card does not say whether `<project>` is the project name or the project identifier. The total message test uses `<project name>`, but the too_many test does not assert the message, and PRJ-65 only requires the message to name the limit.
+- Options: (a) `<project>` is the project name everywhere (b) `<project>` is the project identifier in too_many and the name in total
+- Proposal: a, because the `projects` argument of `checkSecretLimits` carries `name` and `id` and the total message already uses the project name for a person.
+- Evidence: M3-S8-T07 step 4 and the test `PRJ-65 PRJ-66: the total of 1 MiB is examined for each project and harness` write `<project name>`.
+- Status: open
+
+## M3-S8 question 14 The `<cause>` text of the damaged key file message is not given
+
+- Task: M3-S8-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T08 step 1
+- Quote: "The message is `The key file <path> is not readable: <cause>.` and has no part of its contents."
+- Problem: The card gives the message frame and forbids contents in it, but does not give the `<cause>` sentence for each damage case: text that is not JSON, a `secret ` key with a bad name, a `secret ` key with an empty value, and a directory at the path. PRJ-39 and PRJ-40 require the cause to be shown but give no text.
+- Options: (a) fixed causes `the text is not JSON`, `the secret key <scope> <name> is not valid`, `the secret key <scope> <name> is empty`, and `the path is a directory`, never the value or file contents (b) reuse the raw error text of the file or JSON parse
+- Proposal: a, because b can quote file contents in the message, which step 1 forbids.
+- Evidence: M3-S7-T02 step 3 only says a `not_readable` or `damaged` file gives `failure("not_readable", ...)`; no message is fixed there; PRJ-39/PRJ-40 give no sentence.
+- Status: open
+
+## M3-S8 question 15 Step 2 gives a start failure a next step that Outcome cannot carry
+
+- Task: M3-S8-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T08 step 2 and Files
+- Quote: "A `failure` refuses the start (PRJ-39) with the message of `all` and the next step `Correct the file or put back a backup, then start the agent again.`"
+- Problem: `buildHarnessEnvironment` returns an `Outcome` failure, which has only `message` and `externalText`; the API error `next` is added later in `answerFor`. The card's Files changes neither `start-agent.ts` nor `calls.ts`, so no place in the card can set a separate next step. M3-S7-T03b put its next step sentence in the failure message.
+- Options: (a) the failure message is the message of `all` followed by a space and `Correct the file or put back a backup, then start the agent again.` (b) T08 also changes `start-agent.ts`/`calls.ts` to build the error with that `next`
+- Proposal: a, because it follows M3-S7-T03b's existing `start-refused` message shape and stays within T08's Files.
+- Evidence: M3-S7-T03b step 3 has message `The key file is not readable. Correct or remove it, then start the agent again.`; `buildHarnessEnvironment` Gives `Promise<Outcome<..., "not_readable" | "no_credential">>`; M3-S3-T09 `startAgent` takes only that failure's message.
+- Status: open
+
+## M3-S8 question 16 workspaceSecrets does not say how an earlier secretsGiven entry for the same terminal is replaced
+
+- Task: M3-S8-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T09 step 2 and Gives `WorkspaceRecord.secretsGiven`
+- Quote: "It then writes `secretsGiven` for this terminal into the workspace record: the names, the scopes and the change times, never a value or a hash of a value."
+- Problem: The card does not say whether an entry already present for the same terminal, scope and name is replaced, whether all entries of that terminal are replaced, or whether entries of other terminals stay. This matters for the `agent` terminal, whose name is reused by a new agent run and for T11's old-value comparison.
+- Options: (a) remove all earlier entries with the same `terminal`, then add the new entries for this terminal, keeping entries of other terminals (b) replace only entries with the same `terminal`, `scope` and `name`, keeping other entries of this terminal (c) append without removal
+- Proposal: a, because the terminal `agent` represents the current agent process and T11 compares each entry with the current secret; keeping an old entry for the same terminal would still show an old value after a restart.
+- Evidence: M3-S8-T09 Gives `secretsGiven?: { terminal; name; scope; changedAt }[]`; M3-S8-T11 step 1 compares every entry of `secretsGiven` with the current `changedAt`; a restart starts the terminal `agent` again.
+- Status: open

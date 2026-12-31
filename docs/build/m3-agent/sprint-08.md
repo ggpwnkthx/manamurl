@@ -384,6 +384,9 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `KnownHarness` in `src/controller/harnesses/definitions.ts`: `type KnownHarness = HarnessDefinition & { builtIn: boolean; updateOff: { args: string[]; env: Record<string, string> }; fixtures: "complete" | "incomplete" }` (M3-S3-T01)
   - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01)
   - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M3-S1-T02, source)
+  - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10, source)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
 
 **Goal.** A secret that breaks a limit is refused when the person sets it, and the message has the limit.
 
@@ -391,9 +394,9 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 1. In `secret-limits.ts`, export `MAX_SECRETS_PER_PROJECT = 100 // PRJ-64`, `MAX_SECRET_BYTES = 65_536 // PRJ-64` and `MAX_WORKSPACE_SECRET_BYTES = 1_048_576 // PRJ-66`. The size of a secret is the number of bytes of its name and its value in UTF-8.
 2. Export `usedNames`: the names of `secrets` of the definition, and `keyVariable` and `variable` of each entry of `accounts`.
 3. Export the pure function `checkSecretLimits`. It puts the change in the place of the secret with the same scope and name. Above 100 secrets of the project, the message is `A project can have at most 100 secrets. <project> has 100.` A secret above the size gives `A secret can have at most 64 KiB, with its name. <name> has <n> bytes.`
-4. For the total, calculate each pair of a project and a harness: the secrets of the project, and those of all projects with a name in `usedNames`. For one name in the two, count only that of the project (PRJ-37). Above the limit, the message is `The secrets of one workspace can have at most 1 MiB. <project> with <harness> has <n> bytes.`
+4. For the total, calculate each pair of a project and a harness: the secrets of the project, and the `*` secrets whose name is in `usedNames`. For one name in the two, count only that of the project (PRJ-37). Above the limit, the message is `The secrets of one workspace can have at most 1 MiB. <project name> with <harness> has <n> bytes.`
 5. A change for all projects examines each project, also a project without a secret. A change to a smaller size of a secret that is there is always accepted.
-6. In `secrets.ts`, call it in `set` before the write. A refusal gives `failure` with its reason, and the server maps the three reasons to `parameter-not-valid`.
+6. In `secrets.ts`, add `too_many`, `too_large` and `total_too_large` to `SecretRefusal` and call `checkSecretLimits` in `set` before the write. A refusal gives `failure` with its reason, and the server maps the three reasons to `parameter-not-valid`.
 
 **Tests**
 
@@ -485,6 +488,9 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `terminal.shell` in `src/shared/api/terminals.ts`: `terminal.shell({ id: string }): TerminalInfo` (M3-S2-T13)
   - `lifecycleHandlers` in `src/controller/lifecycle/calls.ts`: `lifecycleHandlers(controller: Controller): Map<string, Handler>` (M3-S2-T08)
   - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
+  - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M3-S1-T02, source)
+  - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10, source)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
@@ -493,7 +499,7 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `select-secrets.ts`, export the pure function `selectSecrets`. Take each secret with the scope of this project (PRJ-35). Add a secret of `*` only if its name is in `usedNames` (PRJ-36). If the two have the name, the value of the project counts (PRJ-37). `leftOut` is `[]` until M3-S8-T10.
-2. Export `workspaceSecrets`. It calls `all` and `selectSecrets` for the project and the harness of the workspace. It then writes `secretsGiven` for this terminal into the workspace record: the names, the scopes and the change times, never a value or a hash of a value.
+2. Export `workspaceSecrets`. It calls `all` and `selectSecrets` for the project and the harness of the workspace. It then writes `secretsGiven` for this terminal into the workspace record: the names, the scopes and the change times, never a value or a hash of a value (replacement of earlier entries for the same terminal: see question 16).
 3. In `projects.ts` of the records, add `secretsGiven` (addition to the specification).
 4. In `harness-environment.ts`, add the result for the terminal `agent`. If a secret and a selected credential have the same name, the secret has priority: first that of the project, then that of all projects, then the login or the key.
 5. In the handler of `terminal.shell` in `calls.ts`, give the result for the terminal as `env` of `term.open`. A `failure` opens no shell and gives `file-not-readable` with the message of `all`.
