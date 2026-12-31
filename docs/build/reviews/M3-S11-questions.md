@@ -208,3 +208,47 @@
 - Options: (a) `failure("not_found", "The program <name> does not exist.")` and `unknown("timeout", "<name> did not end in <timeoutMs> ms.")`, as `runProgram` of `src/testing/run-program.ts` gives; (b) another exact pair.
 - Proposal: a, because `runWithAnswer` is a test helper next to `runProgram` and the two tests can assert the same sentences; the program name is `argv[0]`.
 - Evidence: `src/shared/outcome.ts` requires a message; `src/testing/run-program.ts` lines 27 and 51 give exactly those two messages.
+
+## M3-S11 question 20 The `what` sentences of removal.list, removal.delete and workspace.fromRemoval are not given
+
+- Task: M3-S11-T12b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T12b step 1
+- Quote: "In `src/shared/api/removals.ts`, define the three methods of `Gives` with `defineMethod`. The classes are `read` for `removal.list`, `record` for `removal.delete` and `host` for `workspace.fromRemoval`."
+- Problem: `MethodDefinition` requires `what: string`, one sentence for a failure, and the card gives no `what` for any of the three methods.
+- Options: (a) `removal.list`: "The removal records could not be listed."; `removal.delete`: "The removal record could not be deleted."; `workspace.fromRemoval`: "The workspace could not be made from the saved work."; (b) another set of sentences.
+- Proposal: a, because each sentence names the action of the method that failed, as the example `The workspace did not stop.` in M3-S1-T03 does.
+- Evidence: `src/shared/api/method.ts` (M3-S1-T03) has `MethodDefinition = { name; class; params; result; what }`; step 1 names only the classes.
+
+## M3-S11 question 21 The effect of removal.delete has no rule for its reference names, its ref source or an absent record
+
+- Task: M3-S11-T12b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T12b step 3
+- Quote: "The effect has one item `{ kind: \"removal\", id, name, action: \"delete\" }`. With `work: true`, it also has one item `{ kind: \"reference\", id: <reference>, name: <reference>, action: \"delete\" }` for each git reference below the prefix."
+- Problem: The card does not give the text of `<reference>` (the full `refs/manamurl/<id>/<name>` or the short `<name>`), does not name the helper that lists the references in the mirror (`runGit` and `controllerFiles` are not in Uses), and does not say the result of the effect read when the removal record or its project is absent.
+- Options: (a) `<reference>` is the full reference name `refs/manamurl/<id>/<name>`; the read uses `runGit` and `controllerFiles` in the mirror of the record project; an absent removal record gives `failure("object-not-known", "There is no removal record <id>.")`; (b) `<reference>` is the short name below the prefix and an absent record gives an empty effect.
+- Proposal: a, because the full reference is what the person or a later command deletes, and `showEffect` prints `<action>: <kind> <name>` where the full reference is unambiguous.
+- Evidence: `src/shared/effect.ts` `EffectItem` has `id` and `name` as text; `T12b` Uses has no `runGit` or `controllerFiles`; step 4 only says the handler maps `not_found` of `deleteRemoval`.
+
+## M3-S11 question 22 The failure result of `removed rm` for an absent or ambiguous name is not given
+
+- Task: M3-S11-T12c
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T12c step 4
+- Quote: "`manamurl removed rm <workspace> [--work]` finds the removal record with `selectWorkspace` on the names of `removal.list`. If more than one record has the name, it prints each one with its time and its identifier and ends with a failure."
+- Problem: The card gives no output or failure text for an absent name, no failure text for the ambiguous case after the list of records, and no output format for the lines with time and identifier.
+- Options: (a) an absent name returns `selectionFailure("workspace", outcome)` of `selectWorkspace` (message `No workspace has the name <name>.`); for an ambiguous name print one line `<at in ISO UTC> <id> <name>` for each matching record, then return `selectionFailure("workspace", outcome)` (message `More than one agrees: <names with commas>.`); (b) another exact pair of outputs and texts.
+- Proposal: a, because it uses the selection helper of M3-S2-T05 and its existing messages, and the extra lines tell the person which identifier to type.
+- Evidence: `selectWorkspace` in M3-S2-T05 gives `absent` with `No workspace has the name <name>.` and `ambiguous` with `More than one agrees: <names with commas>.`; `selectionFailure` makes a `commandFailure` with `object-not-known`.
+
+## M3-S11 question 23 The summary and option help texts of `removed` and `removed rm` are not given
+
+- Task: M3-S11-T12c
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T12c step 1
+- Quote: "In `removed.ts`, export `REMOVED_COMMANDS` with `removed` and `removed rm`, and add the list to `COMMANDS` in `src/cli/command.ts`."
+- Problem: `CommandSpec` requires a `summary` and each `OptionSpec` a `help` text, and the card gives neither for the two commands.
+- Options: (a) summary of `removed`: "Lists the removal records with the location and the size of the saved work."; summary of `removed rm`: "Deletes a removal record. With `--work`, also deletes its saved work."; help of `--work`: "Also delete the saved work."; (b) another set of texts.
+- Proposal: a, because the two summaries are the descriptions of the two rows of section 4 of `docs/specs/interfaces/command-line.md`, and the help repeats the condition of `--work`.
+- Evidence: `docs/specs/interfaces/command-line.md` lines 314-316; `CommandSpec` and `OptionSpec` in M3-S2-T01 have `summary` and `help` as required strings.
