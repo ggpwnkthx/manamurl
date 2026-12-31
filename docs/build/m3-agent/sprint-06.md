@@ -332,6 +332,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
   - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** Each host installs the same packages, also the platform packages, because the controller keeps one lock file for each harness version.
 
@@ -340,7 +341,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 2. Else run one container with `changeEngine` and `run`, `--rm`, `--name`, `manamurl-helper-<10 random hexadecimal digits>`, `--user=59000:59000`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, `--read-only`, `--tmpfs=/tmp`, `--network=<network>` if it is given, then the base image, `sh`, `-c` and the script of the next step. The time limit is 300000 ms (addition to the specification).
 3. The script is `mkdir /tmp/p && cd /tmp/p && printf %s "$0" > package.json && HOME=/tmp npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry "$1" >&2 && cat package-lock.json`. Its arguments are `{"name":"manamurl-harness","version":"1.0.0","dependencies":{"<package name>":"<version>"}}` and the registry. It installs nothing.
 4. Read `packages` of the output with a `zod` schema. If `packages["node_modules/<package name>"].integrity` differs from the recorded value, or an entry other than `""` has no `integrity`, give `failure("integrity_changed", ...)` with the name of the package.
-5. An exit code that is not 0 gives `failure("resolve_failed", ...)` with the last 2000 characters of the error output in `externalText`. An output that is no lock file gives `unknown("bad_answer", ...)`. After an `unknown`, run `rm --force <name of the container>` one time.
+5. `changeEngine` gives `failure` for a recognised engine refusal and `unknown("error_text_not_known", ...)` for a command that ends with a code that is not 0 (source `src/controller/engine-results/engine.ts`). A `failure` of `changeEngine` and an `unknown` with cause `error_text_not_known` give `failure("resolve_failed", ...)` with the last 2000 characters of the error output in `externalText`. An output that is no lock file gives `unknown("bad_answer", ...)`. Other `unknown` results stay `unknown`; after an `unknown`, run `rm --force <name of the container>` one time.
 6. Store the text with `changeVersion` in the field `lock`, one time, on the first host. Each later host uses this text.
 
 **Tests**
@@ -350,7 +351,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | `TST-48: the lock file must agree with the record` | `src/controller/harnesses/package-lock.test.ts` | With `makeFakeEngine` and a rule for `run` that prints a lock file: the recorded integrity value gives `success`, a different one gives `failure` `integrity_changed`, and a platform package without `integrity` gives the same failure with its name. |
 | `TST-48: the lock file is resolved one time` | same | Two calls for one version give the same text, and `calls()` has one `run`. |
 | `TST-48: a container without an answer is not known` | same | A rule with `hang: true` and the time limit give `unknown` `timeout`. The record has no `lock`, and the last call of the engine is `rm --force` with the name of the container. |
-| `TST-48: a refused resolution shows its text` | same | A rule with exit code 1 and the error text `npm error 404` gives `failure` `resolve_failed` with this text in `externalText.text`. |
+| `TST-48: a refused resolution shows its text` | same | A rule with exit code 1 and the error text `npm error 404` gives `failure` `resolve_failed` with this text in `externalText`. |
 
 **Acceptance**
 
@@ -457,6 +458,10 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01)
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
   - `recordFoundVersion` in `src/controller/harnesses/version-store.ts`: `recordFoundVersion(store: Store, harnessId: string, found: PackageVersion, now: number): Promise<Outcome<"new" | "known", "integrity_changed">>` (M3-S6-T04)
+  - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b, source)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
+  - `makeRecordingEngine` in `src/testing/recording-engine.ts`: `makeRecordingEngine(answer: (call: RecordedCall) => Outcome<unknown, string>, facts?: Partial<HostEngineFacts>): RecordingEngine & { calls: RecordedCall[] }` (M2-S1-T01, source)
 
 **Goal.** A version becomes the current version only after each harness test passes on a host of the person.
 
