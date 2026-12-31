@@ -8,6 +8,7 @@ import type { IdSource } from "../../shared/id-source";
 import { projectKind, workspaceKind } from "../../shared/records/projects";
 import { TestClock } from "../../testing/test-clock";
 import { startTestController, type TestController } from "../../testing/test-controller";
+import { startTestSupervisor } from "../../testing/test-supervisor";
 import { createCallTarget } from "./call-target";
 import { productHandlers } from "./state";
 
@@ -17,6 +18,7 @@ type StateObject = {
   workspaceId?: string;
   turn?: number;
   at?: number;
+  terminals?: { id: string }[];
 };
 
 type StateResult = {
@@ -142,6 +144,35 @@ test("CMP-16: a bad record does not hide the others", async () => {
       const result = stateOf(await call(target, "state", {}));
       expect(namesOf(result.objects.workspace)).toEqual(["blue"]);
       expect((result.objects.workspace ?? []).map((entry) => entry.id)).toEqual([otherId]);
+
+      // A terminal with an identifier that is not correct does not hide the others either.
+      const terminal = { generation: 1, cols: 80, rows: 24, state: "running", exitCode: null };
+      const hello = {
+        protocol: 1,
+        instance: "a".repeat(32),
+        revision: 0,
+        supports: [],
+        needs: [],
+        terminals: [
+          { ...terminal, terminal: "weird-1" },
+          { ...terminal, terminal: "shell-1" },
+        ],
+      };
+      const supervisor = await startTestSupervisor({
+        protocol: 1,
+        instance: "a".repeat(32),
+        supports: [],
+        needs: [],
+        answers: { hello: [{ ok: hello }], ping: [{ ok: "pong" }] },
+      });
+      try {
+        expect((await second.connect(otherId, supervisor)).kind).toBe("success");
+        const connected = stateOf(await call(target, "state", {}));
+        const shown = connected.objects.workspace?.[0]?.terminals ?? [];
+        expect(shown.map((entry) => entry.id)).toEqual(["shell-1"]);
+      } finally {
+        await supervisor.stop();
+      }
     } finally {
       await second.stop();
     }

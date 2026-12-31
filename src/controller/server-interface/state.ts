@@ -10,7 +10,15 @@ import type {
 import { agentSeenParamsSchema } from "../../shared/api/state";
 import { assertNever, Bug } from "../../shared/bug";
 import type { ErrorCode } from "../../shared/errors/error-codes";
-import { failure, type Outcome, success, unknown } from "../../shared/outcome";
+import {
+  ABSENT,
+  type Found,
+  failure,
+  found,
+  type Outcome,
+  success,
+  unknown,
+} from "../../shared/outcome";
 import { projectFields } from "../../shared/project-fields";
 import { type HostRecord, hostKind } from "../../shared/records/hosts";
 import { seenMarkKind } from "../../shared/records/kept";
@@ -106,7 +114,8 @@ function projectDefault(
   return typeof value === "string" ? value : undefined;
 }
 
-function terminalKind(id: string): TerminalInfo["kind"] {
+// The identifier comes from the workspace, thus an incorrect one must not stop the answer for all objects.
+function terminalKind(id: string): Found<TerminalInfo["kind"]> {
   const hyphen = id.indexOf("-");
   const prefix = hyphen < 0 ? id : id.slice(0, hyphen);
   switch (prefix) {
@@ -114,9 +123,9 @@ function terminalKind(id: string): TerminalInfo["kind"] {
     case "shell":
     case "setup":
     case "command":
-      return prefix;
+      return found(prefix);
     default:
-      throw new Bug(`The terminal ${id} has no known kind.`);
+      return ABSENT;
   }
 }
 
@@ -142,7 +151,11 @@ function terminalsOf(controller: Controller, workspaceId: string): TerminalInfo[
   }
   const terminals: TerminalInfo[] = [];
   for (const details of status.item.terminals().values()) {
-    const kind = terminalKind(details.terminal);
+    const read = terminalKind(details.terminal);
+    if (!read.found) {
+      continue;
+    }
+    const kind = read.item;
     terminals.push({
       id: details.terminal,
       title: terminalTitle(kind),
