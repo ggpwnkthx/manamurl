@@ -590,7 +590,12 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `CommandSpec` in `src/cli/command.ts`: `type CommandSpec = { path: string[]; syntax: string; summary: string; positionals: { min: number; max: number }; options: OptionSpec[]; validate?(input: CommandInput): string | undefined; run(input: CommandInput, context: CliContext): Promise<CommandResult> }` (M3-S2-T01)
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `selectHost` in `src/cli/select.ts`: `selectHost(name: string, hosts: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
+  - `selectProject` in `src/cli/select.ts`: `selectProject(name: string, projects: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
+  - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
   - `project.add` in `src/shared/api/projects.ts`: `project.add({ source: string; name?: string; host?: string; harness?: string; egress?: Egress }): Project` (M3-S2-T07)
+  - `project.update` in `src/shared/api/projects.ts`: `project.update({ id: string; patch: Partial<Project> }): Project` (M3-S2-T07)
 
 **Goal.** A person adds a project and changes its settings from the command line.
 
@@ -598,7 +603,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 1. In `project.ts`, export `PROJECT_COMMANDS` and add it to `COMMANDS`. `project add <address or directory> [--name] [--host] [--harness] [--network mode]` makes a path of an existing directory absolute, and sends `project.add` with a time limit of 600000 ms, because the first copy can be large.
 2. `--network` accepts `public`, `allowlist` and `open` and goes into `egress: { mode, allow: [] }`. Another value is a usage failure. Without the option, send no `egress`: the controller then uses `public` (PRJ-52). `--host` takes a name and sends the identifier that `selectHost` gives.
 3. After a success, print the lines `Project: <name>`, `Main branch: <branch>` and `Network mode: <mode>`.
-4. `project set <project> <options>` has the options of `PROJECT_SETTINGS`, and makes its `options` from this list. Each given value goes to the field of the patch at the path that `PROJECT_FIELDS` has for its `key`.
+4. `project set <project> <options>` finds the project with `selectProject` in the answer of `state`, has the options of `PROJECT_SETTINGS`, and makes its `options` from this list. It sends `project.update` with each given value in the field of the patch at the path that `PROJECT_FIELDS` has for its `key`.
 5. The form of a value: `on` and `off` become `true` and `false`; `--allow` and `--ports` are lists with commas; `--memory`, `--cpus`, `--pids`, `--test-limit` and `--ports` are numbers, and a text that is not a number is a usage failure. An empty value sends `null`, which means the default.
 6. `project set` without an option is a usage failure. After a success, print one line `<label>: <value>` for each changed setting.
 
@@ -642,6 +647,9 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 - Uses:
   - `benchController` in `src/testing/test-controller.ts`: `benchController(bench: LifecycleBench): Promise<{ controller: Controller; stop(): Promise<void> }>` (M3-S1-T08c)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `OPERATION` in `src/shared/records/operation.ts`: `const OPERATION: RecordKind<StoredOperation>` (M0-S2-T11, source)
+  - `ProjectRecords` in `src/controller/projects/project-records.ts`: `interface ProjectRecords { list(): StoredProject[]; get(id: string): Found<StoredProject>; add(id: string, make: (names: string[]) => Outcome<ProjectInput, string>): Promise<Outcome<StoredProject, string>>; update(id: string, change: ProjectChange): Promise<Outcome<StoredProject, string>> }` (M1-S5-T03b, source)
   - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
   - `runBackgroundTask` in `src/controller/diagnostics/background.ts`: `runBackgroundTask(context: { logger: Logger; problems: Problems; ids: IdSource }, name: string, task: () => Promise<Outcome<true>>): Promise<void>` (M0-S4-T09)
   - `valuesForWorkspace` in `src/controller/projects/workspace-values.ts`: `valuesForWorkspace(request: Partial<WorkspaceValues>, project: ProjectRecord): WorkspaceValues` (M1-S5-T06)
@@ -657,9 +665,9 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `src/shared/api/workspaces.ts`, define `workspace.create` (class `host`) and `workspace.pin` (class `record`).
-2. In `src/shared/records/projects.ts`, add to the schema of `workspaceKind` the optional fields `operationId` (32 hexadecimal digits), `createdAt` and `pinnedAt`. `pinnedAt` takes the place of `pinned`: an entry with `pinned: true` and without a time counts as a pin with the time 0. They are an addition to the specification.
+2. In `src/shared/records/projects.ts`, add to the schema of `workspaceKind` the optional fields `operationId` (32 hexadecimal digits), `createdAt` and `pinnedAt`. Keep `pinned` as an optional field for old records, because existing callers still write `pinned: false`. `pinnedAt` takes the place of `pinned`: an entry with `pinned: true` and without a time counts as a pin with the time 0. They are an addition to the specification.
 3. In `create-workspace.ts`, add the optional fields `id` and `operation` to `CreateInput`. The other fields stay. A given `id` is the identifier of the workspace; without it, `makeWorkspaceRecord` makes one as before. `makeWorkspaceRecord` stores it as `operationId`, and `clock.now()` as `createdAt`, in the transaction that makes the record. It stays the only function that makes a record.
-4. In `src/controller/lifecycle/calls.ts`, export `lifecycleHandlers`. `workspace.create` calls `makeWorkspaceRecord` with the prompt, `base` as `branch`, the host of the call or of `valuesForWorkspace`, and the other values as `values`. Then it runs `startWorkspace` with `first_start` in `runBackgroundTask` with the name `start:<id>`, and answers with `workspaceObject`.
+4. In `src/controller/lifecycle/calls.ts`, export `lifecycleHandlers`. `workspace.create` reads the project with `get` of `controller.lifecycle.projects` when it needs `valuesForWorkspace`, and calls `makeWorkspaceRecord` with the prompt, `base` as `branch`, the host of the call or of `valuesForWorkspace`, and the other values as `values`. Then it runs `startWorkspace` with `first_start` in `runBackgroundTask` with the name `start:<id>`, and answers with `workspaceObject`.
 5. Map the reasons of `makeWorkspaceRecord` with `withCode`: `invalid` gives `parameter-not-valid`; `not_found`, `host_absent` and `project_absent` give `object-not-known`; `no_base_commit` gives `origin-no-answer`; `setting_not_correct` gives `settings-not-valid`; `host_not_online` gives `engine-no-answer`; each other `StartRefusal` gives `state-not-permitted`.
 6. `examine` of `workspace.create` looks for the workspace whose `operationId` is `context.operation`. It gives its `workspaceObject`, or `ABSENT`. If its state is `creating`, the continuation of the controller start does the rest.
 7. `workspace.pin` writes `pinnedAt` with `clock.now()`, or removes it for `pinned: false`. An unknown workspace gives `object-not-known`. Let `workspaceObject` give `pinnedAt`. Add `lifecycleHandlers` to `productHandlers`.
@@ -703,6 +711,9 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `Workspace` in `src/shared/api/state.ts`: `type Workspace // the fields of table 16, with AgentStatus and TerminalInfo` (M3-S1-T10)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
+  - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `commandFailure` in `src/cli/command.ts`: `commandFailure(code: ErrorCode, what: string, cause: string): CommandResult` (M3-S2-T01)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
@@ -712,13 +723,14 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `selectHost` in `src/cli/select.ts`: `selectHost(name: string, hosts: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
   - `findProject` in `src/cli/select.ts`: `findProject(option: string | undefined, repository: Outcome<Found<Repository>, "git-failed">, projects: readonly (NamedObject & { source: string })[]): Outcome<NamedObject, "absent" | "ambiguous" | "ask-for-project">` (M3-S2-T05)
   - `workspace.create` in `src/shared/api/workspaces.ts`: `workspace.create({ projectId: string; prompt?: string; name?: string; base?: string; hostId?: string; harness?: string; model?: string; nested?: boolean; egress?: Egress; limits?: Limits }): Workspace` (M3-S2-T08)
+  - `workspace.pin` in `src/shared/api/workspaces.ts`: `workspace.pin({ id: string; pinned?: boolean }): null` (M3-S2-T08)
 
 **Goal.** `manamurl new` starts a workspace on the selected host with the selected name, and `ls` lists the workspaces.
 
 **Steps**
 1. In `workspaces.ts`, export `WORKSPACE_COMMANDS` and add it to `COMMANDS`. `new "<task>" [--project] [--host] [--harness] [--model] [--name] [--base]` gets the project from `findProject` with the result of `readRepository`, and the host from `selectHost`.
 2. Send `workspace.create` with the task as `prompt` and only the given values. The text is `The start of <name> continues. Use "manamurl ls" to see its state.` An empty task is a usage failure.
-3. Export `sortWorkspaces`: first those with `pinnedAt`, the newest pin first, then the others by `stateAt`, the newest first. `ls` prints the columns `NAME`, `PROJECT`, `HOST`, `STATE` and `PIN`. `STATE` is the field `shown`, and `PIN` is `pin` or empty.
+3. Export `sortWorkspaces`: first those with `pinnedAt`, the newest pin first, then the others by `stateAt`, the newest first. `ls` prints the columns `NAME`, `PROJECT`, `HOST`, `STATE` and `PIN`. `STATE` is the field `shown`, and `PIN` is the text `pin` or empty.
 4. `ls` leaves out each workspace with `archivedAt`. `ls --archived` lists only those.
 5. `pin <workspace>` and `unpin <workspace>` use `selectWorkspace` and send `workspace.pin` with `pinned: true` or `false`. `model` is in the help and gives `commandFailure("function-not-available", ...)` until M5-S7.
 6. In `tests/e2e/command-line.test.ts`, use `forEachTarget("command line", ...)`. In `beforeAll`, call `startServe(target.home)`, make a repository with `makeGitRepository`, and run `runCli(["project", "add", <path>, "--name", "demo"], { home: target.home })`.

@@ -107,3 +107,63 @@
 - Proposal: a, because both types belong to table 16 and are nested fields of `Project`, which M3-S1-T10 already owns.
 - Evidence: `python3 docs/build/tools/plan.py verify M3-S2` prints `NOT FOUND Egress` and `NOT FOUND Limits`.
 - Status: open
+
+## M3-S2 question 10 Table 1 gives `--source` for `project set`, but `PROJECT_SETTINGS` has no source setting
+
+- Task: M3-S2-T07b
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T07b steps 4 to 6 and test `CLI-12: each setting of table 1 has its option`; docs/specs/controller/projects.md table 1; src/shared/project-settings.ts
+- Quote: "The test reads the options of table 1 in \"docs/specs/controller/projects.md\". `project set` has exactly these options and `--json`" and "`project set <project> <options>` has the options of `PROJECT_SETTINGS`"
+- Problem: Table 1 has twenty settings including `Source address` with option `--source`, while `PROJECT_SETTINGS` and `ProjectSettingKey` in the source have nineteen entries and no source; step 4 builds the options from `PROJECT_SETTINGS` and step 4 sends the patch through `PROJECT_FIELDS`, which has a key only for each entry of `PROJECT_SETTINGS`.
+- Options: (a) omit `--source` from the test and state that `project set` has the options of `PROJECT_SETTINGS` (b) add a source option that sends `project.update` with `source` in the patch and define its validation (c) add a separate source-change path to this card
+- Proposal: a, because the source already has the separate `setSource` operation and no setting key for source; changing source is not a project setting patch in the present service.
+- Evidence: `grep -n 'option: "' src/shared/project-settings.ts` prints 19 options and none is `--source`.
+- Status: open
+
+## M3-S2 question 11 The usage texts of `project add` and `project set` are not given
+
+- Task: M3-S2-T07b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T07b steps 2, 5 and 6
+- Quote: "Another value is a usage failure." and "a text that is not a number is a usage failure." and "`project set` without an option is a usage failure."
+- Problem: The command's `validate` function returns these usage messages, and the card gives none of their texts; the command-line specification gives no exact texts for these cases.
+- Options: (a) give the exact message for each case (invalid network mode, non-number, no option) (b) give one template for all three
+- Proposal: a, because each is printed on standard error for CLI-6 and names the incorrect part.
+- Evidence: none
+- Status: open
+
+## M3-S2 question 12 A given `id` cannot be stored through `createWorkspaceRecord`, which `Files` does not name
+
+- Task: M3-S2-T08
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T08 step 3 and Files
+- Quote: "A given `id` is the identifier of the workspace; without it, `makeWorkspaceRecord` makes one as before. `makeWorkspaceRecord` stores it as `operationId`, and `clock.now()` as `createdAt`, in the transaction that makes the record. It stays the only function that makes a record."
+- Problem: The source `createWorkspaceRecord` in `src/controller/data-model/create.ts` refuses a record that has an `id` and always reserves a new identifier. The card requires `makeWorkspaceRecord` to use a given `id` and to keep the transaction as the only maker of a record, but its Files line does not include `src/controller/data-model/create.ts` and does not say how a given identifier is made unique.
+- Options: (a) permit the change of `src/controller/data-model/create.ts` so `createWorkspaceRecord` accepts an optional given `id`, checks that it is unused, and keeps the transaction (b) remove the given `id` from `CreateInput` and create the workspace under a new identifier only
+- Proposal: a, because `CreateInput` in `Gives` already has `id` and a later card uses it, while the identifier check belongs in the transaction that already reserves an identifier.
+- Evidence: `src/controller/data-model/create.ts` line 36 returns `failure("invalid", "workspace: an identifier must not be given")` when `record` has `id`.
+- Status: open
+
+## M3-S2 question 13 The placeholder `function-not-available` result of `model` has no message text
+
+- Task: M3-S2-T08b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T08b step 5
+- Quote: "`model` is in the help and gives `commandFailure(\"function-not-available\", ...)` until M5-S7."
+- Problem: `commandFailure` needs `what` and `cause`, and the card gives neither for the temporary `model` command.
+- Options: (a) give the exact `what` and `cause` (b) state that the temporary result may use fixed texts chosen by the implementer
+- Proposal: a, because the result is shown to a person and this matches the other temporary command results.
+- Evidence: none
+- Status: open
+
+## M3-S2 question 14 The usage text of an empty task in `new` is not given
+
+- Task: M3-S2-T08b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T08b step 2
+- Quote: "An empty task is a usage failure."
+- Problem: The `validate` function of `CommandSpec` returns the message text, and the card gives no text for an empty task.
+- Options: (a) give the exact usage message (b) state that the generic message of `parseCommand` is used
+- Proposal: a, because the text is printed on standard error for CLI-6.
+- Evidence: none
+- Status: open
