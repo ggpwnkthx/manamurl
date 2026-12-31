@@ -215,3 +215,51 @@
 - Proposal: a, because the host container list already carries the labels needed to select one workspace's containers and gives a `Known` value with its cause.
 - Evidence: `src/controller/lifecycle/workspace-view.ts` `WorkspaceView` has no container field; `src/controller/engine-results/container-list.ts` `ContainerData` has `id`, `name` and `labels`.
 - Status: open
+
+## M3-S2 question 19 The message text when the process directory is not readable is not given
+
+- Task: M3-S2-T10b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T10b step 4
+- Quote: "If the directory is not readable, give `unknown(\"no_answer\", ...)`, never an empty list."
+- Problem: `unknown` needs its message text, and the card gives no text. It also does not say whether a read error other than an absent directory, for example a permission error, gives the same unknown or is left out per process.
+- Options: (a) give the exact message text and say which directory errors give `unknown("no_answer", ...)` (b) reuse the text of `CAUSE_TEXT.no_answer`
+- Proposal: a, because the message is shown and the difference between an unreadable directory and a process that ends during its read matters for the `never an empty list` rule.
+- Evidence: none
+- Status: open
+
+## M3-S2 question 20 The "newest agent terminal" and the value of `Terminals.pid` are not defined
+
+- Task: M3-S2-T10b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T10b step 6 and Gives `Terminals.pid`
+- Quote: "with a function that calls `pid` of `Terminals` for the newest terminal that is `agent` or starts with `agent-`."
+- Problem: `Terminals.list()` returns the terminals of the map with `terminal`, `generation`, state and exit code, but the card does not say how the newest terminal is chosen among `agent` and `agent-...` terminals, nor what `pid(terminal)` returns for an absent or ended terminal.
+- Options: (a) choose the matching terminal with the highest `generation`, and `pid(terminal)` returns the process identifier of a running terminal or `undefined` for an absent or ended one (b) choose the last matching entry of `list()`
+- Proposal: a, because `generation` increases at each open of the same terminal and a dead pid must not be reported.
+- Evidence: `src/supervisor/terminals.ts` `TerminalDetails` has `generation` and `state`, and `TerminalRecord` has `process`.
+- Status: open
+
+## M3-S2 question 21 `restart` has no success text and no result for failures other than `effect-changed`
+
+- Task: M3-S2-T10c
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T10c steps 2 to 4
+- Quote: "Without an item of the kind `process`, send `workspace.renew` with the effect at once." and "After the error `effect-changed`, call `readEffect` and `showEffect` again and end with the failure."
+- Problem: Step 1 gives the success texts of `stop`, `start`, `archive` and `unarchive`, but the card gives no success text for `restart`. It also does not say what `restart` returns when `readEffect` gives a failure or unknown, or when `workspace.renew` gives a failure or unknown other than `effect-changed`.
+- Options: (a) give the success text of `restart` and say that a `readEffect` failure or unknown and each other `workspace.renew` failure or unknown are returned as the failure/not-known result through the usual error form (b) give another exact set of results
+- Proposal: a, because the other transitions print a text that names the workspace and all other commands in the sprint return the server error in the usual form.
+- Evidence: none
+- Status: open
+
+## M3-S2 question 22 The `loss-not-confirmed` failure and the other result paths of `rm` do not give their fields
+
+- Task: M3-S2-T11
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T11 steps 3 to 6
+- Quote: "With a loss and without `--force`, call `showEffect` and give a failure with the code `loss-not-confirmed` and the next step `Use --force to confirm this loss.` Send no removal."
+- Problem: A failure result holds an `ApiError`, and the card gives the code and next step but not the `what`, `cause` or `request`. It also does not say what `rm` returns when `readEffect` gives a failure or unknown, when `confirmEffect` in step 3 gives a result other than success, or when the `workspace.remove` call fails or is not known.
+- Options: (a) give the exact `what`, `cause` and `request` of the `loss-not-confirmed` failure and state that the other failures and unknowns use the usual error form (b) give another exact mapping for each path
+- Proposal: a, because the card fixes the next step and the command-line rules say each error prints its cause and next step.
+- Evidence: none
+- Status: open
