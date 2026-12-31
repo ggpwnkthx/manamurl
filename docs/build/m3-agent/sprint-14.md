@@ -53,6 +53,7 @@ Expected: exit code 0; a version of 27.1 or newer; a list with `name=seccomp` an
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `serveController` in `src/server/serve.ts`: `serveController(controller: Controller, options: ServeOptions): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted" | "file-not-writable">>` (M3-S1-T02)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b, source)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
 
 **Goal.** The host examination gives the correct facts for rootful Docker, and no workspace starts on a Docker version below 27.1.
@@ -71,7 +72,7 @@ Expected: exit code 0; a version of 27.1 or newer; a list with `name=seccomp` an
 | `HST-17: an absent security list gives not known` | same | The answer without `SecurityOptions` gives `known: false` for `rootless`, `userNamespace`, `seccomp`, `apparmor` and `selinux`. |
 | `ENG-5: an answer without the engine service is unknown` | same | The answer with `ServerErrors: ["Cannot connect"]` and exit code 0 gives `unknown` with the cause `no_engine_service`. |
 | `PRD-26: Docker 27.0 gets no workspace` | same | `mayStartOn` with `27.0.3` and with `26.1.0` gives `engine_too_old` with `Cause: Docker 27.0.3 is older than 27.1.` and `Cause: Docker 26.1.0 is older than 27.1.` `27.1.0`, `27.10.0` and `28.0.0` give `success`. |
-| `HST-10 HST-16: the status shows the selected engine and its version` | `tests/e2e/docker-host.test.ts` | On each target, `manamurl status --json` has the engine of the target, its version and the state `online`. On `docker@local`, the file of the `podman` program has 0 lines. |
+| `HST-10 HST-16: the status shows the selected engine and its version` | `tests/e2e/docker-host.test.ts` | On each target, the host of `manamurl status --json` has `state: "online"`, `facts.engine` equal to the engine of the target and `facts.engineVersion` equal to its version (table 16 of docs/specs/interfaces/server-interface.md). On `docker@local`, the file of the `podman` program has 0 lines. |
 
 **Acceptance**
 
@@ -216,10 +217,10 @@ Expected: `0 fail`; `1 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `ISO-25 ISO-28: a correct Docker report passes` | `src/controller/containers/docker-report.test.ts` | `auditReport("workspace", report)`, where `report` is the value of `parseReport(goodReport("workspace", "docker"))`, has `ok: true` in each check. |
-| `ISO-25 ISO-27 ISO-28 ISO-29 ISO-30 ISO-33 ISO-34: each changed setting fails the audit` | same | Seven changes, one at a time: `Privileged: true`, `CapAdd: ["NET_RAW"]`, `CapDrop: null`, no `no-new-privileges`, a mount with the type `bind`, `ReadonlyRootfs: false`, one entry in `Devices`. Each gives exactly one check with `ok: false`. |
-| `ISO-29: an absent field fails closed` | same | The report without `HostConfig.SecurityOpt` gives `ok: false` with `found: "absent"` for the check of `no-new-privileges`. |
-| `ISO-25: the audit refuses a privileged container on a real engine` | `tests/e2e/docker-containers.test.ts` | On each target, `makeTestWorkspace(target, { add: ["--privileged"] })` gives a report whose check `privileged` has `ok: false`. |
+| `ISO-25 ISO-28: a correct Docker report passes` | `src/controller/containers/docker-report.test.ts` | `auditReport("workspace", report)`, where `report` is the value of `parseReport(goodReport("workspace", "docker"))`, has `state: "ok"` in each check (`AuditCheck` of M2-S2-T01). |
+| `ISO-25 ISO-27 ISO-28 ISO-29 ISO-30 ISO-33 ISO-34: each changed setting fails the audit` | same | Seven changes, one at a time: `Privileged: true`, `CapAdd: ["NET_RAW"]`, `CapDrop: null`, no `no-new-privileges`, a mount with the type `bind`, `ReadonlyRootfs: false`, one entry in `Devices`. Each gives exactly one check with `state: "fail"`. |
+| `ISO-29: an absent field fails closed` | same | The report without `HostConfig.SecurityOpt` gives `state: "fail"` with `found: "absent"` for the check of `no-new-privileges`. |
+| `ISO-25: the audit refuses a privileged container on a real engine` | `tests/e2e/docker-containers.test.ts` | On each target, `makeTestWorkspace(target, { add: ["--privileged"] })` gives a report whose check `privileged` has `state: "fail"`. |
 
 **Acceptance**
 
@@ -245,6 +246,10 @@ Expected: `0 fail`; `3 pass`, `0 fail`; exit code 0.
 - Gives: none
 - Uses:
   - `networkCreateArgs` in `src/controller/network-access/workspace-network.ts`: `networkCreateArgs(facts: HostEngineFacts, input: { name: string; subnet: string; internal: boolean; labels: Record<string, string> }): Outcome<string[], "bad_version">` (M2-S3-T01b)
+  - `addressAt` in `src/controller/network-access/workspace-network.ts`: `addressAt(subnet: string, offset: number): string` (M2-S3-T01b, source)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08, source)
+  - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07, source)
+  - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07, source)
   - `startTestDestination` in `src/testing/test-destination.ts`: `startTestDestination(target: E2eTarget): Promise<TestDestination>` (M2-S3-T01)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
@@ -297,6 +302,14 @@ Expected: `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `checkNetwork` in `src/controller/network-access/network-reuse.ts`: `checkNetwork(facts: HostEngineFacts, report: unknown, expected: { name: string; labels: Record<string, string>; internal: boolean }): Outcome<{ subnet: string }, "property_differs">` (M2-S4-T04)
   - `networkCreateArgs` in `src/controller/network-access/workspace-network.ts`: `networkCreateArgs(facts: HostEngineFacts, input: { name: string; subnet: string; internal: boolean; labels: Record<string, string> }): Outcome<string[], "bad_version">` (M2-S3-T01b)
   - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply; openStream(args: string[]): ByteProcess } // also run, facts of M2-S1-T01` (M2-S5-T06b)
+  - `openHostEngine` in `src/controller/containers/host-engine.ts`: `openHostEngine(access: EngineAccess, facts: HostEngineFacts): HostEngine` (M2-S1-T01, source)
+  - `hostEngineFacts` in `src/controller/containers/host-engine.ts`: `hostEngineFacts(engine: EngineFacts, system: SystemFacts): Outcome<HostEngineFacts, never>` (M2-S1-T01, source)
+  - `readEngineFacts` in `src/controller/hosts/engine-facts.ts`: `readEngineFacts(engine: EngineAccess): Promise<Outcome<EngineFacts, EngineRefusal>>` (M1-S2-T02, source)
+  - `readSystemFacts` in `src/controller/hosts/system-facts.ts`: `readSystemFacts(route: HostRoute, clock: Clock): Promise<Outcome<SystemFacts, never>>` (M1-S2-T03, source)
+  - `networkLabels` in `src/controller/data-model/object-labels.ts`: `networkLabels(input: { workspaceId: string; projectId: string; subnet: string }): Record<string, string>` (M2-S3-T01b, source)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08, source)
+  - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07, source)
+  - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07, source)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `createNetwork` in `src/controller/network-access/workspace-network.ts`: `createNetwork(engine: HostEngine, ids: IdSource, input: { name: string; internal: boolean; labels: (subnet: string) => Record<string, string> }): Promise<Outcome<{ name: string; subnet: string }, NetworkReason>>` (M2-S3-T01b)
 
@@ -344,6 +357,7 @@ Expected: `5 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `LifecycleBench` in `src/testing/lifecycle-bench.ts`: `type LifecycleBench = { setSupervisor(s: SupervisorScript): void; supervisor(id: string): TestSupervisor; received(): Promise<LinkCall[]>; commands(): { at: number; argv: string[] }[]; restartController(): Promise<void> } // also hostId projectId deps clock engine directory addWorkspace read stop` (M2-S7-T01b)
+  - `BenchEngine` in `src/testing/lifecycle-bench.ts`: `class BenchEngine implements HostEngine { calls(): string[][]; hold(words: string[]): () => void; answer(words: string[], outcome: Outcome<unknown>, times?: number): void; setContainer(name: string, state: { running: boolean; exitCode?: number; outOfMemory?: boolean } | "absent"): void }` (M2-S7-T01, source)
   - `reconcileHost` in `src/controller/lifecycle/reconcile.ts`: `reconcileHost(deps: LifecycleDeps, hostId: string, containers: readonly ContainerData[], continueRemoval: ContinueRemoval): Promise<void>` (M2-S8-T05)
   - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
 
@@ -396,6 +410,16 @@ Expected: `0 fail`; `4 pass`, `0 fail`; exit code 0.
   - `engineContainerSpec` in `src/controller/nested-engine/engine-container.ts`: `engineContainerSpec(input: { workspaceId: string; projectId: string; image: string; processLimit: number; gateAddress: string | undefined }): ContainerSpec` (M2-S10-T04)
   - `renderCreateArgs` in `src/controller/containers/container-spec.ts`: `renderCreateArgs(spec: ContainerSpec, facts: HostEngineFacts): Outcome<string[], SpecReason | "fact_not_known">` (M2-S10-T05)
   - `engineImageDefinition` in `src/controller/images/engine-image.ts`: `engineImageDefinition(settings: BuildSettings, ranges: readonly SubordinateRange[]): ImageDefinition` (M2-S10-T03)
+  - `makeLinkedWorkspace` in `src/testing/linked-workspace.ts`: `makeLinkedWorkspace(target: E2eTarget, options?: { nestedEngine?: boolean }): Promise<LinkedWorkspace>` (M2-S10-T08b)
+  - `LinkedWorkspace` in `src/testing/linked-workspace.ts`: `type LinkedWorkspace = { workspaceId: string; main: string; controllerId: string; engine: HostEngine; link: WorkspaceLink; exec(argv: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }>; cleanup(): Promise<void> }` (M2-S6-T02, source)
+  - `ensureEngineImage` in `src/controller/images/engine-image-set.ts`: `ensureEngineImage(builder: ImageBuilder, request: { hostId: string; engine: EngineAccess; settings: BuildSettings; facts: HostFacts; signal?: AbortSignal }): Promise<Outcome<string, BuildRefusal | "not_known">>` (M2-S10-T06b)
+  - `createEngineContainer` in `src/controller/nested-engine/engine-container.ts`: `createEngineContainer(engine: HostEngine, input: Parameters<typeof engineContainerSpec>[0]): Promise<Outcome<AuditTarget, string>>` (M2-S10-T06b)
+  - `createImageBuilder` in `src/controller/images/image-builder.ts`: `createImageBuilder(): ImageBuilder` (M1-S3-T04, source)
+  - `targetBuildSettings` in `src/testing/target-images.ts`: `targetBuildSettings(target: E2eTarget): BuildSettings` (M1-S3-T11, source)
+  - `readEngineFacts` in `src/controller/hosts/engine-facts.ts`: `readEngineFacts(engine: EngineAccess): Promise<Outcome<EngineFacts, EngineRefusal>>` (M1-S2-T02, source)
+  - `readSystemFacts` in `src/controller/hosts/system-facts.ts`: `readSystemFacts(route: HostRoute, clock: Clock): Promise<Outcome<SystemFacts, never>>` (M1-S2-T03, source)
+  - `known` in `src/shared/known.ts`: `known<T>(value: T, at: number): Known<T>` (M1-S2-T02, source)
+  - `requestRead` in `src/controller/transport/workspace-link.ts`: `requestRead(link: WorkspaceLink, method: string, params: unknown, tries: number): Promise<Outcome<unknown>>` (M2-S6-T05, source)
 
 **Goal.** The nested engine operates on rootful Docker, and root of a nested container is an unprivileged user on the host.
 
@@ -403,7 +427,7 @@ Expected: `0 fail`; `4 pass`, `0 fail`; exit code 0.
 1. Run the first acceptance command one time. The steps below name the causes that a failed test can have.
 2. Rootful Docker has no user namespace. The engine image thus gets 65536 subordinate identifiers from `2000000000` (NST-16). The argument `SUBORDINATE_IDS` of the image has them. It is a build input: the image has a different name than the one for rootless Podman.
 3. The engine container on Docker has `--security-opt systempaths=unconfined` (NST-25), and `--security-opt apparmor=unconfined` if the host uses AppArmor (NST-27). It has no `unmask` option, which is for Podman (NST-26).
-4. The end-to-end test runs `sleep 300` in a nested container of a workspace. It finds the process on the host by its command in `/proc/*/cmdline` and reads the first number of the line `Uid:` in `/proc/<pid>/status`.
+4. The end-to-end test makes the workspace with `makeLinkedWorkspace(target, { nestedEngine: true })`, the engine image and container with `ensureEngineImage` and `createEngineContainer`, and sends `engine.wait` with `requestRead`. It runs `sleep 300` in a nested container, finds the process in `/proc/*/cmdline` and reads the first number of `Uid:` in `/proc/<pid>/status`.
 5. Correct only the files of `Files`. If the nested engine does not start, do not use `--privileged` and do not add a capability. Write a question into `docs/build/questions.md` with the output and the host conditions of table 2 of Hosts.
 
 **Tests**
@@ -485,6 +509,8 @@ Expected: `0 fail`; `0 fail` and the same number of `pass` as the first command;
   - `manamurl rm` in `src/cli/commands/remove.ts`: `manamurl rm <workspace> [--force]` (M3-S2-T11)
   - `manamurl project rm` in `src/cli/commands/project.ts`: `manamurl project rm <project> [--agents]` (M3-S12-T09c)
   - `runWithAnswer` in `src/testing/run-with-answer.ts`: `runWithAnswer(argv: string[], answers: string[], options?: { env?: Record<string, string>; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; output: string }, "not_found">>` (M3-S11-T12)
+  - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07, source)
+  - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07, source)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
 
@@ -580,6 +606,9 @@ Expected: `0 fail` and `exit 0`; exit code 0; `5 pass`, `0 fail`; exit code 0.
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `manamurl rm` in `src/cli/commands/remove.ts`: `manamurl rm <workspace> [--force]` (M3-S2-T11)
   - `manamurl status` in `src/cli/commands/status.ts`: `manamurl status [--json]` (M3-S2-T02)
+  - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
+  - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
+  - `readEngineFacts` in `src/controller/hosts/engine-facts.ts`: `readEngineFacts(engine: EngineAccess): Promise<Outcome<EngineFacts, EngineRefusal>>` (M1-S2-T02, source)
 
 **Goal.** `sh scripts/demo/m3.sh` passes with each of the three test targets, and one script shows the limits of a workspace on Docker.
 
@@ -587,7 +616,7 @@ Expected: `0 fail` and `exit 0`; exit code 0; `5 pass`, `0 fail`; exit code 0.
 1. In `scripts/demo/m3.sh`, accept `docker@local`. The local host gets its engine with `manamurl host set local --engine docker` before its first workspace. Use the engine program of the target for each read of the script.
 2. Remove the text `target not supported before M3-S14`. A target of a different form prints `bad test target` and exits with 2.
 3. Print the target and the engine version in the text of step 1 of the demonstration. Print the manual step 7 one time, after the automatic steps.
-4. Create `demo-m3-s14.ts` for `docker@local`. Step 1 prints the engine, its version and its mode from `manamurl status --json`. Step 2 starts a workspace and prints its state. Step 3 lets the agent run `id`, `touch /usr/x` and `curl --max-time 5 http://169.254.169.254/`, and prints that the last two fail.
+4. Create `demo-m3-s14.ts` for `docker@local`. The script makes its `E2eTarget` itself and imports only types from `e2e-target.ts` (Q-1897). Step 1 prints the engine, its version and mode from `manamurl status --json`. Step 2 starts a workspace and prints its state. Step 3 lets the agent run `id`, `touch /usr/x` and `curl --max-time 5 http://169.254.169.254/`, and prints that the last two fail.
 5. Step 4 of the script runs a nested container and prints the user identifier of its process on the host. Step 5 prints the message of `mayStartOn` for the fake Docker 27.0. Step 6 removes the workspace and prints the empty lists of the engine.
 6. The two scripts remove their engine objects also after a failure, by the identifiers of their workspaces.
 
