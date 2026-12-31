@@ -132,3 +132,52 @@ test("IMG-39: the progress has the type and the last line", async () => {
     { type: "base", line: "STEP 3" },
   ]);
 });
+
+test("IMG-47: the custom image comes before its workspace image", async () => {
+  const engine = await makeFakeEngine("podman");
+  try {
+    const custom = {
+      name: "docker.io/a/b:1",
+      digest: `sha256:${"a".repeat(64)}`,
+      at: 0,
+    };
+    const reference = `docker.io/a/b@${custom.digest}`;
+    engine.setRules([
+      { match: ["image", "inspect"], times: 1, answer: absentAnswer() },
+      { match: ["build"], times: 1, answer: { stdout: "", exitCode: 0 } },
+      {
+        match: ["image", "inspect"],
+        times: 1,
+        answer: { stdout: imageFixture("base"), exitCode: 0 },
+      },
+      { match: ["image", "inspect"], times: 1, answer: absentAnswer() },
+      { match: ["build"], times: 1, answer: { stdout: "", exitCode: 0 } },
+      {
+        match: ["image", "inspect"],
+        times: 1,
+        answer: { stdout: imageFixture("helper"), exitCode: 0 },
+      },
+      { match: ["image", "inspect", reference], times: 2, answer: absentAnswer() },
+      {
+        match: ["pull", reference],
+        answer: { stderr: "Error: manifest unknown", exitCode: 125 },
+      },
+    ]);
+    const result = await ensureWorkspaceImages(createImageBuilder(), {
+      hostId: "host-a",
+      engine: accessFor(engine),
+      settings: settingsWith(undefined),
+      programs: productPrograms(),
+      custom,
+      onProgress: () => {},
+    });
+    expect(result.kind).not.toBe("success");
+    expect(JSON.stringify(result)).toContain("manifest unknown");
+    const calls = engine.calls().map((call) => call.argv);
+    const pullIndex = calls.findIndex((argv) => argv[0] === "pull" && argv[1] === reference);
+    expect(pullIndex).toBeGreaterThanOrEqual(0);
+    expect(calls.slice(pullIndex + 1).some((argv) => argv.includes("build"))).toBe(false);
+  } finally {
+    engine.remove();
+  }
+});

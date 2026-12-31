@@ -1,11 +1,15 @@
+import type { StoredCustomImage } from "../../shared/custom-image";
 import type { ImageType } from "../../shared/image-type";
 import { success } from "../../shared/outcome";
 import { outsideText, stripControlCharacters } from "../../shared/outside-text";
 import type { EngineAccess, EngineCall } from "../engine-results/engine";
 import { type BuildSettings, baseImageDefinition } from "./base-image";
+import type { ImageDefinition } from "./build";
+import { customImageReference, getCustomImage } from "./custom-image";
 import type { ImageBuilder, ImageRequest, ImageResult } from "./image-builder";
 import { PINS, type Pins } from "./pins";
 import {
+  customWorkspaceImageDefinition,
   helperImageDefinition,
   type ManamurlFiles,
   workspaceImageDefinition,
@@ -21,6 +25,7 @@ export type ImageSetRequest = {
   pins?: Pins;
   signal?: AbortSignal;
   onProgress: (progress: ImageProgress) => void;
+  custom?: StoredCustomImage;
 };
 
 export type ImageSet = {
@@ -112,11 +117,30 @@ export async function ensureWorkspaceImages(
   }
   const helper = helperResult.value.name;
 
+  const custom = request.custom;
+  let workspaceDefinition: ImageDefinition;
+  if (custom === undefined) {
+    workspaceDefinition = workspaceImageDefinition(base, programs, settings);
+  } else {
+    const customResult = await getCustomImage(engine, custom, {
+      ...(signal === undefined ? {} : { signal }),
+      onOutput: progressOutput("workspace", onProgress),
+    });
+    if (customResult.kind !== "success") {
+      return customResult;
+    }
+    workspaceDefinition = customWorkspaceImageDefinition(
+      customImageReference(custom),
+      base,
+      programs,
+      settings,
+    );
+  }
   const workspaceResult = await builder.ensure(
     requestFor(
       hostId,
       engine,
-      workspaceImageDefinition(base, programs, settings),
+      workspaceDefinition,
       signal,
       progressOutput("workspace", onProgress),
     ),
