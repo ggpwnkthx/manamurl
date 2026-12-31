@@ -954,7 +954,7 @@ Expected: `19 pass`, `0 fail`; exit code 0.
 **Goal.** A person starts a harness that ended, and the agent continues its conversation after a restart.
 
 **Steps**
-1. Add `launch <workspace> ["<text>"] [--new]` to `WORKSPACE_COMMANDS`. It sends `agent.launch` with the text as `prompt`, and `resume: false` for `--new`.
+1. Add `launch <workspace> ["<text>"] [--new]` to `WORKSPACE_COMMANDS`. It sends `agent.launch` with the text as `prompt` (absent without text), `resume: false` for `--new` and `resume: true` without it (LFC-16 test).
 2. The text after a success is `The agent of <name> starts and continues its conversation.`, or `The agent of <name> starts a new conversation.` for `--new`.
 3. For `state-not-permitted`, print the error of the server without a change.
 4. In the end-to-end tests, count the lines with the type `prompt` in `/home/agent/.scripted/record.jsonl`.
@@ -1095,6 +1095,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `writeScriptedDefinition` in `src/testing/scripted-harness/definition.ts`: `writeScriptedDefinition(directories: ManamurlDirectories): Promise<void>` (M3-S3-T02b)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
 
 **Goal.** One script shows an agent from its task prompt to its end.
 

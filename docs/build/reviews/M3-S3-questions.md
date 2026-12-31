@@ -220,3 +220,79 @@
 - Proposal: a, because the supervisor keeps each running terminal in its `hello` list (lifecycle section 4.7) and `links.connect` is the only source of that list before a link is open.
 - Evidence: `src/controller/components/workspace-access.ts` returns `ABSENT` when `openLink` finds no open link; `src/controller/lifecycle/workspace-links.ts` `connect` sends `hello` and returns `terminals` in `HelloAnswer`.
 - Status: open
+
+## M3-S3 question 18 HarnessObject has no decided values for an entry of refused
+
+- Task: M3-S3-T10
+- Date: 2026-12-31
+- Kind: unclear requirement
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T10 step 5 and Gives `HarnessObject`
+- Quote: "`type HarnessObject = { id: string; name?: string; structuredSource: boolean; terms: boolean; refused?: { element: string; cause: string } }`" and "one entry for each harness of `list()` and for each entry of `refused`. `structuredSource` and `terms` come from `checkForPerson`."
+- Problem: A `refused` entry has no `KnownHarness` and no `status`, so `checkForPerson` cannot be called for it; the card does not say what `structuredSource`, `terms` and `name` are for such an entry.
+- Options: (a) for a refused entry use `id` of the refused item, no `name`, `structuredSource: false`, `terms: false`, and `refused: { element, cause }`; (b) another fixed set of values
+- Proposal: a, because a refused definition has no usable definition to pass to `checkForPerson`, and the client needs the refused element and cause without claiming a structured source or terms.
+- Evidence: `HarnessSet.refused` is `{ id: string; element: string; cause: string }[]`; `checkForPerson` takes `KnownHarness`, and `HarnessObject` has no optional `structuredSource` or `terms`.
+- Status: open
+
+## M3-S3 question 19 The cause text inside the orchestrator refusal message is not given
+
+- Task: M3-S3-T10
+- Date: 2026-12-31
+- Kind: unclear requirement
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T10 step 2
+- Quote: "The message is `The harness <id> cannot be used by an orchestrator: <cause>.`"
+- Problem: The card names three cause words in the return type (`no-structured-source`, `no-status-fixtures`, `not-built-in`) but does not say whether `<cause>` is that word or a sentence. This message goes to a person through `harness-not-available`.
+- Options: (a) `<cause>` is the reason word, for example `The harness shell cannot be used by an orchestrator: no-structured-source.`; (b) `<cause>` is a sentence per reason (give the three sentences)
+- Proposal: a, because the card already gives the three exact words as the reasons and names no other sentences.
+- Evidence: `checkForOrchestrator` Gives has reasons `"no-structured-source" | "no-status-fixtures" | "not-built-in"`; the test only asserts the substring `cannot be used by an orchestrator`.
+- Status: open
+
+## M3-S3 question 20 The demonstration cleanup names objects of this controller by a label that does not exist
+
+- Task: M3-S3-T11
+- Date: 2026-12-31
+- Kind: unclear requirement
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T11 step 5; docs/specs/interfaces/data-model.md table 11
+- Quote: "remove the containers, volumes and networks with the label `manamurl.managed=1` of this controller"
+- Problem: Table 11 has no label that identifies the controller; `manamurl.managed=1` marks every Manamurl object on the host, and `manamurl.workspace` and `manamurl.project` identify the demo's workspace and project. A script that removes only by `manamurl.managed=1` can delete another controller's objects, while no rule chooses the filter for the repository volume.
+- Options: (a) track the workspace identifiers and project identifier from `ls --json` and the `project add` answer, and remove objects with `manamurl.managed=1` plus `manamurl.workspace` of those workspaces (containers, workspace volumes and networks) and `manamurl.project` of the demo (repository volume); (b) filter only `manamurl.managed=1` and rely on a host with no other controller
+- Proposal: a, because it removes exactly the objects that the script made and also covers the repository volume by its project label.
+- Evidence: `docs/specs/interfaces/data-model.md` table 11 lists `manamurl.managed`, `manamurl.workspace` and `manamurl.project`, and no controller label.
+- Status: open
+
+## Order
+
+### (a) Cards that need a name, file or behavior of a card not in their `Depends on` or `Uses`
+
+- M3-S3-T03 needs M3-S3-T02b's behavior (`e2e-target.ts` writes the scripted definition for each target home); it is reachable only through T03 -> T02d -> T02c -> T02b.
+- M3-S3-T03b needs M3-S3-T02c's `AgentCommands` (`files`, `statusInterface`) and M3-S3-T02d's `agent-start.ts` changes (`writeAgentFiles`, `openAgentTerminal`) because it edits that file; both are reachable only through T03.
+- M3-S3-T08b needs M3-S3-T03b's changes in `src/controller/lifecycle/agent-start.ts` (the schedule adds same-file ordering) and M3-S3-T02c's `AgentCommands.statusInterface`/`runId` (only transitive).
+- M3-S3-T09 needs M3-S3-T03b's `agent-start.ts` changes (same file, not in `Depends on` or `Uses`) and M3-S3-T08b's `agent-start.ts`/status changes (reachable through T08c -> T08b, but T08b is not named).
+- M3-S3-T09b needs M3-S3-T03b's changes in `tests/e2e/agent.test.ts` (same file; T08c is transitive through T09, T03b is not).
+- M3-S3-T10 needs M3-S3-T08b's changes in `src/shared/api/state.ts` and `src/controller/server-interface/state.ts` (reachable through T09 -> T08c -> T08b; T08b is not named).
+- M3-S3-T10b needs M3-S3-T09b's change in `src/cli/commands/workspaces.ts` (same file; the schedule adds same-file ordering, but T09b is not in `Depends on` or `Uses`).
+
+### (b) `Depends on` entries that no name, file or behavior needs
+
+- M3-S3-T02c -> M3-S3-T02b: T02c uses only `KnownHarness` from T01; it does not use `buildScripted`, `SCRIPTED` or `writeScriptedDefinition`. It could start after T01.
+- M3-S3-T04 -> M3-S3-T03b: T04 uses T03's `startScriptedWorkspace`, T02b's `buildScripted`/`writeScriptedDefinition`, T02c's `makeAgentCommands` and T01's `loadHarnesses`; it uses no behavior of T03b and has no common file with T03b. It could start after T03.
+- M3-S3-T05 -> M3-S3-T03: T05 uses only M2 link/supervisor pieces and its own new files; it needs no name or file of T03 and can be built at the same time as T03.
+- M3-S3-T06 -> M3-S3-T05: T06 uses `SUPERVISOR_WORDS` from M2 and its own agentcmd files; it needs no name, file or behavior of T05 and can be built at the same time as T05.
+- M3-S3-T08b -> M3-S3-T08: T08b uses T05's `AgentStatus`/schema and the `agent-start.ts` changes of T03b/T02c, not `AgentRun.hook`/`machine` from T08; its files do not overlap T08's files. It could start after T03b and T05, at the same time as T08.
+- M3-S3-T09 -> M3-S3-T08c: T09 uses no CLI column or `agentText`; it needs T08b's state data and the `agent-start.ts` changes, so it could run at the same time as T08c after T08b.
+- M3-S3-T10 -> M3-S3-T09: T10 uses T01's `KnownHarness`/`HarnessSet` and the M3-S2 handlers; it uses no `agent.launch` behavior of T09. Its `lifecycle/calls.ts` edit is separate from T09's handler addition, so it could run at the same time as T09.
+
+### (c) Files that several cards of this sprint change
+
+- `src/controller/components/start-controller.ts` (T01, T01b, T03, T08b): T01 and T01b change the same lines (the harness load and where it is placed before the project service); T03 changes the `agent` default line; T08b adds the `noteAgentEnd` subscriptions in separate lines.
+- `src/controller/lifecycle/agent-start.ts` (T02c, T02d, T03b, T08b, T09): T02c, T02d and T08b change the same `openAgentTerminal` lines (terminal identifier, write files before the mark, `statusInterface` and the agent-run record); T03b and T09 change the same `runAgentStep`/`setAgentStartMark` lines (setup notice and the returned run id), and T09 changes the signatures of both functions.
+- `src/controller/lifecycle/agent-start.test.ts` (T02c, T02d, T03b): T02c changes existing test literals/expectations; T02d and T03b add new tests at separate lines.
+- `src/controller/harnesses/start-agent.ts` (T03, T09): T09 changes the body of `agentStepOf` created by T03 and adds `startAgent`/`launchAgent`; the `agentStepOf` lines are changed by both.
+- `src/controller/harnesses/start-agent.test.ts` (T03, T09): T03 creates the file and T09 adds four tests; the test additions are separate, with shared imports at the top.
+- `tests/e2e/agent.test.ts` (T03, T03b, T08c, T09b): each card adds separate test blocks; imports and shared helpers at the top are changed by several of them.
+- `src/supervisor/agent-status/agent-run.ts` (T05, T06b, T08): T05 creates the class, T06b adds `onGuestLine`, and T08 changes the same `onGuestLine` accept callback and the `AgentRun` constructor/status/hook lines.
+- `src/supervisor/agent-status/agent-run.test.ts` (T05, T08): T05 creates the file with four tests; T08 adds three tests at separate lines, with shared helpers at the top.
+- `src/shared/api/state.ts` (T08b, T10): T08b changes the `Workspace` `agent` type; T10 adds `HarnessObject` and the `harness` list to the state schema; these are separate additions, but both touch the state schema area.
+- `src/controller/server-interface/state.ts` (T08b, T10): T08b fills `agent` in `workspaceObject`; T10 adds the `harness` objects to the state handler; largely separate functions/lines.
+- `src/cli/commands/workspaces.ts` (T08c, T09b, T10b): T08c adds the `AGENT` column in `ls`; T09b adds the `launch` command; T10b adds the notice in `new --harness`; these are separate lines.
+- `src/controller/lifecycle/calls.ts` (T09, T10): T09 adds the `agent.launch` handler; T10 changes the existing `workspace.create` handler; these are separate handler lines.
