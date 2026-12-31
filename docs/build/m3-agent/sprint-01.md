@@ -202,7 +202,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `CMP-4: a valid call of each class goes to the controller` | `src/server/calls.test.ts` | The test defines five methods `test.<class>` with the parameters `{ id: string }`. A call of each with `{"id":"a"}` gives 200 and one entry in `RecordingTarget.calls` with that method and `{ id: "a" }`. |
 | `CMP-12: a call without the correct token is refused` | same | No header, a token with one different character, and the token state `closed` each give 401 and no entry in `calls`. The correct token gives 200. |
-| `API-36: two headers or a header without Bearer are refused before the compare` | same | The test writes the request to a `node:net` socket, because `fetch` cannot send two equal headers. Two correct `Authorization` headers give 401. The token without `Bearer` gives 401. A `Secret` whose `equals` the test replaces with a counter shows 0 compares. |
+| `API-36: two headers or a header without Bearer are refused before the compare` | same | The test writes the request to a `node:net` socket, because `fetch` cannot send two equal headers. Two correct `Authorization` headers give 401. The token without `Bearer` gives 401. A `Secret` whose `equals` the test replaces with a counter has the counter value `0`. |
 | `API-10: only POST with a JSON object is accepted` | same | With the correct token: `GET` gives 405; the body `[1]`, the body `{` and a body with the content type `application/x-www-form-urlencoded` each give 400. `calls` stays empty. `POST` with `{}` for a method without parameters gives 200. |
 | `API-11: the method and the parameters are examined first` | same | The method `test.none` gives 404. `{"id":5}` for `test.read` gives 400. `calls` stays empty. |
 | `API-11: a method name is defined one time` | `src/shared/api/method.test.ts` | A second `defineMethod` with the name `test.twice` throws a `Bug` with the message `The method test.twice is defined two times.` |
@@ -307,6 +307,7 @@ Expected: `11 pass`, `0 fail`; exit code 0.
   - `TokenState` in `src/server/token.ts`: `type TokenState = { kind: "ready"; token: Secret } | { kind: "closed"; cause: string }` (M3-S1-T02)
   - `CallTarget` in `src/shared/api/method.ts`: `interface CallTarget { call(method: string, params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T03)
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
+  - `refusal` in `src/server/answers.ts`: `refusal(code: ErrorCode, cause: string, request: string, details?: Record<string, unknown>): Response` (M3-S1-T04)
 
 **Goal.** A page of a different site cannot call the server or read an answer, also if it knows the port.
 
@@ -426,6 +427,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
   - `CallTarget` in `src/shared/api/method.ts`: `interface CallTarget { call(method: string, params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T03)
   - `AddressList` in `src/server/origin.ts`: `type AddressList = () => Outcome<string[]>` (M3-S1-T05)
   - `checkOrigin` in `src/server/origin.ts`: `checkOrigin(headers: Headers, addresses: AddressList): Outcome<true, "origin-not-permitted">` (M3-S1-T05)
+  - `refusal` in `src/server/answers.ts`: `refusal(code: ErrorCode, cause: string, request: string, details?: Record<string, unknown>): Response` (M3-S1-T04)
 
 **Goal.** A WebSocket opens only with the correct token, and the token is never in the answer.
 
@@ -549,6 +551,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `WorkspaceLinks` in `src/controller/lifecycle/workspace-links.ts`: `class WorkspaceLinks { connect(workspaceId: string): Promise<Outcome<HelloAnswer, "not_owner">>; get(workspaceId: string): Found<WorkspaceLink>; close(workspaceId: string): void; refusal(workspaceId: string): Found<HelloRefused> } // also onStateEvent, onStatus, onEnd of M2-S7-T01b, M2-S8-T10` (M2-S9-T04b)
   - `ByteProcess` in `src/controller/transport/host-command.ts`: `type ByteProcess = { write(bytes: Uint8Array): void; onBytes(run: (bytes: Uint8Array) => void): void; onEnd(run: (cause: string) => void): void; kill(): void }` (M2-S5-T06b)
   - `TestSupervisor` in `src/testing/test-supervisor.ts`: `type TestSupervisor = { argv: string[]; received(): Promise<{ method: string; id: number; params: unknown }[]>; answers(): Promise<unknown[]>; send(step: ScriptedStep): Promise<void>; stop(): Promise<void> }` (M2-S5-T04)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04, source)
 
 **Goal.** Each handler reaches the link and the shown state of a workspace through the one controller, and a test starts the same controller on stand-ins.
 
@@ -607,11 +610,12 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `WorkspaceStatus` in `src/controller/transport/workspace-status.ts`: `class WorkspaceStatus { baseline(hello: HelloAnswer): void; apply(event: string, changes: StateChanges): void; view(): LinkStatusView | undefined; terminals(): ReadonlyMap<string, TerminalDetails>; ports(): Found<readonly number[]> }` (M2-S6-T08b)
   - `LifecycleBench` in `src/testing/lifecycle-bench.ts`: `type LifecycleBench = { setSupervisor(s: SupervisorScript): void; supervisor(id: string): TestSupervisor; received(): Promise<LinkCall[]>; commands(): { at: number; argv: string[] }[]; restartController(): Promise<void> } // also hostId projectId deps clock engine directory addWorkspace read stop` (M2-S7-T01b)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04, source)
 
 **Goal.** A handler reads the last checked status of a workspace, and a test calls a handler on the parts of the lifecycle bench.
 
 **Steps**
-1. In `workspace-link.ts`, make the one `WorkspaceStatus` of the link readable as `workspaceStatus`. The link already calls its `baseline` and its `apply`. Make no second one.
+1. In `workspace-link.ts`, add the one `WorkspaceStatus` of the link and make it readable as `workspaceStatus`. On a `hello`, call its `baseline(hello)`. On each state event that the link accepts, call its `apply(name, changes)`. Make no second one.
 2. In `workspace-access.ts`, export `statusOf`. It gives `workspaceStatus` of the link that `openLink` gives, and `ABSENT` without an open link. Data of a link that is not open is old, thus no handler gets it.
 3. In `test-controller.ts`, export `benchController`. It starts a controller with `startTestController` and the clock of the bench. In a copy of it, `store`, `clock`, `ids`, `logger` and `problems` are those of `bench.deps`, and `lifecycle` is `bench.deps`.
 4. In this copy, `hosts.status` gives the status of the host from `bench.deps.hostOf`, and for a host that it refuses a status with the state `offline`. All other members of `hosts` stay. `stop` ends only the started controller; the test ends its bench.
@@ -700,6 +704,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `apiErrorSchema` in `src/shared/api/errors.ts`: `const apiErrorSchema: z.ZodType<ApiError>` (M3-S1-T04)
   - `ApiError` in `src/shared/api/errors.ts`: `type ApiError = { what: string; cause: string; next: string; code: ErrorCode; outcome: "failure" | "not known"; request: string; external?: string; details?: Record<string, unknown> }` (M3-S1-T04)
+  - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
 
 **Goal.** One module sends each call of the command line and never reads a lost answer as a success or a failure.
 
@@ -872,6 +877,8 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; registry: SecretRegistry; problems: Problems; hosts: HostService; projects: ProjectService; refresher: Refresher; lifecycle: LifecycleDeps; clock: Clock; ids: IdSource; stop(): Promise<void> }` (M3-S1-T02)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `agent.seen` in `src/shared/api/state.ts`: `agent.seen({ id: string; turn: number }): { at: number }` (M3-S1-T10)
+  - `readServerContact` in `src/controller/data-model/server-contact.ts`: `readServerContact(path: string): Promise<Outcome<Found<ServerContact>, "not_readable" | "not_correct">>` (M3-S1-T02)
+  - `createApiClient` in `src/cli/api-client.ts`: `createApiClient(connection: ServerConnection, ids: IdSource, clock: Clock): ApiClient` (M3-S1-T09)
 
 **Goal.** A client gets the cause when the store cannot save, gets no answer before a migration ended, and is served when one record is bad.
 
@@ -918,12 +925,14 @@ Expected: `8 pass`, `0 fail`; exit code 0.
   - `login.code` in `src/shared/api/login.ts`: `login.code({}): { code: string }` (M3-S1-T06)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `agent.seen` in `src/shared/api/state.ts`: `agent.seen({ id: string; turn: number }): { at: number }` (M3-S1-T10)
+  - `readServerContact` in `src/controller/data-model/server-contact.ts`: `readServerContact(path: string): Promise<Outcome<Found<ServerContact>, "not_readable" | "not_correct">>` (M3-S1-T02)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
 
 **Goal.** One script shows the access rules, a change that is repeated, and a restart.
 
 **Steps**
 1. Create the script. It makes a temporary `MANAMURL_HOME`, starts the controller with `startTestController({ home, clock: systemClock, ids: systemIdSource })`, calls `seed()`, and calls `serveController` with the port 0. It prints `STEP <n> OK: <text>` for each step and exits with 1 at the first step that fails.
-2. Step 1 prints the answer of `/health` and the mode of the server contact file. Step 2 sends `state` without a token and with the token, and prints `401` and `200`. Step 3 opens a WebSocket on `/ws/none` with an incorrect token and prints `401`.
+2. Step 1 prints the answer of `/health` and the mode of the server contact file, whose path is `controllerFiles(controller.directories).serverContact`; the script reads that path with `readServerContact`. Step 2 sends `state` without a token and with the token from that contact, and prints `401` and `200`. Step 3 opens a WebSocket on `/ws/none` with an incorrect token and prints `401`.
 3. Step 4 gets a code with `login.code`, exchanges it two times and prints `200` and `401`. Step 5 sends `state` with the header `Origin: http://evil.example` and prints `403`.
 4. Step 6 sends `agent.seen` with the turn 1 for the seeded workspace two times with one operation identifier and prints `equal: true`. Step 7 stops the server and the controller, starts them again on the same home, sends `state` with the old token and prints `200`.
 5. Print `M3-S1 DEMO PASSED` as the last line and remove the temporary directory, also after a failed step.
