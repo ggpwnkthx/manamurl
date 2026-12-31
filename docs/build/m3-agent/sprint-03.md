@@ -117,7 +117,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** A project can select each harness of the loaded set, and the adoption of a workspace accepts the same names.
 
 **Steps**
-1. In `project-service.ts`, add the optional function `harnessIds(): ReadonlySet<string>` to `ProjectServiceDeps`. `knownValues` uses it for `harnesses`. Without it, the set is `claude`, as before; thus the tests of M1-S5 stay.
+1. In `project-service.ts`, add the optional function `harnessIds(): ReadonlySet<string>` to `ProjectServiceDeps`. `knownValues` and `add` use it for `harnesses` (PRJ-9, table 1 row Harness, T04 step 2). Without it, the set is `claude`, as before; thus the tests of M1-S5 stay.
 2. In `adoption.ts`, export `useHarnessNames`. It keeps the function for this `LifecycleDeps` in a `WeakMap`. `adoptWorkspaces` gives its result to `readLabelData`, and uses the constant `HARNESS_NAMES` only without an entry.
 3. In `start-controller.ts`, load the harness set before the project service. Give the two places one function: the identifiers of `list()` of `controller.harnesses`, read at each call.
 
@@ -218,7 +218,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `definition.ts`, export `SCRIPTED`, the definition without its program, for a test that starts no harness. Export `buildScripted`. It builds the program of M3-S3-T02 to one file with `Bun.build` and `target: "bun"`, one time for each process.
 2. It returns `SCRIPTED` with a `seed`. The definition `scripted` has `install: "true"`, `bin: "bun"`, `args: ["/home/agent/.scripted/main.js"]`, `prompt: { via: "arg" }`, `resume: ["--continue"]`, `status: "generic"`, and only in the result of `buildScripted` `seed` with the built text at `/home/agent/.scripted/main.js`, `updateOff.env` with `SCRIPTED_UPDATE` as `off`, and `fixtures: "complete"`.
-3. Export `writeScriptedDefinition`. It writes the same definition, with `SCRIPTED_UPDATE` in its `env`, as the only item of the file `harnessDefinitions` of `controllerFiles`, for a server that runs as its own process.
+3. Export `writeScriptedDefinition`. It writes the result of `buildScripted()` (with its `seed`), with `env: { SCRIPTED_UPDATE: "off" }` (T02 step 8, T03 HRN-6 test), as the only item of the file `harnessDefinitions` of `controllerFiles`, for a server that runs as its own process.
 4. In `e2e-target.ts`, call `writeScriptedDefinition` for the `home` of each target before the tests of the target.
 
 **Tests**
@@ -369,7 +369,7 @@ Expected: `14 pass`, `0 fail`; exit code 0.
   - `startServe` in `src/testing/run-cli.ts`: `startServe(home: string, options?: { args?: string[]; env?: Record<string, string> }): Promise<{ url: string; pid: number; stop(): Promise<number> }>` (M3-S2-T02)
   - `workspace.create` in `src/shared/api/workspaces.ts`: `workspace.create({ projectId: string; prompt?: string; name?: string; base?: string; hostId?: string; harness?: string; model?: string; nested?: boolean; egress?: Egress; limits?: Limits }): Workspace` (M3-S2-T08)
   - `makeAgentCommands` in `src/controller/harnesses/start-command.ts`: `makeAgentCommands(harness: KnownHarness): AgentCommands` (M3-S3-T02c)
-  - `makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands): StartStep[]` (M2-S7-T11)
+  - `makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands, givenAudit?: Audit): StartStep[]` (M2-S7-T11, source)
   - `runAgentStep` in `src/controller/lifecycle/agent-start.ts`: `runAgentStep(context: StartContext, commands: AgentCommands): Promise<Outcome<true>>` (M2-S7-T11)
   - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
@@ -477,7 +477,7 @@ Expected: `8 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 **Steps**
 1. The default harness of a project is the one of the first complete case, and its definition comes in M3-S6. Until then, a start with the default fails with `harness-not-available`. Thus each test must select a harness.
 2. In `command-line.test.ts` and `demo-m3-s2.ts`, add `"--harness", "scripted"` to `project add`. In `demo-m3-s2.ts`, call `writeScriptedDefinition` for the temporary home before `serve`.
-3. In the four files of M2 (`start`, `startup-sequence`, `stop` and `reconcile`) and in `m2.ts`, the test gives its own `AgentCommands` as the option or the part `agent`. Give `makeAgentCommands` of the harness `scripted` there, from `loadHarnesses([await buildScripted()], <an absent path>)`, in place of `test-agent.sh`.
+3. In the three files of M2 (`start`, `stop` and `reconcile`) and in `m2.ts`, the test gives its own `AgentCommands` as the option or the part `agent`. Give `makeAgentCommands` of the harness `scripted` there, from `loadHarnesses([await buildScripted()], <an absent path>)`, in place of `test-agent.sh`.
 4. Where such a test reads `/home/agent/test-agent.log`, read the lines with the type `prompt` of `/home/agent/.scripted/record.jsonl`. Change no name of a test, no expected number and no time limit.
 5. In `lifecycle-tests.test.ts`, read each file of `tests/e2e/` as text. A file that contains `createWorkspace(`, `workspace.create`, `startScriptedWorkspace` or `"new"` must contain `forEachTarget(`, and one of `startScriptedWorkspace`, `buildScripted` and `"scripted"`.
 
@@ -528,7 +528,7 @@ Expected: `2 pass`, `0 fail`; `0 fail`; the last line is `M2 DEMO PASSED`; the l
   - `LINK_CATALOG` in `src/shared/link/catalog.ts`: `const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>>` (M2-S5-T02)
   - `SupervisorPart` in `src/supervisor/supervisor.ts`: `type SupervisorPart = { handlers?(session: LinkSession): LinkHandlers; hello?(): Partial<HelloAnswer>; onData?(session: LinkSession, frame: Frame): void; onLinkClosed?(session: LinkSession): void; onStart?(events: StateEvents): void }` (M2-S6-T08)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
-  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen">>` (M2-S5-T05)
+  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen" | "not_readable">>` (M2-S5-T05, source)
   - `Terminals` in `src/supervisor/terminals.ts`: `class Terminals { constructor(deps: { clock: Clock; onChange?: () => void }); list(): TerminalDetails[]; stop(): Promise<void>; input(id: string): Found<InputTarget> }` (M2-S6-T07)
   - `StateEvents` in `src/supervisor/state-events.ts`: `class StateEvents { constructor(instance: string, send: (name: string, data: StateEventData) => void); publish(name: string, values: ReadonlyMap<string, unknown>): void; announce(name: string, fields: Record<string, unknown>): void; revision(): number }` (M2-S6-T08)
   - `AGENT_STATES` in `src/shared/agent-status.ts`: `const AGENT_STATES: readonly ["starting", "working", "idle", "waiting", "signed-out", "limited", "failed", "exited", "unknown"]` (M2-S5-T13b)
@@ -625,7 +625,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `SupervisorPart.onGuestLine` in `src/supervisor/supervisor.ts`: `onGuestLine?(line: string): Promise<string | undefined>`
   - `startGuestSocket` in `src/supervisor/guest-socket.ts`: `startGuestSocket(path: string, answer: (line: string) => Promise<string | undefined>): Promise<Outcome<{ stop(): Promise<void> }, "cannot_listen">>`
 - Uses:
-  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen">>` (M2-S5-T05)
+  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen" | "not_readable">>` (M2-S5-T05, source)
   - `SupervisorPart` in `src/supervisor/supervisor.ts`: `type SupervisorPart = { handlers?(session: LinkSession): LinkHandlers; hello?(): Partial<HelloAnswer>; onData?(session: LinkSession, frame: Frame): void; onLinkClosed?(session: LinkSession): void; onStart?(events: StateEvents): void }` (M2-S6-T08)
   - `startGuestSocket` in `src/supervisor/guest-socket.ts`: `startGuestSocket(path: string): Promise<Outcome<{ stop(): Promise<void> }, "cannot_listen">>` (M2-S5-T05b)
   - `AgentRuns` in `src/supervisor/agent-status/agent-run.ts`: `class AgentRuns implements SupervisorPart { constructor(deps: { clock: Clock; ids: IdSource }); open(params: AgentOpenParams): OpenedRun; newest(): AgentRun | undefined; onChange(listener: (run: AgentRun, params: AgentOpenParams) => void): () => void }` (M3-S3-T05)
@@ -954,7 +954,7 @@ Expected: `19 pass`, `0 fail`; exit code 0.
 **Goal.** A person starts a harness that ended, and the agent continues its conversation after a restart.
 
 **Steps**
-1. Add `launch <workspace> ["<text>"] [--new]` to `WORKSPACE_COMMANDS`. It sends `agent.launch` with the text as `prompt`, and `resume: false` for `--new`.
+1. Add `launch <workspace> ["<text>"] [--new]` to `WORKSPACE_COMMANDS`. It sends `agent.launch` with the text as `prompt` (absent without text), `resume: false` for `--new` and `resume: true` without it (LFC-16 test).
 2. The text after a success is `The agent of <name> starts and continues its conversation.`, or `The agent of <name> starts a new conversation.` for `--new`.
 3. For `state-not-permitted`, print the error of the server without a change.
 4. In the end-to-end tests, count the lines with the type `prompt` in `/home/agent/.scripted/record.jsonl`.
@@ -1095,6 +1095,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `writeScriptedDefinition` in `src/testing/scripted-harness/definition.ts`: `writeScriptedDefinition(directories: ManamurlDirectories): Promise<void>` (M3-S3-T02b)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
 
 **Goal.** One script shows an agent from its task prompt to its end.
 
