@@ -125,7 +125,7 @@ async function waitFor(
 }
 
 function cleanServiceText(text: string): string {
-  return stripControlCharacters(outsideText(text, "service")).slice(0, 2000);
+  return stripControlCharacters(outsideText(text, "service")).slice(0, 8000);
 }
 
 function shellQuote(text: string): string {
@@ -331,6 +331,9 @@ async function step1(state: DemoState, controller: Controller): Promise<string> 
     clearInterval(timer);
   }
   if (made.kind !== "success") {
+    for (const entry of controller.store.list(failedStartKind)) {
+      console.error(cleanServiceText(entry.value.explanation));
+    }
     fail(1, `createWorkspace failed: ${outcomeMessage(made)}`);
   }
   const workspaceId = made.value.workspaceId;
