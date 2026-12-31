@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Controller } from "../controller/components/start-controller";
 import { startController } from "../controller/components/start-controller";
+import type { HostService } from "../controller/hosts/host-service";
+import type { HostStatus } from "../controller/hosts/host-state";
 import type { EnginePrograms } from "../controller/hosts/select-engine";
 import type { StoreFaults } from "../controller/store/faults";
 import type { ByteProcess } from "../controller/transport/host-command";
@@ -10,6 +12,7 @@ import { openHostStream } from "../controller/transport/host-command";
 import { assertNever } from "../shared/bug";
 import type { Clock } from "../shared/clock";
 import type { IdSource } from "../shared/id-source";
+import { notKnown } from "../shared/known";
 import type { HelloAnswer } from "../shared/link/schemas";
 import { failure, type Outcome, success } from "../shared/outcome";
 import {
@@ -19,6 +22,7 @@ import {
   workspaceKind,
 } from "../shared/records/projects";
 import { realEnvironment } from "./isolation";
+import type { LifecycleBench } from "./lifecycle-bench";
 import { SequenceIdSource, TestClock } from "./test-clock";
 import type { TestSupervisor } from "./test-supervisor";
 
@@ -128,6 +132,45 @@ export async function startTestController(options?: {
       if (temporary) {
         await rm(home, { recursive: true, force: true });
       }
+    },
+  };
+}
+
+export async function benchController(
+  bench: LifecycleBench,
+): Promise<{ controller: Controller; stop(): Promise<void> }> {
+  const started = await startTestController({ clock: bench.clock });
+  const base = started.controller;
+  const deps = bench.deps;
+  const hosts: HostService = {
+    ...base.hosts,
+    status(hostId: string): HostStatus {
+      const host = deps.hostOf(hostId);
+      switch (host.kind) {
+        case "success":
+          return host.value.status();
+        case "failure":
+        case "unknown":
+          return { state: "offline", cause: host.message, containers: notKnown(host.message) };
+        default:
+          return assertNever(host);
+      }
+    },
+  };
+  const controller: Controller = {
+    ...base,
+    store: deps.store,
+    clock: deps.clock,
+    ids: deps.ids,
+    logger: deps.logger,
+    problems: deps.problems,
+    lifecycle: deps,
+    hosts,
+  };
+  return {
+    controller,
+    async stop(): Promise<void> {
+      await started.stop();
     },
   };
 }
