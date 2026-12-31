@@ -99,6 +99,13 @@ const CONTAINER_VALUE_OPTIONS = new Set([
   "--publish",
   "--workdir",
   "--entrypoint",
+  "--ip",
+  "--memory",
+  "--cpus",
+  "--pids-limit",
+  "--restart",
+  "--sysctl",
+  "--device",
 ]);
 const CONTAINER_FLAG_OPTIONS = new Set([
   "--rm",
@@ -125,7 +132,7 @@ const VOLUME_NETWORK_VALUE_OPTIONS = new Set([
   "--config",
   "--config-from-file",
 ]);
-const VOLUME_NETWORK_FLAG_OPTIONS = new Set(["--internal"]);
+const VOLUME_NETWORK_FLAG_OPTIONS = new Set(["--internal", "--disable-dns"]);
 
 function containerName(args: readonly string[]): string | undefined {
   let name: string | undefined;

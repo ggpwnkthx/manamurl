@@ -34,7 +34,8 @@ forEachTarget("e2e lifecycle", (target) => {
       const id = created.value.workspaceId;
       const names = workspaceNames(id);
       const creates = current.commands.filter(
-        (command) => command[0] === "create" && command.includes(names.main),
+        (command) =>
+          command[0] === "create" && command[command.indexOf("--name") + 1] === names.main,
       );
       expect(creates).toHaveLength(1);
 
