@@ -1,9 +1,11 @@
 import { isIPv4 } from "node:net";
 import type { Logger } from "../controller/diagnostics/logger";
+import type { CallTarget } from "../shared/api/method";
 import { Bug } from "../shared/bug";
 import type { Clock } from "../shared/clock";
 import type { IdSource } from "../shared/id-source";
 import { failure, type Outcome, success } from "../shared/outcome";
+import { handleCall } from "./calls";
 import type { TokenState } from "./token";
 
 export const DEFAULT_ADDRESS = "127.0.0.1"; // CMP-11
@@ -17,6 +19,7 @@ export type ServerOptions = {
   ids: IdSource;
   logger: Logger;
   token?: TokenState;
+  target?: CallTarget;
 };
 
 export type RunningServer = {
@@ -24,6 +27,12 @@ export type RunningServer = {
   port: number;
   url: string;
   stop(): Promise<void>;
+};
+
+const NO_CONTROLLER: CallTarget = {
+  async call() {
+    return failure("function-not-available", "The server has no controller.");
+  },
 };
 
 function isLoopbackAddress(address: string): boolean {
@@ -63,7 +72,7 @@ export async function startServer(
     kind: "closed",
     cause: "The server has no token.",
   };
-  void token;
+  const target: CallTarget = options.target ?? NO_CONTROLLER;
 
   if (!isLoopbackAddress(address) && options.encryptedRoute !== true) {
     return failure("address-not-permitted", `The address ${address} is not a loopback address.`);
@@ -80,6 +89,14 @@ export async function startServer(
           return new Response("manamurl", {
             status: 200,
             headers: { "Content-Type": "text/plain" },
+          });
+        }
+        if (url.pathname.startsWith("/api/")) {
+          return handleCall(request, {
+            token,
+            target,
+            ids: options.ids,
+            logger: options.logger,
           });
         }
         return new Response(null, { status: 404 });
