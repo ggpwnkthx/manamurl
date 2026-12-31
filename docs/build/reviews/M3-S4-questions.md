@@ -77,3 +77,68 @@
 - Proposal: (a), because Gives writes `statusTested: boolean` and step 3 depends on an explicit value; the two T04 tests need the normal untrusted false? no, they test a structured event and record state, so `statusTested: true` keeps their assertions.
 - Evidence: M3-S4-T04 test `AST-26: after a stop only the other source counts` and `AST-26: without a structured source left the state is unknown` construct an `AgentRun`; `AgentRunOptions` from M3-S4-T02b has `{ runId, terminal, clock, statusInterface?, onChange, screen, lastInputAt }`.
 - Status: open
+
+## M3-S4 question 7 M3-S4-T06 changes MachineState but its Gives line does not list the new field
+
+- Task: M3-S4-T06
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-04.md M3-S4-T06 Gives and step 2
+- Quote: "let `prompts` keep its sequence, and keep the texts in a new optional field `promptTexts: Record<string, string>` of `MachineState`."
+- Problem: The card changes the exported type `MachineState` in `src/supervisor/agent-status/machine.ts`, but its Gives line lists only `DETAIL_LIMIT` and `limitDetail`. The plan's registry of names and the types that later cards see therefore keep the old `MachineState` without `promptTexts`, and the card rules say a card cannot change its Gives line.
+- Options: (a) add the new `MachineState` signature with `promptTexts?: Record<string, string>` to the Gives line of M3-S4-T06 (b) keep the prompt texts in a private side table in `machine.ts` so `MachineState` does not change
+- Proposal: (a), because `step` is a pure function over `MachineState` and must keep the prompt identifier and its text together; a side table would have no entry in the pure state and could leak between tests.
+- Evidence: M3-S3-T07 gives `MachineState` without `promptTexts`; M3-S4-T01 and M3-S4-T03 list each changed `MachineState` signature in Gives.
+- Status: open
+
+## M3-S4 question 8 T07 changes noteAgentEnd in agent-start.ts, which Files does not name
+
+- Task: M3-S4-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-04.md M3-S4-T07 Files and step 5
+- Quote: "- Files: create `src/controller/agent-status/receive.ts`; ... change `src/controller/components/start-controller.ts`; change `src/supervisor/agent-status/agent-run.ts`; change `tests/e2e/agent.test.ts`" / "The state of the controller, `noteAgentEnd` and the notices then use `lastAgentStatus` in place of `agent()`."
+- Problem: `noteAgentEnd` is in `src/controller/lifecycle/agent-start.ts`, which is not in the Files line of M3-S4-T07, and it currently calls `agent()` of `statusOf` from M3-S3-T08b. The card asks that it use `lastAgentStatus` instead, which cannot be changed in a file outside Files.
+- Options: (a) add `src/controller/lifecycle/agent-start.ts` to the Files of M3-S4-T07 and change `noteAgentEnd` only from `statusOf(...).agent()` to `lastAgentStatus(workspaceId)` (b) leave `noteAgentEnd` on `statusOf(...).agent()` and only change the state and notices
+- Proposal: (a), because AST-34 and step 5 want one place, `receiveStatus`, to accept status data, and `noteAgentEnd` must see the checked status with its `receivedAt` from the same source as the state.
+- Evidence: `grep -n 'noteAgentEnd' src/controller/lifecycle/agent-start.ts` shows the definition in that file; M3-S3-T08b Files names `src/controller/lifecycle/agent-start.ts`.
+- Status: open
+
+## M3-S4 question 9 subscribe and receiveStatus have no logger for an exception of a listener
+
+- Task: M3-S4-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-04.md M3-S4-T07 step 4 and Gives subscribe
+- Quote: "Export `lastAgentStatus`, which gives `ABSENT` before the first status, and `subscribe`, whose result removes the listener. An exception in one listener goes to the log, and the others are called."
+- Problem: `receive.ts` has no logger parameter or `Logger` in its Given signatures or Uses, and controller code may not use `console` (rule R8). Thus the required log entry has no logger and no event, message, code or request fields.
+- Options: (a) add an exported setup function `setStatusLogger(logger: Logger): void` to `receive.ts` that `startController` calls with its logger, and log `{ level: "error", event: "agent.status_listener_failed", message: "A status listener failed.", code: "internal-error", cause: <text of the error> }` for each throw (b) change `subscribe(listener, onError?)` or `receiveStatus` to take a logger parameter (c) another way to log
+- Proposal: (a), because `subscribe` is used by M4-S1 without a logger and `receiveStatus` has a fixed Gives signature; one controller has one logger and its start sets it, as other controller parts get theirs at start.
+- Evidence: `LogInput` requires `event` and `message`; diagnostics table 1 requires `code` and `cause` at level `error`; `scripts/check-rules.ts` R8 refuses `console.` outside cli, agentcmd, scripts and tests.
+- Status: open
+
+## M3-S4 question 10 receiveStatus gives no rule for most fields of AgentStatus and for the source after a bad state or age
+
+- Task: M3-S4-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-04.md M3-S4-T07 step 2
+- Quote: "A state that is not in `AGENT_STATES` gives `unknown`. `ageMs` must be a number from 0 to 31536000000; else use 0 and the state `unknown`. `background` must be an integer from 0 to 10000, else leave it out. `message` and `cause` go through `limitDetail`."
+- Problem: The card says `receiveStatus` checks each value and is the only place that accepts an AgentStatus, but it gives no check or result for `source`, `stopped`, `exitCode` and `signal`, no result for a non-string `message` or `cause`, and no `source` value when the state or `ageMs` is invalid. A status with `state: "bad"` could keep `source: "event"` or become `source: "none"`; both are possible under the text.
+- Options: (a) check `source` is one of the `StatusSource` values (else `none`), `stopped` is an array of only `"event"` and `"record"` (else leave out), `exitCode` is an integer from 0 to 255 (else leave out), `signal` is a nonempty string (else leave out), a non-string `message` or `cause` is left out, and a bad `state` or `ageMs` keeps a valid `source` if there is one and otherwise uses `none` (b) another set of checks and fallbacks
+- Proposal: (a), because those are the fields and types of M3-S3-T05 `AgentStatus`, a bad value of one field must not remove a good source, and `unknown` with a known source still tells a reader which source disagreed; `none` states that no source is known.
+- Evidence: `AgentStatus` in M3-S3-T05 has `source`, `stopped`, `exitCode` and `signal`; `Source` is `"process" | "event" | "record" | "activity" | "screen" | "none"`; M3-S3-T08b uses `agentStatusSchema` before T07, and T07 does not say which schema checks remain.
+- Status: open
+
+## M3-S4 question 11 agentView for an unreachable workspace does not say which other status fields stay
+
+- Task: M3-S4-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-04.md M3-S4-T08 step 3
+- Quote: "If `shown` of the workspace in `viewsOf` is `unreachable`, give `state: \"unknown\"`, the source `none`, the cause `The workspace does not answer.`, `lastKnown` with the last state, and its age (AST-40)."
+- Problem: An `AgentView` is an `AgentStatus`, so it also has `message`, `background`, `exitCode`, `signal` and `stopped`. The step replaces the state, source and cause and adds `lastKnown`, but does not say whether the old message, background count, exit code, signal and stopped sources stay on an unreachable view. A person can see those fields and a reader can use them.
+- Options: (a) keep `receivedAt` and the computed `ageMs`, set `lastKnown` to the last state, and leave out `message`, `background`, `exitCode`, `signal` and `stopped` (b) keep every field of the last status and change only `state`, `source`, `cause` and `lastKnown`
+- Proposal: (a), because table 4 of Agent status gives a client for `unknown` only the cause, the last known state and its age, and an old message or exit code of an unreachable workspace would show stale data as present.
+- Evidence: `docs/specs/agents/agent-status.md` table 4 row `unknown`; `AgentStatus` in M3-S3-T05 has the five optional fields; M3-S4-T08 Gives `AgentView = Omit<AgentStatus, "runId"> & { runId: string; lastKnown?: AgentState }`.
+- Status: open

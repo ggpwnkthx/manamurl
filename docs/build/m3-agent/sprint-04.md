@@ -509,6 +509,7 @@ Expected: `17 pass`, `0 fail`; `13 pass`, `0 fail`; exit code 0.
   - `subscribe` in `src/controller/agent-status/receive.ts`: `subscribe(listener: (workspaceId: string, status: ReceivedStatus) => void): () => void`
 - Uses:
   - `AgentRuns` in `src/supervisor/agent-status/agent-run.ts`: `class AgentRuns { constructor(deps: { clock: Clock; ids: IdSource }); open(params: AgentOpenParams, view: { screen(): string[]; lastInputAt(): number | undefined }): OpenedRun; newest(): AgentRun | undefined; onChange(listener: (run: AgentRun, params: AgentOpenParams) => void): () => void }` (M3-S4-T02b)
+  - `Terminals` in `src/supervisor/terminals.ts`: `class Terminals { constructor(deps: { clock: Clock; onChange?: () => void }); list(): TerminalDetails[]; stop(): Promise<void>; input(id: string): Found<InputTarget> }` (M2-S6-T07)
   - `noteAgentEnd` in `src/controller/lifecycle/agent-start.ts`: `noteAgentEnd(controller: Controller, workspaceId: string): Promise<Outcome<true>>` (M3-S3-T08b)
   - `WorkspaceStatus` in `src/controller/transport/workspace-status.ts`: `class WorkspaceStatus { baseline(hello: HelloAnswer): void; apply(event: string, changes: StateChanges): void; view(): LinkStatusView | undefined; terminals(): ReadonlyMap<string, TerminalDetails>; ports(): Found<readonly number[]>; agent(): Found<AgentStatus & { receivedAt: number }> }` (M3-S3-T08b)
   - `statusOf` in `src/controller/components/workspace-access.ts`: `statusOf(controller: Controller, workspaceId: string): Found<WorkspaceStatus>` (M3-S1-T08c)
@@ -571,6 +572,8 @@ Expected: `3 pass`, `0 fail`; `14 pass`, `0 fail`; exit code 0.
   - `lastAgentStatus` in `src/controller/agent-status/receive.ts`: `lastAgentStatus(workspaceId: string): Found<AgentStatus & { receivedAt: number }>` (M3-S4-T07)
   - `viewsOf` in `src/controller/components/workspace-access.ts`: `viewsOf(controller: Controller): WorkspaceView[]` (M3-S1-T08b)
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; registry: SecretRegistry; problems: Problems; hosts: HostService; projects: ProjectService; refresher: Refresher; lifecycle: LifecycleDeps; clock: Clock; ids: IdSource; stop(): Promise<void> }` (M3-S1-T02)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
 
 **Goal.** Each reader gets the three values from one function, also when the workspace cannot be reached.
 
