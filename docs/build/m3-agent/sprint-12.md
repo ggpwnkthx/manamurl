@@ -56,14 +56,16 @@ Expected: exit code 0; `true`.
   - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `LifecycleBench` in `src/testing/lifecycle-bench.ts`: `type LifecycleBench = { setSupervisor(s: SupervisorScript): void; supervisor(id: string): TestSupervisor; received(): Promise<LinkCall[]>; commands(): { at: number; argv: string[] }[]; restartController(): Promise<void> } // also hostId projectId deps clock engine directory addWorkspace read stop` (M2-S7-T01b)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
+  - `labelDifference` in `src/controller/containers/remove-object.ts`: `labelDifference(name: string, labels: Record<string, string>, expected: Record<string, string>): Found<string>` (M2-S1-T11, source)
 
 **Goal.** One function deletes all objects of a workspace on its host, and no volume goes away before the mirror has the saved work. T01b calls it.
 
 **Steps**
-1. In `delete-objects.ts`, export `deleteWorkspaceObjects`. The engine is that of `deps.hostOf(<host of the record>)`; its failure gives `unknown("no_answer", ...)`. First call `deps.links.close(workspaceId)`, then `replaceContainers(engine, workspaceId, { reason: "removal" })`.
+1. In `delete-objects.ts`, export `deleteWorkspaceObjects`. The engine is that of `deps.hostOf` for the `hostId` of the workspace record read with `workspaceKind`; a failure gives `unknown("no_answer", <its message>)` and an unknown goes back. First call `deps.links.close(workspaceId)`, then `replaceContainers(engine, workspaceId, { reason: "removal" })`.
 2. Before the first volume, read each reference of `saved.report.refs` below `saved.prefix` in the mirror `saved.mirror` with `runGit`. If one is absent or has a different commit, return `failure("objects_stay", "The mirror does not have the saved work.")` (SNP-17). With `saved: null`, there is nothing to read.
 3. Call `removeWorkspaceVolume` for `codeVolume`, `homeVolume`, `engineVolume` and `ownerVolume` of `workspaceNames(workspaceId)`, with the workspace and its project as `expected`. It reads the labels and then sends `volume rm`. Do not delete the repository volume.
-4. Read the network of `workspaceNames` with `inspect("network", name)` of the `HostEngine`. If its label `manamurl.workspace` is the workspace identifier, send `network rm <name>` with `change`. A different label gives `objects_stay`.
+4. Read the network of `workspaceNames` with `inspect("network", name)` of the `HostEngine`. If its label `manamurl.workspace` is the workspace identifier, send `network rm <name>` with `change`. Use `labelDifference(name, labels, { "manamurl.workspace": workspaceId })`; a found difference gives `failure("objects_stay", its item)`.
 5. An object that the engine shows as absent is a success, thus a repeat of the function has the same result.
 6. The first `failure` ends the function with `failure("objects_stay", "<name>: <cause>")`. The first `unknown` ends it with `unknown` and the name in the message.
 
@@ -112,16 +114,17 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `removalAnswer` in `src/controller/snapshot/removal-record.ts`: `removalAnswer(workspaceId: string, record: RemovalRecord): Removal` (M3-S11-T11)
   - `removeWorkspaceRecords` in `src/controller/data-model/remove.ts`: `removeWorkspaceRecords(store: Store, removal: RemovalRecord): Promise<Outcome<Committed, StoreRefusal | "absent">>` (M0-S3-T09)
   - `runControlled` in `src/controller/lifecycle/control.ts`: `runControlled<T>(deps: LifecycleDeps, workspaceId: string, sequence: string, work: (signal: AbortSignal) => Promise<Outcome<T, string>>): Promise<Outcome<T, string>>` (M2-S9-T05)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">>` (M2-S8-T09)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">>` (M2-S8-T09, source)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
 
 **Goal.** One controller function saves the work, deletes all objects of the workspace and leaves a removal record. This is the simple case: the snapshot is complete.
 
 **Steps**
-1. In `remove-workspace.ts`, export the names of `Gives`. Import the types of the caller and of the answer from the files from which `src/controller/snapshot/removal-record.ts` imports them.
-2. An absent record gives `not_found`. Do all other work in `runControlled` with the sequence `removal`. Its refusals for a workspace without control give `not_owner`.
+1. In `remove-workspace.ts`, export the names of `Gives`. Import `ActionCaller` and `Removal` from the files from which `src/controller/snapshot/removal-record.ts` imports them.
+2. An absent record gives `failure("not_found", "There is no workspace <workspaceId>.")`. Do all other work in `runControlled` with the sequence `removal`. A `failure` of `runControlled` gives `failure("not_owner", <its message>)`; its `unknown` goes back unchanged.
 3. Call `saveWork(deps, workspaceId, operationId)`. Continue only for `success` with the report result `complete`. Else return `failure("snapshot_failed", <the message>)`. T02 gives the other cases. The tests make the supervisor script and the bare mirror as "src/controller/snapshot/save-work.test.ts" does it.
 4. Store the state `removing` with `changeState` and the transition `T14`, before the first engine command that deletes.
 5. Call `deleteWorkspaceObjects` with the saved work. Return its `failure` or `unknown`: the workspace record stays.
@@ -168,6 +171,7 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `makeRemovalRecord` in `src/controller/snapshot/removal-record.ts`: `makeRemovalRecord(workspace: WorkspaceRecord, input: { by: ActionCaller; reason?: string; at: number; savedWork: SavedWork | null; confirmedLoss?: string; hostLost: boolean; mirror: string }): RemovalRecord` (M3-S11-T11)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `LifecycleBench` in `src/testing/lifecycle-bench.ts`: `type LifecycleBench = { setSupervisor(s: SupervisorScript): void; supervisor(id: string): TestSupervisor; received(): Promise<LinkCall[]>; commands(): { at: number; argv: string[] }[]; restartController(): Promise<void> } // also hostId projectId deps clock engine directory addWorkspace read stop` (M2-S7-T01b)
+  - `makeSnapshotDeps` in `src/controller/snapshot/save-work.ts`: `makeSnapshotDeps(deps: LifecycleDeps): SnapshotDeps` (M3-S11-T02c)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
 
@@ -177,10 +181,10 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 1. In `decide.ts`, export the names of `Gives`. A `confirmation` exists only if the command has `loss: true`.
 2. If the kind of `confirmation.by` is not `person`, `decideRemoval` gives `failure("person_only", ...)`, also if the snapshot is complete (SNP-21).
 3. Then `agentStart: "none"` gives `no_work` (SNP-48), `snapshot: "no_repository"` gives `no_work`, and `snapshot: "complete"` gives `saved`.
-4. An `incomplete` or `failed` snapshot without a confirmation gives `failure("loss_not_confirmed", ...)`. With a confirmation for `presentEffect`, it gives `confirmed`. With a different effect, it gives `failure("effect_changed", ...)`.
-5. In `removeWorkspace`, call `saveWork` only if the agent-start mark is not `none`. Map its reason `no_repository` to `no_repository`. Each other `failure` and each `unknown` is `failed`.
-6. Then call `decideRemoval` in the place of the condition of T01b step 3, before the state `removing`. Until T03, `presentEffect` is `effectIdentifier` of the empty items, the omitted items and the failure text.
-7. For `confirmed`, give `confirmedLoss` to `makeRemovalRecord`: the failure text, or one line `<path>: <cause>` for each omitted item. For `no_work`, `savedWork` is `null`.
+4. An `incomplete` or `failed` snapshot without a confirmation gives `failure("loss_not_confirmed", ...)`. With a confirmation for `presentEffect`, it gives `confirmed`. With a different effect, it gives `failure("effect_changed", "The effect changed after the question.")`.
+5. In `removeWorkspace`, call `saveWork` only if the agent-start mark is not `none`. A `success` gives `saved` and `snapshot` as the report `result`, with its `omitted` and `failure`; a `failure` with reason `no_repository` gives `no_repository`; each other `failure` and each `unknown` gives `failed`, with its message as the failure text.
+6. Then call `decideRemoval` in the place of the condition of T01b step 3, before the state `removing`. Until T03, `presentEffect` is `effectIdentifier({ items: [], losses: <the omitted items>, failure: <the failure text if there is one> })`.
+7. For `confirmed`, give `confirmedLoss` to `makeRemovalRecord`: the failure text, or one line `<path>: <cause>` for each omitted item, joined with a line feed. For `no_work`, `savedWork` is `null`.
 
 **Tests**
 
@@ -231,15 +235,17 @@ Expected: `7 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
   - `runControlled` in `src/controller/lifecycle/control.ts`: `runControlled<T>(deps: LifecycleDeps, workspaceId: string, sequence: string, work: (signal: AbortSignal) => Promise<Outcome<T, string>>): Promise<Outcome<T, string>>` (M2-S9-T05)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
+  - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01, source)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
 
 **Goal.** The person sees the failure or each omitted item before the answer, and the answer is valid only for that list.
 
 **Steps**
 1. In `removal-effect.ts`, export `readRemovalEffect`. Its caller has the lock of the workspace. It moves the call of `saveWork` and its mapping from `removeWorkspace` to this function. `losses` has the omitted items, and `failure` has the text of a failed snapshot. For the mark `none`, it makes no snapshot.
 2. `items` has one entry with the action `delete` for each container, volume and network name of `workspaceNames`, with the kinds `container`, `volume` and `network`. `id` is the effect identifier, calculated as in T02 step 6.
-3. For a workspace that is not `running` and whose stored `savedWork.valid` is `true`, use this saved work and make no new snapshot run.
+3. For the workspace record read with `workspaceKind` that is not `running` and whose stored `savedWork.valid` is `true`, use this saved work and make no new snapshot run; `snapshot` is the report `result`.
 4. In `removeWorkspace`, call `readRemovalEffect` in its `runControlled`, and give its `id` as `presentEffect` to `decideRemoval`. An older confirmation thus gives `effect_changed` (SNP-22).
-5. In `src/controller/lifecycle/calls.ts`, register `workspace.remove` with `controller.effects.register`. Its function calls `readRemovalEffect(makeSnapshotDeps(controller.lifecycle), ...)` with a new operation identifier of `controller.ids`, in `runControlled` with the sequence `removal_effect`. A refusal of `runControlled` is `not_owner`.
+5. In `src/controller/lifecycle/calls.ts`, register `workspace.remove` with `controller.effects.register`. Its function calls `readRemovalEffect(makeSnapshotDeps(controller.lifecycle), params.id, newOperationId(controller.ids, controller.clock))` in `runControlled` with sequence `removal_effect`. It gives `effect` and maps refusals as in step 7.
 6. In `lifecycleHandlers`, add `workspace.remove`. It calls `removeWorkspace` with `by: { kind: "person" }`, `effect` and `loss`. Its operation identifier is the first 32 hexadecimal digits of the SHA-256 of `remove:<operation>`, because the server records the operation itself. It does not call `Effects.check`, because `removeWorkspace` compares the effect itself.
 7. Map the reasons: `not_found` to `object-not-known`, `not_owner` to `not-owner`, `loss_not_confirmed` to `loss-not-confirmed`, `effect_changed` to `effect-changed`, `snapshot_failed` to `snapshot-failed`, `objects_stay` to `engine-refused`, `person_only` to `internal-error`. An `unknown` gives `engine-no-answer`.
 
@@ -288,7 +294,7 @@ Expected: `3 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
   - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `effectIdentifier` in `src/shared/effect.ts`: `effectIdentifier(content: EffectContent): string` (M3-S2-T09)
   - `readRemovalEffect` in `src/controller/lifecycle/removal/removal-effect.ts`: `readRemovalEffect(deps: SnapshotDeps, workspaceId: string, operationId: string): Promise<Outcome<{ effect: RemovalEffect; id: string; snapshot: RemovalFacts["snapshot"]; saved: SavedWork | null }, "not_found" | "not_owner">>` (M3-S12-T03)
-  - `RemovalEffect` in `src/controller/lifecycle/removal/removal-effect.ts`: `type RemovalEffect = { items: EffectItem[]; losses: OmittedItem[]; failure?: string }` (M3-S12-T03)
+  - `makeSnapshotDeps` in `src/controller/snapshot/save-work.ts`: `makeSnapshotDeps(deps: LifecycleDeps): SnapshotDeps` (M3-S11-T02c)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `runWithAnswer` in `src/testing/run-with-answer.ts`: `runWithAnswer(argv: string[], answers: string[], options?: { env?: Record<string, string>; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; output: string }, "not_found">>` (M3-S11-T12)
   - `manamurl rm` in `src/cli/commands/remove.ts`: `manamurl rm <workspace> [--force]` (M3-S2-T11)
@@ -301,16 +307,16 @@ Expected: `3 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 2. If the container does not run, the command fails, the output is not a number, or there is no answer, `bytes` is `null`. The removal can continue.
 3. In `save-work.ts`, add the optional member `whileRunning` to `SnapshotDeps`. In `snapshot-run.ts`, `runForSnapshot` calls it after the snapshot and before the stop of the container. An error in it does not change the result.
 4. In `readRemovalEffect`, read the sizes. For a workspace that does not run, read them in `whileRunning` of the dependencies that it gives to `saveWork`. Put `<role> volume, <bytes> bytes` or `<role> volume, size not known` into the `name` of the item of this volume. With a stored valid snapshot, no container runs and the size is not known.
-5. Add one item `{ kind: "ignored files", id: "total", name: "<n> ignored files, <bytes> bytes", action: "delete" }`, and one item of this kind for each of the first 100 paths of `report.ignored`, with the path as `id` and `name`. Without an ignored file, add none.
+5. Add one item `{ kind: "ignored files", id: "total", name: "<n> ignored files, <bytes> bytes", action: "delete" }`, with `<n>` equal to `paths.length + more` and `<bytes>` equal to `bytes` of `report.ignored`, and one item of this kind for each of the first 100 paths of `report.ignored.paths`, with the path as `id` and `name`. Without an ignored file, add none.
 6. In `effects.ts`, export `stableEffect`. Let `Effects.get`, `Effects.check` and `readRemovalEffect` calculate the identifier with `effectIdentifier(stableEffect(effect))`. A size that changes thus keeps the confirmation valid. A new ignored path changes the identifier (API-45).
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `SNP-54: a size that cannot be read is not known` | `src/controller/lifecycle/removal/volume-sizes.test.ts` | `engine.answer` of the bench gives the exit code 1 for `exec`, and then `unknown`. The two results have `bytes: null`, and the item has the name `home volume, size not known`. |
-| `SNP-53: ignored files are items and no loss` | same | A report with the ignored paths `.env` and `out/` gives three items of the kind `ignored files` and `losses: []`. |
-| `SNP-54: a larger volume keeps the effect identifier` | same | Two effects that differ only in the size of the home volume have the same identifier. A third ignored path gives a different one. |
+| `SNP-54: a size that cannot be read is not known` | `src/controller/lifecycle/removal/volume-sizes.test.ts` | `engine.answer` of the bench gives the exit code 1 for `exec`, and then `unknown`. Both calls of `readVolumeSizes` give `bytes: null` for the home volume, and the home-volume item of the read effect has the name `home volume, size not known`. |
+| `SNP-53: ignored files are items and no loss` | same | The effect of `readRemovalEffect` for a report with the ignored paths `.env` and `out/` gives three items of the kind `ignored files` and `losses: []`. |
+| `SNP-54: a larger volume keeps the effect identifier` | same | Two effects that differ only in the size of the home volume have the same identifier of `effectIdentifier(stableEffect(effect))`. A third ignored path gives a different one. |
 | `SNP-53 SNP-54: the command shows the ignored files and the volume sizes` | `tests/e2e/removal.test.ts` | The agent makes an ignored `.env` of 300 bytes and 5242880 bytes in `/home/agent/big`. The output of `manamurl rm <name>` before the question `Continue? [y/N]` has `.env`, `1 ignored files, 300 bytes` and a home volume of 5242880 bytes or more. |
 
 **Acceptance**
@@ -344,11 +350,14 @@ Expected: `3 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
   - `stopContainers` in `src/controller/lifecycle/stop-containers.ts`: `stopContainers(engine: HostEngine, workspaceId: string): Promise<Outcome<{ allStopped: true }, "still_running">>` (M2-S7-T04)
   - `runForSnapshot` in `src/controller/snapshot/snapshot-run.ts`: `runForSnapshot(deps: SnapshotDeps, workspaceId: string, operationId: string): Promise<Outcome<SavedWork, "no_repository" | "snapshot_failed" | "copy_failed" | "container_failed">>` (M3-S11-T09)
   - `removeWorkspace` in `src/controller/lifecycle/removal/remove-workspace.ts`: `removeWorkspace(deps: SnapshotDeps, workspaceId: string, command: RemovalCommand, operationId: string): Promise<Outcome<Removal, WorkspaceRemovalRefusal>>` (M3-S12-T01b)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">>` (M2-S8-T09)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">>` (M2-S8-T09, source)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `LifecycleBench` in `src/testing/lifecycle-bench.ts`: `type LifecycleBench = { setSupervisor(s: SupervisorScript): void; supervisor(id: string): TestSupervisor; received(): Promise<LinkCall[]>; commands(): { at: number; argv: string[] }[]; restartController(): Promise<void> } // also hostId projectId deps clock engine directory addWorkspace read stop` (M2-S7-T01b)
+  - `makeSnapshotDeps` in `src/controller/snapshot/save-work.ts`: `makeSnapshotDeps(deps: LifecycleDeps): SnapshotDeps` (M3-S11-T02c)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
+  - `newOperationId` in `src/shared/records/identifiers.ts`: `newOperationId(ids: IdSource, clock: Clock): string` (M0-S3-T01, source)
 
 **Goal.** A file that the agent writes after the first snapshot is in the saved work, because the last snapshot comes when no agent process can run.
 
@@ -356,8 +365,8 @@ Expected: `3 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
 1. In `final-snapshot.ts`, export `finalSnapshot`. It returns `null` immediately for the decision `no_work`.
 2. Call `deps.links.close`, and `stopContainers` with the `engine` of `deps.hostOf`. Continue only after its `success`. An `unknown` goes back unchanged. A `failure` gives `failure("snapshot_failed", <its message>)`.
 3. If `decision.snapshotFailed` is `true`, return `null`: the person confirmed a failed snapshot, and SNP-23 has no effect.
-4. If the workspace did not run before the removal and its stored `savedWork.valid` is `true`, return that saved work.
-5. Else call `runForSnapshot` with a new operation identifier of `deps.ids`. A `failure` gives `failure("snapshot_failed", ...)`.
+4. If the stored `workspaceKind` record has `savedWork.valid` equal to `true`, return that saved work: T09b made it invalid when a main container ran after the snapshot.
+5. Else call `runForSnapshot` with `newOperationId(deps.ids, deps.clock)`. A `failure` gives `failure("snapshot_failed", <its message>)`.
 6. If the new report has an omitted path that is not in `decision.losses`, return `failure("effect_changed", "New items are not in the saved work: <paths>")`.
 7. In `removeWorkspace`, call `finalSnapshot` after the state `removing` and before `deleteWorkspaceObjects`. Use its result for the two and for the removal record. After a `failure`, do the transition `T15` to `error` with the message as the explanation, and delete no volume. After an `unknown`, keep `removing`.
 
@@ -399,7 +408,7 @@ Expected: `3 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
   - `decideRemoval` in `src/controller/lifecycle/removal/decide.ts`: `decideRemoval(facts: RemovalFacts): Outcome<"no_work" | "saved" | "confirmed", WorkspaceRemovalRefusal>` (M3-S12-T02)
   - `removeWorkspace` in `src/controller/lifecycle/removal/remove-workspace.ts`: `removeWorkspace(deps: SnapshotDeps, workspaceId: string, command: RemovalCommand, operationId: string): Promise<Outcome<Removal, WorkspaceRemovalRefusal>>` (M3-S12-T01b)
   - `endStart` in `src/controller/lifecycle/start.ts`: `endStart(deps: LifecycleDeps, workspaceId: string, cause: "stop_command" | "removal_command"): Promise<void>` (M2-S8-T03)
-  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transition: TransitionId, more?: StateChange): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">>` (M2-S8-T09)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">>` (M2-S8-T09, source)
   - `stopContainers` in `src/controller/lifecycle/stop-containers.ts`: `stopContainers(engine: HostEngine, workspaceId: string): Promise<Outcome<{ allStopped: true }, "still_running">>` (M2-S7-T04)
   - `continueStopping` in `src/controller/lifecycle/failed-start.ts`: `continueStopping(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "stopped" | "error" }, string>>` (M2-S7-T04)
   - `saveWork` in `src/controller/snapshot/save-work.ts`: `saveWork(deps: SnapshotDeps, workspaceId: string, operationId: string): Promise<Outcome<SavedWork, "no_repository" | "snapshot_failed" | "copy_failed" | "container_failed" | "not_permitted">>` (M3-S11-T09b)
@@ -408,14 +417,15 @@ Expected: `3 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
   - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
 
 **Goal.** A removal command ends a start. Without an agent, the workspace goes away at once. With possible work, the start stops first and a snapshot run follows.
 
 **Steps**
 1. At the start of `removeWorkspace`, before it waits for the lock, read the stored state. For `creating`, call `endStart(deps, workspaceId, "removal_command")`. It aborts the engine command in progress and records no failed start (LFC-25).
-2. In the lock, read the state and the agent-start mark again, in the transaction that stores the next state. The mark can change from `none` to `asked` before the start ends.
+2. In the lock, read the workspace record with `workspaceKind` and the agent-start mark again, in the transaction that stores the next state. The mark can change from `none` to `asked` before the start ends.
 3. With the mark `none`: store `removing` with `T14` immediately. This function makes no snapshot and sends no engine command before this write. Then delete the objects (LFC-28).
-4. With the mark `asked` or `started`: the state is `stopping` after `endStart`. Call `stopContainers`, do `T9` to `stopped`, and then continue as for a `stopped` workspace (LFC-43).
+4. With the mark `asked` or `started` and the state `stopping` after `endStart` (the state was `creating`): call `stopContainers`, do `T9` to `stopped`, and then continue as for a `stopped` workspace (LFC-43). A removal of a `running` workspace keeps the path of T03 and T05.
 5. If the state was already `stopping`, call `continueStopping`, and then continue in the same way.
 6. If the stop in step 4 or 5 gives no `success`, the snapshot is `failed` with the text `The engine did not stop the workspace.` Only a loss confirmation then permits the removal.
 7. If `decideRemoval` refuses after step 4, the workspace stays `stopped`.
@@ -468,6 +478,8 @@ Expected: `4 pass`, `0 fail`; `7 pass`, `0 fail`; exit code 0.
   - `LifecycleBench` in `src/testing/lifecycle-bench.ts`: `type LifecycleBench = { setSupervisor(s: SupervisorScript): void; supervisor(id: string): TestSupervisor; received(): Promise<LinkCall[]>; commands(): { at: number; argv: string[] }[]; restartController(): Promise<void> } // also hostId projectId deps clock engine directory addWorkspace read stop` (M2-S7-T01b)
   - `startWorkspace` in `src/controller/lifecycle/start.ts`: `startWorkspace(deps: LifecycleDeps, workspaceId: string, kind: StartKind): Promise<Outcome<{ state: "running" }, string>>` (M2-S7-T01)
   - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps, continueRemoval?: ContinueRemoval): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }` (M2-S8-T05)
+  - `changeState` in `src/controller/lifecycle/transitions.ts`: `changeState(deps: LifecycleDeps, workspaceId: string, transitionId: TransitionId, more?: StateChange): Promise<Outcome<true, "adopted" | "not_permitted" | "not_saved">>` (M2-S8-T09, source)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
 
 **Goal.** A removal that stops at any point continues, does not delete unsaved work, and leaves no object on the host.
 
@@ -522,6 +534,8 @@ Expected: `4 pass`, `0 fail`; `8 pass`, `0 fail`; exit code 0.
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
+  - `removalKind` in `src/shared/records/runs.ts`: `const removalKind: RecordKind<RemovalRecord>` (M0-S3-T05, source)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
 
 **Goal.** End-to-end tests show that a real removal writes the git reference, the omitted items or the fact that there is no saved work.
 
@@ -570,6 +584,10 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; registry: SecretRegistry; problems: Problems; hosts: HostService; projects: ProjectService; refresher: Refresher; lifecycle: LifecycleDeps; clock: Clock; ids: IdSource; stop(): Promise<void> }` (M3-S1-T02)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
+  - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08, source)
+  - `EngineAccess` in `src/controller/engine-results/engine.ts`: `type EngineAccess = { kind: EngineKind; program: string; route: HostRoute; clock: Clock; observe?: (argv: readonly string[], timeLimitMs: number | null) => void }` (M1-S1-T07, source)
+  - `EnginePrograms` in `src/controller/hosts/select-engine.ts`: `type EnginePrograms = { podman: EngineAccess; docker: EngineAccess }` (M1-S2-T04, source)
+  - `hostKind` in `src/shared/records/hosts.ts`: `const hostKind: RecordKind<HostRecord>` (M0-S3-T02, source)
 
 **Goal.** The lifecycle knows if a host is `offline` or still `connecting`. `hostOf` gives the same failure for the two.
 
@@ -620,6 +638,10 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `LifecycleDeps.hostState` in `src/controller/lifecycle/start.ts`: `hostState(hostId: string): HostState` (M3-S12-T07c)
   - `LifecycleBench.setHostState` in `src/testing/lifecycle-bench.ts`: `setHostState(hostId: string, state: HostState): void` (M3-S12-T07c)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
+  - `hostKind` in `src/shared/records/hosts.ts`: `const hostKind: RecordKind<HostRecord>` (M0-S3-T02, source)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
+  - `removalKind` in `src/shared/records/runs.ts`: `const removalKind: RecordKind<RemovalRecord>` (M0-S3-T05, source)
 
 **Goal.** One controller function replaces the workspace records of an offline host by removal records, and the workspaces come back as adopted workspaces if the host answers again.
 
@@ -635,7 +657,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `LFC-58: a removal record replaces each workspace of the host` | `src/controller/hosts/lost-host.test.ts` | A bench host after `setHostState(hostId, "offline")` with a workspace in each of the 6 stored states and an adopted one. The store has 0 workspace records of the host, 7 removal records with `hostLost: true` and still the host record, and `commands()` has no new entry. |
+| `LFC-58: a removal record replaces each workspace of the host` | `src/controller/hosts/lost-host.test.ts` | A bench host after `setHostState(hostId, "offline")` with a workspace in each stored state `creating`, `running`, `stopping`, `stopped`, `error`, `removing` and an adopted one. The store has 0 workspace records of the host, 7 removal records with `hostLost: true` and still the host record, and `commands()` has no new entry. |
 | `LFC-58: the records stay for a host that is online` | same | The result is `failure` with the reason `not_offline`, and all records are the same as before. |
 | `LFC-58: a write that fails keeps all records` | same | With the option `faults` and `failAtWrite` for this write, the result is `failure` with the reason `not_saved`, and the store has the 7 workspace records. |
 | `LFC-59: a host that is added again gets its workspaces back` | `src/controller/lifecycle/adoption.test.ts` | After the loss, call `adoptWorkspaces` with the container list of the host. The workspace record has `adopted: true`, the removal record stays, and `commands()` has no `rm`. |
@@ -681,16 +703,22 @@ Expected: `3 pass`, `0 fail`; `7 pass`, `0 fail`; exit code 0.
   - `removeProjectRecords` in `src/controller/data-model/remove-others.ts`: `removeProjectRecords(store: Store, projectId: string): Promise<Outcome<Committed, StoreRefusal | "absent" | "in_use">>` (M0-S3-T09b)
   - `runOperation` in `src/controller/store/run-operation.ts`: `runOperation<T>(store: Store, clock: Clock, request: { id: string; method: string; object: string; paramsHash: string }, action: () => Promise<Outcome<T>>): Promise<Outcome<T>>` (M0-S2-T11)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
-  - `LifecycleBench` in `src/testing/lifecycle-bench.ts`: `type LifecycleBench = { setSupervisor(s: SupervisorScript): void; supervisor(id: string): TestSupervisor; received(): Promise<LinkCall[]>; commands(): { at: number; argv: string[] }[]; restartController(): Promise<void> } // also hostId projectId deps clock engine directory addWorkspace read stop` (M2-S7-T01b)
+  - `makeSnapshotDeps` in `src/controller/snapshot/save-work.ts`: `makeSnapshotDeps(deps: LifecycleDeps): SnapshotDeps` (M3-S11-T02c)
   - `Secrets` in `src/controller/projects/secrets.ts`: `interface Secrets { all(): Promise<Outcome<StoredSecret[], "not_readable">>; set(by: ActionCaller, scope: SecretScope, name: string, value: string): Promise<Outcome<{ at: number }, SecretRefusal>>; delete(by: ActionCaller, scope: SecretScope, name: string): Promise<Outcome<true, SecretRefusal>> }` (M3-S8-T06)
   - `CredentialStore` in `src/controller/logins/credential-store.ts`: `interface CredentialStore { logins(): StoredLogin[]; values(id: string): LoginRead; save(login: NewLogin, values?: LoginValues): Promise<Outcome<StoredLogin, CredentialRefusal>>; removeLogin(id: string): Promise<Outcome<true, CredentialRefusal>>; keys: KeyStore }` (M3-S7-T02)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
+  - `taskKind` in `src/shared/records/tasks.ts`: `const taskKind: RecordKind<TaskRecord>` (M0-S3-T06, source)
+  - `scheduleKind` in `src/shared/records/texts.ts`: `const scheduleKind: RecordKind<ScheduleRecord>` (M0-S3-T07c, source)
+  - `secretKind` in `src/shared/records/credentials.ts`: `const secretKind: RecordKind<SecretRecord>` (M0-S3-T07, source)
+  - `removalKind` in `src/shared/records/runs.ts`: `const removalKind: RecordKind<RemovalRecord>` (M0-S3-T05, source)
 
 **Goal.** One controller function deletes the record of a project, its secrets and its permissions, and refuses a project that has a workspace.
 
 **Steps**
 1. In `remove-project.ts`, export the names of `Gives`. `removeProject` calls `onlyPerson` first and runs in `runOperation` with the method `project.remove`.
 2. Without `agents`, a project with a workspace record, also an archived one, gives `failure("has_workspaces", "The project has workspaces: <names>. Remove them, or use --agents.")` in the two functions, with the names in the sequence of the letters and `, ` between them. T10 adds `agents`.
-3. `readProjectEffect` gives one item for the project, each task, each schedule and each secret, with the kinds `project`, `task`, `schedule` and `secret` and the action `delete`. Its `id` is `effectIdentifier(stableEffect(effect))`. `removeProject` compares it with `command.effect`: a difference gives `effect_changed`.
+3. `readProjectEffect` gives one item for the project, each task, each schedule and each secret, with the kinds `project`, `task`, `schedule` and `secret` and the action `delete`. Its `id` is `effectIdentifier(stableEffect(effect))`. `removeProject` compares it with `command.effect`: a difference gives `failure("effect_changed", "The effect changed after the question.")`.
 4. In `projects.ts`, add the optional field `removing` to the project record. `removeProject` stores `removing: "records"` before it deletes anything.
 5. Then call `deps.secrets.delete({ kind: "person" }, projectId, <name>)` for each secret of this project. For each login whose `projects` has the project, take it away with `deps.credentials.save` without values. A `failure` or `unknown` deletes the mark and gives `failure("not_saved", <message>)`.
 6. Then call `removeProjectRecords`: its one transaction deletes the project record, its tasks, schedules, skill decisions and device permissions. The removal records of its workspaces stay.
@@ -749,7 +777,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `src/shared/api/projects.ts`, define `project.remove` with the class `host`. `mirror` is an empty text if the mirror is absent after the removal.
-2. In `src/controller/projects/calls.ts`, export `projectRemovalDeps`: `makeSnapshotDeps(controller.lifecycle)` with `secrets` of `openSecrets(controller)` and `credentials` of the controller. Register the effect of `project.remove` with `controller.effects.register`. Its function calls `readProjectEffect` with the parameters `id` and `agents`.
+2. In `src/controller/projects/calls.ts`, export `projectRemovalDeps`: `makeSnapshotDeps(controller.lifecycle)` with `secrets` of `openSecrets(controller)` and `credentials` of the controller. Register the effect of `project.remove` with `controller.effects.register`: its function calls `readProjectEffect` with `id` and `agents` of `params`, gives `effect`, and maps refusals as in step 5.
 3. In `projectHandlers`, add `project.remove`. It calls `removeProject` with `by: { kind: "person" }`. The operation identifier is the first 32 hexadecimal digits of the SHA-256 of `project-remove:<operation>`. It does not call `Effects.check`, because `removeProject` compares the effect itself.
 4. In `start-controller.ts`, call `finishProjectRemovals` with these dependencies after the parts of the controller are made.
 5. Map the reasons: `not_found` to `object-not-known`, `has_workspaces` and `workspace_stays` to `object-in-use`, `effect_changed` to `effect-changed`, `not_saved` to `store-not-writable`, `person_only` to `internal-error`. Keep the message, because it has the names. An `unknown` gives `host-no-answer`.
@@ -787,6 +815,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
   - `manamurl project rm` in `src/cli/commands/project.ts`: `manamurl project rm <project> [--agents]`
 - Uses:
   - `PROJECT_COMMANDS` in `src/cli/commands/project.ts`: `const PROJECT_COMMANDS: CommandSpec[]` (M3-S2-T07b)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `project.remove` in `src/shared/api/projects.ts`: `project.remove({ id: string; agents?: boolean; effect: string; loss?: boolean }): { mirror: string; saved: string[] }` (M3-S12-T09b)
   - `confirmEffect` in `src/cli/confirm.ts`: `confirmEffect(client: ApiClient, method: string, params: object, context: CliContext): Promise<Outcome<string, "refused" | "waits" | ErrorCode>>` (M3-S2-T09b)
   - `confirmResult` in `src/cli/confirm.ts`: `confirmResult(outcome: Outcome<string, "refused" | "waits" | ErrorCode>): CommandResult` (M3-S2-T09b)
@@ -800,7 +829,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
 **Goal.** `manamurl project rm <project>` shows the effect, asks, and removes the project.
 
 **Steps**
-1. In `project.ts`, add `project rm <project> [--agents]` to `PROJECT_COMMANDS`. It finds the project with `selectProject`.
+1. In `project.ts`, add `project rm <project> [--agents]` to `PROJECT_COMMANDS`. It connects with `connectToServer(context)`, reads `state`, and finds the project with `selectProject`.
 2. Call `confirmEffect` for `project.remove` with `id` and `agents`. After its `success`, send `project.remove` with the effect identifier. For each other result, return `confirmResult`.
 3. After a success, print `The project <name> is removed.` If `mirror` is not empty, print `Mirror: <path>` and one line `Saved work: <reference>` for each entry of `saved`.
 4. Do not send `loss`. The effect prints each loss. A workspace with a loss then stays, and the message tells the person to use `manamurl rm <workspace> --force` for it.
@@ -897,12 +926,16 @@ Expected: `8 pass`, `0 fail`; exit code 0.
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
+  - `manamurl ls` in `src/cli/commands/workspaces.ts`: `manamurl ls [--archived] [--json]` (M3-S2-T08b)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
+  - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01, source)
 
 **Goal.** An end-to-end test shows that `manamurl project rm <project> --agents` applies the rules of a workspace removal to each workspace.
 
 **Steps**
-1. In the test file, make the first workspace with `startScriptedWorkspace`, which serves the controller. Make the second one with `manamurl new` through `runCli` with the `home` of the first one.
-2. Damage the first one: its prompt is `$ rm -rf .git/objects/*`.
+1. In the test file, call `serveTarget(target)` and make the first workspace with `startScriptedWorkspace` with the prompt `$ rm -rf .git/objects/*`. Make the second one with `manamurl new` through `runCli` with the `home` of the first one.
+2. Read the identifiers, names and project of the two workspaces from `manamurl ls --json` with `runCli`, and the mirror path with `controllerFiles(controller.directories).mirror(projectId)`.
 3. Run `manamurl project rm <project> --agents` with `runWithAnswer` and the answer `y`.
 4. This card changes no product code. If the test fails, write a question into `docs/build/questions.md` with the output.
 
@@ -910,7 +943,7 @@ Expected: `8 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `PRJ-43 PRJ-44: a workspace whose snapshot fails keeps the project` | `tests/e2e/project-removal.test.ts` | The exit code is 1, and the output has the name of the first workspace with the failure of its snapshot. `manamurl ls` still shows the first workspace and not the second one. The volumes of the first one are in the engine, and the saved work of the second one is in the mirror. |
+| `PRJ-43 PRJ-44: a workspace whose snapshot fails keeps the project` | `tests/e2e/project-removal.test.ts` | The exit code is 1, and the output has the name of the first workspace with the failure of its snapshot. The `manamurl ls` output has a row with the name of the first workspace in the column `NAME` and no row with the name of the second one. The volumes of the first one are in the engine, and the mirror has `refs/manamurl/<id of the second workspace>/snapshot`. |
 
 **Acceptance**
 
@@ -946,9 +979,12 @@ Expected: `1 pass`, `0 fail`; exit code 0.
   - `deleteRemoval` in `src/controller/snapshot/saved-work-list.ts`: `deleteRemoval(deps: LifecycleDeps, workspaceId: string, options: { work: boolean; loss: boolean }, caller: ActionCaller): Promise<Outcome<true, "person_only" | "not_found" | "loss_not_confirmed" | "not_saved" | "git_refused">>` (M3-S11-T12)
   - `makeRemovalRecord` in `src/controller/snapshot/removal-record.ts`: `makeRemovalRecord(workspace: WorkspaceRecord, input: { by: ActionCaller; reason?: string; at: number; savedWork: SavedWork | null; confirmedLoss?: string; hostLost: boolean; mirror: string }): RemovalRecord` (M3-S11-T11)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
-  - `LifecycleBench` in `src/testing/lifecycle-bench.ts`: `type LifecycleBench = { setSupervisor(s: SupervisorScript): void; supervisor(id: string): TestSupervisor; received(): Promise<LinkCall[]>; commands(): { at: number; argv: string[] }[]; restartController(): Promise<void> } // also hostId projectId deps clock engine directory addWorkspace read stop` (M2-S7-T01b)
+  - `makeSnapshotDeps` in `src/controller/snapshot/save-work.ts`: `makeSnapshotDeps(deps: LifecycleDeps): SnapshotDeps` (M3-S11-T02c)
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b, source)
+  - `removalKind` in `src/shared/records/runs.ts`: `const removalKind: RecordKind<RemovalRecord>` (M0-S3-T05, source)
 
 **Goal.** The mirror goes away only if it has nothing that the origin does not have. Each other mirror stays and is in a list.
 
@@ -1003,6 +1039,8 @@ Expected: `5 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
   - `table` in `src/cli/output.ts`: `table(columns: string[], rows: string[][]): string` (M3-S2-T04)
   - `connectToServer` in `src/cli/server-connection.ts`: `connectToServer(context: CliContext): Promise<Outcome<ApiClient, "server-does-not-answer" | "server-not-started" | "contact-file-not-readable">>` (M3-S2-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
+  - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
 
 **Goal.** `manamurl removed --projects` prints the list of `project.removed`.
 
@@ -1049,11 +1087,12 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `projectRemovalDeps` in `src/controller/projects/calls.ts`: `projectRemovalDeps(controller: Controller): ProjectRemovalDeps` (M3-S12-T09b)
 
 **Goal.** After the removal of a project, a person can read the saved work with only the path and the git reference that the command prints.
 
 **Steps**
-1. In `projectHandlers`, add `project.removed`. It answers with `listRemovedMirrors`.
+1. In `projectHandlers`, add `project.removed`. It answers `{ mirrors: await listRemovedMirrors(controller.lifecycle) }`.
 2. In the end-to-end test, take the path from the line `Mirror: ` and the reference from the line `Saved work: ` of `manamurl project rm <project> --agents`. Use no other source.
 
 **Tests**
@@ -1092,18 +1131,22 @@ Expected: `8 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `ProjectRemoval` in `src/controller/projects/remove-project.ts`: `type ProjectRemoval = { mirror: string | null; saved: string[]; stay: { name: string; cause: string }[] }` (M3-S12-T09)
   - `onHostOnline` in `src/controller/lifecycle/host-events.ts`: `onHostOnline(deps: LifecycleDeps, hostId: string): Promise<void>` (M2-S8-T06b)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `makeSnapshotDeps` in `src/controller/snapshot/save-work.ts`: `makeSnapshotDeps(deps: LifecycleDeps): SnapshotDeps` (M3-S11-T02c)
   - `runWithAnswer` in `src/testing/run-with-answer.ts`: `runWithAnswer(argv: string[], answers: string[], options?: { env?: Record<string, string>; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; output: string }, "not_found">>` (M3-S11-T12)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `hostCleanupKind` in `src/shared/records/hosts.ts`: `const hostCleanupKind: RecordKind<{ hostId: string; object: "container" | "volume" | "network" | "image"; name: string; projectId?: string }> // key [hostId, object, name]` (M0-S3-T02)
   - `LifecycleDeps.hostState` in `src/controller/lifecycle/start.ts`: `hostState(hostId: string): HostState` (M3-S12-T07c)
   - `LifecycleBench.setHostState` in `src/testing/lifecycle-bench.ts`: `setHostState(hostId: string, state: HostState): void` (M3-S12-T07c)
+  - `hostKind` in `src/shared/records/hosts.ts`: `const hostKind: RecordKind<HostRecord>` (M0-S3-T02, source)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
+  - `repositoryLabels` in `src/controller/data-model/object-labels.ts`: `repositoryLabels(projectId: string): Record<string, string>` (M2-S1-T08, source)
 
 **Goal.** The repository volume of a removed project goes away on each host, on an offline host later.
 
 **Steps**
-1. In `removeProject`, in the transaction that stores `removing: "records"`, write one record of `hostCleanupKind` for each host record of the store: `object` is `volume`, `name` is `repositoryVolumeName(projectId)`, and `projectId` is the project.
-2. In `repository-volumes.ts`, export `runHostCleanups`. For each record of the host whose project record is absent, it calls `removeRepositoryVolume` with the `engine` of `deps.hostOf`, which reads the labels first. `removed` and `absent` delete the record.
-3. A `failure` or an `unknown` keeps the record and goes into `stay` with the name of the volume and the cause.
+1. In `removeProject`, in the `store.transact` that writes `removing: "records"` on the project record, also put one record of `hostCleanupKind` for each host record (`hostKind`) of the store: `object` is `volume`, `name` is `repositoryVolumeName(projectId)`, and `projectId` is the project.
+2. In `repository-volumes.ts`, export `runHostCleanups`. For each `hostCleanupKind` record of the host whose `projectId` has no `projectKind` record, get the engine with `deps.hostOf`. A failure or unknown of `hostOf` keeps the record and adds a stay entry. Else call `removeRepositoryVolume`, which reads the labels first; `removed` and `absent` delete the record with `deps.store.transact`.
+3. A `failure` or an `unknown` of `removeRepositoryVolume` keeps the record and goes into `stay` with the name of the volume and the message of the result as its cause.
 4. At the end of `removeProject`, call it for each host whose `deps.hostState(<host>)` is `online`, and put the entries of `stay` into the answer. Their cause starts with the host name.
 5. In `host-events.ts`, call it at the end of `onHostOnline` and at the end of `reconcile` of a host check (PRJ-48).
 
@@ -1112,8 +1155,8 @@ Expected: `8 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `PRJ-47: no host has the repository volume after the removal` | `tests/e2e/project-removal.test.ts` | After `manamurl project rm <project> --agents`, `volume ls --filter label=manamurl.project=<id>` of the engine prints nothing. |
-| `PRJ-48: an offline host loses the volume when it is online again` | `src/controller/projects/repository-volumes.test.ts` | A bench with two hosts, the second one `offline` through `setHostState`. `engine.answer` gives the labels of the volume. After the removal, `commands()` has one `volume rm`. After `setHostState` with `online` and `onHostOnline` of the second one, it has two, and the store has no record of `hostCleanupKind`. |
-| `PRJ-47: a volume that cannot be deleted is shown with its cause` | same | `engine.answer` gives `failure("object_in_use", "volume is being used")` for `volume rm`. `stay` has the name of the volume and a cause that contains `volume is being used`, and the record stays. |
+| `PRJ-48: an offline host loses the volume when it is online again` | `src/controller/projects/repository-volumes.test.ts` | A bench with two hosts, the second one `offline` through `setHostState`, with the repository volume seeded with `repositoryLabels(projectId)` in the bench engine. After the removal, `commands()` has one `volume rm`. After `setHostState` with `online` and `onHostOnline` of the second one, it has two, and the store has no record of `hostCleanupKind`. |
+| `PRJ-47: a volume that cannot be deleted is shown with its cause` | same | `engine.answer` gives `failure("object_in_use", "volume is being used")` for `volume rm`. `stay` has the name of the volume and a cause that contains `the volume is in use by a container`, and the record stays. |
 | `PRJ-48: a cleanup survives a new controller` | same | Call `restartController()` before the second host is online. After `onHostOnline`, `commands()` has the second `volume rm`. |
 
 **Acceptance**
