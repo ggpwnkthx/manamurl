@@ -402,3 +402,29 @@
 - Proposal: a, because GIT-39 needs a branch read that has no answer, and the existing server mode already means a transfer that hangs; the test should assert that no push `POST` with `git-receive-pack` arrived, not that no POST arrived.
 - Evidence: `src/testing/git-server.ts` hangs in `mode === "hang" && isFetch`; `git ls-remote` in the git protocol sends `command=ls-refs`; T11 step 1 uses `ls-remote`, while the test says "no `POST` arrived".
 - Status: open
+
+## M3-S9 question 32 statusText leaves open its short commit, cause and source parameter
+
+- Task: M3-S9-T12
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T12 step 1 and `statusText` in `src/cli/commands/publish.ts`
+- Quote: "`statusText(status: RepositoryStatus, branch: string, source: string): string`" and "one line `<short commit> <subject>` for each commit ... and `Commits: not known (<cause>)` for a number that is not known."
+- Problem: The step does not give the length of `<short commit>`, which entry of `status.causes` is `<cause>` when it is empty or has several entries, or what the `source` parameter of `statusText` is used for; step 1 names only `branch` and `inlineOutside` (which takes one text). Binary files also have `ChangedFile.binary`, and the step gives no line for them.
+- Options: (a) `<short commit>` is the first 7 digits of `Commit.id`; `<cause>` is `status.causes[0] ?? "the cause is not known"`; `source` is unused in the text (or passed to no helper); a binary file prints `<additions> <deletions> <path>` with its numbers; (b) first 8 digits and the joined causes; (c) another exact set
+- Proposal: a, because existing CLI commit references use a 7-digit short commit and the first cause is the one that stopped the count; keeping `source` in the signature for T12b needs no change.
+- Evidence: `statusText` Gives has `source: string`; step 1 does not use it; `inlineOutside(text: string): string` in M3-S2-T12; no earlier question gives a short commit length.
+- Status: open
+
+## M3-S9 question 33 the command printed for confirmation-necessary without a terminal is not given
+
+- Task: M3-S9-T12
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T12 step 5 and the test `CLI-29: force replaces only the shown commit`
+- Quote: "Without a terminal and without `--force`, change nothing, print the command with `--force` and exit with 1."
+- Problem: The step gives no exact text for the printed command or its stream (standard output or standard error), and does not say how the branch and commit at the origin are read from the `confirmation-necessary` error.
+- Options: (a) print `Run: manamurl publish <workspace> --force` on standard error, and read the branch from the command argument or `status.branch` and the commit from the `confirmation-necessary` error text/detail; (b) another exact line and stream
+- Proposal: a, because `manamurl publish <workspace> --force` is the command of T12 step 3 without optional arguments, and the next-step pattern of the CLI puts a `Run:` command on standard error.
+- Evidence: T12 step 5 has no exact command text; T11 step 4 only says the code is `confirmation-necessary` with the commit in the detail; the CLI error `next` pattern appears in other cards.
+- Status: open
