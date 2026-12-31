@@ -1,11 +1,14 @@
 import { isIPv4 } from "node:net";
 import type { Logger } from "../controller/diagnostics/logger";
+import { newRequestId } from "../controller/diagnostics/request-errors";
 import type { CallTarget } from "../shared/api/method";
 import { Bug } from "../shared/bug";
 import type { Clock } from "../shared/clock";
 import type { IdSource } from "../shared/id-source";
 import { failure, type Outcome, success } from "../shared/outcome";
+import { refusal } from "./answers";
 import { handleCall } from "./calls";
+import { type AddressList, checkOrigin, windowAddresses } from "./origin";
 import type { TokenState } from "./token";
 
 export const DEFAULT_ADDRESS = "127.0.0.1"; // CMP-11
@@ -20,6 +23,7 @@ export type ServerOptions = {
   logger: Logger;
   token?: TokenState;
   target?: CallTarget;
+  addresses?: AddressList;
 };
 
 export type RunningServer = {
@@ -73,6 +77,9 @@ export async function startServer(
     cause: "The server has no token.",
   };
   const target: CallTarget = options.target ?? NO_CONTROLLER;
+  let boundPort = port;
+  const addresses: AddressList =
+    options.addresses ?? (() => success(windowAddresses(address, boundPort)));
 
   if (!isLoopbackAddress(address) && options.encryptedRoute !== true) {
     return failure("address-not-permitted", `The address ${address} is not a loopback address.`);
@@ -90,6 +97,10 @@ export async function startServer(
             status: 200,
             headers: { "Content-Type": "text/plain" },
           });
+        }
+        const allowed = checkOrigin(request.headers, addresses);
+        if (allowed.kind !== "success") {
+          return refusal("origin-not-permitted", allowed.message, newRequestId(options.ids));
         }
         if (url.pathname.startsWith("/api/")) {
           return handleCall(request, {
@@ -115,6 +126,7 @@ export async function startServer(
     await server.stop(true);
     throw new Bug("Bun.serve started without a port.");
   }
+  boundPort = actualPort;
   const boundAddress = server.hostname ?? address;
   return success({
     address: boundAddress,
