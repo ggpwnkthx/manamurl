@@ -1,6 +1,6 @@
 import { isIPv4 } from "node:net";
 import type { Logger } from "../controller/diagnostics/logger";
-import { newRequestId } from "../controller/diagnostics/request-errors";
+import { newRequestId, unexpectedError } from "../controller/diagnostics/request-errors";
 import type { CallTarget } from "../shared/api/method";
 import { assertNever, Bug } from "../shared/bug";
 import type { Clock } from "../shared/clock";
@@ -10,6 +10,7 @@ import { refusal } from "./answers";
 import { handleCall, reportResponse } from "./calls";
 import { type AddressList, checkOrigin, windowAddresses } from "./origin";
 import { SignInCodes } from "./sign-in";
+import { checkProtocols, type ServerSocket, type SocketRoute, type SocketRoutes } from "./sockets";
 import type { TokenState } from "./token";
 
 export const DEFAULT_ADDRESS = "127.0.0.1"; // CMP-11
@@ -25,6 +26,7 @@ export type ServerOptions = {
   token?: TokenState;
   target?: CallTarget;
   addresses?: AddressList;
+  sockets?: SocketRoutes;
 };
 
 export type RunningServer = {
@@ -157,6 +159,34 @@ async function handleLogin(
   }
 }
 
+type SocketData = {
+  route: SocketRoute;
+  query: URLSearchParams;
+  path: string;
+};
+
+function serverSocket(ws: Bun.ServerWebSocket<SocketData>): ServerSocket {
+  return {
+    send(data) {
+      ws.send(data);
+    },
+    close(code, reason) {
+      ws.close(code, reason);
+    },
+  };
+}
+
+function handleSocketError(
+  logger: Logger,
+  ids: IdSource,
+  ws: Bun.ServerWebSocket<SocketData>,
+  socket: ServerSocket,
+  error: unknown,
+): void {
+  unexpectedError(logger, newRequestId(ids), `The WebSocket ${ws.data.path} failed.`, error);
+  socket.close(1011, "internal error");
+}
+
 export async function startServer(
   options: ServerOptions,
 ): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted">> {
@@ -171,12 +201,13 @@ export async function startServer(
   let boundPort = port;
   const addresses: AddressList =
     options.addresses ?? (() => success(windowAddresses(address, boundPort)));
+  const sockets: SocketRoutes = options.sockets ?? new Map<string, SocketRoute>();
 
   if (!isLoopbackAddress(address) && options.encryptedRoute !== true) {
     return failure("address-not-permitted", `The address ${address} is not a loopback address.`);
   }
 
-  let server: Bun.Server<undefined>;
+  let server: Bun.Server<SocketData>;
   try {
     server = Bun.serve({
       hostname: address,
@@ -199,6 +230,31 @@ export async function startServer(
           const logged = await reportResponse(answer, options.logger);
           return noStoreForSignIn(logged, url.pathname);
         }
+        if (url.pathname.startsWith("/ws/")) {
+          const requestId = newRequestId(options.ids);
+          const protocols = checkProtocols(request.headers.get("Sec-WebSocket-Protocol"), token);
+          if (protocols.kind !== "success") {
+            const answer = refusal("token-not-valid", protocols.message, requestId);
+            return reportResponse(answer, options.logger);
+          }
+          const route = sockets.get(url.pathname);
+          if (route === undefined) {
+            const answer = refusal(
+              "method-not-known",
+              "The server has no such route or method.",
+              requestId,
+            );
+            return reportResponse(answer, options.logger);
+          }
+          const upgraded = server.upgrade(request, {
+            headers: { "Sec-WebSocket-Protocol": "manamurl" },
+            data: { route, query: url.searchParams, path: url.pathname },
+          });
+          if (!upgraded) {
+            return new Response(null, { status: 400 });
+          }
+          return;
+        }
         if (url.pathname === "/login") {
           const ip = server.requestIP(request);
           const sourceAddress = ip === null ? "" : ip.address;
@@ -219,6 +275,32 @@ export async function startServer(
           });
         }
         return new Response(null, { status: 404 });
+      },
+      websocket: {
+        open(ws) {
+          const socket = serverSocket(ws);
+          try {
+            ws.data.route.open(socket, ws.data.query);
+          } catch (error) {
+            handleSocketError(options.logger, options.ids, ws, socket, error);
+          }
+        },
+        message(ws, message) {
+          const socket = serverSocket(ws);
+          try {
+            ws.data.route.message(socket, message);
+          } catch (error) {
+            handleSocketError(options.logger, options.ids, ws, socket, error);
+          }
+        },
+        close(ws) {
+          const socket = serverSocket(ws);
+          try {
+            ws.data.route.close(socket);
+          } catch (error) {
+            handleSocketError(options.logger, options.ids, ws, socket, error);
+          }
+        },
       },
     });
   } catch (error) {
