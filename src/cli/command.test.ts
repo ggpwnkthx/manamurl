@@ -126,7 +126,9 @@ function makeContext(): {
 
 test("CLI-4: each command module can be imported on its own", async () => {
   const directory = resolve(import.meta.dir, "commands");
-  const files = readdirSync(directory).filter((name) => name.endsWith(".ts"));
+  const files = readdirSync(directory).filter(
+    (name) => name.endsWith(".ts") && !name.endsWith(".test.ts"),
+  );
   expect(files.length).toBeGreaterThan(0);
   for (const file of files) {
     const url = pathToFileURL(join(directory, file)).href;
