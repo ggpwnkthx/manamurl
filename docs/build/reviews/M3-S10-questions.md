@@ -117,3 +117,75 @@
 - Options: (a) add a `kind: "lfs" | "submodule"` field to the input constraint of `planLargeData` (the two callers add it) (b) pass the kind as a second parameter to `planLargeData`
 - Proposal: a, because the return type already requires `kind`, and both callers know whether their item is an LFS file or a submodule.
 - Evidence: none
+
+## M3-S10 question 11 ABSENT_CAUSES has no exact cause and next step for eight of its nine causes
+
+- Task: M3-S10-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T07 step 1 and Done when
+- Quote: "one cause and one next step for each word, for example `waits_for_approval` with `An approval of the address is absent.` and `Run: manamurl inbox`."
+- Problem: Only `waits_for_approval` has an exact text; the other eight words of `AbsentCause` (`refused`, `address_type`, `auth`, `no_answer`, `bad_hash`, `no_commit`, `limit`, `depth`) have no cause sentence or next step, and the Done when row requires both the person and the agent to use `ABSENT_CAUSES`.
+- Options: (a) give one exact `{ cause, next }` pair for each of the nine words, for example: `refused` -> `The address is refused.` / `Run: manamurl inbox`; `address_type` -> `The address type is not permitted.` / `Use an https or ssh address.`; `auth` -> `The login was refused.` / `Run: manamurl login <address>`; `no_answer` -> `There was no answer.` / `Try again.`; `bad_hash` -> `The data had the wrong hash.` / `Try again.`; `no_commit` -> `The commit is not at the address.` / `Check the submodule commit.`; `limit` -> `The data is larger than the limit.` / `Reduce the large data.`; `depth` -> `The submodule is too deep.` / `Remove a level of submodules.` (b) use the cause word itself in the cause sentence and an empty next step for causes without a repair
+- Proposal: a, because the person and the agent see these sentences, and the card already gives a sentence and a `Run:` next step for one word.
+- Evidence: none
+
+## M3-S10 question 12 absentText uses <cause> without saying whether it is the cause word or the ABSENT_CAUSES sentence
+
+- Task: M3-S10-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T07 step 2 and Done when
+- Quote: "one line `<path> (<cause>)` for each item" and "The causes for the person and for the agent come from `ABSENT_CAUSES`."
+- Problem: An `AbsentItem.cause` is one of the nine words, while `ABSENT_CAUSES` maps each word to a cause sentence and a next step. The card does not say whether `<cause>` in the agent text is the word or the sentence, and the Done when row says the agent's causes also come from `ABSENT_CAUSES`.
+- Options: (a) put `ABSENT_CAUSES[item.cause].cause` in the parenthesis, for example `big.bin (There was no answer.)` (b) put the cause word `item.cause` in the parenthesis
+- Proposal: a, because the Done when row says the causes for the agent come from `ABSENT_CAUSES`, and a sentence tells an agent more than the word `no_answer`.
+- Evidence: none
+
+## M3-S10 question 13 the state workspace cannot get absentData and its per-item cause and next step without changing src/shared/api/state.ts
+
+- Task: M3-S10-T07
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T07 step 6 and Files
+- Quote: "In `state.ts`, give the workspace `absentData` and the cause and the next step of each item."
+- Problem: The `Workspace` type and the schema of the `state` method are in `src/shared/api/state.ts` (M3-S1-T10 step 1), and the Files of this card name only `src/controller/server-interface/state.ts`. The item shape in the state is also not given: `AbsentItem` has only the cause word, not the cause sentence and next step.
+- Options: (a) add `change src/shared/api/state.ts` and an optional `absentData: AbsentItem[] | "not_known"` and the `ABSENT_CAUSES` text in the workspace state object (for example each item gets `cause` and `next` strings, an addition to the specification) (b) add only `absentData: AbsentItem[] | "not_known"` to the workspace state and let the client get the cause text from `ABSENT_CAUSES`
+- Proposal: a, because step 6 requires the state to give the cause text and next step of each item, and the workspace record has only the cause word.
+- Evidence: none
+
+## M3-S10 question 14 publishCommit has no result mapping for a failure or unknown of the LFS upload
+
+- Task: M3-S10-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T08 step 3
+- Quote: "A `failure` or an `unknown` ends the publication before the push starts (GIT-65). Its message is `The Git LFS data of <paths with a comma> is not at the origin: <message of the failure>. Nothing was pushed.`"
+- Problem: `publishCommit` returns `Outcome<Published, PublishRefusal>` where `PublishRefusal` has only `rejected`, `refused_by_origin`, `auth` and `git_failed`, while the LFS operations return `LfsRefusal` (`auth`, `refused`, `bad_hash`, `absent`), `absent_object`, `bad_hash`, `git_failed` or an unknown cause. The step gives the message but not the failure reason or the unknown cause.
+- Options: (a) `auth` gives `failure("auth", ...)`, each other failure gives `failure("git_failed", ...)`, and an `unknown` goes back unchanged (b) every LFS failure gives `failure("git_failed", ...)` and an unknown gives `unknown("...", ...)`
+- Proposal: a, because `PublishRefusal` already has `auth` and `git_failed`, and an unknown result of upload must stay unknown under GIT-65.
+- Evidence: none
+
+## M3-S10 question 15 publishCommit has no failure reason and exact message for an unapproved lfs.url
+
+- Task: M3-S10-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T08 step 4
+- Quote: "A different `lfs.url` in the commit needs `approved` of `addressDecision`; else the publication gives a `failure` with the address and the next step `manamurl inbox`."
+- Problem: The step gives neither the `PublishRefusal` reason nor the `what`/message text for this failure; `PublishRefusal` has no `not_approved` or `waiting` reason.
+- Options: (a) give `failure("git_failed", "The Git LFS address <address> is not approved. Run: manamurl inbox")` (b) add a new refusal reason to `PublishRefusal` and give its exact message
+- Proposal: a, because the existing reasons cover a refused operation with `git_failed` and the card already names the next step `manamurl inbox`.
+- Evidence: none
+
+## M3-S10 question 16 handOver has no result for a failure of collectLfsData or sendLfsObjects
+
+- Task: M3-S10-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T08 step 5
+- Quote: "In `handOver`, call `collectLfsData` for the sender, and after the push `sendLfsObjects` with `controller.lifecycle` for the receiver only (GIT-63)."
+- Problem: `handOver` returns `Outcome<{ reference: string; commit: string }, "no_relation" | "no_commits" | GitRefusal>`, while `collectLfsData` can fail with `absent_object` or `bad_hash` and `sendLfsObjects` returns `Outcome<true>` with an unknown possible. The step does not say what `handOver` returns in these cases, or whether the push still happens.
+- Options: (a) call `collectLfsData` before the push and map `absent_object` and `bad_hash` to `failure("git_refused", ...)` with their message, and if `sendLfsObjects` is not `success` map a failure to `git_refused` and an unknown to unknown with the same cause (b) add `absent_object` and `bad_hash` to the `handOver` failure type and keep its result
+- Proposal: a, because the existing failure union has only `GitRefusal` for git content failures and GIT-63 says the receiver gets the full contents, so a missing object must be a failure before the push.
+- Evidence: none
