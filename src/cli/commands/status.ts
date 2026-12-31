@@ -1,4 +1,5 @@
-import { type CommandSpec, commandFailure } from "../command";
+import type { CommandSpec } from "../command";
+import { commandFailure } from "../command-failure";
 
 export const STATUS_COMMANDS: CommandSpec[] = [
   {

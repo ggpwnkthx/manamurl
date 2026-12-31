@@ -1,12 +1,13 @@
 import { parseArgs } from "node:util";
-import { type ApiError, NEXT_STEP } from "../shared/api/errors";
+import type { ApiError } from "../shared/api/errors";
 import { assertNever, Bug } from "../shared/bug";
 import type { Clock } from "../shared/clock";
-import type { ErrorCode } from "../shared/errors/error-codes";
 import type { IdSource } from "../shared/id-source";
 import { failure, type Outcome, success } from "../shared/outcome";
 import type { ApiClient } from "./api-client";
 import { STATUS_COMMANDS } from "./commands/status";
+
+export { commandFailure } from "./command-failure";
 
 export type OptionSpec = { name: string; value?: string; help: string };
 
@@ -69,10 +70,28 @@ function parseArgsErrorOf(error: unknown): ParseArgsError | undefined {
   return { code: record.code, message: record.message };
 }
 
-function quotedOption(message: string): string {
+function optionNameOf(message: string): string {
   const match = /'([^']+)'/.exec(message);
   const quoted = match?.[1] ?? "";
-  return quoted.split(" ")[0] ?? quoted;
+  const name = (quoted.split(/[\s,]/)[0] ?? quoted).trim();
+  if (name.startsWith("-")) {
+    return name;
+  }
+  return name.length === 1 ? `-${name}` : name;
+}
+
+function parseArgsMessage(parseError: ParseArgsError): string {
+  const option = optionNameOf(parseError.message);
+  if (parseError.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
+    return `Unknown option: ${option}`;
+  }
+  if (parseError.code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") {
+    if (parseError.message.includes("does not take an argument")) {
+      return `The option ${option} takes no value.`;
+    }
+    return `The option ${option} needs a value.`;
+  }
+  return parseError.message;
 }
 
 export function parseCommand(
@@ -103,14 +122,8 @@ export function parseCommand(
     });
   } catch (error) {
     const parseError = parseArgsErrorOf(error);
-    if (parseError?.code === "ERR_PARSE_ARGS_UNKNOWN_OPTION") {
-      return failure("usage", `Unknown option: ${quotedOption(parseError.message)}`);
-    }
-    if (parseError?.code === "ERR_PARSE_ARGS_INVALID_OPTION_VALUE") {
-      return failure("usage", `The option ${quotedOption(parseError.message)} needs a value.`);
-    }
     if (parseError !== undefined) {
-      return failure("usage", parseError.message);
+      return failure("usage", parseArgsMessage(parseError));
     }
     throw new Bug("parseArgs gave an error that is not an Error.");
   }
@@ -144,20 +157,6 @@ export function parseCommand(
   return success({ spec, input });
 }
 
-export function commandFailure(code: ErrorCode, what: string, cause: string): CommandResult {
-  return {
-    kind: "failure",
-    error: {
-      what,
-      cause,
-      next: NEXT_STEP[code],
-      code,
-      outcome: "failure",
-      request: "",
-    },
-  };
-}
-
 function formatCommandHelp(spec: CommandSpec): string {
   const lines = [spec.syntax, spec.summary];
   for (const option of spec.options) {
@@ -171,23 +170,33 @@ function formatCommandList(): string {
   return COMMANDS.map((spec) => `${spec.syntax}  ${spec.summary}`).join("\n");
 }
 
+function splitAtSeparator(argv: string[]): { before: string[]; separator: string[] } {
+  const index = argv.indexOf("--");
+  if (index === -1) {
+    return { before: argv, separator: [] };
+  }
+  return { before: argv.slice(0, index), separator: argv.slice(index) };
+}
+
 function isHelpRequest(argv: string[]): boolean {
+  const { before } = splitAtSeparator(argv);
   return (
-    argv.includes("--help") ||
-    argv.includes("-h") ||
-    argv[0] === "help" ||
-    argv[argv.length - 1] === "help"
+    before.includes("--help") ||
+    before.includes("-h") ||
+    before[0] === "help" ||
+    before[before.length - 1] === "help"
   );
 }
 
 function wordsWithoutHelp(argv: string[]): string[] {
-  let words = argv.filter((word) => word !== "--help" && word !== "-h");
+  const { before, separator } = splitAtSeparator(argv);
+  let words = before.filter((word) => word !== "--help" && word !== "-h");
   if (words[0] === "help") {
     words = words.slice(1);
   } else if (words.length > 0 && words[words.length - 1] === "help") {
     words = words.slice(0, -1);
   }
-  return words;
+  return [...words, ...separator];
 }
 
 function writeText(stream: NodeJS.WritableStream, text: string): void {

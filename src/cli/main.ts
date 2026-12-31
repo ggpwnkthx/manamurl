@@ -3,8 +3,10 @@ import { systemIdSource } from "../shared/id-source";
 import { failure } from "../shared/outcome";
 import { PRODUCT_VERSION } from "../shared/version";
 import { type CliContext, runCommand } from "./command";
+import { waitForOutput } from "./wait-output";
 
 const arguments_ = process.argv.slice(2);
+let exitCode = 0;
 
 if (arguments_.length === 1 && (arguments_[0] === "--version" || arguments_[0] === "-v")) {
   process.stdout.write(`${PRODUCT_VERSION}\n`);
@@ -19,5 +21,8 @@ if (arguments_.length === 1 && (arguments_[0] === "--version" || arguments_[0] =
     ids: systemIdSource,
     connect: async () => failure("server-not-started", "The server is not there."),
   };
-  process.exit(await runCommand(arguments_, context));
+  exitCode = await runCommand(arguments_, context);
 }
+
+await waitForOutput(process.stdout, process.stderr);
+process.exit(exitCode);
