@@ -59,7 +59,7 @@ Expected: exit code 0; `50`.
 1. Write the tests of the table. Each test makes a workspace in `running` with `makeLifecycleBench`, with the dependencies of `makeSnapshotDeps`. A removal has the command `{ by: { kind: "person" }, effect }` with the `id` of `readRemovalEffect`.
 2. For LFC-3, hold the first command of the removal that changes an object with `engine.hold` of the bench. Then call `restartController()`, which opens the store again. The held call never gets an answer.
 3. For ENG-2, use `openHostEngine` with a `makeFakeEngine` that never answers and the `TestClock`, and send each different command of `commands()` of the bench to it, a read with `read` and a change with `change`. A command that reads is `version`, a list or an `inspect`. A command that changes is a creation, a start, a stop or a removal of an object.
-4. For ENG-20, let `engine.answer` give a `failure` for `volume rm`. Then make the host `offline` as "src/controller/hosts/lost-host.test.ts" does it, and call `forgetWorkspacesOfLostHost` with the `id` of `lostHostEffect`.
+4. For ENG-20, let `engine.answer` give a `failure` for `volume rm`. Then set the host state `offline` with `setHostState` of the bench, as "src/controller/hosts/lost-host.test.ts" does it, and call `forgetWorkspacesOfLostHost` with the `id` of `lostHostEffect`.
 5. If a test fails, correct `remove-workspace.ts` only. Do not change a limit and do not change the bench. If a different file must change, stop and write a question.
 
 **Tests**
@@ -104,11 +104,13 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `ActionCaller` in `src/controller/caller.ts`: `type ActionCaller = { kind: "person" } | { kind: "agent"; workspaceId: string } | { kind: "orchestrator"; workspaceId: string } | { kind: "automatic"; name: string }` (M3-S11-T11)
   - `makeSnapshotDeps` in `src/controller/snapshot/save-work.ts`: `makeSnapshotDeps(deps: LifecycleDeps): SnapshotDeps` (M3-S11-T02c)
+  - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps, continueRemoval?: ContinueRemoval): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }` (M2-S8-T05)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
 
 **Goal.** A removal by a controller that is not the owner, of an object with a different label, or of saved work without a loss confirmation deletes nothing.
 
 **Steps**
-1. Write the tests of the table with `makeLifecycleBench`. A removal has the dependencies of `makeSnapshotDeps`, the command `{ by: { kind: "person" }, effect }` and the `id` of `readRemovalEffect`. For STO-33 and LFC-51, make two benches. The workspace of the first one is adopted in the second one, as in M2-S9-T06: `engine.answer` gives its containers and its ownership.
+1. Write the tests with `makeLifecycleBench`. A removal has the dependencies of `makeSnapshotDeps`, the command `{ by: { kind: "person" }, effect }` and the `id` of `readRemovalEffect`. For STO-33 and LFC-51, make two benches; give the second the `hostOf` of the first, and call `reconcile` of `connectLifecycle` with `workspaceNames(id).main` to adopt the workspace (STO-37).
 2. For DAT-23, let `engine.answer` give the inspect answer of the workspace volume with a different label `manamurl.project`.
 3. In `delete-objects.ts`, the failure for a different label has the message `<object> has a different label: <label>. Manamurl did not remove it.` and the next step `Examine the object with the engine. Then remove the workspace again.` Return it one time, also if two objects have a different label: name each of them.
 4. For DAT-38, make a mirror with a reference below "refs/manamurl/<id>/" and its removal record. Call `deleteRemoval` with the caller `{ kind: "person" }`. The server method compares the effect before it calls this function.
@@ -208,7 +210,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 **Goal.** A snapshot with much Git LFS data sends its progress every 30 seconds, and a snapshot that stops for 3 minutes deletes no volume.
 
 **Steps**
-1. In `snapshot-request.ts`, keep the one `SnapshotProgress` of each request `repo.snapshot` (M3-S11-T04). Make sure that `examined` and `saved` get the number of bytes after each file. Add no second timer for this event.
+1. In `snapshot-request.ts`, keep the one `SnapshotProgress` of each request `repo.snapshot` (M3-S11-T02). Make sure that `examined` and `saved` get the number of bytes after each file. Add no second timer for this event.
 2. Give the function that reads the data of a Git LFS file as a parameter with the product function as its default, so that a test can make it slow. It gives its bytes in pieces of at most 8388608 bytes, and each piece counts as progress.
 3. In the supervisor test, make a repository with 40 Git LFS files of 1024 bytes. The slow reader advances the `TestClock` by 30000 ms for each file: the snapshot takes 20 minutes of this clock.
 4. In the controller test, the test supervisor sends `snapshot` events with the same number of bytes every 30 seconds of the clock of the bench. The functions get the dependencies of `makeSnapshotDeps`, and the removal has the command `{ by: { kind: "person" } }`.
@@ -255,6 +257,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `readCheckpoint` in `src/supervisor/snapshot/checkpoint.ts`: `readCheckpoint(repository: string, n: number): Promise<Outcome<{ checkpoint: Checkpoint; indexTree: string; workTree: string; omitted: OmittedItem[] }, "no_checkpoint" | "git_failed">>` (M3-S10-T09b)
 
 **Goal.** One table has the procedures of the requirements, and each one runs for a snapshot and for a checkpoint with the same check.
 
@@ -262,7 +265,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 1. In `snapshot-procedures.ts`, export the two types and `SNAPSHOT_PROCEDURES`. `prepare` changes a new repository with two commits. `check` returns a text for each fault, and an empty list if there is none. It reads the saved trees with `git ls-tree` and `git show`, never the working tree alone.
 2. Add the entries for SNP-2 (change, rename, delete), SNP-3 (new files in new directories), SNP-4 (staged and unstaged version), SNP-5 (same size and same time as the index) and SNP-6 (checksums of the branches, the index and all files before and after).
 3. Add the entries for SNP-7 (one unreadable file gives `incomplete`), SNP-8 (each omitted item has a path and a cause), SNP-9 (a new file adjacent to an unreadable one is saved), SNP-12 (a nested repository with one commit) and SNP-13 (an unreadable file and an unreadable directory).
-4. In the test, run each entry two times in a new repository: through `takeSnapshot`, and through `takeCheckpoint(repo, clock, "hand")`. Two small functions of the test make `SavedTrees` from the two results.
+4. In the test, run each entry two times in a new repository: through `takeSnapshot`, and through `takeCheckpoint(repo, clock, "hand")`. Two small functions of the test make `SavedTrees` from the snapshot report and the checkpoint result; for the checkpoint, call `readCheckpoint(repo, 1)` for `workTree` and `indexTree`.
 5. Name the failed entry in the failure of the test: the expected value is an empty list of texts in the form `<requirement>: <fault>`.
 
 **Tests**
@@ -303,11 +306,12 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `takeSnapshot` in `src/supervisor/snapshot/snapshot.ts`: `takeSnapshot(repo: string, options?: SnapshotOptions): Promise<SnapshotReport>` (M3-S11-T01)
   - `takeCheckpoint` in `src/supervisor/snapshot/checkpoint.ts`: `takeCheckpoint(repository: string, clock: Clock, why: CheckpointCause, options?: { label?: string; prompt?: string }): Promise<Outcome<CheckpointResult, "git_failed">>` (M3-S10-T09b)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
 
 **Goal.** The table has each requirement that SNP-31 names for a checkpoint, also those about failed git commands, large files and programs of the repository.
 
 **Steps**
-1. Add the entry for SNP-14: a file of exactly the large-file limit is saved, and one that is one byte larger is an omitted item with its size. Make the two files with `truncate`, so that they use no space on the disk.
+1. Add the entries for SNP-14 (a file of exactly the large-file limit is saved) and SNP-46 (one byte larger is an omitted item with its size). Make the two files with `truncate`, so that they use no space on the disk.
 2. Add the entry for SNP-15: ignored files with 3000 bytes in total are in `ignored` with this size, and are not in `omitted`. Add the entry for SNP-38: a hook, a file monitor and a filter that write a marker file; the marker is absent, and the tree has the bytes of the disk.
 3. Add a test for SNP-10 outside the table, because it needs many runs: a program `git` first in `PATH` fails at command number n, for each n up to the number of commands of a good run.
 4. `completeness`, `omitted` and `ignored` of the result of `takeCheckpoint` are the fields of `SavedTrees`. If a procedure fails only for the checkpoint, correct `checkpoint.ts` with the functions that the snapshot uses. Write no second comparison with the disk.
@@ -316,7 +320,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `SNP-31: the table has each requirement of the list` | `src/supervisor/snapshot/procedures.test.ts` | The set of `requirement` is SNP-2 to SNP-9, SNP-12 to SNP-15 and SNP-38. |
+| `SNP-31: the table has each requirement of the list` | `src/supervisor/snapshot/procedures.test.ts` | The set of `requirement` is SNP-2 to SNP-9, SNP-12 to SNP-15, SNP-38 and SNP-46. |
 | `SNP-31: a failed git command never reads as no changes` | same | For each n and for the two functions, the result is a `failure`, an `unknown`, a report with `failed` or `incomplete`, or one with the changed file in its tree. No result has the tree of the last commit with `complete`. |
 
 **Acceptance**
@@ -352,13 +356,15 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `startRegistryServer` in `src/testing/registry-server.ts`: `startRegistryServer(options?: { port?: number }): Promise<RegistryServer>` (M3-S6-T02)
   - `makeFakeSsh` in `src/testing/fake-ssh.ts`: `makeFakeSsh(): Promise<FakeSsh>` (M3-S13-T02)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `makeSshRoute` in `src/controller/transport/ssh-route.ts`: `makeSshRoute(ssh: SshSettings, options: { directory: string; clock: Clock; env?: Record<string, string> }): SshRoute` (M3-S13-T02)
 
 **Goal.** A collected command at its wait limit, a git host without an answer and a package registry without an answer each give the result not known.
 
 **Steps**
-1. Write the tests of the table. The git host is `startGitHostServer`, and the registry is `startRegistryServer`; each one gives no answer. Call `findOpenPullRequest` with a value `GitHost` whose `api` is the address of the server and `/api/v3`, and use `answer(<path>, "hang")` of the server. The limits run on a `TestClock`.
+1. Write the tests of the table. Start a test controller with a `TestClock`. The git host is `startGitHostServer` and the registry is `startRegistryServer`; each gives no answer. Call `findOpenPullRequest` with the `controller` of the test controller and a `GitHost` whose `api` is `<server address>/api/v3`, and use `answer(<path>, "hang")` of the server. The limits run on the `TestClock`.
 2. For an answer that has no end, make a server with `Bun.serve` on `127.0.0.1` in the test. It sends the status 200 and the text `{"a":`, and then closes the connection.
-3. For ENG-32, start 8 collected commands to one remote host with the program `ssh` of `makeFakeSsh` that never answers, and advance the clock by 30000 ms.
+3. For ENG-32, build the route with `makeSshRoute` with the directory of `makeFakeSsh` first in `env.PATH`. Start 8 collected commands to that route with the program `ssh` of `makeFakeSsh` that never answers, and advance the clock by 30000 ms.
 4. This card changes no product code: `WaitQueue` already gives `unknown` after its wait limit (M3-S13-T06). If a test fails, write a question into `docs/build/questions.md` with the output.
 
 **Tests**
@@ -403,7 +409,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `known-texts.ts`, export the three names. `makeKnownTexts` gives three different random texts of 40 characters `a-z0-9`.
-2. `findKnownTexts` reads each regular file below a directory, or one stream, in pieces. It searches for each text, for its `base64` form and for its form in a URL. It keeps the last 128 bytes of a piece, so that it finds a text at a border. The result has one entry `<place>: login`, `key` or `secret` for each hit.
+2. `findKnownTexts` reads each regular file below a directory, or one stream, in pieces. It searches for each text, for its `base64` form and for its form in a URL. It keeps the last 128 bytes of a piece, so that it finds a text at a border. The result has one entry `<place>: login`, `key` or `secret` for each place and kind with at least one hit.
 3. A file that cannot be read gives `failure`, never an empty list.
 4. In the store test, start a controller with `startTestController`. Save the login with `save` of `controller.credentials` as the `accessToken`, the key with `keys.set`, and the secret with `openSecrets(controller).set` for the scope `*` and the caller `{ kind: "person" }`. Make a copy of the store as a migration does it. Search the state directory.
 
@@ -445,15 +451,16 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `Controller.credentials` in `src/controller/components/start-controller.ts`: `controller.credentials: CredentialStore` (M3-S7-T02)
+  - `Controller.settings` in `src/controller/components/start-controller.ts`: `settings: SettingsFile` (M1-S5-T12c)
   - `openSecrets` in `src/controller/projects/secrets.ts`: `openSecrets(controller: Controller): Secrets` (M3-S8-T06)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
 
 **Goal.** No image, no image history and no label of a workspace has a login, a key or a secret of a project.
 
 **Steps**
-1. In `forEachTarget("known texts", ...)`, make the three texts before the first image build. Call `serveTarget`. Save the login and the key with `controller.credentials`, and set the secret with `openSecrets` for the scope `*`. Set a new value for `baseImage` with the same image under a second name, so that the engine makes all images again.
-2. Start one workspace with `startScriptedWorkspace`. Get the names of the base, the helper, the harness and the workspace image from the containers and the build record.
-3. For each image, search the output of `image inspect`, of `history --no-trunc` and the archive of `save` as a stream with `findKnownTexts`. Use the engine program of the target.
+1. In `forEachTarget("known texts", ...)`, make the three texts before the first image build. Call `serveTarget`. Save the login and key with `controller.credentials`, and set the secret with `openSecrets` for scope `*`. Set `baseImage` to `docker.io/library/ubuntu:26.04` with `set` of `controller.settings` (the default image under its tag, table 2 of Projects), so the engine makes all images again.
+2. Start one workspace with `startScriptedWorkspace`. Get the names of the base, the helper, the harness and the workspace image from the images of the containers and from the `build` commands in `engineCalls()` of the `ServedTarget`.
+3. For each image, run `image inspect`, `history --no-trunc` and `save --output <file>` with `runProgram` and the engine program of the target; search their output and the stream of the saved file with `findKnownTexts`.
 4. For the labels, search the output of `inspect` for each container, volume and network with the label of this workspace, reduced to the field with the labels.
 5. If a test fails, do not change it. Find the build argument, the file or the label with the text, and write a question with its place.
 
@@ -558,7 +565,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `AST-28: only a passed status test counts` | `src/controller/harnesses/status-tested.test.ts` | `isStatusTested` gives `true` for the result `ok`, and `false` for `fail`, for `not_known`, for a record without the test and for an absent record. |
-| `AST-28: a version that failed never shows idle` | same | The start for the second version sends `statusTested: false`, and that for the first one sends `true`. The recorded link request shows the two values. |
+| `AST-28: a version that failed never shows idle` | same | The recorded `term.open` request for the second version has `statusTested: false`, and that for the first version has `statusTested: true`. |
 | `HRN-6: a newer version in the registry changes no program` | `tests/e2e/harness-update.test.ts` | The version and the SHA-256 after step 4 are those from before the start. `requests` of the server has no path that ends with `.tgz` after the start. |
 
 **Acceptance**
@@ -598,14 +605,15 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `harnessOnHostKind` in `src/shared/records/hosts.ts`: `const harnessOnHostKind: RecordKind<HarnessOnHostRecord>` (M0-S3-T02)
   - `Controller.currentImages` in `src/controller/components/start-controller.ts`: `controller.currentImages(hostId: string, harnessId?: string): Known<CurrentImages>` (M3-S15-T07b)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
-  - `selectVersion` in `src/controller/harnesses/version-selection.ts`: `selectVersion(deps: SelectionDeps, harness: KnownHarness, hostId: string): Promise<Outcome<SelectedVersion, "installation_failed" | "no_version" | "pin_failed">>` (M3-S6-T11)
+  - `harnessVersionKind` in `src/shared/records/hosts.ts`: `const harnessVersionKind: RecordKind<HarnessVersionRecord>` (M0-S3-T02)
+  - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
 
 **Goal.** A removal of old images keeps the last two versions of each harness and the image that started the last workspace.
 
 **Steps**
-1. In `keep-rules.ts`, export `setLastGood`. It writes the image name into the host version record of the harness (table 2 of Data model, row "Harness version on a host") of `harnessOnHostKind` as `lastGoodImage`. In `version-selection.ts`, `selectVersion` sets this field no longer: an image that only was built did not start a workspace (IMG-36). `lastGoodVersion` stays there.
+1. In `keep-rules.ts`, export `setLastGood`. It writes the image name into the host version record of the harness (table 2 of Data model, row "Harness version on a host") of `harnessOnHostKind` as `lastGoodImage`. In `version-selection.ts`, a selection sets this field no longer: an image that only was built did not start a workspace (IMG-36). `lastGoodVersion` stays there.
 2. Export `makeKeepRules`. It takes `lastGood` and `keptVersions` from `keepRulesOf`. `currentNames` has each name of `controller.currentImages(hostId, <harness>)` for each harness. Names that are not known give `failure`. An error of the store gives `failure`, and then no image goes away.
-3. In `startWorkspace`, call `setLastGood(deps.store, ...)` when `running` is stored, with the workspace image of `lifecycle.images`. A start that ends in another state calls nothing.
+3. In `startWorkspace`, when `running` is stored, call `setLastGood(deps.store, record.hostId, <harness of the record's startSettings>, <workspace image of lifecycle.images>)`. A start that ends in another state calls nothing.
 4. Export `pruneHostImages`: it calls `makeKeepRules`, and only after a `success` calls `pruneImages` with these rules and the `access` of `hostOf`. Each product call of `pruneImages` uses it. M6-S4-T10 connects it to `manamurl prune`; until then only the tests call it.
 5. In the end-to-end test, approve the versions 1.0.0, 1.1.0 and 1.2.0 one after the other, start one workspace with each of them, and remove the workspaces. Then publish 1.3.0 with a program that exits with 1.
 
@@ -641,23 +649,25 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 - Gives: none
 - Uses:
   - `takeCommits` in `src/controller/git-flow/workspace-refs.ts`: `takeCommits(clock: Clock, mirror: string, workspaceId: string, source: CommitSource, branch: string): Promise<Outcome<{ commit: string }, GitRefusal>>` (M1-S5-T10)
-  - `hostileCommands` in `src/testing/marker-programs.ts`: `hostileCommands(marker: string): { name: string; command: string }[]` (M3-S9-T03)
+  - `hostilePrompt` in `src/testing/marker-programs.ts`: `hostilePrompt(marker: string): string` (M3-S9-T03)
   - `startGitHostServer` in `src/testing/git-host-server.ts`: `startGitHostServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitHostServer>` (M3-S10-T01)
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
-  - `CommitSource` in `src/controller/git-flow/workspace-refs.ts`: `type CommitSource = { kind: "directory"; path: string } | { kind: "engine"; engine: EngineAccess; container: string }` (M3-S9-T01)
   - `makeFakeEngine` in `src/testing/fake-engine/fake-engine.ts`: `makeFakeEngine(kind: "podman" | "docker"): Promise<FakeEngine>` (M1-S1-T05)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
 
 **Goal.** A copy of commits, a publication and the calls for a pull request start no hook and no filter, and take only objects and references from the workspace.
 
 **Steps**
-1. In `workspace-source.test.ts`, call `takeCommits` with a source `{ kind: "engine" }` whose engine is the one of `makeFakeEngine`. This source is the one transport for a real workspace. Write no second transport.
-2. In the end-to-end test, start a workspace whose prompt has the `command` of each entry of `hostileCommands` with a marker path in the home directory of the test, and a commit. The origin is a repository of `startGitHostServer(root)`.
-3. Put a `pre-push` hook that writes a second marker into a directory, and set `core.hooksPath` to it in the file of `GIT_CONFIG_GLOBAL` for the server process.
-4. Run `manamurl publish <workspace>` two times: the first one opens the pull request, the second one after a new commit finds it. Read the bytes of the settings file of the mirror before and after.
+1. In `workspace-source.test.ts`, call `takeCommits` with a source `{ kind: "engine" }` whose engine is the one of `makeFakeEngine`, with a `TestClock` and a mirror of `makeGitRepository`. This source is the one transport for a real workspace. Write no second transport.
+2. In the end-to-end test, call `serveTarget`. Start a workspace with `startScriptedWorkspace` whose prompt is `hostilePrompt(marker)` with a marker path in a new directory below the temporary directory of the test, plus commands that set a second remote, add a tag and commit. The origin is a repository of `startGitHostServer(root)`.
+3. Put a `pre-push` hook that writes a second marker into a directory, and set `core.hooksPath` to it in the file of `GIT_CONFIG_GLOBAL` for the server process (set `process.env.GIT_CONFIG_GLOBAL` before `startGitHostServer`).
+4. Run `manamurl publish <workspace>` two times: the first one opens the pull request, the second one after a new commit finds it. Read the bytes of the file `config` of `controllerFiles(<controller of serveTarget>.directories).mirror(<project identifier>)` before and after.
 
 **Tests**
 
@@ -694,6 +704,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `createFromRemoval` in `src/controller/snapshot/recover-work.ts`: `createFromRemoval(deps: LifecycleDeps, removedId: string, input: { taskPrompt: string; name?: string; hostId?: string; harness?: string; model?: string }): Promise<Outcome<{ workspaceId: string }, "not_found" | "no_saved_work" | "project_absent" | "start_failed">>` (M3-S11-T14b)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `runWithAnswer` in `src/testing/run-with-answer.ts`: `runWithAnswer(argv: string[], answers: string[], options?: { env?: Record<string, string>; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; output: string }, "not_found">>` (M3-S11-T12)
@@ -703,10 +714,10 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** A publication request brings no commit of an agent into the volume that other workspaces read, and a recovered workspace starts at its saved commit.
 
 **Steps**
-1. In `forEachTarget("repository volume", ...)`, start a workspace `one` whose prompt writes a random text into a file and makes a commit. Set the publication setting of the project to `ask`.
+1. In `forEachTarget("repository volume", ...)`, start a workspace `one` whose prompt writes a random text into a file and makes a commit. The publication setting of a new project is `ask` (table 1 of Projects).
 2. The `controller` of `serveTarget(target)` serves the test. Call `requestPublication` for `one` with a new operation identifier. It is always the request of the agent of this workspace. The answer has the state `open`.
 3. Start a second workspace `two` of the same project. In its main container, run `git --git-dir=/manamurl/repo cat-file -t <commit>` and `git --git-dir=/manamurl/repo rev-list --all --objects` with the engine program of the target.
-4. For the recovery, remove `one` with `rm` and the answer `y`, and call `createFromRemoval` with `controller.lifecycle`, the identifier of `one` and a new `taskPrompt`. Read `git log` and the branch in the new workspace.
+4. For the recovery, remove `one` with `rm` and the answer `y`, and call `createFromRemoval` with `controller.lifecycle`, the identifier of `one` and a new `taskPrompt`. Wait until the new workspace is `running`, then run `git log`, `git rev-parse HEAD` and `git branch --show-current` in its main container `workspaceNames(newId).main` with `runProgram` and the engine program of the target.
 
 **Tests**
 
@@ -753,7 +764,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. `messageResult` already gives for `maybe` the result not known, and with the second parameter the next step `Look at the terminal with "manamurl attach <workspace>" before a new try.` (M3-S5-T14). Do not change these texts.
-2. In `messages.ts`, make sure that `send` and `say` give the name of the workspace, also for a result `unknown` of the call itself. After an answer `maybe`, the command sends no second call.
+2. In `messages.ts`, make sure that `send` and `say` give the name of the workspace, also for a result `unknown` of the call itself (use `messageResult({ status: "maybe" }, <workspace name>)). After an answer `maybe`, the command sends no second call.
 3. In `read.ts`, print the text of `agent.read` through `quoteOutside` with the source `The agent of <workspace>`. Print no part of it in another way, also not the mark for a cut text.
 4. In the controller test, the test supervisor takes `term.type` and gives no answer. Advance the clock to the time limit, close the link, and open a new one.
 
@@ -799,6 +810,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `decideAgentStart` in `src/controller/lifecycle/lost-answer.ts`: `decideAgentStart(input: { mark: "none" | "asked" | "started"; storedInstance: string | undefined; instance: string; agentTerminal: boolean; promptTyped: boolean }): AgentStartDecision` (M2-S7-T13)
   - `LOST_CONVERSATION_TEXT` in `src/controller/lifecycle/lost-answer.ts`: `const LOST_CONVERSATION_TEXT: string` (M2-S7-T13)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
 
 **Goal.** The supervisor types the task prompt for a harness without a prompt argument, the record keeps that it did, and an automatic text never goes into a terminal in the state `unknown`.
 
@@ -848,18 +860,22 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `runHostCommand` in `src/controller/transport/host-command.ts`: `runHostCommand(route: HostRoute, command: HostCommand, clock: Clock): Promise<Outcome<CommandOutput, never>>` (M1-S1-T01)
   - `scripts/e2e/sshd-start.sh`: `sh scripts/e2e/sshd-start.sh // prints podman@ssh://<user>@127.0.0.1:<port>; MANAMURL_E2E_SSHD_DIR and MANAMURL_E2E_SSHD_PORT (2222); <directory>/bin/ssh calls the real ssh with -F <directory>/ssh_config` (M3-S13-T01)
+  - `scripts/e2e/sshd-stop.sh`: `sh scripts/e2e/sshd-stop.sh // ends the server of the same directory and deletes the directory` (M3-S13-T01)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
   - `makeFakeSsh` in `src/testing/fake-ssh.ts`: `makeFakeSsh(): Promise<FakeSsh>` (M3-S13-T02)
+  - `listenOnFreePort` in `src/testing/free-port.ts`: `listenOnFreePort(): Promise<{ port: number; close(): Promise<void> }>` (M0-S1-T09)
+  - `makeSshRoute` in `src/controller/transport/ssh-route.ts`: `makeSshRoute(ssh: SshSettings, options: { directory: string; clock: Clock; env?: Record<string, string> }): SshRoute` (M3-S13-T02)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
 
 **Goal.** A test gets a second host with its own engine through a real SSH connection, and shows that only this host uses `ssh`.
 
 **Steps**
-1. In `second-host.ts`, export the two names. Start a second test SSH server with "scripts/e2e/sshd-start.sh", with its own `MANAMURL_E2E_SSHD_DIR` and a free `MANAMURL_E2E_SSHD_PORT`. `<user>@127.0.0.1` of its printed line is `sshTarget`. The engine is the one that the target does not use, because two hosts with one engine are one host (HST-52).
+1. In `second-host.ts`, export the two names. Start a second test SSH server with "scripts/e2e/sshd-start.sh", with its own `MANAMURL_E2E_SSHD_DIR` and a free port of `listenOnFreePort` as `MANAMURL_E2E_SSHD_PORT`. `<user>@127.0.0.1` of its printed line is `sshTarget`. The engine is the one that the target does not use, because two hosts with one engine are one host (HST-52).
 2. Put `bin` of its directory first into `process.env.PATH`, and let `stop` put the old value back. For an SSH target, first add the lines of the known hosts file of the first server to the one of the second server. `<file>` of step 3 is the value of `IdentityFile` in `ssh_config` of the directory.
 3. Add the host with `manamurl host add <target> --port <port> --identity <file> --name second --engine <engine> --logins <on or off>`. The default of `logins` is `off`. If the engine gives no answer through SSH, return `no_second_engine` with the cause. A `host add` with another exit code than 0 gives `add_failed` with its standard error.
-4. `ssh` runs a command there with the client configuration of the server. `disconnect` ends the server and its connections and keeps the record. `stop` removes the host and deletes the directory. A test calls `stop` in `afterEach`.
+4. `ssh` runs a command there with the client configuration of the server. `disconnect` ends the server and its connections and keeps the record. `stop` removes the host and deletes the directory with "scripts/e2e/sshd-stop.sh". A test calls `stop` in `afterEach`.
 5. The end-to-end test calls `serveTarget` in `beforeEach`: `manamurl` needs a server. In the tests, a result `no_second_engine` is a failure with its cause. Never leave the test out without a message.
-6. For TRN-4, put the program of `makeFakeSsh` first into `PATH`, and call `runHostCommand` for the local route and for a route with SSH settings.
+6. For TRN-4, put the program of `makeFakeSsh` first into `PATH`, and call `runHostCommand` for the local route and for the route of `makeSshRoute` with SSH settings and the `TestClock`.
 
 **Tests**
 
@@ -896,22 +912,26 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 - Gives: none
 - Uses:
   - `addSecondHost` in `src/testing/second-host.ts`: `addSecondHost(target: E2eTarget, options?: { logins?: boolean }): Promise<Outcome<SecondHost, "no_second_engine" | "add_failed">>` (M3-S16-T12)
-  - `SecondHost` in `src/testing/second-host.ts`: `type SecondHost = { name: string; sshTarget: string; port: number; engine: "podman" | "docker"; ssh(command: string): Promise<{ exitCode: number; stdout: string; stderr: string }>; disconnect(): Promise<void>; stop(): Promise<void> }` (M3-S16-T12)
   - `loginSlots` in `src/controller/hosts/host-login.ts`: `loginSlots(workspaces: number): number[]` (M3-S13-T08)
   - `startAccountServer` in `src/testing/account-server.ts`: `startAccountServer(options?: { port?: number; mode?: AccountMode }): Promise<AccountServer>` (M3-S7-T04)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `Controller.credentials` in `src/controller/components/start-controller.ts`: `controller.credentials: CredentialStore` (M3-S7-T02)
+  - `controlPath` in `src/controller/transport/slots.ts`: `controlPath(directory: string, ssh: SshSettings, slot: number): Outcome<string, "path_too_long">` (M3-S13-T05)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
 
 **Goal.** A new remote host gets no account login before a person permits it, and `manamurl host login` opens the shared connections.
 
 **Steps**
-1. In `forEachTarget("remote logins", ...)`, call `serveTarget`, and save an account login for the harness `scripted`, whose variable is `SCRIPTED_TOKEN`, with `save` of `controller.credentials`. Add the second host with `addSecondHost(target)` without the option.
-2. Start the first workspace there with `manamurl new --host second`. Read the environment of the harness process in the container: only if the variable is there or not, never its value in an output.
+1. In `forEachTarget("remote logins", ...)`, call `serveTarget`, make a repository with `makeGitRepository`, and add a project with `manamurl project add` through `runCli`. Save an account login of `scripted` (variable `SCRIPTED_TOKEN`) with `save` of `controller.credentials`. Add the second host with `addSecondHost(target)`, and wait for `online` in `manamurl host second --json`.
+2. Start the first workspace there with `manamurl new --host second`. Read the workspace from `manamurl ls --json`. Read the environment of the harness process in the main container `workspaceNames(<id>).main` through `second.ssh`: only if the variable is there or not, never its value in an output.
 3. Run `manamurl host set second --logins on`, and start a second workspace there.
-4. Run `manamurl host login second --workspaces 20`. Count the control sockets for this host with `ssh -O check`, one call for each slot of `loginSlots(20)`. The command prints `<n> connections to <host> are open.` (M3-S13-T08b). Correct `host.ts` only if this line is absent.
+4. Run `manamurl host login second --workspaces 20`. Read ssh settings from `manamurl host second --json` and build each path with `controlPath` in `resolveDirectories(...).controlSockets` for `loginSlots(20)`. Call `runProgram(["ssh", "-O", "check", "-o", `ControlPath=${path}`, "--", <ssh target>])` for each path. The command prints `<n> connections to <host> are open.` (M3-S13-T08b).
+5. Correct `host.ts` only if the line of step 4 is absent.
 
 **Tests**
 
