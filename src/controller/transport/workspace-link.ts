@@ -34,6 +34,7 @@ import {
   supervisorHandlers,
 } from "./supervisor-requests";
 import { TerminalClients } from "./terminal-clients";
+import { WorkspaceStatus } from "./workspace-status";
 
 export type LinkStatus = {
   state: "opening" | "open" | "down" | "closed" | "refused";
@@ -109,6 +110,7 @@ function withRawStateEvents(
 export class WorkspaceLink {
   private readonly deps: LinkDeps;
   readonly terminals = new TerminalClients();
+  readonly workspaceStatus = new WorkspaceStatus();
   readonly forwards: ForwardTable;
   private readonly baseCatalog: Record<string, LinkCatalogEntry>;
   private readonly sessionCatalog: Record<string, LinkCatalogEntry>;
@@ -377,6 +379,7 @@ export class WorkspaceLink {
         session.setPeerFunctions(parsed.data.supports);
         this.forwards.setConfirms(parsed.data.supports.includes("tcp.confirm"));
         this.stateEvents.baseline(parsed.data.instance, parsed.data.revision);
+        this.workspaceStatus.baseline(parsed.data);
         this.pauseMs = FIRST_PAUSE_MS;
         this.updateStatus({ state: "open", hello: parsed.data });
         this.schedulePing(attempt);
@@ -577,6 +580,7 @@ export class WorkspaceLink {
         this.goDown(session, process, MISSED_EVENT_CAUSE, true, attempt);
         return;
       case "apply": {
+        this.workspaceStatus.apply(name, parsed.data.changes);
         for (const listener of [...this.stateListeners]) {
           listener(name, parsed.data.changes);
         }
