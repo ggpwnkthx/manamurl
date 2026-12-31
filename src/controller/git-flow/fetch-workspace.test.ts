@@ -60,6 +60,18 @@ test("GIT-25: a false report of the supervisor has no effect", async () => {
     expect(printed.exitCode).toBe(0);
     expect(printed.stdout.trim()).toBe(commit);
 
+    // A sequence of the lifecycle, for example a stop, and a fetch do not wait for each other.
+    const second = await bench.commit({ "hello.txt": "again\n" });
+    const inLock = await bench.test.controller.lifecycle.locks.run(workspace.id, "stop", () =>
+      Promise.all([
+        fetchWorkspaceHead(bench.test.controller, workspace.id),
+        fetchWorkspaceHead(bench.test.controller, workspace.id),
+      ]),
+    );
+    for (const outcome of inLock) {
+      expect(outcome.kind === "success" && outcome.value.commit).toBe(second);
+    }
+
     const received = await supervisor.received();
     expect(received.some((message) => message.method === "repo.status")).toBe(false);
   } finally {

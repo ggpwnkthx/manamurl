@@ -4,13 +4,29 @@ import { workspaceKind } from "../../shared/records/projects";
 import type { Controller } from "../components/start-controller";
 import { controllerFiles } from "../data-model/controller-files";
 import { workspaceNames } from "../data-model/object-names";
+import { WorkspaceLocks } from "../lifecycle/workspace-lock";
+import type { Store } from "../store/store";
 import { takeCommits } from "./workspace-refs";
+
+// The program that answers a fetch is in the workspace, thus it can be slow on purpose.
+// The fetches have locks of their own, so that a fetch cannot delay a stop of the workspace.
+const fetchLocks = new WeakMap<Store, WorkspaceLocks>();
+
+function fetchLocksOf(controller: Controller): WorkspaceLocks {
+  const existing = fetchLocks.get(controller.store);
+  if (existing !== undefined) {
+    return existing;
+  }
+  const created = new WorkspaceLocks();
+  fetchLocks.set(controller.store, created);
+  return created;
+}
 
 export async function fetchWorkspaceHead(
   controller: Controller,
   workspaceId: string,
 ): Promise<Outcome<{ commit: string }, "no_branch" | "bad_object" | "git_failed">> {
-  return await controller.lifecycle.locks.run(workspaceId, "fetch_head", async () => {
+  return await fetchLocksOf(controller).run(workspaceId, "fetch_head", async () => {
     const stored = controller.store.get(workspaceKind, [workspaceId]);
     if (!stored.found) {
       return failure("git_failed", `There is no workspace ${workspaceId}.`);
