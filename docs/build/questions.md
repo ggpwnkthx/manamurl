@@ -3091,3 +3091,18 @@ Answer: a. An assumption of the orchestrator: no specification text names the ca
 - Status: answered
 
 Answer: a. An assumption of the orchestrator: no specification text names the case. The task `start-wait` corrects it.
+
+## Q-204 The program of the containers has the loader path of the bun that built it, so no container starts with a bun of some package managers
+
+- Task: M2-S10-T12
+- Date: 2026-12-31
+- Kind: check fails for an outside cause
+- Where: scripts/build.ts, `buildContainerProgram`; found by the exit demonstration of M2 on the machine of the person
+- Quote: "`--target=bun-linux-`"
+- Problem: For the target of the machine itself, the compiler copies the installed bun, with the path of its loader. If this path is only on that machine, `tini` in the container cannot start `/opt/manamurl/bin/manamurl`.
+- Options: (a) `buildContainerProgram` writes the loader path of the images into the program after the compilation (b) the build downloads the pinned bun and compiles with it
+- Proposal: (a), because it needs no network and no new dependency.
+- Evidence: On the machine of the person, the main container ends with code 127 and `[FATAL tini (2)] exec /opt/manamurl/bin/manamurl failed: No such file or directory`. In the workspace of the orchestrator, a bun with a changed loader path gives a program with that path, and it ends with 127 when the loader is absent. With the standard path it runs.
+- Status: answered
+
+Answer: a. An assumption of the orchestrator: no specification text names the case. `scripts/program-loader.ts` does it. `dist/manamurl` keeps the loader of the machine that built it, because it runs there; the release (M6-S9) must not use such a bun.
