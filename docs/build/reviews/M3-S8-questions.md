@@ -363,3 +363,98 @@
 - Proposal: a, because M3-S8-T14b step 4 says `--for <harnesses>` gives `without` with each other harness, so `without` is the complement of the selected harnesses among all known harnesses.
 - Evidence: M3-S8-T14b step 4; M3-S8-T14 Gives `ProviderDefinitionRecord` has `harnesses: string[] | "all"` and no `without`; M3-S7-T08b `login.update` accepts `projects?: string[] | "all"` and `without?: string[]`.
 - Status: open
+
+## M3-S8 question 29 login share --models on has no stated effect
+
+- Task: M3-S8-T14b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T14b step 4
+- Quote: "`login share <name> [--project <project>] [--for <harnesses with commas>] [--models on|off] [--off]` sends `login.update`." / "`--models off` gives `gitOnly: true`."
+- Problem: The syntax offers `--models on|off`, but the step gives only the effect of `--models off`. It does not say whether `--models on` sends `gitOnly: false` or omits `gitOnly`, nor what happens when neither is given.
+- Options: (a) `--models off` sends `gitOnly: true`, `--models on` sends `gitOnly: false`, and no `--models` option omits `gitOnly` (b) `--models on` prints `Each agent ...` without sending `gitOnly`
+- Proposal: a, because `login.update` already has optional `gitOnly?: boolean` and `gitOnly` is the record field that M3-S7-T05 tests for model exclusion.
+- Evidence: M3-S8-T14b syntax and step 4; M3-S7-T08b Gives `login.update({..., gitOnly?: boolean})`.
+- Status: open
+
+## M3-S8 question 30 The usage error text for a bad --speaks value is not given
+
+- Task: M3-S8-T14b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T14b step 2 and test `CLI-34: a bad protocol sends nothing`
+- Quote: "A different value of `--speaks` is a usage error with the three permitted words."
+- Problem: The test checks only that the output has `chat, responses, anthropic`, but the usage error sentence itself is not given. CLI-34 and Command line table 6 do not give it.
+- Options: (a) `The value of --speaks is not one of: chat, responses, anthropic.` (b) another exact sentence that lists the three words in order
+- Proposal: a, because it names the option and lists the three permitted words exactly as the test expects.
+- Evidence: M3-S8-T14b test `CLI-34: a bad protocol sends nothing`; M3-S2-T01 step 2 gives usage failure texts for other option errors but none for a wrong enum value.
+- Status: open
+
+## M3-S8 question 31 Interactive login remove gives no answer handling or refusal result
+
+- Task: M3-S8-T14b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T14b step 3
+- Quote: "`login remove <name>` asks `Delete the provider <name> and its key? [y/N]`, or takes `--yes`, and sends `service.delete`."
+- Problem: As with logout in question 22, the card does not say which answers confirm, what a different answer or the end of input prints, which exit code it gives, or what happens without a terminal and without `--yes`. It also does not say whether `<name>` is the provider name or identifier for the question.
+- Options: (a) only `y` and `yes` on a terminal confirm; each other answer and the end of input give `failure("refused", "The person did not confirm.")` mapped to `confirmation-necessary`; without a terminal and without `--yes` the same refusal; `<name>` is the selected provider's name (b) without a terminal it continues without asking
+- Proposal: a, because it matches the confirmation rule of M3-S2-T09b and question 22 for logout and never deletes a provider without `--yes` or a confirming answer.
+- Evidence: M3-S2-T09b step 2; M3-S8-T14b step 3; CLI-34 does not decide the interactive answer.
+- Status: open
+
+## M3-S8 question 32 The demonstration has no stated way to find each new gate for startAccountDestination.attach
+
+- Task: M3-S8-T15
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T15 step 1
+- Quote: "Make a temporary `MANAMURL_HOME`, a controller with the scripted harness, its server, and `startAccountDestination`. Attach each new gate to it."
+- Problem: `startAccountDestination(target)` returns `attach(gate: string)`, which needs the gate container name, but the card does not say how the script obtains the name of each new room or workspace gate. `login.open` returns a `RoomView` with an `id` but no gate, and the workspace state of table 16 has no gate field; the room and workspace naming helpers are not in `Uses`.
+- Options: (a) the script lists the containers of `target.engine` with the label `manamurl.role=egress` before and after each start and calls `attach` with the new container name (b) add a state/API field or helper that returns the gate identifier
+- Proposal: a, because the labels are already fixed by M3-S7-T04b (`manamurl.role=egress`) and M2 object names, and it needs no new API.
+- Evidence: M3-S7-T04 Gives `startAccountDestination(...): Promise<{ attach(gate: string): Promise<void>; ... }>`; M3-S7-T04b step 4 labels a gate `manamurl.role=egress`; M3-S1-T10 Workspace has no `gate` field.
+- Status: open
+
+## Order
+
+### (a) Cards that need a name, file or behavior of another card not in Depends on or Uses
+
+- M3-S8-T09: its test `PRJ-19: a real agent cannot set a secret` runs `manamurl secret set FROM_AGENT`, which is the command behavior of M3-S8-T12. T12 is not in T09's `Depends on` or `Uses`; in fact T12 reaches T09 through T11 -> T10 -> T09b -> T09, so this test cannot wait for T12 without a cycle. (The test can pass only because the command is absent or fails with a nonzero code; it should be moved or rewritten after T12.)
+- M3-S8-T15: steps 4 and 5 use `manamurl secret set`, whose behavior is M3-S8-T12, and step 7 uses `manamurl logout`, whose behavior is M3-S8-T13. Neither T12 nor T13 is in T15's `Depends on` or `Uses`; T15 currently reaches them only through T14c -> T14b -> T14 -> T13 -> T12, and T14c is not needed by T15 (see b). If T14c is removed, T15 needs T12 and T13 explicitly.
+- M3-S8-T01: step 1 changes `AccountElement` of M3-S7-T04, which is not in its `Uses` or `Depends on` (the sprint depends on M3-S7, so this is cross-sprint; the entry should be added to `Uses` when the sprint is complete).
+- M3-S8-T03: step 6 needs a change in `src/controller/logins/login-changes.ts` from M3-S7-T08b; the giving card is named in `Uses` (`Controller.loginChanges`) but the file is not in `Files` (question 8).
+- M3-S8-T08: step 2 gives a start failure a separate next step, but `start-agent.ts`/`calls.ts` from M3-S3-T09/M3-S7-T04c are not in `Files` and no entry shows how the next step is carried (question 15).
+- M3-S8-T11: step 5 needs `src/shared/api/state.ts` from M3-S1-T10, which is not in `Files` (question 20).
+
+### (b) `Depends on` that no name, file or behavior needs
+
+- M3-S8-T09 Depends on M3-S8-T05: T09 uses no name from T05, neither changes the other's files, and no step of T09 needs renewal selection or `login.renew`. T09 could be built beside T05 (the needed T07/T08 are already its other dependencies).
+- M3-S8-T13 Depends on M3-S8-T12: T13 uses no name from T12, the two cards change no common file (`login.ts`/login tests against `secret.ts`/`command.ts`/secret tests), and no step of T13 needs a secret command. T13 only needs T05 and M3-S7 cards.
+- M3-S8-T14c Depends on M3-S8-T14b: T14c uses `ProviderDefinitionRecord`/`putProvider` from T14 and no name or file from T14b; the CLI provider commands in `login-provider.ts` are not used by T14c. T14c could be built beside T14b after T14.
+- M3-S8-T15 Depends on M3-S8-T14c: none of T15's steps uses a provider key or a provider command; its demonstration covers renewal, secrets, omitted secrets and logout. It needs T10b (as written) and the behavior of T05/T12/T13, not T14c.
+
+### (c) Files changed by several cards of this sprint
+
+| File | Cards | Kind of change |
+| --- | --- | --- |
+| `src/cli/command.ts` | T12, T14b | Separate imports/registry entries in `COMMANDS`; can merge if each adds its own entry. |
+| `src/controller/components/start-controller.ts` | T04, T05, T09b | T04 adds the schedule start/stop; T05 changes the same schedule wiring lines (same lines). T09b adds a separate `extras.secrets` line. |
+| `src/controller/lifecycle/calls.ts` | T09, T10 | T09 changes the `terminal.shell` handler; T10 changes the `workspace.create` handler; separate handlers/lines. |
+| `src/controller/logins/calls.ts` | T05, T14 | T05 adds the `login.renew` handler; T14 adds `service.put`/`service.delete` and changes `login.update`; separate handler groups, except both add entries to the same handler map (separate lines). |
+| `src/controller/logins/credential-store.ts` | T06, T08 | T06 changes `keys.names`/adds `secretKeys`; T08 adds validation to the same `KeyStore` read/write functions (same lines). |
+| `src/controller/logins/harness-environment.ts` | T08, T09, T14c | All three change the body of `buildHarnessEnvironment` (T08 damaged-file check, T09 secret merge, T14c provider keys); same function/lines, must be sequential. |
+| `src/controller/logins/login-view.ts` | T03, T14 | T03 fills `renewedAt`/`problem`; T14 adds provider entries in `loginViews`; same function, likely adjacent lines in the same view assembly. |
+| `src/controller/logins/renew-login.test.ts` | T01, T03 | T03 adds tests to the file T01 creates; mostly separate test rows, but shared helpers may be changed. |
+| `src/controller/logins/renew-login.ts` | T01, T03 | T03 changes the result handling around T01's `runRenewal` and adds `renewLogin`; step 4 can change the same `unknown` branch (same lines). |
+| `src/controller/projects/secret-calls.ts` | T06, T10, T11 | T06 creates `secret.set`/`secret.delete` handlers; T10 adds `secret.left` (separate handler); T11 changes the answers of the two T06 handlers (same lines as T06). |
+| `src/controller/projects/secrets.ts` | T06, T07, T08 | T07 changes `set` to call limits and extends the refusal type; T08 changes `set`/`delete` to read `all` first; all change the same functions/lines. |
+| `src/controller/projects/select-secrets.test.ts` | T09, T10 | T10 adds tests/assertions to the file T09 creates; separate test rows, shared fixtures may change. |
+| `src/controller/projects/select-secrets.ts` | T09, T10 | T10 changes `selectSecrets` and `workspaceSecrets` signatures/bodies created in T09 (same lines). |
+| `src/controller/server-interface/state.ts` | T06, T11 | T06 adds the `secret` list; T11 adds `oldSecrets` to workspace objects; different parts of the state assembly (mostly separate lines). |
+| `src/shared/api/logins.ts` | T05, T14 | T05 adds `login.renew`; T14 adds `service.put`/`service.delete` and `ProviderInput`; separate definitions/exports (separate lines). |
+| `src/shared/api/secrets.ts` | T06, T10, T11 | T06 adds `secret.set`/`secret.delete`; T10 adds `secret.left` (separate); T11 changes the results of T06's two methods and adds `OldValue` (same lines as T06). |
+| `src/shared/records/credentials.ts` | T03, T14 | T03 changes `LoginRecord`; T14 changes `ProviderDefinitionRecord`; separate record schemas/types (separate lines). |
+| `tests/e2e/cli-login.test.ts` | T13, T14b | T14b adds tests/commands to the file T13 creates; separate test rows/helpers. |
+| `tests/e2e/login-renewal.test.ts` | T01, T03 | T03 adds a test row to the file T01 creates; separate test rows/helpers. |
+| `tests/e2e/secrets.test.ts` | T08, T09, T09b, T10, T11 | Each card adds its own test rows to one file; mostly separate lines, but shared setup helpers can be edited by later cards. |
