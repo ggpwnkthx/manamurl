@@ -46,6 +46,7 @@ import { tellSettings } from "../settings/settings-problems";
 import { decideIdentity, readIdentityFile, writeIdentityFile } from "../store/controller-identity";
 import { CONTROLLER_SCHEMA_VERSION, type OpenRefusal, openStore, type Store } from "../store/store";
 import { tellLastEnd } from "./fatal";
+import { countRunningOfProject } from "./project-count";
 
 export type Controller = {
   directories: ManamurlDirectories;
@@ -338,7 +339,7 @@ export async function startController(options: {
       clock: options.clock,
       records: projectRecords,
       directories,
-      countRunning: () => 0,
+      countRunning: (projectId) => countRunningOfProject(store, projectId),
     });
     refresher.start();
     const engineOf = (hostId: string): Outcome<EngineAccess, "host_not_online"> => {
