@@ -296,3 +296,36 @@
 - Options: (a) change the expected count to `10 pass`; (b) another owner decision about a test to remove.
 - Proposal: a, because all 7 existing tests stay and the card adds 3 rows.
 - Evidence: `grep -n '^test(' src/supervisor/repository-init.test.ts` prints 7 tests; the Tests table of M3-S11-T14 has 3 rows in that file.
+
+## M3-S11 question 28 The failure messages and the mapping of createFromRemoval are not given
+
+- Task: M3-S11-T14b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T14b steps 2 and 3
+- Quote: "An absent removal record gives `not_found`, one without `saved` or `report` gives `no_saved_work`, and an absent project gives `project_absent`. No record is made in these cases."
+- Problem: The card gives the reasons but no messages for them and no result for a failure or unknown of `createWorkspace`.
+- Options: (a) `not_found`: `failure("not_found", "There is no removal record <removedId>.")`; `no_saved_work`: `failure("no_saved_work", "The removed workspace <name> has no saved work.")`; `project_absent`: `failure("project_absent", "There is no project <projectId>.")`; a failure of `createWorkspace` gives `failure("start_failed", <its message>)` and an unknown stays an unknown; (b) another exact set and mapping.
+- Proposal: a, because `no_saved_work` is the same sentence that M3-S11-T14c step 2 uses, `project_absent` is the sentence of `start-steps.ts` and `create-workspace.ts`, and the start failure keeps its cause.
+- Evidence: `src/supervisor` and `src/controller/lifecycle/start-steps.ts` use `There is no project <projectId>.`; `src/shared/outcome.ts` requires `message`.
+
+## M3-S11 question 29 The default host of createFromRemoval when the host of the removal record is not online is not given
+
+- Task: M3-S11-T14b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T14b step 3
+- Quote: "The default host is the host of the removal record, if it is there and `online`."
+- Problem: `createWorkspace` needs a `hostId`, and the input `hostId` is optional; the card does not say what happens when the removed workspace host is not online or cannot be read.
+- Options: (a) when the input has no `hostId`, read `deps.hostOf(record.hostId)`; only a success with state `online` uses that host, and any other result gives `failure("start_failed", "The host of the removed workspace is not online.")`; (b) use the host `local` in that case.
+- Proposal: a, because a recovery of a workspace of an offline host cannot start there, and the card gives no rule to move it to another host.
+- Evidence: `CreateInput` has required `hostId: string` in `src/controller/lifecycle/create-workspace.ts`; `LifecycleDeps.hostOf` returns `Outcome<LifecycleHost, string>`; the step says only "if it is there and online".
+
+## M3-S11 question 30 The failure messages of sendRecovery are not given
+
+- Task: M3-S11-T14b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-11.md M3-S11-T14b steps 5 and 7
+- Quote: "A `failure` of a send gives `send_failed`, one of the request gives `recovery_failed`, and `unknown` stays `unknown`."
+- Problem: The card gives no message for `send_failed` or `recovery_failed`, and it does not say whether an empty `report.lfs` list is still passed to `sendLfsObjects` or how a failure of `sendLfsObjects` is mapped.
+- Options: (a) a failure of `enginePush` or `sendLfsObjects` gives `failure("send_failed", <its message>)`; a failure of either `repo.init` request gives `failure("recovery_failed", <its message>)`; an unknown stays unchanged; `sendLfsObjects` is called with an empty list and returns success; (b) another exact mapping and messages.
+- Proposal: a, because the messages of the inner calls already say what failed, and the reason of the Gives entry names whether the copy or the repository request failed.
+- Evidence: `sendRecovery` in Gives has the reasons `send_failed` and `recovery_failed`; `src/shared/outcome.ts` requires `message`; step 7 names no message.

@@ -1212,16 +1212,17 @@ Expected: `9 pass`, `0 fail`; exit code 0.
   - `enginePush` in `src/controller/git-flow/engine-push.ts`: `enginePush(engine: EngineAccess, input: { mirror: string; container: string; directory: string; references: readonly string[]; prune: boolean }): Promise<Outcome<true, GitRefusal>>` (M2-S7-T06)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `RepositoryInit` in `src/shared/link/catalog.ts`: `type RepositoryInit = { branch: string; base: string; mainBranch: string; authorName?: string; authorEmail?: string; prepare?: boolean; recovery?: SnapshotReport }` (M3-S11-T14)
-  - `CreateInput` in `src/controller/lifecycle/create-workspace.ts`: `type CreateInput = { id?: string; projectId: string; hostId: string; name?: string; taskPrompt: string; role?: WorkspaceRecord["role"]; parentId?: string; branch?: string; base?: string; values?: Partial<WorkspaceValues>; known?: KnownValues; operation?: string }` (M3-S2-T08)
+  - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
 
 **Goal.** The start of a workspace that comes from saved work puts this work into its code volume, and a failure starts no agent.
 
 **Steps**
 1. In `projects.ts`, add the optional field `recoveryOf: string` to the workspace record. It is the identifier of the removed workspace.
 2. In `recover-work.ts`, export `createFromRemoval`. An absent removal record gives `not_found`, one without `saved` or `report` gives `no_saved_work`, and an absent project gives `project_absent`. No record is made in these cases.
-3. Then call `createWorkspace` with the project of the removal record and with `recoveryOf`, which goes into the record in its first transaction. Add this optional field to `CreateInput`. The harness and the model go into `values`. The default host is the host of the removal record, if it is there and `online`.
+3. Then call `createWorkspace` with the project of the removal record and with `recoveryOf`, which goes into the record in its first transaction. Add the optional field to the input type in `src/controller/lifecycle/create-workspace.ts`. The harness and the model go into `values`. The default host is the host of the removal record, if it is there and `online`.
 4. In the step `checkout` of `makeStartSteps`, if the record has `recoveryOf`, call `sendRecovery` in the place of the request `repo.init`. The branch is `manamurl/<new workspace name>`.
-5. `sendRecovery` sends `repo.init` with `prepare: true` and an operation identifier of its own. Then one `enginePush` from `controllerFiles(deps.dirs).mirror(<project>)` to `/workspace` has one entry of `references` for each reference below `refs/manamurl/<removed identifier>/`, other than `base` and `head`: `<reference>:refs/manamurl/recovery/<name>`.
+5. `sendRecovery` sends `repo.init` with `prepare: true` and an operation identifier. With `runGit` it lists the references below `refs/manamurl/<removed identifier>/` other than `base` and `head`. One `enginePush` of the access of `deps.hostOf`, main container `workspaceNames(workspaceId).main`, directory `/workspace`, `prune: false`, has `<reference>:refs/manamurl/recovery/<name>` for each.
 6. `sendRecovery` then calls `sendLfsObjects(deps, workspaceId, report.lfs)`, which sends the objects into `/workspace/.git/lfs/objects`. Nothing goes into the repository volume (GIT-17).
 7. Then it sends `repo.init` with `recovery: report` and a second operation identifier. A `failure` of a send gives `send_failed`, one of the request gives `recovery_failed`, and `unknown` stays `unknown`. The start then ends as a failed start with this message, and the step `agent` does not run (SNP-66).
 
