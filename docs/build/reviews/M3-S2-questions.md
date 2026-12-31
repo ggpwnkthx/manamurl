@@ -311,3 +311,116 @@
 - Proposal: a, because `/ws/terminal` must be served by the server that `serveController` starts and `ServerOptions` already accepts `sockets`.
 - Evidence: `docs/build/m3-agent/sprint-01.md` lines 110 and 420 give the two types, and only `ServerOptions` has `sockets`.
 - Status: open
+
+## M3-S2 question 27 `auditWorkspace` has no target list to audit
+
+- Task: M3-S2-T14
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T14 step 2 and Gives `auditWorkspace`
+- Quote: "move the body of the step `audit` into the exported function `auditWorkspace`."
+- Problem: The existing `audit` step gets `context.targets` from the preceding start steps, but `auditWorkspace(deps, workspaceId)` has no `StartContext`, and the card does not say how it obtains the list of containers to audit for a running workspace. `StartContext.targets` is not stored.
+- Options: (a) build the targets from the workspace record as the start does: `workspace` for `workspaceNames(workspaceId).main`, `egress` for `gate` when `networkMode` is not `open`, and `engine` for `engine` when `nested` is true (b) read the existing containers from the engine labels and map their roles
+- Proposal: a, because `makeWorkspaceRecord` and `createWorkspaceObjects` already determine the containers from `startSettings.networkMode` and `nested`, and the test bench uses `networkMode: "open"`.
+- Evidence: `src/controller/lifecycle/start.ts` `StartContext.targets` is set only inside a running start; `src/controller/lifecycle/start-steps.ts` `runAudit` reads it; `auditWorkspace` has no such parameter.
+- Status: open
+
+## M3-S2 question 28 The message of the `state-not-permitted` failure of `workspace.audit` is not given
+
+- Task: M3-S2-T14
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T14 step 3
+- Quote: "It works only for the stored state `running`; each other state gives `state-not-permitted`."
+- Problem: The handler must return a failure with reason `state-not-permitted`, and the card gives no message text for it. It also does not say what happens when the workspace record is absent.
+- Options: (a) give the exact message text for a state that is not `running` and state that an absent workspace gives `object-not-known` (b) return `object-not-known` for an absent workspace and give the state refusal message
+- Proposal: a, because the test checks only `state-not-permitted` on `stopped` and an absent workspace is not one of the other states.
+- Evidence: none
+- Status: open
+
+## M3-S2 question 29 `attach` and `audit` leave their success and error fields open
+
+- Task: M3-S2-T14b
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T14b steps 4, 5 and 6
+- Quote: "The byte 0x1C (`Ctrl-\\`) ends only the connection: do not send it, and give a success." and "A check with `fail` makes the result a failure with `audit-failed`; else a check with `not known` makes it not known."
+- Problem: `attach` success needs its `text`/`data` when `Ctrl-\\` ends the connection, and `ended` has an optional `exitCode` so the text is open when it is absent. The not-known result for a broken connection gives the sentence `The connection ended. The program in the workspace continues.` but not its `what`, `cause`, `code`, `next` or `request`. For `audit`, the failure with `audit-failed` and the not-known result need their `what`, `cause`, `code`, `next`, `request` and success text/data, while the table only fixes the rows.
+- Options: (a) give the exact result text/data and all `ApiError` fields for each of these results (b) give a rule that uses `NEXT_STEP` and the printed table text
+- Proposal: a, because these are user-visible CLI results and `CommandResult` stores full error fields.
+- Evidence: none
+- Status: open
+
+## M3-S2 question 30 The demo script's background server and engine cleanup are not specified
+
+- Task: M3-S2-T15
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-02.md M3-S2-T15 steps 5 to 7
+- Quote: "Step 2 runs `serve --port 0` in the background and `status`." and "remove the containers, volumes and networks with the label `manamurl.workspace=<id of demo>`, stop the server, delete the directory"
+- Problem: The card says the script uses `runProgram` for `dist/manamurl`, but `runProgram` waits for the program to end, so the card does not say how the background server is started and stopped. It also does not say which engine command removes the labelled objects (podman or the engine selected for the local host) or how the script learns the identifier of `demo` for the filter label.
+- Options: (a) start the server with `Bun.spawn`, stop it with `SIGTERM`, find the identifier from `ls --json`, and use `podman` for the labelled cleanup (b) give another exact mechanism and engine selection
+- Proposal: a, because the prerequisites name `podman`, the Done when check uses `podman ps -a --filter label=manamurl.managed=1`, and `ls --json` returns the workspace identifier.
+- Evidence: `src/testing/run-program.ts` returns only after the process exits, so it cannot wrap a background server.
+- Status: open
+
+## Order
+
+### (a) Cards that need a card not in their `Depends on` or `Uses`
+
+These pairs come from `Uses` entries whose giving card is not in `Depends on` (and not the same card):
+
+- M3-S2-T03 needs M3-S2-T01.
+- M3-S2-T04 needs M3-S2-T01.
+- M3-S2-T05 needs M3-S2-T01.
+- M3-S2-T06b needs M3-S2-T01, M3-S2-T04, M3-S2-T05.
+- M3-S2-T07b needs M3-S2-T01, M3-S2-T05.
+- M3-S2-T08b needs M3-S2-T01, M3-S2-T02, M3-S2-T04, M3-S2-T05.
+- M3-S2-T09b needs M3-S2-T01, M3-S2-T04.
+- M3-S2-T10c needs M3-S2-T05, M3-S2-T08b, M3-S2-T09, M3-S2-T10.
+- M3-S2-T11 needs M3-S2-T01, M3-S2-T04, M3-S2-T05, M3-S2-T08b, M3-S2-T09, M3-S2-T09b.
+- M3-S2-T12 needs M3-S2-T01.
+- M3-S2-T14 needs M3-S2-T06 (it uses `Check`).
+- M3-S2-T14b needs M3-S2-T01, M3-S2-T02, M3-S2-T04, M3-S2-T05, M3-S2-T08b, M3-S2-T13.
+- M3-S2-T15 needs M3-S2-T03, M3-S2-T04, M3-S2-T08.
+
+A behavior need that is not a `Uses` name: M3-S2-T15's demonstration runs `attach --shell` and `audit`, so it needs M3-S2-T14b in its order; M3-S2-T10c's real restart needs the supervisor `others` handler of M3-S2-T10b (already in its `Depends on`), and M3-S2-T14b's real `attach` needs the `/ws/terminal` route of M3-S2-T13b (already in its `Depends on`). M3-S2-T10 needs the link schema for `others` from question 16.
+
+### (b) `Depends on` that no name, file or behavior of that card needs
+
+These dependencies have no entry in `Uses` from the named card; they can be made at the same time unless a shared file in (c) forces an order:
+
+- M3-S2-T04 depends on M3-S2-T03: no T03 name in `Uses`; both change `src/cli/commands/status.ts` (see c).
+- M3-S2-T05 depends on M3-S2-T04: no T04 name in `Uses`.
+- M3-S2-T06 depends on M3-S2-T05: no T05 name in `Uses`.
+- M3-S2-T07 depends on M3-S2-T06: no T06 name in `Uses`; both change `src/controller/server-interface/state.ts` (see c).
+- M3-S2-T07b depends on M3-S2-T06b: no T06b name in `Uses` or behavior in its steps; both add entries to `COMMANDS`.
+- M3-S2-T08 depends on M3-S2-T07: no T07 name in `Uses`; both change `src/controller/server-interface/state.ts` (see c).
+- M3-S2-T09 depends on M3-S2-T08: no T08 name in `Uses`; both change `src/controller/server-interface/state.ts` (see c).
+- M3-S2-T09b depends on M3-S2-T08b: no T08b name in `Uses`.
+- M3-S2-T10b depends on M3-S2-T10: no T10 name in `Uses`; only the shared link schema of question 16 connects them.
+- M3-S2-T11 depends on M3-S2-T10c: no T10c name in `Uses`; both change `src/cli/commands/workspaces.ts` (see c).
+- M3-S2-T13 depends on M3-S2-T08: it needs the file `src/controller/lifecycle/calls.ts` created by T08, but no T08 name or behavior; both change that file (see c).
+- M3-S2-T13b depends on M3-S2-T09: no T09 name in `Uses` or behavior in its steps.
+- M3-S2-T14 depends on M3-S2-T10 and M3-S2-T13: no T10 or T13 name in `Uses`; it needs their files `calls.ts` and `workspaces.ts` to exist, but both are already created by T08; both T10 and T13 change `calls.ts` (see c).
+- M3-S2-T14b depends on M3-S2-T10c: no T10c name in `Uses`; it shares `workspaces.ts` and `tests/e2e/command-line.test.ts` with T10c (see c). It needs M3-S2-T13b behavior (the route) and T14 behavior (`workspace.audit`), which are in `Uses`/`Depends on`.
+- M3-S2-T15 depends on M3-S2-T11 and M3-S2-T12: no T11 or T12 name in `Uses`. T15's `rm demo --froce` step only exercises an unknown option, and no T12 function is named in the script. It needs M3-S2-T14b behavior as noted in (a).
+
+### (c) Files changed by several cards of this sprint
+
+Separate lines (each card adds its own entry, test or export; can be merged in parallel):
+
+- `src/cli/commands/serve.test.ts`: T02 creates the tests; T02b adds new test blocks at the end (only the import lines may overlap).
+- `src/cli/commands/workspaces.test.ts`: T08b creates; T10c appends new test blocks (imports/helpers may overlap).
+- `src/controller/lifecycle/calls.test.ts`: T08 creates; T10, T13 and T14 append separate test blocks (imports/helpers may overlap).
+- `src/controller/lifecycle/calls.ts`: T08 creates; T10, T13 and T14 add separate handlers/functions and map entries; only the handler-map block may touch the same lines.
+- `src/shared/api/workspaces.ts`: T08 creates; T10, T11 and T14 add separate method definitions, schemas and exports.
+- `src/cli/commands/serve.ts`: T02 creates; T02b adds a new command entry and its imports; T03 changes the server start behavior in the same file, so T02b and T03 may touch different lines but T02/T03 do not.
+- `src/testing/run-cli.ts`: T01 creates `runCli`; T02 adds `startServe` and its imports as separate lines.
+
+Same lines (these cards change the same declaration or body and need an order):
+
+- `src/cli/command.ts`: T02, T06b, T07b and T08b each add to the same `COMMANDS` list/imports; T04 changes `runCommand` and its error handling (lines T01 created).
+- `src/cli/commands/status.ts`: T02, T02b, T03 and T04 change the same status output/connection body (T02b adds a line below the tables, T03 changes connection, T04 replaces output).
+- `src/cli/main.ts`: T01 creates the context and `runCommand` call; T03 changes its `connect` to `connectToServer`.
+- `src/cli/output.ts`: T04 creates the file; T12 changes `table` and error printing in place.
+- `src/cli/server-connection.ts`: T02 creates; T03 changes `connectToServer` body; T15 wraps its returned client with `withRepeats` in the same function.
+- `src/cli/commands/workspaces.ts`: T08b creates `WORKSPACE_COMMANDS`; T10c adds commands to it; T11 and T14b both change the `WORKSPACE_COMMANDS` list to include their new lists.
+- `src/controller/server-interface/state.ts`: T06, T07, T08 and T09 all edit `productHandlers` to add their handler map and T08 edits `workspaceObject`.
+- `tests/e2e/command-line.test.ts`: T08b creates the file and setup; T10c and T14b append tests but may touch the shared setup/import lines.
