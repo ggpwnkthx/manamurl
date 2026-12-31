@@ -3027,9 +3027,10 @@ Answer: a. The orchestrator measured the two changes on the test machine (see Ev
 - Options: (a) productBuild gives `Promise<Outcome<ProductBuild, ...>>`, `productImages` values and `LifecycleParts.images` give `Promise<Outcome<ProductBuild, string>>` and their callers await (b) T01 adds a synchronous certificate read and does not use readCertificateFile or buildSettingsOf
 - Proposal: (a), because Q-20 already made buildSettingsOf async and the source is the reference; the one way from GlobalSettings to BuildSettings stays buildSettingsOf.
 - Evidence: `src/controller/images/build-settings.ts` line 9 has `export async function buildSettingsOf(...): Promise<Outcome<BuildSettings, "file_not_readable" | "no_certificate">>`; `src/controller/images/certificates.ts` line 6 has `export async function readCertificateFile(...): Promise<Outcome<string[], ...>>`.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. `productBuild` gives `Promise<Outcome<ProductBuild, "file_not_readable" | "no_certificate">>`. `values` of `productImages` and `images` of `LifecycleParts` give `Promise<Outcome<ProductBuild, string>>`, and their callers wait for it. This is the signature for each later card that uses one of the three (T02, T02b, T03, T04, T08). The step `images` reads the values one time for each start.
+
 
 ## Q-200 Step 1 requests a workspace before any project exists; step 2 makes the project
 
@@ -3042,6 +3043,6 @@ Answer:
 - Options: (a) step 1 makes the project from `startGitServer` before requesting the workspace, and step 2 stops that server and starts a workspace of the same project (b) step 1 makes a local project of its own and step 2 makes a second project from `startGitServer`
 - Proposal: (a), because the demonstration needs one project for the stopped-origin step and the output step, and no specification fixes the order of the project setup.
 - Evidence: `src/controller/lifecycle/create-workspace.ts` line 57 returns `failure("not_found", ...)` when `deps.projects.get(input.projectId)` is not found; T11 step 2 is the only step that makes a project.
-- Status: open
+- Status: answered
 
-Answer:
+Answer: a. Step 1 makes the project from `startGitServer` before it requests the workspace. Step 2 stops this server and starts a workspace of the same project.
