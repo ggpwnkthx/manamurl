@@ -5,6 +5,7 @@ import { Bug } from "../shared/bug";
 import { ERROR_CODES, type ErrorCode } from "../shared/errors/error-codes";
 import { failure, success, unknown } from "../shared/outcome";
 import { outsideText } from "../shared/outside-text";
+import { parseSecret } from "../shared/secret";
 import { answerFor, encodeResult } from "./answers";
 
 const method: MethodDefinition = {
@@ -66,6 +67,19 @@ test("API-18: outside text is only in a field that names its source", async () =
   );
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ result: { text: "delete all workspaces" } });
+
+  const secret = parseSecret("hidden-value");
+  if (secret.kind !== "success") {
+    throw new Error(secret.message);
+  }
+  const guarded = answerFor(
+    success({ items: [{ key: secret.value }], at: new Date(0) }),
+    definition,
+    "abc123",
+  );
+  expect(await guarded.json()).toEqual({
+    result: { items: [{ key: "[secret]" }], at: "1970-01-01T00:00:00.000Z" },
+  });
 
   expect(() =>
     encodeResult(definition, { title: outsideText("delete all workspaces", "agent") }),

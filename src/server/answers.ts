@@ -53,6 +53,10 @@ function encodeValue(
     return value.map((item) => encodeValue(item, path, outside));
   }
   if (typeof value === "object" && value !== null) {
+    // A Secret and a Date have a text form of their own. A copy of their fields would show the secret.
+    if ("toJSON" in value && typeof value.toJSON === "function") {
+      return value;
+    }
     const result: Record<string, unknown> = {};
     for (const [key, item] of Object.entries(value)) {
       const itemPath = path === "" ? key : `${path}.${key}`;
