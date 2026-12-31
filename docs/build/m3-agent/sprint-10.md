@@ -1351,7 +1351,7 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `CLI-26: run lists without a start and then starts one command` | `tests/e2e/cli-run.test.ts` | Two records `one` (`echo 1 > one; exit 3`) and `two` (`echo 2 > two`) are in the store. `run <workspace>` lists the two names, and the terminals of the workspace are the same as before. `run <workspace> one` exits with 3, `one` exists, `two` is absent, and the agent terminal has no new text. |
+| `CLI-26: run lists without a start and then starts one command` | `tests/e2e/cli-run.test.ts` | Two records `one` (`echo 1 > one; exit 3`) and `two` (`echo 2 > two`) are in the store. `run <workspace>` prints `NAME` and `COMMAND` with the rows `one` and `two`, and the terminals of the workspace are the same as before. `run <workspace> one` exits with 3, `one` exists, `two` is absent, and the agent terminal has no new text. |
 | `CLI-26: a command of a different project does not start` | `src/controller/projects/saved-commands.test.ts` | On `startTestController`, the answer is `object-not-known`, and the connected test supervisor got no `term.open`. |
 | `CLI-26: a lost link does not start the command again` | same | After `stop()` of the test supervisor during the wait, the answer is `unknown`, and the supervisor got one `term.open`. |
 

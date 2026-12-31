@@ -297,3 +297,39 @@
 - Options: (a) for a refused branch move use `move.why`; for an agent state use `The agent is in state <state>. Use --force to restore anyway.` and for an unknown state `The agent state is not known. Use --force to restore anyway.` (b) use one fixed sentence `The agent is not idle. Use --force to restore anyway.` for both agent cases
 - Proposal: a, because the person must see which state blocks the restore, and an unknown state is not the same as a working one.
 - Evidence: none
+
+## M3-S10 question 26 workingDiff does not say what its path parameter does
+
+- Task: M3-S10-T14
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T14 Gives `workingDiff` and step 4
+- Quote: "`workingDiff(repository: string, base: string, path?: string): Promise<Outcome<{ base: string; version: string; files: ChangedFile[]; text: string; cut: boolean }, \"git_failed\">>`"
+- Problem: `workingDiff` has an optional `path`, and table 22 of Server interface says `repo.diff` reads the list of changed files or the diff of one file, but step 4 never says how `path` changes `files` and `text`. It can filter both, filter only `text`, or do nothing.
+- Options: (a) when `path` is given, `files` has only the entry of that path and the diff command adds `-- <path>` so `text` is the diff of that one file (b) when `path` is given, `files` still has all changed files and only `text` is limited to that path
+- Proposal: a, because table 22 names the result as the list or the diff of one file, and a client that asks for one file does not need the other files.
+- Evidence: none
+
+## M3-S10 question 27 the Hit fields snippet, passage and source are not given a shape
+
+- Task: M3-S10-T14b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T14b step 3
+- Quote: "`snippet` and `passage` have the line, with `hit` for each word of the query."
+- Problem: `Hit` has both `snippet` and `passage` as arrays of `{ text: string; hit?: boolean }` and an optional `source`, but the step gives neither the difference between the two arrays, nor how a line is split into their items, nor the value of `source`. The window and the CLI both show these fields.
+- Options: (a) `snippet` and `passage` have the same single item: the matching line split into whitespace-separated words, each with `hit: true` when it matches a query word, and `source` is the record path (b) `snippet` has the matching words with `hit`, and `passage` has the neighbouring lines without `hit`; `source` is absent
+- Proposal: a, because the step says both have the line with `hit` for each word, and the record path is the only source the supervisor has.
+- Evidence: none
+
+## M3-S10 question 28 the state cannot get a savedCommand list without changing src/shared/api/state.ts
+
+- Task: M3-S10-T15
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T15 step 1 and Files
+- Quote: "In `state.ts`, add the list `savedCommand` with `id`, `name`, `projects`, `text` and `atStart`."
+- Problem: The `state` method and the schemas of its `objects` lists are in `src/shared/api/state.ts` (M3-S1-T10 step 1), and the Files of this card name only `src/controller/server-interface/state.ts`. The state result schema would not contain the new list.
+- Options: (a) add `change src/shared/api/state.ts` and the `savedCommand` list schema with the five fields named in step 1 (an addition to the specification) (b) do not put `savedCommand` in the state and let the CLI list it from the saved-command methods
+- Proposal: a, because step 1 requires the state list and M3-S15-T08 changes `src/shared/api/state.ts` in the same way for its optional fields.
+- Evidence: none
