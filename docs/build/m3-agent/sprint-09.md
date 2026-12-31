@@ -448,6 +448,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `loginHandlers` in `src/controller/logins/calls.ts`: `loginHandlers(controller: Controller): Map<string, Handler>` (M3-S7-T03)
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
   - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitServer>` (M3-S9-T04)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `GitCall` in `src/controller/git-flow/run-git.ts`: `type GitCall = { directory?: string; args: readonly string[]; stdin?: Uint8Array; signal?: AbortSignal; transfer?: boolean; ext?: { env?: Readonly<Record<string, string>> }; env?: Readonly<Record<string, string>>; settings?: readonly [string, string][] }` (M3-S9-T01)
@@ -462,7 +463,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 4. Define `git.login` with the class `external` and add its handler. `bad_address` and `insecure` give `parameter-not-valid`. The answer has no token.
 5. In `git-credentials.ts`, export `gitCredentialCall`. Without a login for the address, it gives `found: false`. The values go into `env` and `settings` of one `runGit` call. `env` has `MANAMURL_GIT_USER` and `MANAMURL_GIT_TOKEN`, and no other name. `insecure` comes from `gitLoginFor` before git starts (GIT-14).
 6. `settings` has two entries in this sequence: `credential.helper` with an empty value, which removes all helpers of the person, and `credential.<scheme>://<host and port>.helper` with the text `!f() { test "$1" = get && printf 'username=%s\npassword=%s\n' "$MANAMURL_GIT_USER" "$MANAMURL_GIT_TOKEN"; }; f`. Git uses the second one only for this scheme, host and port.
-7. Export `withoutToken`. It replaces each text that is equal to the token, also in Base64 of `user:token`, by `<removed>`. The callers use it for each text of git before it goes into a result or a log.
+7. Export `withoutToken`. It replaces each occurrence of the token, and each occurrence of the Base64 text of `user:token`, by `<removed>`. The callers use it for each text of git before it goes into a result or a log.
 
 **Tests**
 
