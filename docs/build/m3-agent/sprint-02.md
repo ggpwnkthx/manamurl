@@ -229,6 +229,8 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `readConnection` in `src/cli/server-connection.ts`: `readConnection(directories: ManamurlDirectories): Promise<Outcome<Found<ServerConnection>, "contact-file-not-readable">>` (M3-S2-T02)
   - `connectToServer` in `src/cli/server-connection.ts`: `connectToServer(context: CliContext): Promise<Outcome<ApiClient, "server-not-started" | "contact-file-not-readable">>` (M3-S2-T02)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12, source)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
 
 **Goal.** A command finds the server or starts one, and never starts a second controller for one store.
 
@@ -246,7 +248,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `CLI-8: a command starts one server if none runs` | `src/cli/server-connection.test.ts` | On a new home, `runCli(["status"], { home })` gives `exitCode` 0. The process identifier in `store.owner` is the same after a second `status`. The test ends this process with `SIGTERM`. |
-| `CLI-8: a server that does not answer stops the command` | same | The program `store-child.ts` with the mode `hold` has the store. The contact file names a port of the test that accepts and never answers. `status` gives `exitCode` 1, `stderr` has `process <pid>` of that program, and `server-start.log` is absent. |
+| `CLI-8: a server that does not answer stops the command` | same | The program `store-child.ts` with the mode `hold` has the store. The contact file contains a port of the test that accepts and never answers. `status` gives `exitCode` 1, `stderr` has `process <pid>` of that program, and `server-start.log` is absent. |
 | `CLI-8: two commands at the same time start one server` | same | Two `runCli(["status"], { home })` with `Promise.all` on a new home each give `exitCode` 0, and the process in `store.owner` runs. |
 | `STO-25: the lock check changes nothing` | `src/controller/store/lock-check.test.ts` | For an open store the result is `held: true` with `process <process.pid>`. After `close()` it is `held: false`, and the SHA-256 of `store.db` is the same before and after the check. |
 
@@ -283,6 +285,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `Delivery` in `src/shared/api/delivery.ts`: `type Delivery = { status: "sent" | "waits" | "started" | "failed" | "maybe"; queueId?: string; position?: number; cause?: string }`
 - Uses:
   - `hostKind` in `src/shared/records/hosts.ts`: `const hostKind: RecordKind<HostRecord>` (M0-S3-T02)
+  - `METHODS` in `src/shared/api/method.ts`: `const METHODS: Map<string, MethodDefinition>` (M3-S1-T03)
+  - `createApiClient` in `src/cli/api-client.ts`: `createApiClient(connection: ServerConnection, ids: IdSource, clock: Clock): ApiClient` (M3-S1-T09)
   - `startServer` in `src/server/server.ts`: `startServer(options: ServerOptions): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted">>` (M3-S1-T01)
   - `CallTarget` in `src/shared/api/method.ts`: `interface CallTarget { call(method: string, params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T03)
   - `apiErrorSchema` in `src/shared/api/errors.ts`: `const apiErrorSchema: z.ZodType<ApiError>` (M3-S1-T04)
