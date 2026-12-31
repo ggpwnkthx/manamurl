@@ -97,6 +97,29 @@ test("API-2: a call has the credential in its header and not in its address", as
   expect(proxy.seen[0]?.path).toBe("/api/test.read");
   expect(proxy.seen[0]?.path).not.toContain(TOKEN_TEXT);
   expect(proxy.address).not.toContain(TOKEN_TEXT);
+
+  // A proxy of the environment must not get the call, because the call has the token.
+  const other = await startDropAnswerProxy(server.url, "before");
+  proxies.push(other);
+  const names = ["HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy"];
+  const before = names.map((name) => [name, process.env[name]] as const);
+  try {
+    process.env.HTTP_PROXY = other.address;
+    process.env.http_proxy = other.address;
+    delete process.env.NO_PROXY;
+    delete process.env.no_proxy;
+    expect((await client.call("test.read", { id: "b" })).kind).toBe("success");
+  } finally {
+    for (const [name, value] of before) {
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    }
+  }
+  expect(other.seen).toHaveLength(0);
+  expect(proxy.seen).toHaveLength(2);
 });
 
 test("API-14: a lost answer is not known", async () => {

@@ -70,7 +70,8 @@ function sendRequest(
       finish(unknown("timeout", TIMEOUT_TEXT));
       controller.abort();
     });
-    void fetch(url, { method: "POST", headers, body, signal: controller.signal })
+    // The request has the token, so it must not go to a proxy of the environment.
+    void fetch(url, { method: "POST", headers, body, signal: controller.signal, proxy: false })
       .then(async (response) => {
         try {
           const text = await response.text();

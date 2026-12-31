@@ -103,6 +103,7 @@ export async function startDropAnswerProxy(
       method: request.method ?? "GET",
       headers: forward,
       ...(body.byteLength === 0 ? {} : { body }),
+      proxy: false,
     });
     const answerBody = new Uint8Array(await answer.arrayBuffer());
 
