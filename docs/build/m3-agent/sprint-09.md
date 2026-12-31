@@ -519,7 +519,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 1. In `origin-command.ts`, export `runOriginCommand`. With a login, the first try is `runGit` with the values of `gitCredentialCall` and the setting `http.followRedirects` `false`. `insecure` ends the function before git starts.
 2. If the first try fails with `returned error: 30`, read the target one time with `fetch(<address>/info/refs?service=git-upload-pack, { redirect: "manual" })`, without a login. A target with the same scheme, host and port gives one more first try with that address. Each other target gives `failure("redirect", "<host> sends git to <second host>. The login did not go there.")` (GIT-13).
 3. If the git host refuses the login (`Authentication failed`, `returned error: 401` or `returned error: 403`), or if there is no login, run the command one time with the git configuration of the person (GIT-15): no `credential` settings of Manamurl, and `http.followRedirects` `initial`. `runGit` still sets `core.hooksPath=/dev/null`, `GIT_TERMINAL_PROMPT=0` and `BatchMode=yes`.
-4. In `run-git.ts`, set `GIT_ASKPASS` and `SSH_ASKPASS` to `false` (the program that exits with 1), so that no window asks the person.
+4. In `run-git.ts`, set `GIT_ASKPASS` and `SSH_ASKPASS` to `false` (the program that exits with 1), so that no window asks the person. Add `returned error: 30` to `GIT_REFUSED_TEXTS`, which gives `git_refused`, so that the redirect of step 2 is a failure and not an `unknown`.
 5. If this try is also refused, give `failure("auth", "<git host> refused the login. Run: manamurl login <scheme>://<host and port>")` (GIT-16). For an SSH address, the message has `Examine the SSH key for <host>.`
 6. An `unknown` first try starts no second one. Each text goes through `withoutToken`.
 7. In the command `login <provider>` of `login.ts`, a word with `://` is an address: read the token with `readSecretValue`, send `git.login`, and print `The login for <host> is stored.` The option `--user` gives the user name.
@@ -562,7 +562,7 @@ Expected: `10 pass`, `0 fail`; exit code 0.
 - Uses:
   - `runOriginCommand` in `src/controller/git-flow/origin-command.ts`: `runOriginCommand(controller: Controller, address: string, call: OriginCall): Promise<Outcome<CommandOutput, OriginRefusal>>` (M3-S9-T05)
   - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
-  - `Refresher` in `src/controller/git-flow/refresh.ts`: `interface Refresher { refresh(projectId: string): Promise<Outcome<true, GitRefusal | "not_found">>; baseForStart(projectId: string, branch: string): Promise<Outcome<StartBase, "no_base_commit" | "not_found">>; start(): void; stop(): Promise<void> }` (M1-S5-T09)
+  - `Refresher` in `src/controller/git-flow/refresh.ts`: `interface Refresher { refresh(projectId: string): Promise<Outcome<true, GitRefusal | "not_found" | "not_saved">>; baseForStart(projectId: string, branch: string): Promise<Outcome<StartBase, "no_base_commit" | "not_found">>; start(): void; stop(): Promise<void> }` (M1-S5-T09)
   - `ProjectService` in `src/controller/projects/project-service.ts`: `interface ProjectService // add, knownValues, set, problems, updateImage, setSource and preview have their own member signatures` (M1-S5-T14c)
   - `pushCommit` in `src/controller/git-flow/push.ts`: `pushCommit(controller: Controller, project: ProjectRecord, commit: string, branch: string): Promise<Outcome<{ note?: string }, PushRefusal>>` (M3-S9-T02)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitServer>` (M3-S9-T04)
@@ -572,6 +572,9 @@ Expected: `10 pass`, `0 fail`; exit code 0.
   - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
   - `CommandOutput` in `src/controller/transport/host-command.ts`: `type CommandOutput = { exitCode: number; stdout: Uint8Array; stderr: string }` (M1-S1-T01)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
+  - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
 
 **Goal.** The refresh, the first copy and the push use the stored login on the machine of the person, and no host or workspace gets it.
 

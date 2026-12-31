@@ -103,3 +103,94 @@
 - Proposal: b, because `store_refused` is the store refusing the record, not the private files, and table 28 has `store-not-writable` for that case.
 - Evidence: `CredentialRefusal` has the three reasons in M3-S7-T02; T04b step 4 names codes for only `bad_address` and `insecure`.
 - Status: open
+
+## M3-S9 question 9 runOriginCommand has no result for a CredentialRefusal
+
+- Task: M3-S9-T05
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T05 step 1 and `OriginRefusal` in `src/controller/git-flow/origin-command.ts`
+- Quote: "`OriginRefusal = \"auth\" | \"insecure\" | \"redirect\" | GitRefusal`" and "With a login, the first try is `runGit` with the values of `gitCredentialCall`"
+- Problem: `gitCredentialCall` can return `failure` with `CredentialRefusal` (`not_readable`, `not_writable`, `store_refused`), but `runOriginCommand` returns only `OriginRefusal`, which does not include those reasons. The step says only that `insecure` ends the function before git starts.
+- Options: (a) map each `CredentialRefusal` to `failure("git_refused", <its message>, <its externalText>)` (b) add `CredentialRefusal` to `OriginRefusal` in the Gives of the card (c) map each `CredentialRefusal` to `failure("auth", <its message>)`
+- Proposal: b, because a broken login file is not a refusal of git and the caller must not fall back to the git configuration of the person as if the login had been refused.
+- Evidence: `gitCredentialCall` in T04b returns `Outcome<Found<...>, "insecure" | CredentialRefusal>`; `OriginRefusal` has no `CredentialRefusal`.
+- Status: open
+
+## M3-S9 question 10 the redirect check leaves open a failed fetch or a missing Location
+
+- Task: M3-S9-T05
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T05 step 2 and `runOriginCommand` in `src/controller/git-flow/origin-command.ts`
+- Quote: "read the target one time with `fetch(<address>/info/refs?service=git-upload-pack, { redirect: \"manual\" })`, without a login. A target with the same scheme, host and port gives one more first try with that address."
+- Problem: The step does not give the result when this `fetch` fails (no answer, timeout or a response that is not a redirect and has no `Location` header). It also does not say which result the first failed try gives when its stderr contains `returned error: 30` but the fetch shows no redirect.
+- Options: (a) a failed fetch gives `unknown("connection_lost", <its message>)`; a response without `Location` gives `failure("redirect", <message of the first try>)` or `failure("git_refused", ...)` (b) a failed fetch gives `failure("redirect", "<host> did not say where it sends git. The login did not go there.")` and a response without `Location` gives the same (c) another exact result and text
+- Proposal: a, because an unanswered redirect check is not known, and a response without a target cannot name a second host; the first try stays a failure.
+- Evidence: no result or text for these branches appears in the step or in docs/specs/workspaces/git-flow.md section 4.6.
+- Status: open
+
+## M3-S9 question 11 the SSH auth message is not given in full
+
+- Task: M3-S9-T05
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T05 step 5 and the test of GIT-16
+- Quote: "give `failure(\"auth\", \"<git host> refused the login. Run: manamurl login <scheme>://<host and port>\")` (GIT-16). For an SSH address, the message has `Examine the SSH key for <host>.`"
+- Problem: For an SSH address the step does not say whether the `Run: manamurl login ...` sentence stays in the message or is replaced, nor the complete message around `Examine the SSH key for <host>.`
+- Options: (a) `<host> refused the login. Examine the SSH key for <host>.` (b) `<host> refused the login. Run: manamurl login <scheme>://<host and port>. Examine the SSH key for <host>.` (c) another exact sentence
+- Proposal: a, because `manamurl login <address>` stores a token for an HTTP or HTTPS git host, not an SSH key.
+- Evidence: the step gives the HTTP form in full but only a phrase for SSH; GIT-16 asks for the name of the git host and the command `manamurl login <address>`.
+- Status: open
+
+## M3-S9 question 12 Files omits the callers that the mirror signatures change
+
+- Task: M3-S9-T05b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T05b `Files` and step 4
+- Quote: "change `src/controller/git-flow/mirror.ts`; change `src/controller/git-flow/refresh.ts`; change `src/controller/projects/project-service.ts`; change `src/controller/git-flow/push.ts`; change `src/controller/components/start-controller.ts`" and step 4 "Correct each other caller that the type check names."
+- Problem: Changing `readOrigin`, `fetchOrigin` and `makeMirror` and adding a required `run` to `RefresherDeps` and `ProjectServiceDeps` changes files that the card Files does not permit: `src/controller/git-flow/check-branch.ts`, `src/controller/projects/change-source.ts`, `src/controller/store/recovery.ts`, `src/controller/git-flow/mirror.test.ts`, `src/controller/git-flow/refresh.test.ts`, `src/controller/git-flow/sync.test.ts`, `src/controller/git-flow/workspace-refs.test.ts`, `src/controller/lifecycle/create-workspace.test.ts`, `src/controller/lifecycle/settings-refusal.test.ts`, `src/controller/lifecycle/start-refusal.test.ts`, `src/controller/projects/change-source.test.ts`, `src/controller/projects/project-image.test.ts`, `src/controller/projects/project-service.test.ts`, `src/testing/lifecycle-bench.ts`, `src/testing/project-deps.ts`, `tests/e2e/refresh.test.ts`; and `recoverRecords` in `recovery.ts` only receives `LifecycleDeps`, which has no `runOrigin`.
+- Options: (a) add those files to `Files`, add `run: OriginRunner` to the deps of recovery or to `LifecycleDeps` and pass it through `open-lifecycle.ts` (which also needs `Files`) (b) make the new `run` optional in `RefresherDeps` and `ProjectServiceDeps` with a default that calls `runGit`, so old tests compile without change (c) another set of files
+- Proposal: a, because GIT-10 requires every operation with the origin, also a recovery, to use the stored login, and an optional default would let a production caller silently skip it.
+- Evidence: `grep -rn 'makeMirror\|readOrigin\|fetchOrigin\|createRefresher\|createProjectService' src tests` lists all the callers and test files above; `src/controller/store/recovery.ts:162` calls `makeMirror(deps.clock, ...)`.
+- Status: open
+
+## M3-S9 question 13 readOrigin loses the signal parameter that its callers use
+
+- Task: M3-S9-T05b
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T05b Gives and step 1
+- Quote: "`readOrigin(run: OriginRunner, source: string): Promise<Outcome<{ branches: string[]; defaultBranch: Found<string> }, string>>`" and "In `readOrigin`, `fetchOrigin` and `makeMirror`, replace the parameter `clock` by `run`"
+- Problem: The Gives of `readOrigin` drops the parameter `signal?: AbortSignal`, while the source declaration has it, `fetchOrigin` and `makeMirror` in the same Gives keep it, and `project-service.ts` passes `signal` to `readOrigin` in three places. Replacing only `clock` keeps `signal`.
+- Options: (a) keep `signal?: AbortSignal` in `readOrigin` and make the Gives `readOrigin(run: OriginRunner, source: string, signal?: AbortSignal): Promise<Outcome<{ branches: string[]; defaultBranch: Found<string> }, string>>` (b) drop the signal parameter and remove the three arguments in `project-service.ts`
+- Proposal: a, because the card text says to replace only `clock`, and the other two functions keep the signal.
+- Evidence: source `src/controller/git-flow/mirror.ts:12-15` is `readOrigin(clock: Clock, source: string, signal?: AbortSignal)`; `project-service.ts:184,319,524` call `readOrigin(deps.clock, ..., signal)`.
+- Status: open
+
+## M3-S9 question 14 the public results of project service and refresher have no place for the new origin refusal reasons
+
+- Task: M3-S9-T05b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T05b Gives and steps 1 and 2
+- Quote: "`readOrigin(run: OriginRunner, source: string): Promise<Outcome<{ branches: string[]; defaultBranch: Found<string> }, string>>`" and "Give it to the project service and to the refresher as `run` in their `deps`."
+- Problem: `readOrigin`, `fetchOrigin` and `makeMirror` now return a failure with reason `string`, which can be `auth`, `insecure`, `redirect` or a `CredentialRefusal`, but `Refresher.refresh` returns only `GitRefusal | "not_found" | "not_saved"`, `ProjectService.add` and `setSource` return `AddRefusal`, and `ProjectService.set` returns `SetRefusal`, none of which contain those reasons. The card does not say which public reason and message they become.
+- Options: (a) add the new reasons to `AddRefusal`, `SetRefusal`, `Refresher`, and `RefreshResult`, keeping the message and external text of the origin command (b) map `auth`, `insecure`, `redirect` and each `CredentialRefusal` to `git_refused` at the refresher and project service boundary, keeping the message (c) another exact mapping
+- Proposal: b, because the existing callers of project service and refresher show a git refusal to the client, and the user-visible message still names the login or redirect problem; changing public unions would touch more cards than this card names.
+- Evidence: source `refresh.ts:25-33` lists only `GitRefusal | "not_found" | "not_saved"`; `project-service.ts:15-47` lists `AddRefusal` and `SetRefusal` with `GitRefusal` only.
+- Status: open
+
+## M3-S9 question 15 T06 needs the process group end in host-command.ts, which Files omits
+
+- Task: M3-S9-T06
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T06 `Files` and step 3
+- Quote: "At the limit, end the full process group of git, with `SIGTERM` and after 5 seconds with `SIGKILL`: the engine command of an `ext::` address is a child of git." and `Files: change src/controller/git-flow/run-git.ts; create src/controller/git-flow/progress.test.ts`
+- Problem: `runGit` calls `runHostCommand` in `src/controller/transport/host-command.ts`, which spawns the child and kills only `process_` with `process_.kill(...)` and `KILL_DELAY_MS = 1500`. Ending the full process group and waiting 5 seconds are changes of that file, which the card `Files` does not name; the test also checks that the script process has no process.
+- Options: (a) add `src/controller/transport/host-command.ts` and, if they need change, its tests to `Files`, and kill the process group there with 5 seconds or a `killDelayMs` passed from `runGit` (b) start git in its own process group from `runGit` without changing `host-command.ts` by another mechanism that the card names
+- Proposal: a, because `runHostCommand` owns the `Bun.spawn` call and the current `process_.kill` cannot send a signal to the child of an `ext::` engine command.
+- Evidence: `src/controller/transport/host-command.ts:246-253` spawns without a new process group; `stop()` at lines 360-368 calls `process_.kill("SIGTERM")` and `process_.kill("SIGKILL")` with `KILL_DELAY_MS = 1500`.
+- Status: open
