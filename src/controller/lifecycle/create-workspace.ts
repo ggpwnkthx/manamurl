@@ -235,6 +235,7 @@ export async function makeWorkspaceRecord(
       adopted: false,
       made: true,
       promptTyped: false,
+      stateAt: deps.clock.now(),
     },
   };
   const created = await createWorkspaceRecord(deps.store, deps.ids, record);

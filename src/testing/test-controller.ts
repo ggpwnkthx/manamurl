@@ -105,6 +105,7 @@ export async function startTestController(options?: {
           attempt: 1,
           adopted: false,
           promptTyped: false,
+          stateAt: controller.clock.now(),
         },
       };
       const written = await controller.store.transact<string>((tx) => {

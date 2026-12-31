@@ -116,15 +116,20 @@ export async function changeState(
       return failure("not_permitted", `${transitionId} is not permitted from ${current.state}.`);
     }
     fromState = current.state;
-    let next: WorkspaceRecord = { ...current, state: to };
+    let nextLifecycle = current.lifecycle;
     if (more?.lifecycle !== undefined) {
       const existingLifecycle =
         current.lifecycle === undefined ? {} : { lifecycle: current.lifecycle };
-      next = {
-        ...next,
-        lifecycle: { ...lifecycleOf(existingLifecycle), ...more.lifecycle },
-      };
+      nextLifecycle = { ...lifecycleOf(existingLifecycle), ...more.lifecycle };
     }
+    if (nextLifecycle !== undefined) {
+      nextLifecycle = { ...nextLifecycle, stateAt: deps.clock.now() };
+    }
+    let next: WorkspaceRecord = {
+      ...current,
+      state: to,
+      ...(nextLifecycle === undefined ? {} : { lifecycle: nextLifecycle }),
+    };
     if (
       (transitionId === "T4" || transitionId === "T9") &&
       next.lifecycle !== undefined &&
