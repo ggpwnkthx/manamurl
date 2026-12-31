@@ -920,12 +920,14 @@ Expected: `8 pass`, `0 fail`; exit code 0.
   - `login.code` in `src/shared/api/login.ts`: `login.code({}): { code: string }` (M3-S1-T06)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `agent.seen` in `src/shared/api/state.ts`: `agent.seen({ id: string; turn: number }): { at: number }` (M3-S1-T10)
+  - `readServerContact` in `src/controller/data-model/server-contact.ts`: `readServerContact(path: string): Promise<Outcome<Found<ServerContact>, "not_readable" | "not_correct">>` (M3-S1-T02)
+  - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12, source)
 
 **Goal.** One script shows the access rules, a change that is repeated, and a restart.
 
 **Steps**
 1. Create the script. It makes a temporary `MANAMURL_HOME`, starts the controller with `startTestController({ home, clock: systemClock, ids: systemIdSource })`, calls `seed()`, and calls `serveController` with the port 0. It prints `STEP <n> OK: <text>` for each step and exits with 1 at the first step that fails.
-2. Step 1 prints the answer of `/health` and the mode of the server contact file. Step 2 sends `state` without a token and with the token, and prints `401` and `200`. Step 3 opens a WebSocket on `/ws/none` with an incorrect token and prints `401`.
+2. Step 1 prints the answer of `/health` and the mode of the server contact file, whose path is `controllerFiles(controller.directories).serverContact`; the script reads that path with `readServerContact`. Step 2 sends `state` without a token and with the token from that contact, and prints `401` and `200`. Step 3 opens a WebSocket on `/ws/none` with an incorrect token and prints `401`.
 3. Step 4 gets a code with `login.code`, exchanges it two times and prints `200` and `401`. Step 5 sends `state` with the header `Origin: http://evil.example` and prints `403`.
 4. Step 6 sends `agent.seen` with the turn 1 for the seeded workspace two times with one operation identifier and prints `equal: true`. Step 7 stops the server and the controller, starts them again on the same home, sends `state` with the old token and prints `200`.
 5. Print `M3-S1 DEMO PASSED` as the last line and remove the temporary directory, also after a failed step.
