@@ -354,11 +354,11 @@ Expected: `14 pass`, `0 fail`; exit code 0.
 - Files: create `src/controller/harnesses/start-agent.ts`; create `src/controller/harnesses/start-agent.test.ts`; change `src/controller/lifecycle/start-steps.ts`; change `src/controller/lifecycle/open-lifecycle.ts`; change `src/controller/components/start-controller.ts`; create `src/testing/scripted-workspace.ts`; create `tests/e2e/agent.test.ts`
 - Gives:
   - `ScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `type ScriptedWorkspace = { id: string; name: string; home: string; client: ApiClient; exec(argv: string[]): Promise<{ exitCode: number; stdout: string }>; type(text: string): Promise<void>; output(): string; workspace(): Promise<Workspace>; close(): void }`
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>`
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>`
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>`
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>`
   - `AgentStep` in `src/controller/lifecycle/start-steps.ts`: `type AgentStep = (context: StartContext) => Promise<Outcome<true>>`
-  - `makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands | AgentStep): StartStep[]`
+  - `makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands | AgentStep, givenAudit?: Audit): StartStep[]`
   - `agentStepOf` in `src/controller/harnesses/start-agent.ts`: `agentStepOf(controller: Controller): AgentStep`
 - Uses:
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
@@ -469,7 +469,7 @@ Expected: `8 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
   - `buildScripted` in `src/testing/scripted-harness/definition.ts`: `buildScripted(): Promise<BuiltInHarness>` (M3-S3-T02b)
   - `writeScriptedDefinition` in `src/testing/scripted-harness/definition.ts`: `writeScriptedDefinition(directories: ManamurlDirectories): Promise<void>` (M3-S3-T02b)
   - `makeAgentCommands` in `src/controller/harnesses/start-command.ts`: `makeAgentCommands(harness: KnownHarness): AgentCommands` (M3-S3-T02c)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `loadHarnesses` in `src/controller/harnesses/definitions.ts`: `loadHarnesses(builtIn: BuiltInHarness[], path: string): Promise<HarnessSet>` (M3-S3-T01)
 
 **Goal.** Each earlier end-to-end test and demonstration that needs an agent starts the scripted harness, and runs on each test target.

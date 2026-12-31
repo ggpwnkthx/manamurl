@@ -32,6 +32,14 @@ def make_copy(tmp):
     for name in FRAME:
         if os.path.exists(os.path.join(BUILD, name)):
             shutil.copy(os.path.join(BUILD, name), os.path.join(build, name))
+    # The tests are about a build that starts: the copy has no recorded task and no question.
+    path = os.path.join(build, "progress.md")
+    text = open(path, encoding="utf-8").read().replace("- [x] ", "- [ ] ")
+    text = re.sub(r"(?m)^\S+ M\d-S\d+b?(-T\d\d[b-d]?)? .*\n?", "", text)
+    open(path, "w", encoding="utf-8").write(text)
+    path = os.path.join(build, "questions.md")
+    text = open(path, encoding="utf-8").read()
+    open(path, "w", encoding="utf-8").write(text.split("\n## Q-1 ")[0] + "\n")
     shutil.copy(os.path.join(BUILD, "tools", "plan.py"), os.path.join(build, "tools", "plan.py"))
     shutil.copy(os.path.join(ROOT, SPRINT), os.path.join(tmp, SPRINT))
     shutil.copy(os.path.join(ROOT, SPRINT2), os.path.join(tmp, SPRINT2))
@@ -333,6 +341,14 @@ def build_cases(tmp):
            code == 0 and out.startswith("READY M0-S2-T01 ") and out.count("READY") == 1
            and "READY" not in out2 and "IN WORK M0-S2-T01" in out2
            and out3.startswith("READY M0-S2-T01b ") and "IN WORK" not in out3, out + out2 + out3)
+    code, out = run_plan(tmp, "schedule", "M0")
+    expect(bad, "schedule of a milestone has the cards of all its sprints, also after the cards that give their Uses",
+           code == 0 and re.search(r"M0-S1-T01 +after: none ", out) is not None
+           and re.search(r"M0-S2-T01 +after: M0-S1-T\d\d", out) is not None
+           and re.search(r"M0: \d+ cards, \d+ in sequence at the least", out) is not None, out)
+    code, out = run_plan(tmp, "ready", "M1")
+    expect(bad, "ready of a milestone waits for the exit demonstration of the milestone before it",
+           code == 0 and out.startswith("MILESTONE-DEMO M0 ") and "READY" not in out, out)
     return bad
 
 

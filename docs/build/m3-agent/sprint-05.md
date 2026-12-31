@@ -166,7 +166,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `messageResult` in `src/cli/output.ts`: `messageResult(delivery: Delivery): CommandResult` (M3-S2-T04)
   - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
   - `selectWorkspace` in `src/cli/select.ts`: `selectWorkspace(name: string, workspaces: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `agent.say` in `src/shared/api/messages.ts`: `agent.say({ id: string; text: string; force?: string }): Delivery` (M3-S5-T01b)
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
@@ -420,7 +420,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `selectWorkspace` in `src/cli/select.ts`: `selectWorkspace(name: string, workspaces: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `agent.say` in `src/shared/api/messages.ts`: `agent.say({ id: string; text: string; force?: string }): Delivery` (M3-S5-T01b)
@@ -1282,7 +1282,7 @@ Expected: `8 pass`, `0 fail`; `7 pass`, `0 fail`; exit code 0.
 2. `queue add`, `edit`, `move`, `now`, `rm`, `clear`, `pause` and `resume` call `state`, select the workspace in `objects.workspace` with `selectWorkspace`, and use the methods `queue.*`. `now` uses `queue.send` with the `id` and gives its answer to `messageResult`.
 3. `edit`, `move`, `now` and `rm` read `queue.list` immediately before, take the entry at the position, and send its identifier. `edit`, `move` and `rm` also send the revision of this answer. There is no option `--revision`.
 4. A position that is not a whole number is a usage failure with `<text> is not a position.` A position that the list does not have fails with `The queue has no position <n>.` The error `revision-old` prints the new list on standard error and gives 1.
-5. In `confirm.ts`, export `askYesNo`, the question that `confirmEffect` already contains. `queue clear` prints the entries on standard error, asks `Continue? [y/N]` with it, and sends the revision that it showed. Without a terminal, it fails and changes nothing.
+5. In `confirm.ts`, export `askYesNo`, the question that `confirmEffect` already contains. `queue clear` prints the entries on standard error, asks `Continue? [y/N] ` with it, and sends the revision that it showed. Without a terminal, it fails and changes nothing.
 6. `queue rm` prints the deleted text. The text of each entry goes through `inlineOutside`.
 
 **Tests**

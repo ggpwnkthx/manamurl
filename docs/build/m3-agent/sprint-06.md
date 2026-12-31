@@ -966,7 +966,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 - Uses:
   - `approveForStart` in `src/controller/harnesses/approval.ts`: `approveForStart(deps: ApprovalDeps, harness: KnownHarness, version: string): Promise<Outcome<true, "test_failed" | "not_approved">>` (M3-S6-T10)
   - `LifecycleParts` in `src/controller/lifecycle/open-lifecycle.ts`: `type LifecycleParts = { clock: Clock; ids: IdSource; hosts: HostService; projects: ProjectRecords; refresher: Refresher; builder: ImageBuilder; images(host: LifecycleHost): Outcome<ProductBuild, string>; accessOf: HostServiceDeps["accessOf"]; agent: AgentCommands }` (M2-S11-T01)
-  - `productImages` in `src/controller/lifecycle/start-images.ts`: `productImages(builder: ImageBuilder, values: (host: LifecycleHost) => Outcome<ProductBuild, string>): StartImages` (M2-S11-T01)
+  - `productImages` in `src/controller/lifecycle/start-images.ts`: `productImages(builder: ImageBuilder, values: (host: LifecycleHost) => Promise<Outcome<ProductBuild, string>>): StartImages` (M2-S11-T01, source)
   - `StartImages` in `src/controller/lifecycle/start-images.ts`: `type StartImages = (context: StartContext) => Promise<Outcome<{ workspace: string; helper: string }>>` (M2-S7-T01c)
   - `Controller.versionImages` in `src/controller/components/start-controller.ts`: `controller.versionImages: VersionImageDeps` (M3-S6-T09)
   - `ensureVersionImages` in `src/controller/harnesses/version-image.ts`: `ensureVersionImages(deps: VersionImageDeps, hostId: string, harness: KnownHarness, version: string, custom?: StoredCustomImage): Promise<Outcome<VersionImages, VersionImageRefusal>>` (M3-S6-T05b)

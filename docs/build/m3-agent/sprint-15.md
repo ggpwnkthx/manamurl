@@ -481,7 +481,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 - Gives:
   - `BuildProgress` in `src/controller/images/build-progress.ts`: `class BuildProgress { set(workspaceId: string, progress: ImageProgress): void; end(workspaceId: string): void; get(workspaceId: string): Found<ImageProgress> }`
   - `Controller.buildProgress` in `src/controller/components/start-controller.ts`: `controller.buildProgress: BuildProgress`
-  - `productImages` in `src/controller/lifecycle/start-images.ts`: `productImages(builder: ImageBuilder, values: (host: LifecycleHost) => Outcome<ProductBuild, string>, progress?: BuildProgress): StartImages`
+  - `productImages` in `src/controller/lifecycle/start-images.ts`: `productImages(builder: ImageBuilder, values: (host: LifecycleHost) => Promise<Outcome<ProductBuild, string>>, progress?: BuildProgress): StartImages`
 - Uses:
   - `ImageProgress` in `src/controller/images/image-set.ts`: `type ImageProgress = { type: ImageType; line: string }` (M1-S3-T15)
   - `productImages` in `src/controller/lifecycle/start-images.ts`: `productImages(builder: ImageBuilder, values: (host: LifecycleHost) => Promise<Outcome<ProductBuild, string>>): StartImages` (M2-S11-T01, source)
@@ -529,7 +529,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
 - Gives:
   - `CurrentImages` in `src/controller/images/current-images.ts`: `type CurrentImages = { base: string; helper: string; harness?: string; workspace: string }`
   - `imageSetNames` in `src/controller/images/current-images.ts`: `imageSetNames(build: ProductBuild, harness?: HarnessPackage): CurrentImages`
-  - `Controller.currentImages` in `src/controller/components/start-controller.ts`: `controller.currentImages(hostId: string, harnessId?: string): Known<CurrentImages>`
+  - `Controller.currentImages` in `src/controller/components/start-controller.ts`: `controller.currentImages(hostId: string, harnessId?: string): Promise<Known<CurrentImages>>`
 - Uses:
   - `imageName` in `src/controller/images/image-name.ts`: `imageName(definition: ImageDefinition): string` (M1-S3-T03)
   - `baseImageDefinition` in `src/controller/images/base-image.ts`: `baseImageDefinition(settings: BuildSettings, pins: Pins): ImageDefinition` (M1-S3-T08)
@@ -584,7 +584,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 - Gives:
   - `WorkspaceNotes` in `src/shared/workspace-notes.ts`: `type WorkspaceNotes = { networkFault?: string; owner?: { id: string; name: string } | "none"; ownerCause?: string; linkRefused: boolean; olderImage: boolean; building?: { type: string; line: string } }`
   - `noteLines` in `src/shared/workspace-notes.ts`: `noteLines(workspace: { name: string; host: string; shown: string; cause?: string }, notes: WorkspaceNotes): string[]`
-  - `readWorkspaceNotes` in `src/controller/lifecycle/workspace-notes.ts`: `readWorkspaceNotes(controller: Controller): Map<string, WorkspaceNotes>`
+  - `readWorkspaceNotes` in `src/controller/lifecycle/workspace-notes.ts`: `readWorkspaceNotes(controller: Controller): Promise<Map<string, WorkspaceNotes>>`
 - Uses:
   - `imageAge` in `src/controller/images/move.ts`: `imageAge(usedName: string | undefined, currentName: string, at: number): Known<"current" | "older">` (M1-S4-T08)
   - `olderImageLine` in `src/shared/move-view.ts`: `olderImageLine(workspace: string): string` (M1-S4-T08)
@@ -593,7 +593,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms; agent?: AgentCommands; faults?: StoreFaults; openLink?: OpenLink; builtInHarnesses?: BuiltInHarness[] }): Promise<Outcome<Controller, string>>` (M3-S3-T01)
   - `viewsOf` in `src/controller/components/workspace-access.ts`: `viewsOf(controller: Controller): WorkspaceView[]` (M3-S1-T08b)
   - `Controller.buildProgress` in `src/controller/components/start-controller.ts`: `controller.buildProgress: BuildProgress` (M3-S15-T07)
-  - `Controller.currentImages` in `src/controller/components/start-controller.ts`: `controller.currentImages(hostId: string, harnessId?: string): Known<CurrentImages>` (M3-S15-T07b)
+  - `Controller.currentImages` in `src/controller/components/start-controller.ts`: `controller.currentImages(hostId: string, harnessId?: string): Promise<Known<CurrentImages>>` (M3-S15-T07b)
   - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
 
 **Goal.** The method `state` gives for each workspace the network fault, the owner, a refused link, an older image and the progress of a build.
@@ -646,7 +646,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `WORKSPACE_COMMANDS` in `src/cli/commands/workspaces.ts`: `const WORKSPACE_COMMANDS: CommandSpec[]` (M3-S2-T08b)
   - `STATUS_COMMANDS` in `src/cli/commands/status.ts`: `const STATUS_COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `startCliBench` in `src/testing/cli-process-bench.ts`: `startCliBench(): Promise<CliProcessBench>` (M3-S15-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `inlineOutside` in `src/cli/quote.ts`: `inlineOutside(text: string): string` (M3-S2-T12)
@@ -905,7 +905,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `restart` without `--force`, call `readEffect` for `workspace.renew`. Make a `MoveView` with the name of the workspace and one entry of `processes` for each item with the action `stop`.
-2. If the effect has no such item, send `workspace.renew` with the effect identifier without a question. Else print the lines of `moveQuestion(view)` on standard error, and add ` [y/N]` to the last one.
+2. If the effect has no such item, send `workspace.renew` with the effect identifier without a question. Else print the lines of `moveQuestion(view)` on standard error, and add ` [y/N] ` to the last one.
 3. Only `y` or `yes` sends `workspace.renew` with the `effect` that was shown. Each other answer prints `The workspace did not change.` and ends with the exit code 1.
 4. If `readEffect` gives not known, print the lines of `moveQuestion` for processes that are not known on standard error. Then end with the result not known (exit code 2), without a question and without a change.
 5. Keep the way without a terminal (CLI-53) and `--force` as M3-S2-T10 made them.
@@ -1007,10 +1007,10 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. Add the option `--main-branch <name>` (addition to the specification). Call `project.preview` first. A failure or an unknown result ends the command without `project.add`.
-2. If `fromDirectory` is `true`, print the lines of `directoryLines(branches)` on standard error. If standard input is a terminal, ask `Add this directory as a project? [y/N]`. Each answer other than `y` or `yes` ends with `The project was not added.` and the exit code 1.
+2. If `fromDirectory` is `true`, print the lines of `directoryLines(branches)` on standard error. If standard input is a terminal, ask `Add this directory as a project? [y/N] `. Each answer other than `y` or `yes` ends with `The project was not added.` and the exit code 1.
 3. If `defaultBranch` is `null` and `--main-branch` is absent, print `The origin has no default branch. Branches: <names with commas>` and `Main branch: ` on standard error. Read one line of standard input, also if it is not a terminal.
 4. If the line is empty or is not one of `branches`, end with the exit code 1 and `Give the main branch with --main-branch <name>.`
-5. Without `--network`, print for each entry of `networkOffer(allowlist)` the text and its destinations on standard error. If standard input is a terminal, ask `Use the network mode allowlist? [y/N]`. Only `y` or `yes` sends `egress` with the mode `allowlist` and the shown destinations.
+5. Without `--network`, print for each entry of `networkOffer(allowlist)` the text and its destinations on standard error. If standard input is a terminal, ask `Use the network mode allowlist? [y/N] `. Only `y` or `yes` sends `egress` with the mode `allowlist` and the shown destinations.
 6. Without an answer, or without a terminal, send no `egress`: the controller then uses `public` (PRJ-52). Send `mainBranch` only if step 3 or the option gave it. With `--network public` or `--network open`, keep the `egress` with that mode and an empty `allow` of M3-S2-T07b. With `--network allowlist`, send the destinations of the preview.
 
 **Tests**

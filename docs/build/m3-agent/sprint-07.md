@@ -92,7 +92,7 @@ Expected: `3 pass`, `0 fail`; a line that starts with the version of the facts f
 - Read: docs/specs/interfaces/data-model.md section 4 "Files on the machine of the person" table 9; docs/build/conventions.md section 5.2
 - Files: create `src/controller/logins/credential-store.ts`; change `src/shared/records/credentials.ts`; change `src/controller/components/start-controller.ts`; change `src/controller/components/private-values.ts`; create `src/controller/logins/credential-store.test.ts`
 - Gives:
-  - `GitAccount` in `src/shared/records/credentials.ts`: `type GitAccount = { host: string; user: string }`
+  - `GitAccount` in `src/shared/records/credentials.ts`: `type GitAccount = { host: string; user: string; scheme?: "http" | "https"; port?: number }`
   - `LoginRead` in `src/controller/logins/credential-store.ts`: `type LoginRead = Promise<Outcome<Found<LoginValues>, "not_readable">>`
   - `LoginRecord` in `src/shared/records/credentials.ts`: `type LoginRecord = { id: string; provider: string; name: string; group: "models" | "git" | "other"; account?: string; projects: string[] | "all"; harnesses: string[]; without: string[]; gitOnly: boolean; git?: GitAccount; expiresAt?: number; at: number; revision: number; valueRef: ValueRef }`
   - `LoginValues` in `src/controller/logins/credential-store.ts`: `type LoginValues = { files: Record<string, Secret>; accessToken?: Secret; refreshToken?: Secret }`
@@ -223,7 +223,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `WorkspaceRecord` in `src/shared/records/projects.ts`: `type WorkspaceRecord = z.infer<typeof workspaceSchema> // Workspace in table 3 of docs/specs/interfaces/data-model.md, with id and hostId` (M0-S3-T02b)
   - `startAgent` in `src/controller/harnesses/start-agent.ts`: `startAgent(controller: Controller, workspace: WorkspaceRecord, options?: { resume?: boolean; prompt?: string; model?: string; operation?: string }): Promise<Outcome<{ runId: string }, "harness-not-available" | "start-refused">>` (M3-S3-T09)
   - `login.token` in `src/shared/api/logins.ts`: `login.token({ provider: string; token: string }): Login` (M3-S7-T03)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
@@ -677,7 +677,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `credentialCopyKind` in `src/shared/records/credentials.ts`: `const credentialCopyKind: RecordKind<CredentialCopyRecord>` (M0-S3-T07)
   - `startAgent` in `src/controller/harnesses/start-agent.ts`: `startAgent(controller: Controller, workspace: WorkspaceRecord, options?: { resume?: boolean; prompt?: string; model?: string; operation?: string }): Promise<Outcome<{ runId: string }, "harness-not-available" | "start-refused">>` (M3-S3-T09)
   - `Controller.problems` in `src/controller/components/start-controller.ts`: `problems: Problems` (M0-S4-T08)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `linkToWorkspace` in `src/controller/components/workspace-access.ts`: `linkToWorkspace(controller: Controller, workspaceId: string): Outcome<WorkspaceLink, "workspace-no-answer">` (M3-S1-T08b)
 
@@ -736,7 +736,7 @@ Expected: `3 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
   - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
   - `Login` in `src/shared/api/logins.ts`: `type Login = { id: string; name: string; group: "models" | "git" | "other"; signedIn: boolean; account?: string; at?: number; expiresAt?: number; renewedAt?: number; problem?: string; use: "login" | "key"; harnesses: string[]; projects?: string[] | "all"; copies: CredentialPlace[] }` (M3-S7-T03)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `keyNameOf` in `src/controller/logins/login-view.ts`: `keyNameOf(harnesses: KnownHarness[], provider: string): Found<string>` (M3-S7-T03)
 
@@ -786,7 +786,7 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `writeCopyRecord` in `src/supervisor/logins/copy-record.ts`: `writeCopyRecord(home: string, record: CopyRecord): Promise<Outcome<true, "not_writable">>` (M3-S7-T07)
   - `removeCopy` in `src/supervisor/logins/copy-record.ts`: `removeCopy(home: string, copy: { path: string; entry?: string }): Promise<Outcome<true, "bad_target" | "not_writable">>` (M3-S7-T07)
   - `login.put` in `src/shared/api/logins.ts`: `login.put({ id?: string; name: string; files: Record<string, string>; projects: string[] | "all" }): Login` (M3-S7-T08b)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `installLogins` in `src/supervisor/logins/login-put.ts`: `installLogins(home: string, params: LoginPutParams, owner: string): Promise<Outcome<{ written: string[]; kept: string[]; removed: string[] }, "not_permitted" | "bad_target" | "not_writable">>` (M3-S7-T07)
 
@@ -888,7 +888,7 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `login.look (link)` in `src/shared/link/catalog.ts`: `login.look({ paths: string[] }): { files: { path: string; content?: string; cause?: "absent" | "too_large" | "not_readable" }[] }` (M3-S7-T10)
   - `loginHandlers` in `src/controller/logins/calls.ts`: `loginHandlers(controller: Controller): Map<string, Handler>` (M3-S7-T03)
   - `startAccountDestination` in `src/testing/account-server.ts`: `startAccountDestination(target: E2eTarget): Promise<{ attach(gate: string): Promise<void>; setMode(mode: AccountMode): Promise<void>; requests(): Promise<{ grant: "code" | "refresh"; at: number }[]>; cleanup(): Promise<void> }>` (M3-S7-T04)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
 
 **Goal.** A person can take a sign-in out of a workspace, and only an explicit import changes the original login.
 
@@ -996,7 +996,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `hostKind` in `src/shared/records/hosts.ts`: `const hostKind: RecordKind<HostRecord>` (M0-S3-T02)
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
   - `startAgent` in `src/controller/harnesses/start-agent.ts`: `startAgent(controller: Controller, workspace: WorkspaceRecord, options?: { resume?: boolean; prompt?: string; model?: string; operation?: string }): Promise<Outcome<{ runId: string }, "harness-not-available" | "start-refused">>` (M3-S3-T09)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `startAccountDestination` in `src/testing/account-server.ts`: `startAccountDestination(target: E2eTarget): Promise<{ attach(gate: string): Promise<void>; setMode(mode: AccountMode): Promise<void>; requests(): Promise<{ grant: "code" | "refresh"; at: number }[]>; cleanup(): Promise<void> }>` (M3-S7-T04)
   - `CredentialSelection` in `src/controller/logins/select-credentials.ts`: `type CredentialSelection = { environment: { name: string; from: { key: string } | { login: string } }[]; files: { providerId: string; loginId: string }[]; projectLogins: string[]; leftOut: { loginId: string; cause: LeftOutCause }[] }` (M3-S7-T05)
@@ -1154,7 +1154,7 @@ Expected: `3 pass`, `0 fail`; the last line is `M3-S7 DEMO PASSED`; exit code 0.
 - Gives:
   - `workspaceRuleSources` in `src/controller/network-access/workspace-rules.ts`: `workspaceRuleSources(controller: Controller, workspaceId: string): Promise<Outcome<RuleSources, "not_readable">>`
   - `StartExtras` in `src/controller/lifecycle/start-steps.ts`: `type StartExtras = { ruleSources?(workspaceId: string): Promise<Outcome<RuleSources, string>> }`
-  - `makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands | AgentStep, extras?: StartExtras): StartStep[]`
+  - `makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands | AgentStep, givenAudit?: Audit, extras?: StartExtras): StartStep[]`
 - Uses:
   - `LifecycleParts` in `src/controller/lifecycle/open-lifecycle.ts`: `type LifecycleParts = { clock: Clock; ids: IdSource; hosts: HostService; projects: ProjectRecords; refresher: Refresher; builder: ImageBuilder; images(host: LifecycleHost): Promise<Outcome<ProductBuild, string>>; accessOf: HostServiceDeps["accessOf"]; agent: AgentCommands }` (M2-S11-T01, source)
   - `RuleSources` in `src/controller/network-access/rule-sources.ts`: `type RuleSources = { workspace: string[]; harness: string[]; logins: string[]; configuration: string[] }` (M2-S3-T09)
@@ -1165,16 +1165,16 @@ Expected: `3 pass`, `0 fail`; the last line is `M3-S7 DEMO PASSED`; exit code 0.
   - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
   - `claudeHarness` in `src/controller/harnesses/claude-definition.ts`: `const claudeHarness: BuiltInHarness` (M3-S6-T13)
   - `hostPermitsLogins` in `src/controller/logins/select-credentials.ts`: `hostPermitsLogins(store: Store, hostId: string): boolean` (M3-S7-T12)
-  - `makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands | AgentStep): StartStep[]` (M3-S3-T03)
+  - `makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands | AgentStep, givenAudit?: Audit): StartStep[]` (M3-S3-T03)
   - `startTestDestination` in `src/testing/test-destination.ts`: `startTestDestination(target: E2eTarget): Promise<TestDestination>` (M2-S3-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
 
 **Goal.** In the mode `allowlist`, the gate permits the hosts that the harness and its logins need, and no others.
 
 **Steps**
 1. In `workspace-rules.ts`, export `workspaceRuleSources`. `workspace` is the texts of `startSettings.allow` of the workspace record, `harness` is `domains` of its harness, and `configuration` is the `allow` of `controller.settings.state().settings` (as the lifecycle reads them today).
 2. `logins` has the host of `git` of each login that `selectCredentials` gives in `projectLogins`, with the policy of the host. A login that does not go to the workspace adds no host.
-3. In `start-steps.ts`, export `StartExtras`, the third parameter of `makeStartSteps`. The step `containers` gives the result of `ruleSources` to `gateRules` in the place of its present sources; without the function, these stay. A `failure` stops the start with the message of the rule.
+3. In `start-steps.ts`, export `StartExtras`, the fourth parameter of `makeStartSteps`. The step `containers` gives the result of `ruleSources` to `gateRules` in the place of its present sources; without the function, these stay. A `failure` stops the start with the message of the rule.
 4. In `open-lifecycle.ts`, add the optional part `extras` to `LifecycleParts`. In `start-controller.ts`, its `ruleSources` calls `workspaceRuleSources`.
 
 **Tests**

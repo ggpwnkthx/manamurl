@@ -484,7 +484,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `host.ts`, export `HOST_COMMANDS` and add it to `COMMANDS`. `host add <SSH target> [--name] [--port] [--identity] [--engine] [--logins on/off]` sends `host.add` with only the given values.
-2. Without `--logins` and with a terminal as standard input, ask `Can account logins go to this host? [y/N]` on standard error before the call. `y` and `yes` give `logins: true`, and each other answer and the end of the input give `false`. Without a terminal, send `logins: false` and print `Account logins do not go to this host.` on standard error (HST-54).
+2. Without `--logins` and with a terminal as standard input, ask `Can account logins go to this host? [y/N] ` on standard error before the call. `y` and `yes` give `logins: true`, and each other answer and the end of the input give `false`. Without a terminal, send `logins: false` and print `Account logins do not go to this host.` on standard error (HST-54).
 3. `host set <host> [--name] [--engine] [--logins on/off] [--max-workspaces n]` finds the host with `selectHost` in the answer of `state`, and sends `host.update` with only the given values. Without an option, it is a usage failure.
 4. `host rm <host>` sends `host.remove`. Without an object that stayed, the text is `The host <name> is removed.` Else print one line `stays on <name>: <object>: <cause>` for each, and no other line.
 5. For `object-in-use`, the error of the server has the names of the workspaces or projects. Print it without a change (HST-49).
@@ -852,7 +852,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 
 **Steps**
 1. In `confirm.ts`, export `readEffect`, which calls `effect.get`, and `showEffect`, which prints on standard error one line `<action>: <kind> <name>` for each item, one line `loss: <path> (<cause>)` for each loss, and `failure: <text>` if the effect has one.
-2. Export `confirmEffect`. It calls `readEffect` and `showEffect`. If standard input is a terminal, it asks `Continue? [y/N]` on standard error. Only `y` and `yes` give the effect identifier. Each other answer and the end of the input give `failure("refused", "The person did not confirm.")`.
+2. Export `confirmEffect`. It calls `readEffect` and `showEffect`. If standard input is a terminal, it asks `Continue? [y/N] ` on standard error. Only `y` and `yes` give the effect identifier. Each other answer and the end of the input give `failure("refused", "The person did not confirm.")`.
 3. If standard input is not a terminal, call `confirmation.add` with the method, the parameters and the effect identifier, and give `failure("waits", "The operation waits for a confirmation in the Inbox: <id>.")`.
 4. A `failure` or an `unknown` of `effect.get` is returned without a question.
 5. Export `confirmResult`. `waits` gives a wait (exit code 3) with the message as its text, `refused` a `commandFailure` with `confirmation-necessary`, and each other result goes through `resultOf`.

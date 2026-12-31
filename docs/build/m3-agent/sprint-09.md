@@ -118,7 +118,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms; agent?: AgentCommands; faults?: StoreFaults; openLink?: OpenLink; builtInHarnesses?: BuiltInHarness[] }): Promise<Outcome<Controller, string>>` (M3-S3-T01)
   - `serveController` in `src/server/serve.ts`: `serveController(controller: Controller, options: ServeOptions): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted" | "file-not-writable">>` (M3-S1-T02)
   - `buildScripted` in `src/testing/scripted-harness/definition.ts`: `buildScripted(): Promise<BuiltInHarness>` (M3-S3-T02b)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `fetchWorkspaceHead` in `src/controller/git-flow/fetch-workspace.ts`: `fetchWorkspaceHead(controller: Controller, workspaceId: string): Promise<Outcome<{ commit: string }, "no_branch" | "bad_object" | "git_failed">>` (M3-S9-T01)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `systemClock` in `src/shared/clock.ts`: `const systemClock: Clock` (M0-S1-T08)
@@ -237,7 +237,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `Handler` in `src/controller/server-interface/call-target.ts`: `type Handler = { run(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>>; examine?(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T08)
   - `ErrorBody` in `src/shared/errors/error-message.ts`: `type ErrorBody = { code: ErrorCode; outcome: "failure" | "not known"; what: string; cause: string; next: string; request: string; external?: string }` (M0-S4-T06)
   - `productHandlers` in `src/controller/server-interface/state.ts`: `productHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
 
@@ -289,7 +289,7 @@ Expected: `2 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `publishAsPerson` in `src/controller/git-flow/publish.ts`: `publishAsPerson(controller: Controller, input: PublishInput, operation: string): Promise<Outcome<Published, PublishRefusal | "newer_commit">>` (M3-S9-T02b)
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
@@ -339,7 +339,7 @@ Expected: `1 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `handOver` in `src/controller/git-flow/handover.ts`: `handOver(controller: Controller, actor: ActionCaller, senderId: string, receiverId: string): Promise<Outcome<{ reference: string; commit: string }, "no_relation" | "no_commits" | GitRefusal>>`
 - Uses:
   - `fetchWorkspaceHead` in `src/controller/git-flow/fetch-workspace.ts`: `fetchWorkspaceHead(controller: Controller, workspaceId: string): Promise<Outcome<{ commit: string }, "no_branch" | "bad_object" | "git_failed">>` (M3-S9-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
@@ -390,7 +390,7 @@ Expected: `6 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 - Gives:
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitServer>`
   - `GitServer` in `src/testing/git-server.ts`: `type GitServer = { url(name: string): string; requests(): string[]; loginRequests(): string[]; hanging(): number; setMode(mode: GitServerMode): void; stop(): Promise<void> }`
-  - `GitServerMode` in `src/testing/git-server.ts`: `type GitServerMode = "normal" | "cut" | "hang" | "refuse" | "hang-after-push" | "stop-in-answer" | { redirect: string }`
+  - `GitServerMode` in `src/testing/git-server.ts`: `type GitServerMode = "normal" | "cut" | "hang" | "refuse" | "hang-after-push" | "stop-in-answer" | "hang-refs" | { redirect: string }`
 - Uses:
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
@@ -496,7 +496,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 - Gives:
   - `runOriginCommand` in `src/controller/git-flow/origin-command.ts`: `runOriginCommand(controller: Controller, address: string, call: OriginCall): Promise<Outcome<CommandOutput, OriginRefusal>>`
   - `OriginCall` in `src/controller/git-flow/origin-command.ts`: `type OriginCall = { directory?: string; args: (address: string) => string[]; transfer?: boolean; signal?: AbortSignal }`
-  - `OriginRefusal` in `src/controller/git-flow/origin-command.ts`: `type OriginRefusal = "auth" | "insecure" | "redirect" | GitRefusal`
+  - `OriginRefusal` in `src/controller/git-flow/origin-command.ts`: `type OriginRefusal = "auth" | "insecure" | "redirect" | GitRefusal | CredentialRefusal`
 - Uses:
   - `gitCredentialCall` in `src/controller/git-flow/git-credentials.ts`: `gitCredentialCall(controller: Controller, address: string): Outcome<Found<{ env: Record<string, string>; settings: [string, string][] }>, "insecure" | CredentialRefusal>` (M3-S9-T04b)
   - `withoutToken` in `src/controller/git-flow/git-credentials.ts`: `withoutToken(text: string, env: Record<string, string>): string` (M3-S9-T04b)
@@ -553,7 +553,7 @@ Expected: `10 pass`, `0 fail`; exit code 0.
 - Files: change `src/controller/git-flow/mirror.ts`; change `src/controller/git-flow/refresh.ts`; change `src/controller/projects/project-service.ts`; change `src/controller/git-flow/push.ts`; change `src/controller/components/start-controller.ts`; create `src/controller/git-flow/origin-runner.test.ts`; create `tests/e2e/git-credentials.test.ts`
 - Gives:
   - `OriginRunner` in `src/controller/git-flow/mirror.ts`: `type OriginRunner = (address: string, call: { directory?: string; args: (address: string) => string[]; transfer?: boolean; signal?: AbortSignal }) => Promise<Outcome<CommandOutput, string>>`
-  - `readOrigin` in `src/controller/git-flow/mirror.ts`: `readOrigin(run: OriginRunner, source: string): Promise<Outcome<{ branches: string[]; defaultBranch: Found<string> }, string>>`
+  - `readOrigin` in `src/controller/git-flow/mirror.ts`: `readOrigin(run: OriginRunner, source: string, signal?: AbortSignal): Promise<Outcome<{ branches: string[]; defaultBranch: Found<string> }, string>>`
   - `fetchOrigin` in `src/controller/git-flow/mirror.ts`: `fetchOrigin(run: OriginRunner, path: string, source: string, signal?: AbortSignal): Promise<Outcome<true, string>>`
   - `makeMirror` in `src/controller/git-flow/mirror.ts`: `makeMirror(run: OriginRunner, path: string, source: string, signal?: AbortSignal): Promise<Outcome<true, string>>`
   - `Controller.runOrigin` in `src/controller/components/start-controller.ts`: `runOrigin: (address: string, call: { directory?: string; args: (address: string) => string[]; transfer?: boolean; signal?: AbortSignal }) => Promise<Outcome<CommandOutput, string>> // the type OriginRunner`
@@ -565,7 +565,7 @@ Expected: `10 pass`, `0 fail`; exit code 0.
   - `pushCommit` in `src/controller/git-flow/push.ts`: `pushCommit(controller: Controller, project: ProjectRecord, commit: string, branch: string): Promise<Outcome<{ note?: string }, PushRefusal>>` (M3-S9-T02)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitServer>` (M3-S9-T04)
   - `saveGitLogin` in `src/controller/logins/git-login.ts`: `saveGitLogin(controller: Controller, input: { url: string; token: string; user?: string }): Promise<Outcome<{ id: string; name: string }, "bad_address" | "insecure" | CredentialRefusal>>` (M3-S9-T04b)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `publishAsPerson` in `src/controller/git-flow/publish.ts`: `publishAsPerson(controller: Controller, input: PublishInput, operation: string): Promise<Outcome<Published, PublishRefusal | "newer_commit">>` (M3-S9-T02b)
   - `readEngine` in `src/controller/engine-results/engine.ts`: `readEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
   - `CommandOutput` in `src/controller/transport/host-command.ts`: `type CommandOutput = { exitCode: number; stdout: Uint8Array; stderr: string }` (M1-S1-T01)
@@ -1002,7 +1002,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 - Read: docs/specs/interfaces/agent-command.md, the requirements AGC-4, AGC-5 and AGC-34
 - Files: create `src/agentcmd/commands/publish.ts`; change `src/agentcmd/main.ts`; create `src/supervisor/agent-publish.ts`; change `src/supervisor/supervisor.ts`; create `src/agentcmd/commands/publish.test.ts`; create `tests/e2e/publish-approval.test.ts`
 - Gives:
-  - `runPublish` in `src/agentcmd/commands/publish.ts`: `runPublish(args: string[], io: { socketPath: string; out(text: string): void; err(text: string): void; ids: IdSource }): Promise<number>`
+  - `runPublish` in `src/agentcmd/commands/publish.ts`: `runPublish(args: string[], io: { socketPath: string; out(text: string): void; err(text: string): void; ids: IdSource; clock: Clock }): Promise<number>`
   - `answerAgentPublish` in `src/supervisor/agent-publish.ts`: `answerAgentPublish(line: unknown, requestController: (method: string, params: unknown) => Promise<Outcome<unknown>>): Promise<Outcome<unknown>>`
 - Uses:
   - `runAgentProgram` in `src/agentcmd/main.ts`: `runAgentProgram(argv: string[], env: Record<string, string | undefined>): Promise<number>` (M3-S3-T06)
@@ -1011,7 +1011,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `inbox.publish` in `src/shared/api/inbox.ts`: `inbox.publish({ id: string; commit: string; approve: boolean; reason?: string }): { approved: boolean; at: number }` (M3-S9-T09b)
   - `inbox.publication` in `src/shared/api/inbox.ts`: `inbox.publication({ id: string }): PublicationView` (M3-S9-T09b)
   - `publicationRequestKind` in `src/shared/records/messages.ts`: `const publicationRequestKind: RecordKind<PublicationRequestRecord>` (M0-S3-T06b)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
@@ -1122,7 +1122,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 - Files: create `src/cli/commands/publish.ts`; change `src/cli/command.ts`; create `src/cli/commands/publish.test.ts`; create `tests/e2e/cli-publish.test.ts`
 - Gives:
   - `PUBLISH_COMMANDS` in `src/cli/commands/publish.ts`: `const PUBLISH_COMMANDS: CommandSpec[]`
-  - `statusText` in `src/cli/commands/publish.ts`: `statusText(status: RepositoryStatus, branch: string, source: string): string`
+  - `statusText` in `src/cli/commands/publish.ts`: `statusText(status: RepositoryStatus, branch: string): string`
 - Uses:
   - `workspace.publish` in `src/shared/api/repository.ts`: `workspace.publish({ id: string; commit: string; branch?: string; title?: string; body?: string; pr?: boolean; replaces?: string }): Published` (M3-S9-T02b)
   - `RepositoryStatus` in `src/shared/api/repository.ts`: `type RepositoryStatus = { branch: string; head: string; base: string; ahead: number | "not_known"; commits: Commit[]; files: ChangedFile[]; cut: boolean; dirty: boolean | "not_known"; dirtyFiles: number | "not_known"; causes: string[] }` (M3-S9-T02b)
@@ -1131,7 +1131,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `inlineOutside` in `src/cli/quote.ts`: `inlineOutside(text: string): string` (M3-S2-T12)
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `resultOf` in `src/cli/output.ts`: `resultOf<T>(outcome: Outcome<T> & { error?: ApiError }, what: string, toText: (value: T) => string): CommandResult` (M3-S2-T04)
@@ -1144,7 +1144,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 2. Its last line tells about changes without a commit (GIT-26): `<n> files have changes that are not in a commit. They are not published.`, or `It is not known if files have changes that are not in a commit.` A clean working tree gives no line.
 3. Add `publish <workspace> [--title <text>] [--body <text>] [--branch <name>] [--no-pr] [--force]` to `COMMANDS`. It calls `repo.status`, prints `statusText`, and sends `workspace.publish` with the commit that it printed. `pr` is `true` without `--no-pr`.
 4. Print `Published: <branch> at <commit>` as the last line. For `prError`, print one more line `Pull request: <cause>` and exit with 1.
-5. For `confirmation-necessary`, print `The branch <branch> at the origin leads to <commit>, which this workspace did not publish.` and ask `Replace it? [y/N]`. After `y`, send the call again with `replaces` of this commit. `--force` omits the question. Without a terminal and without `--force`, change nothing, print the command with `--force` and exit with 1.
+5. For `confirmation-necessary`, print `The branch <branch> at the origin leads to <commit>, which this workspace did not publish.` and ask `Replace it? [y/N] `. After `y`, send the call again with `replaces` of this commit. `--force` omits the question. Without a terminal and without `--force`, change nothing, print the command with `--force` and exit with 1.
 
 **Tests**
 
@@ -1178,19 +1178,19 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 - Files: create `src/cli/commands/inbox.ts`; change `src/cli/command.ts`; create `src/cli/commands/inbox.test.ts`; change `tests/e2e/cli-publish.test.ts`
 - Gives:
   - `INBOX_COMMANDS` in `src/cli/commands/inbox.ts`: `const INBOX_COMMANDS: CommandSpec[]`
-  - `InboxDecision` in `src/cli/commands/inbox.ts`: `type InboxDecision = { print(entry: RequestEntry, client: ApiClient): Promise<Outcome<{ text: string; commit?: string }, ErrorCode>>; send(entry: RequestEntry, approve: boolean, input: { commit?: string; reason?: string }, client: ApiClient): Promise<Outcome<unknown, ErrorCode>> }`
+  - `InboxDecision` in `src/cli/commands/inbox.ts`: `type InboxDecision = { print(entry: RequestEntry, client: ApiClient): Promise<Outcome<{ text: string; summary?: string; commit?: string }, ErrorCode>>; send(entry: RequestEntry, approve: boolean, input: { commit?: string; reason?: string }, client: ApiClient): Promise<Outcome<unknown, ErrorCode>> }`
   - `inboxDecisions` in `src/cli/commands/inbox.ts`: `const inboxDecisions: Map<RequestEntry["kind"], InboxDecision>`
 - Uses:
   - `RequestEntry` in `src/shared/api/inbox.ts`: `type RequestEntry = { id: string; kind: "publication" | "confirmation" | "address"; workspaceId?: string; projectId?: string; title: string; at: number }` (M3-S9-T09b)
   - `inbox.publish` in `src/shared/api/inbox.ts`: `inbox.publish({ id: string; commit: string; approve: boolean; reason?: string }): { approved: boolean; at: number }` (M3-S9-T09b)
   - `inbox.publication` in `src/shared/api/inbox.ts`: `inbox.publication({ id: string }): PublicationView` (M3-S9-T09b)
-  - `statusText` in `src/cli/commands/publish.ts`: `statusText(status: RepositoryStatus, branch: string, source: string): string` (M3-S9-T12)
+  - `statusText` in `src/cli/commands/publish.ts`: `statusText(status: RepositoryStatus, branch: string): string` (M3-S9-T12)
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `ApiClient` in `src/cli/api-client.ts`: `interface ApiClient { call(method: string, params: object, options?: { operation?: string; timeoutMs?: number }): Promise<Outcome<unknown, ErrorCode> & { error?: ApiError }> }` (M3-S1-T09)
   - `quoteOutside` in `src/cli/quote.ts`: `quoteOutside(text: string, source: string): string` (M3-S2-T12)
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
 
@@ -1199,7 +1199,7 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `inbox.ts`, export `INBOX_COMMANDS` and add them to `COMMANDS`: `inbox`, `approve <entry>` and `refuse <entry> [--reason <text>]`. If a command of an earlier sprint has one of these words for confirmation requests, move its body into `inboxDecisions` under `confirmation` and keep its tests.
 2. `inbox` prints a table with `ENTRY`, `KIND`, `WORKSPACE`, `TITLE` and `AGE` from the list `inbox` in `objects` of `state`. An empty list prints `There are no open requests.` For a publication, a second line has the last line of `statusText` (GIT-26).
-3. `approve` for a publication prints `statusText`, the title and the body as a quote (`quoteOutside`), asks `Publish this? [y/N]`, and sends `inbox.publish` with the commit that it printed. No option omits the contents.
+3. `approve` for a publication prints `statusText`, the title and the body as a quote (`quoteOutside`), asks `Publish this? [y/N] `, and sends `inbox.publish` with the commit that it printed. No option omits the contents.
 4. For `commit-changed`, print `The agent made new commits.`, read and print the new contents, and ask again. Never send an approval without a new answer of the person.
 5. Without a terminal, `approve` prints the contents and exits with 1, unless `--commit <identifier>` gives the full commit that the person saw (addition to the specification). `refuse` needs no question.
 
@@ -1237,7 +1237,7 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 - Gives:
   - `pullToDirectory` in `src/controller/git-flow/pull.ts`: `pullToDirectory(controller: Controller, workspaceId: string, folder: string, everything: boolean): Promise<Outcome<Pulled, PullRefusal>>`
   - `PullRefusal` in `src/controller/git-flow/pull.ts`: `type PullRefusal = "not_a_repository" | "branch_in_use" | "has_other_commits" | "no_branch" | "bad_object" | "git_failed"`
-  - `Pulled` in `src/shared/api/repository.ts`: `type Pulled = { branches: { name: string; head: string }[]; leftOut: boolean | "not_known"; dirtyFiles: number | "not_known" }`
+  - `Pulled` in `src/shared/api/repository.ts`: `type Pulled = { branches: { name: string; head: string }[]; leftOut: boolean | "not_known"; dirtyFiles: number | "not_known"; failed: { name: string; cause: string }[] }`
   - `workspace.pull` in `src/shared/api/repository.ts`: `workspace.pull({ id: string; folder: string; everything?: boolean }): Pulled`
 - Uses:
   - `fetchWorkspaceHead` in `src/controller/git-flow/fetch-workspace.ts`: `fetchWorkspaceHead(controller: Controller, workspaceId: string): Promise<Outcome<{ commit: string }, "no_branch" | "bad_object" | "git_failed">>` (M3-S9-T01)
@@ -1294,12 +1294,12 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `PULL_COMMANDS` in `src/cli/commands/pull.ts`: `const PULL_COMMANDS: CommandSpec[]`
 - Uses:
   - `workspace.pull` in `src/shared/api/repository.ts`: `workspace.pull({ id: string; folder: string; everything?: boolean }): Pulled` (M3-S9-T13)
-  - `Pulled` in `src/shared/api/repository.ts`: `type Pulled = { branches: { name: string; head: string }[]; leftOut: boolean | "not_known"; dirtyFiles: number | "not_known" }` (M3-S9-T13)
+  - `Pulled` in `src/shared/api/repository.ts`: `type Pulled = { branches: { name: string; head: string }[]; leftOut: boolean | "not_known"; dirtyFiles: number | "not_known"; failed: { name: string; cause: string }[] }` (M3-S9-T13)
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
   - `selectWorkspace` in `src/cli/select.ts`: `selectWorkspace(name: string, workspaces: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)

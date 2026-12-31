@@ -1324,7 +1324,7 @@ Expected: `4 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `CLASSIC_RESET` in `src/controller/devices/reset-sequences.ts`: `const CLASSIC_RESET: ResetStep[]` (M6-S2-T09b)
   - `ResetStep` in `src/controller/devices/reset-sequences.ts`: `type ResetStep = { line: "dtr" | "rts"; on: boolean; delayMs: number }` (M6-S2-T09b)
   - `runPrompt` in `src/testing/scripted-workspace.ts`: `runPrompt(target: E2eTarget, workspace: ScriptedWorkspace, command: string): Promise<Outcome<string, "not_run">>` (M6-S1-T01)
-  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string; nested?: boolean }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `makeSerialPair` in `src/testing/serial-pair.ts`: `makeSerialPair(): Promise<SerialPair>` (M6-S2-T01)
   - `makeUsbTree` in `src/testing/usb-tree.ts`: `makeUsbTree(devices: { name: string; target?: string; maker?: string; product?: string; serial?: string; socket?: string; interface?: string; title?: string }[]): Promise<{ devRoot: string; sysRoot: string }>` (M6-S2-T04)
   - `device.share` in `src/controller/devices/calls.ts`: `device.share({ id: string; workspaceId?: string; projectId?: string; on: boolean; confirmed?: boolean }): Device` (M6-S2-T06b)
