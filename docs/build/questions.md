@@ -9464,3 +9464,18 @@ Answer: a, without `openE2eTarget`: a demonstration makes its own `E2eTarget` va
 - Status: answered
 
 Answer: a. The script removes only the objects with the identifiers of its own workspaces and its own project. The list `Uses` of the card stays as it is; the builder can import the names of the question from their source files.
+
+## Q-606 the card has no dependency on the commands and the real Docker that it needs
+
+- Task: M3-S14-T01
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-14.md M3-S14-T01, line `Depends on` and step 1
+- Quote: "Write the output of `docker info --format json` of this machine to `docker-info-rootful.json`."
+- Problem: The end-to-end test uses `manamurl status --json` and `manamurl host set --engine`, but the card depended on nothing. The workspaces of the agents have no rootful Docker, and an agent then invented the file.
+- Options: (a) add the dependencies, and do the card only with an output of a real rootful Docker 27.1 or newer that a person gives (b) accept an invented file
+- Proposal: a, because a test on an invented answer examines only the invention
+- Evidence: `docker version --format '{{.Server.Version}}'` gives `5.7.0`, which is Podman
+- Status: answered
+
+Answer: a. `Uses` names M3-S2-T03 and M3-S2-T06b, thus the card comes after them. The orchestrator starts it only when a person gave the output. The builder never writes a value into the file that is not in this output, except `"removed"`.
