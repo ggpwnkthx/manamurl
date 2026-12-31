@@ -355,28 +355,32 @@ forEachTarget("start image", (target) => {
     const script = readFileSync(join(import.meta.dir, "../../src/testing/test-agent.sh"), "utf8");
     const setup = `cat > /home/agent/test-agent.sh <<'MANAMURL_TEST_AGENT_SCRIPT'\n${script}\nMANAMURL_TEST_AGENT_SCRIPT\nchmod 0755 /home/agent/test-agent.sh`;
     await setProject({ memoryMb: 1024, newerImages: false, setup });
-    lifecycle = openLifecycle(controller, {
-      clock: systemClock,
-      ids: systemIdSource,
-      hosts: controller.hosts,
-      projects: openProjectRecords(controller.store),
-      refresher: controller.refresher,
-      builder: createImageBuilder(),
-      images: async () => {
-        if (settings === undefined) {
-          throw new Error("the build settings are not set");
-        }
-        return success({ settings, programs: currentPrograms });
-      },
-      accessOf: localAccess(programs, systemClock, systemIdSource),
-      settings: () => ({
-        settings: DEFAULT_GLOBAL_SETTINGS,
-        errors: [],
-        unknownNames: [],
-        mayMakeWorkspace: success(true),
+    // One controller has one set of locks; a second set would let its host check continue a long start.
+    lifecycle = {
+      ...openLifecycle(controller, {
+        clock: systemClock,
+        ids: systemIdSource,
+        hosts: controller.hosts,
+        projects: openProjectRecords(controller.store),
+        refresher: controller.refresher,
+        builder: createImageBuilder(),
+        images: async () => {
+          if (settings === undefined) {
+            throw new Error("the build settings are not set");
+          }
+          return success({ settings, programs: currentPrograms });
+        },
+        accessOf: localAccess(programs, systemClock, systemIdSource),
+        settings: () => ({
+          settings: DEFAULT_GLOBAL_SETTINGS,
+          errors: [],
+          unknownNames: [],
+          mayMakeWorkspace: success(true),
+        }),
+        agent,
       }),
-      agent,
-    });
+      locks: controller.lifecycle.locks,
+    };
   });
 
   test("IMG-50: a first start and a restart command get the current image", async () => {
