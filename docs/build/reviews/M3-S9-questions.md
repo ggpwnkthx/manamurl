@@ -324,3 +324,16 @@
 - Proposal: a, because it keeps GIT-35's commit check and GIT-29's "not known" apart, and leaves the open `approved` request for the next controller start as required by the open-publication record.
 - Evidence: `fetchWorkspaceHead` and `readRepositoryStatus` have failure and unknown results; `publishCommit` returns `Outcome<Published, PublishRefusal>` which includes `unknown`; `verifyPush` returns `Promise<Outcome<\"done\" | \"not_done\">>` which also includes `unknown`.
 - Status: open
+
+## M3-S9 question 26 OutsideSource has no value for the workspace that the Done when row names
+
+- Task: M3-S9-T09b
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T09b `Done when` and `src/shared/outside-text.ts`
+- Quote: "The title and the body are marked as text from outside with the workspace as the source."
+- Problem: `OutsideSource` is `"agent" | "repository" | "skill" | "web_page" | "service"`, so there is no `"workspace"` source for `outsideText` or for the `outside` map of `MethodDefinition`, and `src/shared/outside-text.ts` is not in this card's Files. Also `PublicationView` has `title: string` and `body: string`, while an `OutsideText` is a class value.
+- Options: (a) use source `"agent"` for both fields: `outside: { title: "agent", body: "agent" }` on `inbox.publication`, and put `outsideText(title, "agent")` and `outsideText(body, "agent")` in the result with the workspace identifier as its context (b) add `"workspace"` to `OutsideSource` in `src/shared/outside-text.ts` and add that file to Files, and use that source (c) another exact marking
+- Proposal: a, because the existing source list names an agent rather than a workspace and API-18 only checks the source value against the `outside` map; no new `OutsideSource` member is needed.
+- Evidence: `src/shared/outside-text.ts:1` defines the five values; T09b Files does not include `outside-text.ts`; M3-S1-T04 says `outside` has paths of fields with their `OutsideSource`.
+- Status: open
