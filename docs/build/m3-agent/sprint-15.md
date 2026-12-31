@@ -49,15 +49,22 @@ Expected: exit code 0; `41`.
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `runWithAnswer` in `src/testing/run-with-answer.ts`: `runWithAnswer(argv: string[], answers: string[], options?: { env?: Record<string, string>; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; output: string }, "not_found">>` (M3-S11-T12)
+  - `makeDirectories` in `src/controller/installation/directories.ts`: `makeDirectories(dirs: ManamurlDirectories): Promise<Outcome<ManamurlDirectories, "not_a_directory" | "no_permission">>` (M0-S1-T12)
+  - `writePrivateFile` in `src/controller/data-model/private-file.ts`: `writePrivateFile(path: string, data: string | Uint8Array): Promise<Outcome<true, "not_writable">>` (M0-S3-T12)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `SequenceIdSource` in `src/testing/test-clock.ts`: `class SequenceIdSource implements IdSource` (M0-S1-T08)
+  - `createLogger` in `src/controller/diagnostics/logger.ts`: `createLogger(options: { file: string; component: LogEntry["component"]; clock: Clock; registry: SecretRegistry; onLogFailure: (message: string) => void }): Logger` (M0-S4-T03)
+  - `createSecretRegistry` in `src/controller/diagnostics/redact.ts`: `createSecretRegistry(): SecretRegistry` (M0-S4-T03)
 
 **Goal.** A test runs one real `manamurl` process against a server whose answers the test selects.
 
 **Steps**
-1. In `cli-process-bench.ts`, export `CliProcessBench`, `CliRun` and `startCliBench`. Make a temporary directory for `home`, and make the directories that `resolveDirectories({ MANAMURL_HOME: home }, home, tmpdir(), 1000)` gives, with the mode 0700.
-2. Start `startServer` with the port 0, a new `RecordingTarget` as `target`, and a token of 43 random `base64url` characters in the state `ready`. Write `{ "address", "token" }` as JSON with the mode 0600 to `controllerFiles(dirs).serverContact`.
-3. `objects(lists)` sets the answer of the method `state` to `{ revision: "r1", objects: lists }`, with an empty list for `host`, `project`, `workspace`, `seenMark` and `problem` if `lists` has none. `startCliBench` calls it one time with `{}`.
-4. `run` calls `runCli` with the `home` and the standard input. Without `stdin`, the standard input is empty. `answer` calls `runWithAnswer` with `["bun", "src/cli/main.ts", ...args]` and `MANAMURL_HOME` in its environment. A result that is not `success` throws.
-5. `stop` stops the server and deletes the directory. A test calls it in `afterEach`.
+1. In `cli-process-bench.ts`, export `CliProcessBench`, `CliRun` and `startCliBench`. Make a temporary directory for `home`, and make the directories that `resolveDirectories({ MANAMURL_HOME: home }, home, tmpdir(), 1000)` gives by calling `makeDirectories`.
+2. Start `startServer` with the port 0 and a new `RecordingTarget` as `target`. Give it a `TestClock`, a `SequenceIdSource`, a logger of `createLogger` with a file in `home`, `createSecretRegistry()` and an empty `onLogFailure`. Make a token of 43 `base64url` characters from `ids.randomBytes(32)` through `parseSecret`, and give the state `ready` with it.
+3. Write `{ "address", "token" }` as JSON with `writePrivateFile` to `controllerFiles(dirs).serverContact`.
+4. `objects(lists)` sets the answer of the method `state` to `{ revision: "r1", objects: lists }`, with an empty list for `host`, `project`, `workspace`, `seenMark` and `problem` if `lists` has none. `startCliBench` calls it one time with `{}`.
+5. `run` calls `runCli` with the `home` and the standard input. Without `stdin`, the standard input is empty. `answer` calls `runWithAnswer` with `["bun", "src/cli/main.ts", ...args]` and `MANAMURL_HOME` in its environment. A result that is not `success` throws.
+6. `stop` stops the server and deletes the directory. A test calls it in `afterEach`.
 
 **Tests**
 
@@ -211,13 +218,14 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `examineTools` in `src/controller/installation/machine-programs.ts`: `examineTools(find: (program: string) => boolean): { program: "git" | "ssh"; neededFor: string }[]` (M1-S2-T15)
   - `parseCommand` in `src/cli/command.ts`: `parseCommand(argv: string[]): Outcome<{ spec: CommandSpec; input: CommandInput }, "usage">` (M3-S2-T01)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
+  - `runCommand` in `src/cli/command.ts`: `runCommand(argv: string[], context: CliContext): Promise<number>` (M3-S2-T01)
 
 **Goal.** The start of the server from the command line names `git` or `ssh` if the machine does not have the program, with the work that needs it.
 
 **Steps**
 1. In `absent-programs.ts`, export `absentProgramLines`. Each tool gives `<program> is not installed. Manamurl needs it <neededFor>.`, for example `git is not installed. Manamurl needs it to add projects and to publish work.`
 2. Export `namesAbsentPrograms`. It is `true` for the path `[]` (the command `manamurl` alone), `["serve"]`, `["project", "add"]` and `["host", "add"]`, and `false` for each other path. A command that only reads keeps an empty standard error (CLI-41).
-3. In `main.ts`, after `parseCommand` gave a command and before its `run`, call `examineTools((program) => Bun.which(program) !== null)` if `namesAbsentPrograms(spec.path)` is `true`. Write each line of `absentProgramLines` to standard error. The command then continues.
+3. In `main.ts`, call `parseCommand(argv)` before `runCommand(argv, context)`. If it gives a command and `namesAbsentPrograms(spec.path)` is `true`, call `examineTools((program) => Bun.which(program) !== null)` and write each line of `absentProgramLines` to standard error. Then call `runCommand(argv, context)`; a result of `parseCommand` that is not `success` gives no lines.
 4. In the test, make a directory that has only a link to the present `bun` program. Give this directory as `PATH` to `runProgram`. `serve --listen 192.0.2.1` ends at once, because the address is not permitted.
 
 **Tests**
@@ -275,8 +283,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | Test name | File | Asserts |
 | --- | --- | --- |
 | `ISO-44: the two causes have different texts` | `src/controller/lifecycle/start-refusal.test.ts` | `seccompRefusal("seccomp_absent", "one").cause` is `The host "one" does not support seccomp.` and that of `seccomp_not_known` is `It is not known if the host "one" supports seccomp.` |
-| `HST-57: a refused start makes no container and no record` | same | A test engine of `makeFakeEngine("podman")` reports no seccomp support. The handler `workspace.create` gives `failure` with the code `seccomp-absent`, `calls()` of the engine has no `create`, and the store has 0 workspace records. |
-| `ISO-44: a host without an answer about seccomp is refused with its own cause` | same | The same with an engine that gives no value for seccomp: the cause starts with `It is not known if the host`. |
+| `HST-57: a refused start makes no container and no record` | same | The test engine of `makeFakeEngine("podman")` answers `info` with JSON whose `host.security.seccompEnabled` is `false`. The handler `workspace.create` gives `failure` with the code `seccomp-absent`, `calls()` of the engine has no `create`, and the store has 0 workspace records. |
+| `ISO-44: a host without an answer about seccomp is refused with its own cause` | same | The same with the JSON without `host.security.seccompEnabled`: the cause starts with `It is not known if the host`. |
 | `HST-44: the warning comes before the call` | `src/cli/commands/start-warning.test.ts` | The host has the warning `4 GB are free.` and `workspace.create` answers with a failure. `run(["new", "x", "--project", "p"])` gives a `stderr` whose first line is `Warning: 4 GB are free.` |
 | `HST-44: a host with enough space gives no warning` | same | With an empty list of warnings and a success of `workspace.create`, `stderr` does not contain `Warning:`. |
 | `HST-57: the command prints the cause` | same | `workspace.start` answers with the error of `seccompRefusal("seccomp_absent", "one")`. `run(["start", "red"])` has `exitCode` 1, and `stderr` contains `does not support seccomp`. |
@@ -368,16 +376,18 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `connectToServer` in `src/cli/server-connection.ts`: `connectToServer(context: CliContext): Promise<Outcome<ApiClient, "server-does-not-answer" | "server-not-started" | "contact-file-not-readable">>` (M3-S2-T03)
   - `quoteOutside` in `src/cli/quote.ts`: `quoteOutside(text: string, source: string): string` (M3-S2-T12)
   - `startCliBench` in `src/testing/cli-process-bench.ts`: `startCliBench(): Promise<CliProcessBench>` (M3-S15-T01)
+  - `selectWorkspace` in `src/cli/select.ts`: `selectWorkspace(name: string, workspaces: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
+  - `selectHost` in `src/cli/select.ts`: `selectHost(name: string, hosts: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
 
 **Goal.** `manamurl logs` prints the explanation, the log entries and the supervisor log of a workspace, or the entries of a host or a request, and `--level` changes the level.
 
 **Steps**
 1. In `logs.ts`, export `LOG_COMMANDS` with `logs`, and add the list to `COMMANDS`. `validate` permits exactly one of: a workspace, `--host`, `--request`, `--level`. Else it gives the text `Give one workspace, --host, --request or --level.`
-2. Find the workspace or the host by its name with the functions of "src/cli/select.ts", and call `log.read`. Print each entry as one line `<time in UTC> <level> <component> <event> <message>` on standard output.
+2. Find the workspace with `selectWorkspace` or the host with `selectHost` of "src/cli/select.ts", and call `log.read`. Print each entry as one line `<time in UTC> <level> <component> <event> <message>` on standard output.
 3. If the answer has `explanation`, print first the line `Explanation of the last failed start (<time in UTC>):`, then its text through `quoteOutside` with the source `The failed start of <workspace>`, then an empty line.
 4. If the answer has "supervisorLog", print it after the entries through `quoteOutside` with the source `The supervisor of <workspace>`. Never print it in another way.
-5. If `more` is `true`, write `There are older entries that are not shown.` to standard error. Without an entry, print `No entry.`
-6. `--level <level>` calls `log.level` and prints `The level of the log is now <level>.` A value other than `error`, `warn`, `info` and `debug` is a usage failure before a call.
+5. If `more` is `true`, write `There are older entries that are not shown.` to standard error. Without an entry, print `No entry.` on standard output.
+6. `--level <level>` calls `log.level` and prints `The level of the log is now <level>.` on standard output. A value other than `error`, `warn`, `info` and `debug` is a usage failure before a call.
 
 **Tests**
 
@@ -423,8 +433,10 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `BuildReport` in `src/shared/build-failure.ts`: `type BuildReport = { type: ImageType; cause: BuildCause; lines: readonly string[] }` (M1-S3-T14)
-  - `productImages` in `src/controller/lifecycle/start-images.ts`: `productImages(builder: ImageBuilder, values: (host: LifecycleHost) => Outcome<ProductBuild, string>): StartImages` (M2-S11-T01)
+  - `productImages` in `src/controller/lifecycle/start-images.ts`: `productImages(builder: ImageBuilder, values: (host: LifecycleHost) => Promise<Outcome<ProductBuild, string>>): StartImages` (M2-S11-T01, source)
   - `ensureWorkspaceImages` in `src/controller/images/image-set.ts`: `ensureWorkspaceImages(builder: ImageBuilder, request: ImageSetRequest): Promise<ImageResult<ImageSet>>` (M1-S3-T15)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
 
 **Goal.** The explanation of a start that failed in an image build has the type of the image, the cause, the next step and the last 40 lines, and `manamurl logs <workspace>` prints it.
 
@@ -432,7 +444,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 1. In `build-error.ts`, export `buildErrorText`. It calls `buildFailureText` and joins its parts with line feeds: `<what>`, `Cause: <cause>`, `Next step: <nextStep>`, `Last output:`, then each line of `output`. Without an output line, leave the line `Last output:` out.
 2. In the function of `productImages`, use `buildErrorText(result.build)` as the message of the failure or of the unknown result, if the `ImageResult` of `ensureWorkspaceImages` has the field `build`. Without this field, the message stays the one of the result.
 3. Change nothing in the end of a failed start: it already stores the same text with `recordFailedStart`, or the error text of the failed step if `writeExplanation` throws (M2-S7-T05). The message of step 2 thus gets into the explanation.
-4. In `explanation.test.ts`, start a controller with `startController` on a temporary home, put one workspace record in the state `error`, call `recordFailedStart` with the text of the test, call `serveController` with the port 0, and run `runCli` with this home.
+4. In `explanation.test.ts`, start a controller with `startController` on a temporary home with a `TestClock` and a `SequenceIdSource`, put one workspace record in the state `error` with `workspaceKind`, call `recordFailedStart` with the text of the test, call `serveController` with the port 0, and run `runCli` with this home.
 5. In the end-to-end test, set the global setting `build.registry` to `http://127.0.0.1:9`, where no server listens. Run `manamurl new "x" --name red`, and wait until the stored state is `error`.
 
 **Tests**
@@ -472,7 +484,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `productImages` in `src/controller/lifecycle/start-images.ts`: `productImages(builder: ImageBuilder, values: (host: LifecycleHost) => Outcome<ProductBuild, string>, progress?: BuildProgress): StartImages`
 - Uses:
   - `ImageProgress` in `src/controller/images/image-set.ts`: `type ImageProgress = { type: ImageType; line: string }` (M1-S3-T15)
-  - `productImages` in `src/controller/lifecycle/start-images.ts`: `productImages(builder: ImageBuilder, values: (host: LifecycleHost) => Outcome<ProductBuild, string>): StartImages` (M2-S11-T01)
+  - `productImages` in `src/controller/lifecycle/start-images.ts`: `productImages(builder: ImageBuilder, values: (host: LifecycleHost) => Promise<Outcome<ProductBuild, string>>): StartImages` (M2-S11-T01, source)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
   - `StartContext` in `src/controller/lifecycle/start.ts`: `type StartContext = { workspaceId: string; kind: StartKind; signal: AbortSignal; deps: LifecycleDeps; host: LifecycleHost; before: BeforeStart; keep: boolean; hello?: HelloAnswer; targets: AuditTarget[] }` (M2-S7-T12)
   - `ImageBuilder` in `src/controller/images/image-builder.ts`: `type ImageBuilder = { ensure(request: ImageRequest): Promise<ImageResult<BuiltImage>> }` (M1-S3-T14)
@@ -526,7 +538,8 @@ Expected: `2 pass`, `0 fail`; exit code 0.
   - `harnessImageDefinition` in `src/controller/images/harness-image.ts`: `harnessImageDefinition(from: string, harness: HarnessPackage, settings: BuildSettings): ImageDefinition` (M3-S6-T05b)
   - `HarnessPackage` in `src/controller/images/harness-image.ts`: `type HarnessPackage = { id: string; version: string; packageName: string; bin: string; lock: string }` (M3-S6-T05b)
   - `ensureWorkspaceImages` in `src/controller/images/image-set.ts`: `ensureWorkspaceImages(builder: ImageBuilder, request: ImageSetRequest): Promise<ImageResult<ImageSet>>` (M1-S3-T15)
-  - `productBuild` in `src/controller/images/product-build.ts`: `productBuild(settings: GlobalSettings, programs: ManamurlFiles, processor: BuildSettings["processor"]): Outcome<ProductBuild, "file_not_readable" | "no_certificate">` (M2-S11-T01)
+  - `productBuild` in `src/controller/images/product-build.ts`: `productBuild(settings: GlobalSettings, programs: ManamurlFiles, processor: BuildSettings["processor"]): Promise<Outcome<ProductBuild, "file_not_readable" | "no_certificate">>` (M2-S11-T01, source)
+  - `PINS` in `src/controller/images/pins.ts`: `const PINS: Pins` (M1-S3-T02)
   - `readCurrentVersion` in `src/controller/harnesses/version-store.ts`: `readCurrentVersion(store: Store, harnessId: string): Found<{ version: string; record: HarnessVersionRecord }>` (M3-S6-T04)
   - `ImageBuilder` in `src/controller/images/image-builder.ts`: `type ImageBuilder = { ensure(request: ImageRequest): Promise<ImageResult<BuiltImage>> }` (M1-S3-T14)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
@@ -581,6 +594,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `viewsOf` in `src/controller/components/workspace-access.ts`: `viewsOf(controller: Controller): WorkspaceView[]` (M3-S1-T08b)
   - `Controller.buildProgress` in `src/controller/components/start-controller.ts`: `controller.buildProgress: BuildProgress` (M3-S15-T07)
   - `Controller.currentImages` in `src/controller/components/start-controller.ts`: `controller.currentImages(hostId: string, harnessId?: string): Known<CurrentImages>` (M3-S15-T07b)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
 
 **Goal.** The method `state` gives for each workspace the network fault, the owner, a refused link, an older image and the progress of a build.
 
@@ -588,9 +602,10 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 1. In `src/shared/workspace-notes.ts`, export `WorkspaceNotes` and `noteLines`. Its lines, in this sequence and only if they apply: `<name>: unreachable: <cause>` for the shown state `unreachable`; `<name>: network fault: <networkFault>`; the text of step 2; the owner of step 3; `<name>: image <type>: <line>` for `building`; `olderImageLine(name)`.
 2. For `linkRefused`: `<name>: The supervisor of this workspace is too old or too new. Start the workspace again: manamurl restart <name>`. For the shown state `error`: `<name>: the start failed. Read the explanation: manamurl logs <name>`.
 3. For the owner: `<name> on <host> belongs to the controller <owner name> (<owner id>)`, `<name> on <host> has no owner` for `"none"`, and `<name> on <host>: the owner is not known: <ownerCause>` if only `ownerCause` is there.
-4. In `src/controller/lifecycle/workspace-notes.ts`, export `readWorkspaceNotes`: one entry for each view that `viewsOf(controller)` gives. `networkFault` is the cause of the network fault. `linkRefused` is `true` if the link has the state `refused`. `building` comes from `controller.buildProgress`.
-5. Set `owner` or `ownerCause` only for an adopted workspace: `success` gives the owner or `"none"`, each other result gives its cause. For `olderImage`, call `imageAge` with the stored workspace name of `lifecycle.images`, and `workspace` of `controller.currentImages` for the host and the harness. It is `true` only for a known `older`.
-6. In the schema of the objects `workspace` of the method `state`, add the optional field `notes` with the form of `WorkspaceNotes` (addition to the specification), and fill it in `stateHandlers`.
+4. In `src/controller/lifecycle/workspace-notes.ts`, export `readWorkspaceNotes`: one entry for each view that `viewsOf(controller)` gives. `networkFault` is `view.shown.networkFault?.cause`. `linkRefused` is `true` when `controller.lifecycle.links.get(view.workspaceId)` is found and its `status().state` is `"refused"`. `building` comes from `controller.buildProgress.get(view.workspaceId)`.
+5. Set `owner` or `ownerCause` only for an adopted workspace (`view.shown.adopted`): a `success` owner gives `{ id: controllerId, name: controllerName }` or `"none"` for a null owner, each other result gives its `cause`.
+6. Read the workspace record from `controller.store` with `workspaceKind`. For `olderImage`, call `imageAge` with `record.lifecycle?.images?.workspace` and `workspace` of `controller.currentImages(record.hostId, <harness>)`, where `<harness>` is the string `harness` of `record.startSettings`. It is `true` only for a known `older`.
+7. In the schema of the objects `workspace` of the method `state`, add the optional field `notes` with the form of `WorkspaceNotes` (addition to the specification), and fill it in `stateHandlers`.
 
 **Tests**
 
@@ -635,6 +650,8 @@ Expected: `6 pass`, `0 fail`; exit code 0.
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `inlineOutside` in `src/cli/quote.ts`: `inlineOutside(text: string): string` (M3-S2-T12)
+  - `changeEngine` in `src/controller/engine-results/engine.ts`: `changeEngine(engine: EngineAccess, call: EngineCall): Promise<Outcome<Found<CommandOutput>, EngineRefusal>>` (M1-S1-T07)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
 
 **Goal.** `manamurl ls` and `manamurl status` show each fault, each cause and the next command below the table of the workspaces.
 
@@ -643,7 +660,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 2. Give `noteLines` the name of the host from the list of the hosts, and the fields `shown` and `cause` of the workspace. Pass each cause and each build line through `inlineOutside` of "src/cli/quote.ts" first, because they can have text from outside.
 3. In `status`, print the same lines below the table of the workspaces. Use one function for the two commands, and put it into `status.ts`.
 4. With `--json`, the output is the object without a change. Print no line of `noteLines` there.
-5. In the end-to-end test, start a workspace with `startScriptedWorkspace(target, { prompt: "hello", name: "red" })`. Stop its answers with the engine command `pause` for the main container. Repeat `ls` until the row of `red` changes, for at most 90 seconds. Then use `unpause` and repeat in the same way.
+5. In the end-to-end test, start a workspace with `startScriptedWorkspace(target, { prompt: "hello", name: "red" })`. Stop its answers with `changeEngine(target.engine, { args: ["pause", workspaceNames(<workspace id>).main] })`. Repeat `ls` until the row of `red` changes, for at most 90 seconds. Then use `unpause` and repeat in the same way.
 
 **Tests**
 
@@ -692,12 +709,13 @@ Expected: `9 pass`, `0 fail`; exit code 0.
   - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms; agent?: AgentCommands; faults?: StoreFaults; openLink?: OpenLink; builtInHarnesses?: BuiltInHarness[] }): Promise<Outcome<Controller, string>>` (M3-S3-T01)
   - `stateHandlers` in `src/controller/server-interface/state.ts`: `stateHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
   - `ProblemObject` in `src/shared/api/state.ts`: `type ProblemObject = { kind: "agent-status"; workspaceId: string; cause: string; at: number }` (M3-S4-T05)
+  - `newRequestId` in `src/controller/diagnostics/request-errors.ts`: `newRequestId(ids: IdSource): string` (M0-S4-T07)
 
 **Goal.** The method `state` has one entry for each bad record, each missing reference and each fault of the settings file.
 
 **Steps**
 1. In `start-problems.ts`, export `raiseStoreProblems`. For each entry of `store.badRecords()`, call `problems.raise("record:<kind>:<key>", <error>)`. The error has `what` `The record <kind> <key> cannot be read.`, the cause of the entry, and `next` `The record stays in the store. All other records are in use.`
-2. For each entry of `findMissingReferences(store, ALL_RECORD_KINDS)`, call `problems.raise("reference:<kind>:<key>", <error>)` with `what` `The record <kind> <key> names a record that is absent.` and the cause of the entry. The code of the two errors is `internal-error`, the outcome is `failure`, and `request` is a new identifier of `ids`.
+2. For each entry of `findMissingReferences(store, ALL_RECORD_KINDS)`, call `problems.raise("reference:<kind>:<key>", <error>)` with `what` `The record <kind> <key> names a record that is absent.` and the cause of the entry. The code of the two errors is `internal-error`, the outcome is `failure`, and `request` is `newRequestId(ids)`.
 3. In `startController`, call `raiseStoreProblems` one time after the store is open and `problems` exists.
 4. In `src/shared/api/state.ts`, export `ProblemRow`, and use it in the place of `ProblemObject` for the list `problem`. The kind `agent-status` stays as it is. The new kind is `controller` (addition to the specification).
 5. In `stateHandlers`, add one row of the kind `controller` for each entry of `controller.problems.present()`, with `what`, `cause` and `next` of its error and `since` as `at`. Leave out an entry that has the same cause and the same time as a row of the kind `agent-status`.
@@ -746,12 +764,13 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `onHostOnline` in `src/controller/lifecycle/host-events.ts`: `onHostOnline(deps: LifecycleDeps, hostId: string): Promise<void>` (M2-S8-T06b)
   - `resumeReplacement` in `src/controller/network-access/resume-replacement.ts`: `resumeReplacement(store: Store, deps: ReplacementDeps, workspaceId: string): Promise<Outcome<true, string>>` (M2-S4-T09b)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `newRequestId` in `src/controller/diagnostics/request-errors.ts`: `newRequestId(ids: IdSource): string` (M0-S4-T07)
 
 **Goal.** A person gets one notice with the failure of a replacement and the rules that the gate still applies.
 
 **Steps**
 1. In `gate-notice.ts`, export `rulesText`: `public destinations` for the mode `public`, and `only <name>, <name>` with the destinations in their sequence for `allowlist`. An empty list gives `no destination`, and `undefined` gives `not known`.
-2. Export `gateNotice`. The function that it returns calls `problems.raise("gate-replacement:<workspaceId>", <error>)` and gives `success(true)`. The error has `what` `The network rules of <workspaceName> did not change.`, the cause of the notice, and `next` `Rules in effect: <rulesText>. Change the network rules of the workspace again.` `request` is a new identifier of `ids`.
+2. Export `gateNotice`. The function that it returns calls `problems.raise("gate-replacement:<workspaceId>", <error>)` and gives `success(true)`. The error has `what` `The network rules of <workspaceName> did not change.`, the cause of the notice, and `next` `Rules in effect: <rulesText>. Change the network rules of the workspace again.` `request` is `newRequestId(ids)`.
 3. In `onHostOnline`, use `gateNotice` with `deps.problems`, `deps.ids` and the name of the workspace as `notify`, in the place of the function of M2-S8-T06b that raises the same key. Each later caller of `replaceGate` does the same.
 4. In `onHostOnline`, a `resumeReplacement` with `success` that called `notify` zero times ends the notice: call `problems.end("gate-replacement:<workspaceId>")`.
 
@@ -876,16 +895,19 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 - Gives: none
 - Uses:
   - `moveQuestion` in `src/shared/move-view.ts`: `moveQuestion(view: MoveView): string[]` (M1-S4-T08)
+  - `MoveView` in `src/shared/move-view.ts`: `type MoveView = { workspace: string; processes: Known<{ name: string; terminal?: string }[]> }` (M1-S4-T08)
   - `WORKSPACE_COMMANDS` in `src/cli/commands/workspaces.ts`: `const WORKSPACE_COMMANDS: CommandSpec[]` (M3-S2-T08b)
   - `startCliBench` in `src/testing/cli-process-bench.ts`: `startCliBench(): Promise<CliProcessBench>` (M3-S15-T01)
+  - `readEffect` in `src/cli/confirm.ts`: `readEffect(client: ApiClient, method: string, params: object): Promise<Outcome<Effect, ErrorCode>>` (M3-S2-T09b)
+  - `workspace.renew` in `src/shared/api/workspaces.ts`: `workspace.renew({ id: string; effect: string }): null` (M3-S2-T10)
 
 **Goal.** `manamurl restart` names each process that ends, asks, and restarts only after a `y`.
 
 **Steps**
-1. In `restart` without `--force`, read `effect.get` for `workspace.renew`. Make a `MoveView` with the name of the workspace and one entry of `processes` for each item with the action `stop`.
+1. In `restart` without `--force`, call `readEffect` for `workspace.renew`. Make a `MoveView` with the name of the workspace and one entry of `processes` for each item with the action `stop`.
 2. If the effect has no such item, send `workspace.renew` with the effect identifier without a question. Else print the lines of `moveQuestion(view)` on standard error, and add ` [y/N]` to the last one.
 3. Only `y` or `yes` sends `workspace.renew` with the `effect` that was shown. Each other answer prints `The workspace did not change.` and ends with the exit code 1.
-4. If `effect.get` gives not known, print the lines of `moveQuestion` for processes that are not known on standard error. Then end with the result not known (exit code 2), without a question and without a change.
+4. If `readEffect` gives not known, print the lines of `moveQuestion` for processes that are not known on standard error. Then end with the result not known (exit code 2), without a question and without a change.
 5. Keep the way without a terminal (CLI-53) and `--force` as M3-S2-T10 made them.
 
 **Tests**
@@ -931,6 +953,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01)
   - `Controller.settings` in `src/controller/components/start-controller.ts`: `settings: SettingsFile` (M1-S5-T12c)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
 
 **Goal.** A client gets the branches, the default branch and the destinations of the network mode `allowlist` before it adds a project, and can name the main branch.
 
@@ -988,7 +1011,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 3. If `defaultBranch` is `null` and `--main-branch` is absent, print `The origin has no default branch. Branches: <names with commas>` and `Main branch: ` on standard error. Read one line of standard input, also if it is not a terminal.
 4. If the line is empty or is not one of `branches`, end with the exit code 1 and `Give the main branch with --main-branch <name>.`
 5. Without `--network`, print for each entry of `networkOffer(allowlist)` the text and its destinations on standard error. If standard input is a terminal, ask `Use the network mode allowlist? [y/N]`. Only `y` or `yes` sends `egress` with the mode `allowlist` and the shown destinations.
-6. Without an answer, or without a terminal, send no `egress`: the controller then uses `public` (PRJ-52). Send `mainBranch` only if step 3 or the option gave it. With `--network allowlist`, send the destinations of the preview.
+6. Without an answer, or without a terminal, send no `egress`: the controller then uses `public` (PRJ-52). Send `mainBranch` only if step 3 or the option gave it. With `--network public` or `--network open`, keep the `egress` with that mode and an empty `allow` of M3-S2-T07b. With `--network allowlist`, send the destinations of the preview.
 
 **Tests**
 
