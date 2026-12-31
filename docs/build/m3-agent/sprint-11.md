@@ -73,7 +73,7 @@ Expected: exit code 0; `true`.
 4. If `workTree` and `indexTree` are both equal to the tree of `head`, set `snapshot` to `head`. Else make a commit of `workTree` with `git commit-tree <workTree> -p <head> -m snapshot`. For `head: null`, omit `-p`.
 5. Run `git update-ref refs/manamurl/snapshot/snapshot <commit>` and put `{ name: "snapshot", commit }` into `refs`.
 6. Copy `omitted` of `findOmittedItems` and the answer of `listIgnored` into the report. Set `result` to `incomplete` if `omitted` has an item, else to `complete`. Set `nested` and `lfs` to `[]`: T07 and T08 fill them.
-7. If a git command gives `failure`, return a report with `result: "failed"`, `snapshot: null`, `refs: []` and the message of `runSafeGit` as `failure`. Do the same for `unknown`: its message has the text `gave no answer`.
+7. If a git command gives `failure`, return a report with `result: "failed"`, `snapshot: null`, `refs: []` and the message of `runSafeGit` as `failure`. Do the same for `unknown`: its message has the text `gave no answer`. The other fields are the empty values of Q-217: `branch`, `head` and `index` `null`, `omitted`, `nested` and `lfs` `[]`, `ignored` `{ paths: [], more: 0, bytes: 0 }`.
 
 **Tests**
 
@@ -125,11 +125,12 @@ Expected: `7 pass`, `0 fail`; exit code 0.
   - `snapshotEventSchema` in `src/shared/link/snapshot-event.ts`: `const snapshotEventSchema: z.ZodType<SnapshotEvent>` (M2-S6-T13)
   - `changeAnswerSchema` in `src/shared/link/change-answer.ts`: `const changeAnswerSchema: z.ZodType<ChangeAnswer>` (M2-S6-T04)
   - `ChangeAnswer` in `src/shared/link/change-answer.ts`: `type ChangeAnswer = { state: "done"; result: unknown } | { state: "not_known"; message: string }` (M2-S6-T04)
+  - `stateEventSchema` in `src/shared/link/schemas.ts`: `const stateEventSchema: z.ZodType<StateEvent>` (M2-S5-T02b, source)
 
 **Goal.** The controller can start a snapshot with one link request, sees its progress, and a repeat of the request starts nothing.
 
 **Steps**
-1. In `src/shared/link/catalog.ts`, replace the `notReady` schemas of the rows `repo.snapshot` and `snapshot` of `LINK_CATALOG` . `repo.snapshot` has the form of `Gives` as the result of `changeAnswerSchema`, and the event has `snapshotEventSchema`. `op` is the operation identifier that the controller selects.
+1. In `catalog.ts`, replace the `notReady` schemas of rows `repo.snapshot` and `snapshot`: `repo.snapshot` has parameters `{ op: string }` and answer `changeAnswerSchema`; `snapshot` has `params: stateEventSchema` (the wrapper of `schemas.ts`, as the other state events); the snapshot watcher parses its `changes.set` with `snapshotEventSchema`. `op` is the operation identifier.
 2. In `snapshot-request.ts`, export `makeSnapshotHandler`. `take` is `takeSnapshot` by default, so that a test can give a different function.
 3. For a new `op`, make a `SnapshotProgress` with `clock`, `events` and `op`, start `take(repo, { onProgress })` without a wait for its end, and answer at once with `{ state: "done", result: { operation: op } }`.
 4. Give each value of `onProgress` to `examined` and `saved` of the `SnapshotProgress`. At the end, keep the report in memory with its `op`, then call `finish` with `ok: true`, the reference of `snapshot`, `complete` and the paths of `omitted`. A failed report gives `ok: false` and `failure` as the message.
@@ -450,7 +451,7 @@ Expected: `4 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 3. For each tag that leads to a commit outside `known`, return `tags/<tag>`. The commit of an annotated tag is the identifier of its tag object. Return a tag of a tree or of a file always.
 4. For each line of `git stash list --format=%H`, return `stash/<number>`. The newest one has the number 0.
 5. In `takeSnapshot`, call it with `options.known`. If this is absent, `known` is the list of the commits of `git for-each-ref --format=%(objectname) refs/remotes/origin/`.
-6. Set `refs/manamurl/snapshot/<name>` for each entry and add it to `report.refs`. Delete each name below `refs/manamurl/snapshot/` that is not in the new list.
+6. Set `refs/manamurl/snapshot/<name>` for each entry and add it to `report.refs`. Delete each name below `refs/manamurl/snapshot/` that is not a name in `report.refs` (the snapshot reference stays).
 7. If `listOtherCommits` gives `failure` or `unknown`, return the failed report of T01 step 7.
 
 **Tests**
@@ -601,7 +602,7 @@ Expected: `6 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 **Goal.** The report has each Git LFS object that the saved commits need and that the mirror did not give to the workspace.
 
 **Steps**
-1. In `lfs-list.ts`, export `listLfsData`. List the objects with `git rev-list --objects <refs> --not <known>`, and read the blobs of at most 1024 bytes with one `git cat-file --batch`.
+1. In `lfs-list.ts`, export `listLfsData`. List the objects with `git rev-list --objects` and the commits of `refs`, `--not` the entries of `known`, and read the blobs of at most 1024 bytes with one `git cat-file --batch`.
 2. A blob is a pointer if its first line is `version https://git-lfs.github.com/spec/v1`, and it has a line `oid sha256:<64 hexadecimal digits>` and a line `size <n>`. Each other blob has no effect.
 3. If the size is above `limitBytes`, add an omitted item with the path, the type `large_file` and the size.
 4. If the file `.git/lfs/objects/<first 2 digits>/<next 2 digits>/<oid>` is absent, add an omitted item with the type `other` and the cause `the Git LFS data is not in the workspace`.
@@ -714,7 +715,7 @@ Expected: `8 pass`, `0 fail`; `5 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 
 2. In `save-work.ts`, add `auditMain` to `SnapshotDeps`. `makeSnapshotDeps` makes it from `createAudit` for one target: the main container of `workspaceNames` with the role `workspace`.
 3. In `snapshot-run.ts`, export `runForSnapshot`. It runs in `runOperation` with the method `snapshot.run`, the workspace identifier as the object and the given operation identifier. The caller has the lock of the workspace.
 4. First store `snapshotRun: true` in the workspace record (SNP-50). If this write fails, return `failure("container_failed", ...)` and send no engine command. Do not change the stored state.
-5. Call `startMainContainer`, then `auditMain`, then `deps.links.connect(workspaceId)`, then call `saveRunningWork`. Go to the next one only after `success`. Send no `term.open` (SNP-40).
+5. Call `startMainContainer`, then `deps.links.connect(workspaceId)`, then `auditMain`, then call `saveRunningWork`. Go to the next one only after `success`. Send no `term.open` (SNP-40).
 6. A `failure` of `startMainContainer` or of the link gives `container_failed`. An `unknown` stays `unknown`. A result of `auditMain` that is not `success` gives `snapshot_failed`.
 7. In each case, call `deps.links.close` and `stopContainers` with the `engine` of `deps.hostOf` (SNP-41). After its `success`, store `snapshotRun: false` and return the result of the steps before. After `failure` or `unknown`, keep `snapshotRun: true` and return `unknown("no_answer", "The main container of the snapshot run possibly still runs.")`.
 
@@ -885,8 +886,8 @@ Expected: `10 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 1. In `runs.ts`, change the schema and the type `RemovalRecord` to the form of `Gives`: `omitted` is a list of `OmittedItem`, and `mirror`, `confirmedLoss` and `report` are new. A recovery needs `report`. `saved` stays the prefix `refs/manamurl/<workspace identifier>/`. In the earlier tests that make such a record, correct only the values of these fields.
 2. In `caller.ts`, add the two kinds `orchestrator` and `automatic` to `ActionCaller`. `onlyPerson` refuses them, as it refuses an agent.
 3. In `removal-record.ts`, export the pure function `makeRemovalRecord`. `id` is the workspace identifier, `state` is the stored state, `by` is the value `by` of the input, and `why` is `reason`.
-4. With `savedWork: null`, `saved` and `report` are absent and `omitted` is `[]`: this is the fact that there is no saved work (SNP-28). `confirmedLoss` has the text of the loss that the person confirmed, and `lossConfirmed` is `true` exactly if it is there.
-5. Export `removalAnswer`. It gives the type `Removal`: the fields of the record with the same names, and `by` as a text: `person`, `agent <workspace identifier>`, `orchestrator <workspace identifier>` or `automatic <name>`.
+4. With `savedWork: null`, `saved` and `report` are absent and `omitted` is `[]`: this is the fact that there is no saved work (SNP-28). With `savedWork`, `saved` is `savedWork.prefix`, `report` is `savedWork.report` and `omitted` is `savedWork.report.omitted`. `confirmedLoss` has the text of the loss that the person confirmed, and `lossConfirmed` is `true` exactly if it is there.
+5. Export `removalAnswer`. It gives the type `Removal` with the fields of table 16 of `docs/specs/interfaces/server-interface.md` (not `confirmedLoss` or `report`), and `by` as a text: `person`, `agent <workspace identifier>`, `orchestrator <workspace identifier>` or `automatic <name>`.
 6. Do not write the record here. `removeWorkspaceRecords` of the data model does it: one transaction deletes the workspace record with its records and writes the removal record.
 
 **Tests**
@@ -1042,8 +1043,8 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `manamurl removed rm` in `src/cli/commands/removed.ts`: `manamurl removed rm <workspace> [--work]`
   - `REMOVED_COMMANDS` in `src/cli/commands/removed.ts`: `const REMOVED_COMMANDS: CommandSpec[]`
 - Uses:
-  - `CommandSpec` in `src/cli/command.ts`: `type CommandSpec = { path: string[]; syntax: string; summary: string; positionals: { min: number; max: number }; options: OptionSpec[]; validate?(input: CommandInput): string | undefined; run(input: CommandInput, context: CliContext): Promise<CommandResult> }` (M3-S2-T01)
   - `COMMANDS` in `src/cli/command.ts`: `const COMMANDS: CommandSpec[]` (M3-S2-T01)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `connectToServer` in `src/cli/server-connection.ts`: `connectToServer(context: CliContext): Promise<Outcome<ApiClient, "server-does-not-answer" | "server-not-started" | "contact-file-not-readable">>` (M3-S2-T03)
   - `confirmEffect` in `src/cli/confirm.ts`: `confirmEffect(client: ApiClient, method: string, params: object, context: CliContext): Promise<Outcome<string, "refused" | "waits" | ErrorCode>>` (M3-S2-T09b)
   - `confirmResult` in `src/cli/confirm.ts`: `confirmResult(outcome: Outcome<string, "refused" | "waits" | ErrorCode>): CommandResult` (M3-S2-T09b)
@@ -1211,16 +1212,17 @@ Expected: `9 pass`, `0 fail`; exit code 0.
   - `enginePush` in `src/controller/git-flow/engine-push.ts`: `enginePush(engine: EngineAccess, input: { mirror: string; container: string; directory: string; references: readonly string[]; prune: boolean }): Promise<Outcome<true, GitRefusal>>` (M2-S7-T06)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `RepositoryInit` in `src/shared/link/catalog.ts`: `type RepositoryInit = { branch: string; base: string; mainBranch: string; authorName?: string; authorEmail?: string; prepare?: boolean; recovery?: SnapshotReport }` (M3-S11-T14)
-  - `CreateInput` in `src/controller/lifecycle/create-workspace.ts`: `type CreateInput = { id?: string; projectId: string; hostId: string; name?: string; taskPrompt: string; role?: WorkspaceRecord["role"]; parentId?: string; branch?: string; base?: string; values?: Partial<WorkspaceValues>; known?: KnownValues; operation?: string }` (M3-S2-T08)
+  - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
+  - `workspaceNames` in `src/controller/data-model/object-names.ts`: `workspaceNames(id: string): { main: string; network: string; gate: string; newGate: string; engine: string; codeVolume: string; homeVolume: string; engineVolume: string; ownerVolume: string }` (M2-S1-T08)
 
 **Goal.** The start of a workspace that comes from saved work puts this work into its code volume, and a failure starts no agent.
 
 **Steps**
 1. In `projects.ts`, add the optional field `recoveryOf: string` to the workspace record. It is the identifier of the removed workspace.
 2. In `recover-work.ts`, export `createFromRemoval`. An absent removal record gives `not_found`, one without `saved` or `report` gives `no_saved_work`, and an absent project gives `project_absent`. No record is made in these cases.
-3. Then call `createWorkspace` with the project of the removal record and with `recoveryOf`, which goes into the record in its first transaction. Add this optional field to `CreateInput`. The harness and the model go into `values`. The default host is the host of the removal record, if it is there and `online`.
+3. Then call `createWorkspace` with the project of the removal record and with `recoveryOf`, which goes into the record in its first transaction. Add the optional field to the input type in `src/controller/lifecycle/create-workspace.ts`. The harness and the model go into `values`. The default host is the host of the removal record, if it is there and `online`.
 4. In the step `checkout` of `makeStartSteps`, if the record has `recoveryOf`, call `sendRecovery` in the place of the request `repo.init`. The branch is `manamurl/<new workspace name>`.
-5. `sendRecovery` sends `repo.init` with `prepare: true` and an operation identifier of its own. Then one `enginePush` from `controllerFiles(deps.dirs).mirror(<project>)` to `/workspace` has one entry of `references` for each reference below `refs/manamurl/<removed identifier>/`, other than `base` and `head`: `<reference>:refs/manamurl/recovery/<name>`.
+5. `sendRecovery` sends `repo.init` with `prepare: true` and an operation identifier. With `runGit` it lists the references below `refs/manamurl/<removed identifier>/` other than `base` and `head`. One `enginePush` of the access of `deps.hostOf`, main container `workspaceNames(workspaceId).main`, directory `/workspace`, `prune: false`, has `<reference>:refs/manamurl/recovery/<name>` for each.
 6. `sendRecovery` then calls `sendLfsObjects(deps, workspaceId, report.lfs)`, which sends the objects into `/workspace/.git/lfs/objects`. Nothing goes into the repository volume (GIT-17).
 7. Then it sends `repo.init` with `recovery: report` and a second operation identifier. A `failure` of a send gives `send_failed`, one of the request gives `recovery_failed`, and `unknown` stays `unknown`. The start then ends as a failed start with this message, and the step `agent` does not run (SNP-66).
 
@@ -1319,17 +1321,18 @@ Expected: `4 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `manamurl removed` in `src/cli/commands/removed.ts`: `manamurl removed` (M3-S11-T12c)
   - `manamurl new --from-removed` in `src/cli/commands/workspaces.ts`: `manamurl new --from-removed <workspace> "<task>" [--host <name>] [--harness <name>] [--model <name>] [--name <name>]` (M3-S11-T14c)
   - `manamurl stop` in `src/cli/commands/workspaces.ts`: `manamurl stop <workspace>` (M3-S2-T10c)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
 
 **Goal.** One script shows a snapshot of a workspace, its report, the list of the saved work and a recovery.
 
 **Steps**
-1. Take `openE2eTarget("podman@local")`. The script calls functions of the controller, thus `serveTarget` runs the controller in its own process and serves it for the `manamurl` command (`runCli` with the `home` of the target).
+1. Create `demo-m3-s11.ts` with a temporary `MANAMURL_HOME` and its own `E2eTarget` value, as the earlier demonstration scripts do; import only types from the test target module and no module that loads the test isolation setup at run time (Q-124). `serveTarget` runs the controller in the script process and serves it for `manamurl` (`runCli` with the `home` of the target).
 2. Step 1: the prompt of the workspace makes a commit, the staged file `s`, the untracked file `u`, a stash, a nested repository `n1` and a file `locked` with the mode `000`.
 3. Step 2: call `saveWork` on the running workspace. Print `result: incomplete`, the omitted item `locked`, and the lines of `git for-each-ref refs/manamurl/<id>/`.
 4. Step 3: run `manamurl stop`, wait for the state `stopped`, then call `saveWork` again. Print `state: stopped` and `containers that run: 0`.
-5. Step 4: call `removeWorkspaceRecords` with the record of `makeRemovalRecord`, then run `manamurl removed` and print its table.
+5. Step 4: call `removeWorkspaceRecords` with the record of `makeRemovalRecord` from the workspace record of `workspaceKind` in the store and the `SavedWork` of step 3, then run `manamurl removed` and print its table.
 6. Step 5: run `manamurl new --from-removed`, wait for `running`, and print `git status --porcelain` and `git stash list` of the new workspace.
 7. Remove all engine objects with the controller label of the demonstration, also after a failure. Print `STEP <n> OK: <text>` for each step and `M3-S11 DEMO PASSED` as the last line. Exit with 1 at the first step that fails.
 
