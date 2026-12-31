@@ -1321,17 +1321,18 @@ Expected: `4 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
   - `manamurl removed` in `src/cli/commands/removed.ts`: `manamurl removed` (M3-S11-T12c)
   - `manamurl new --from-removed` in `src/cli/commands/workspaces.ts`: `manamurl new --from-removed <workspace> "<task>" [--host <name>] [--harness <name>] [--model <name>] [--name <name>]` (M3-S11-T14c)
   - `manamurl stop` in `src/cli/commands/workspaces.ts`: `manamurl stop <workspace>` (M3-S2-T10c)
-  - `openE2eTarget` in `src/testing/e2e-target.ts`: `openE2eTarget(name: string): Promise<E2eTarget>` (M1-S1-T12)
+  - `E2eTarget` in `src/testing/e2e-target.ts`: `type E2eTarget = { name: string; engine: EngineAccess; home: string; settings: Record<string, unknown>; runId: string; cleanup(): Promise<void> }` (M1-S1-T12)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
 
 **Goal.** One script shows a snapshot of a workspace, its report, the list of the saved work and a recovery.
 
 **Steps**
-1. Take `openE2eTarget("podman@local")`. The script calls functions of the controller, thus `serveTarget` runs the controller in its own process and serves it for the `manamurl` command (`runCli` with the `home` of the target).
+1. Create `demo-m3-s11.ts` with a temporary `MANAMURL_HOME` and its own `E2eTarget` value, as the earlier demonstration scripts do; import only types from the test target module and no module that loads the test isolation setup at run time (Q-124). `serveTarget` runs the controller in the script process and serves it for `manamurl` (`runCli` with the `home` of the target).
 2. Step 1: the prompt of the workspace makes a commit, the staged file `s`, the untracked file `u`, a stash, a nested repository `n1` and a file `locked` with the mode `000`.
 3. Step 2: call `saveWork` on the running workspace. Print `result: incomplete`, the omitted item `locked`, and the lines of `git for-each-ref refs/manamurl/<id>/`.
 4. Step 3: run `manamurl stop`, wait for the state `stopped`, then call `saveWork` again. Print `state: stopped` and `containers that run: 0`.
-5. Step 4: call `removeWorkspaceRecords` with the record of `makeRemovalRecord`, then run `manamurl removed` and print its table.
+5. Step 4: call `removeWorkspaceRecords` with the record of `makeRemovalRecord` from the workspace record of `workspaceKind` in the store and the `SavedWork` of step 3, then run `manamurl removed` and print its table.
 6. Step 5: run `manamurl new --from-removed`, wait for `running`, and print `git status --porcelain` and `git stash list` of the new workspace.
 7. Remove all engine objects with the controller label of the demonstration, also after a failure. Print `STEP <n> OK: <text>` for each step and `M3-S11 DEMO PASSED` as the last line. Exit with 1 at the first step that fails.
 
