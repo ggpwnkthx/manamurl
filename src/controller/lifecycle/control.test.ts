@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { StateChanges } from "../../shared/link/state-event";
-import { success } from "../../shared/outcome";
+import { failure, type Outcome, success } from "../../shared/outcome";
 import { workspaceKind } from "../../shared/records/projects";
 import { makeLifecycleBench, setBenchOwner } from "../../testing/lifecycle-bench";
 import { workspaceNames } from "../data-model/object-names";
@@ -10,7 +10,7 @@ import { linkOf, onLinkOpen, onLinkStatus, onStateEvent, openLink } from "./cont
 import { connectLifecycle } from "./host-events";
 import { archiveWorkspace } from "./marks";
 import { restartWorkspace } from "./restart";
-import { startWorkspace } from "./start";
+import { type StartStep, startWorkspace } from "./start";
 import { stopWorkspace } from "./stop";
 
 const INSTANCE = "a".repeat(32);
@@ -279,6 +279,102 @@ test("STO-33: a first start works without a record and not with a different owne
     });
     const refused = await startWorkspace(bench.deps, second, "first_start");
     expect(refused.kind).toBe("failure");
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("STO-33: a failed first build can start again", async () => {
+  let attempts = 0;
+  const steps: StartStep[] = [
+    {
+      name: "images",
+      run: async (): Promise<Outcome<true>> => {
+        attempts += 1;
+        if (attempts === 1) {
+          return failure("build_failed", "the first build failed");
+        }
+        return success(true);
+      },
+    },
+  ];
+  const bench = await makeLifecycleBench({ steps });
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "creating", agentStartMark: "none" });
+    const stored = bench.deps.store.get(workspaceKind, [workspaceId]);
+    if (stored.found && stored.item.lifecycle !== undefined) {
+      const lifecycle = { ...stored.item.lifecycle };
+      delete lifecycle.images;
+      await bench.deps.store.put(workspaceKind, { ...stored.item, lifecycle });
+    }
+    await setBenchOwner(bench, workspaceId, "absent");
+
+    const first = await startWorkspace(bench.deps, workspaceId, "first_start");
+    expect(first.kind).toBe("failure");
+    if (first.kind === "failure") {
+      expect(first.reason).toBe("build_failed");
+    }
+    expect(bench.read(workspaceId).state).toBe("error");
+
+    const second = await startWorkspace(bench.deps, workspaceId, "first_start");
+    expect(second).toEqual(success({ state: "running" }));
+    expect(bench.read(workspaceId).state).toBe("running");
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("STO-33: a missing record is refused after the first agent start", async () => {
+  const bench = await makeLifecycleBench();
+  try {
+    const stoppedId = await bench.addWorkspace({
+      state: "stopped",
+      agentStartMark: "started",
+      lifecycle: LIFECYCLE_WITH_IMAGES,
+    });
+    await setBenchOwner(bench, stoppedId, "absent");
+    const started = await startWorkspace(bench.deps, stoppedId, "other_start");
+    expect(started.kind).toBe("failure");
+    if (started.kind === "failure") {
+      expect(started.reason).toBe("no_record");
+    }
+    expect(bench.read(stoppedId).state).toBe("stopped");
+
+    const runningId = await bench.addWorkspace({
+      state: "running",
+      agentStartMark: "started",
+      lifecycle: LIFECYCLE_WITH_IMAGES,
+    });
+    await setBenchOwner(bench, runningId, "absent");
+    const stopped = await stopWorkspace(bench.deps, runningId);
+    expect(stopped.kind).toBe("failure");
+    if (stopped.kind === "failure") {
+      expect(stopped.reason).toBe("no_record");
+    }
+    expect(bench.read(runningId).state).toBe("running");
+  } finally {
+    await bench.stop();
+  }
+});
+
+test("STO-33: a different owner is refused with the mark none", async () => {
+  const bench = await makeLifecycleBench();
+  try {
+    const workspaceId = await bench.addWorkspace({
+      state: "stopped",
+      agentStartMark: "none",
+      lifecycle: LIFECYCLE_WITH_IMAGES,
+    });
+    await setBenchOwner(bench, workspaceId, {
+      controllerId: "b".repeat(32),
+      controllerName: "the other controller",
+    });
+    const result = await startWorkspace(bench.deps, workspaceId, "first_start");
+    expect(result.kind).toBe("failure");
+    if (result.kind === "failure") {
+      expect(result.reason).toBe("not_owner");
+    }
+    expect(bench.read(workspaceId).state).toBe("stopped");
   } finally {
     await bench.stop();
   }

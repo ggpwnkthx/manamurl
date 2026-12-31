@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import { failure, type Outcome, success } from "../../shared/outcome";
+import { workspaceKind } from "../../shared/records/projects";
 import { failedStartKind } from "../../shared/records/runs";
-import { makeLifecycleBench } from "../../testing/lifecycle-bench";
+import { makeLifecycleBench, setBenchOwner } from "../../testing/lifecycle-bench";
 import { defaultScript, type SupervisorScript } from "../../testing/test-supervisor";
 import { workspaceNames } from "../data-model/object-names";
 import { continueInterruptedStarts } from "./interrupted-start";
@@ -109,6 +110,60 @@ test("LFC-25: a stop during each step ends the start", async () => {
     } finally {
       await bench.stop();
     }
+  }
+});
+
+test("LFC-25: a stop during the first build of a workspace", async () => {
+  let markHeld: () => void = () => {};
+  const held = new Promise<void>((resolve) => {
+    markHeld = resolve;
+  });
+  let calls = 0;
+  const steps: StartStep[] = [
+    {
+      name: "images",
+      run: async (context): Promise<Outcome<true>> => {
+        calls += 1;
+        if (calls === 1) {
+          markHeld();
+          await new Promise<void>((resolve) => {
+            if (context.signal.aborted) {
+              resolve();
+              return;
+            }
+            context.signal.addEventListener("abort", () => resolve(), { once: true });
+          });
+        }
+        return success(true);
+      },
+    },
+  ];
+  const bench = await makeLifecycleBench({ steps });
+  try {
+    const workspaceId = await bench.addWorkspace({ state: "creating", agentStartMark: "none" });
+    const stored = bench.deps.store.get(workspaceKind, [workspaceId]);
+    if (stored.found && stored.item.lifecycle !== undefined) {
+      const lifecycle = { ...stored.item.lifecycle };
+      delete lifecycle.images;
+      await bench.deps.store.put(workspaceKind, { ...stored.item, lifecycle });
+    }
+    await setBenchOwner(bench, workspaceId, "absent");
+
+    const starting = startWorkspace(bench.deps, workspaceId, "first_start");
+    await held;
+    expect(bench.read(workspaceId).state).toBe("creating");
+
+    const stopping = stopWorkspace(bench.deps, workspaceId);
+    const [started, stopped] = await Promise.all([starting, stopping]);
+    expect(started).toEqual(failure("ended_by_command", "A command ended the start."));
+    expect(stopped).toEqual(success({ state: "stopped" }));
+    expect(bench.read(workspaceId).state).toBe("stopped");
+
+    const startedAgain = await startWorkspace(bench.deps, workspaceId, "other_start");
+    expect(startedAgain).toEqual(success({ state: "running" }));
+    expect(bench.read(workspaceId).state).toBe("running");
+  } finally {
+    await bench.stop();
   }
 });
 
