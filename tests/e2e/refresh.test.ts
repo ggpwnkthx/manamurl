@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { rm } from "node:fs/promises";
 import { basename, dirname } from "node:path";
 import { countRunningOfProject } from "../../src/controller/components/project-count";
 import { controllerFiles } from "../../src/controller/data-model/controller-files";
@@ -105,8 +106,14 @@ forEachTarget("Refresh", (target) => {
         await lifecycle.close();
       }
     } finally {
-      if (gitServer !== undefined) {
-        await gitServer.stop();
+      try {
+        if (gitServer !== undefined) {
+          await gitServer.stop();
+        }
+      } finally {
+        if (repositoryPath !== undefined) {
+          await rm(repositoryPath, { recursive: true, force: true });
+        }
       }
     }
   });
@@ -141,6 +148,8 @@ forEachTarget("Refresh", (target) => {
       const requestsAfterStop = server.requests().length;
       await runGit(repo, ["commit", "--allow-empty", "-m", "A later commit"]);
       clock.advance(240000);
+      // A refresh starts git in another process, so its request arrives later in real time.
+      await wait(2000);
       expect(server.requests().length).toBe(requestsAfterStop);
     } finally {
       await refresher.stop();
