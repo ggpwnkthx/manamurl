@@ -412,7 +412,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
 - Depends on: M3-S5-T01c, M3-S5-T04b
 - Implements: none
 - Secondary: DLV-16, DLV-17
-- Read: docs/specs/interfaces/command-line.md section 4 "Confirmation and force"; docs/build/conventions.md section 7
+- Read: docs/specs/interfaces/command-line.md section 4 "Confirmation and force" and "Secret values and text from outside"; docs/build/conventions.md section 7
 - Files: change `src/cli/commands/messages.ts`; change `tests/e2e/delivery.test.ts`
 - Gives:
   - `manamurl send` in `src/cli/commands/messages.ts`: `manamurl send <workspace> <text> [--force]`
@@ -425,13 +425,14 @@ Expected: `7 pass`, `0 fail`; exit code 0.
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `agent.say` in `src/shared/api/messages.ts`: `agent.say({ id: string; text: string; force?: string }): Delivery` (M3-S5-T01b)
   - `MESSAGE_COMMANDS` in `src/cli/commands/messages.ts`: `const MESSAGE_COMMANDS: CommandSpec[]` (M3-S5-T01c)
+  - `inlineOutside` in `src/cli/quote.ts`: `inlineOutside(text: string): string` (M3-S2-T12)
 
 **Goal.** `manamurl send <workspace> <text> --force` shows the question that the person answers, and sends the text with the identifier of the terminal that the command saw.
 
 **Steps**
 1. In the `run` of `send` with `--force`, call the method `state` first and take the workspace from `objects.workspace` with `selectWorkspace`. The agent terminal is the entry of `terminals` with `kind: "agent"` and `running: true`.
 2. Without such an entry, call nothing more and fail with the text `The workspace <name> has no running agent.` and the exit code 1.
-3. Write one line to standard error before the call: `The harness asks: "<agent.message>"` if `agent.state` is `waiting` and `agent.message` is there, `The agent state is not known.` if `agent.state` is `unknown`, and no line in each other state.
+3. Write one line to standard error before the call: `The harness asks: "<agent.message>"` with `agent.message` through `inlineOutside` if `agent.state` is `waiting` and `agent.message` is there, `The agent state is not known.` if `agent.state` is `unknown`, and no line in each other state.
 4. Call `agent.say` with `{ id, text, force: <the id of the terminal entry> }`. Remove the failure that M3-S5-T01c gave for `--force`.
 5. Without `--force`, call `agent.say` without `force`, as before. The error `harness-prompt-open` goes to standard error in the error form of the command line, with the exit code 1.
 6. In the end-to-end test, start a workspace with `startScriptedWorkspace(target, { prompt: "$ !ask go", name: "demo" })` in `forEachTarget("delivery", ...)`, and wait with `waitForText(workspace, "? go [y/n]")`.
@@ -482,8 +483,8 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `input-field.ts`, export `FieldContent` and `previousText`. A field with the text `""` is `absent`. The same text is `present`; remove white space at the end of each line, and make each CRLF one line feed, in the two texts before the comparison. Each other field is `not-known`.
 2. In `terminals.ts`, register a handler for OSC 133 in the headless terminal. The sequence `ESC ] 133 ; B BEL` sets a marker at the present position, which moves with its line. Add `inputField(terminal): ScreenField`: the text from the last marker to the cursor, one entry for each screen line with its wrap flag. Without a marker, or if its line left the buffer, give `lost`.
-3. In `generic.ts`, export `ScreenField` and `readGenericField`. It joins each line with the next one if this one is `wrapped`, so that a long line is one line. `lost`, and a text of the form `[Pasted <n> characters]`, give `not-known`.
-4. In `deliveryPart`, `field` gives `readGenericField(inputField(<terminal>))` for `statusInterface: "generic"`. For each other harness it gives `not-known` until its adapter exists.
+3. In `generic.ts`, export `ScreenField` and `readGenericField`. It joins each line with the previous one if this one is `wrapped` (xterm `isWrapped`), so that a long line is one line. `lost`, and a text of the form `[Pasted <n> characters]`, give `not-known`.
+4. In `deliveryPart`, keep the `statusInterface` of the newest run from `params` of the `onChange` listener of `runs`. `field` gives `readGenericField(inputField(<terminal>))` for `statusInterface: "generic"`. For each other harness it gives `not-known` until its adapter exists.
 5. In `tell`, for `retry: true` without an entry `submitted`, read `deps.field()` after the check of the state. `present` writes only 0x0D (DLV-20). `absent` writes the paste and 0x0D (DLV-21).
 6. `not-known` without an `authorization` writes nothing and answers `not-known` with `part` (DLV-22). With an `authorization`, write the paste and 0x0D, because the person looked at the terminal.
 

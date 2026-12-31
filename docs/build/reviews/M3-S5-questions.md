@@ -49,3 +49,29 @@
 - Proposal: a, because step 4 already gives the reason `not-idle` for an absent terminal, and writing `Enter` without a terminal cannot reach the agent.
 - Evidence: M3-S5-T01 Gives `DeliveryDeps.terminalId(): string | undefined`; M3-S5-T04 step 4 gives `not-idle` without a terminal; M3-S5-T04 step 5 gives only the result at a `failure` of `checkInput`.
 - Status: open
+
+## M3-S5 question 5 The Done-when row says send reads state only with --force, but it reads state to select the workspace without it
+
+- Task: M3-S5-T04c
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T04c Done when row 2, step 5, and M3-S5-T01c step 1
+- Quote: "- [ ] The command reads `state` only with `--force`." and "Without `--force`, call `agent.say` without `force`, as before."
+- Problem: Both `send` and `say` must read the state to get `objects.workspace` for `selectWorkspace` (T01c step 1 and T04c step 1). Thus `send` without `--force` also reads `state`, and the Done-when row cannot be true.
+- Options: (a) reword the Done-when row to "The command reads the agent terminal from `state` only with `--force`."; (b) remove the state read for workspace selection without `--force`
+- Proposal: a, because the workspace identifier must come from the state (M3-S1-T10 gives no other list of workspaces), and the extra read that T04c adds is only the terminal entry for `--force`.
+- Evidence: M3-S5-T01c step 1 uses `selectWorkspace` on `objects.workspace`; M3-S5-T04c step 5 says the call without `--force` is "as before".
+- Status: open
+
+## M3-S5 question 6 The cause text of FieldContent with kind not-known is not given
+
+- Task: M3-S5-T05
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T05 Gives row `FieldContent`, steps 3 and 4
+- Quote: "`type FieldContent = { kind: \"text\"; text: string } | { kind: \"not-known\"; cause: string }`"
+- Problem: The card says `lost`, a text `[Pasted <n> characters]`, and each harness that is not `generic` give `not-known`, but it gives no `cause` text for any of these three cases. `FieldContent` requires a `cause` string and no specification or source decides it.
+- Options: (a) one cause for all three, for example `The previous text is not known.`; (b) one cause for each case: `The input field is not known.` for `lost`, `The input field is too long to read.` for the paste placeholder, and `The harness has no input field reader.` for another adapter; (c) cause is the empty text
+- Proposal: b, because the three cases have different facts behind them, and the cause is the only data that tells them apart when diagnosis is needed.
+- Evidence: M3-S5-T05 Gives requires `cause: string`; steps 3 and 4 name the cases without a text; docs/specs/agents/delivery.md DLV-22 names only the result "not known".
+- Status: open
