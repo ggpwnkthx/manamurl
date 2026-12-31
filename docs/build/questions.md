@@ -9479,3 +9479,18 @@ Answer: a. The script removes only the objects with the identifiers of its own w
 - Status: answered
 
 Answer: a. `Uses` names M3-S2-T03 and M3-S2-T06b, thus the card comes after them. The orchestrator starts it only when a person gave the output. The builder never writes a value into the file that is not in this output, except `"removed"`.
+
+## Q-607 startTestController cannot be imported outside the test runner
+
+- Task: M3-S1-T11
+- Date: 2026-12-31
+- Kind: card fault
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T11 step 1; src/testing/test-controller.ts
+- Quote: "starts the controller with `startTestController({ home, clock: systemClock, ids: systemIdSource })`, calls `seed()`"
+- Problem: `src/testing/test-controller.ts` imports `src/testing/isolation.ts`, which calls `beforeAll` at module level (Q-124). `seed()` also made identifiers of 8 letters and digits, but `agent.seen` accepts only a short identifier.
+- Options: (a) the script starts the controller with `startController` and writes the two records itself (b) the script replaces the isolation module with a mock
+- Proposal: a, because Q-124 has the same answer
+- Evidence: bun scripts/dev/demo-m3-s1.ts: error: Cannot use beforeAll() outside of the test runner
+- Status: answered
+
+Answer: a. The script uses `startController` with `systemClock` and `systemIdSource`, and writes one project and one workspace with `newShortId`, in the same form as `seed()`. It uses no mock and does not import `bun:test`. A machine without `/etc/machine-id` gets `MANAMURL_MACHINE_VALUE` from the person that runs the script, not from the script. `seed()` now makes correct short identifiers.

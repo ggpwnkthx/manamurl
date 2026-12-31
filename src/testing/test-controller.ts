@@ -11,10 +11,11 @@ import type { ByteProcess } from "../controller/transport/host-command";
 import { openHostStream } from "../controller/transport/host-command";
 import { assertNever } from "../shared/bug";
 import type { Clock } from "../shared/clock";
-import type { IdSource } from "../shared/id-source";
+import { type IdSource, systemIdSource } from "../shared/id-source";
 import { notKnown } from "../shared/known";
 import type { HelloAnswer } from "../shared/link/schemas";
 import { failure, type Outcome, success } from "../shared/outcome";
+import { newShortId } from "../shared/records/identifiers";
 import {
   type ProjectRecord,
   projectKind,
@@ -78,8 +79,9 @@ export async function startTestController(options?: {
     controller,
     home,
     async seed(): Promise<{ projectId: string; workspaceId: string }> {
-      const projectId = controller.ids.randomId(8);
-      const workspaceId = controller.ids.randomId(8);
+      // SequenceIdSource gives the same bytes each time, thus the two objects would have one identifier.
+      const projectId = newShortId(systemIdSource);
+      const workspaceId = newShortId(systemIdSource);
       const project: ProjectRecord = {
         id: projectId,
         name: "demo",
