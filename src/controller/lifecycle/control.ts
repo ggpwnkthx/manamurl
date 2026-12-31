@@ -99,11 +99,7 @@ export async function runControlled<T>(
       case "failure": {
         if (checked.reason === "no_record") {
           const stored = deps.store.get(workspaceKind, [workspaceId]);
-          if (
-            stored.found &&
-            stored.item.state === "creating" &&
-            stored.item.agentStartMark === "none"
-          ) {
+          if (stored.found && stored.item.agentStartMark === "none") {
             return await work(signal);
           }
         }
