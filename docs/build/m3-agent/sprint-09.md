@@ -1227,6 +1227,8 @@ Expected: `2 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
+  - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
+  - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `serveTarget` in `src/testing/served-target.ts`: `serveTarget(target: E2eTarget, options?: { env?: Record<string, string> }): Promise<ServedTarget>` (M3-S9-T01b)
 
@@ -1277,6 +1279,8 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
   - `workspace.pull` in `src/shared/api/repository.ts`: `workspace.pull({ id: string; folder: string; everything?: boolean }): Pulled`
 - Uses:
   - `fetchWorkspaceHead` in `src/controller/git-flow/fetch-workspace.ts`: `fetchWorkspaceHead(controller: Controller, workspaceId: string): Promise<Outcome<{ commit: string }, "no_branch" | "bad_object" | "git_failed">>` (M3-S9-T01)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02b)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b)
   - `readRepositoryStatus` in `src/controller/git-flow/repository-status.ts`: `readRepositoryStatus(controller: Controller, workspaceId: string, commit?: string): Promise<Outcome<RepositoryStatus, "no_branch" | "git_failed">>` (M3-S9-T07b)
   - `countCommits` in `src/controller/git-flow/repository-status.ts`: `countCommits(controller: Controller, projectId: string, from: string, to: string): Promise<Outcome<number, "git_failed">>` (M3-S9-T07b)
   - `runGit` in `src/controller/git-flow/run-git.ts`: `runGit(clock: Clock, call: GitCall): Promise<Outcome<CommandOutput, GitRefusal>>` (M1-S5-T01)
@@ -1284,6 +1288,7 @@ Expected: `3 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
   - `gitFlowHandlers` in `src/controller/git-flow/calls.ts`: `gitFlowHandlers(controller: Controller): Map<string, Handler>` (M3-S9-T02b)
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
 

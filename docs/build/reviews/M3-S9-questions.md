@@ -428,3 +428,42 @@
 - Proposal: a, because `manamurl publish <workspace> --force` is the command of T12 step 3 without optional arguments, and the next-step pattern of the CLI puts a `Run:` command on standard error.
 - Evidence: T12 step 5 has no exact command text; T11 step 4 only says the code is `confirmation-necessary` with the commit in the detail; the CLI error `next` pattern appears in other cards.
 - Status: open
+
+## M3-S9 question 34 InboxDecision.print and the second line of inbox do not fit one text result
+
+- Task: M3-S9-T12b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T12b steps 2 and 3 and `InboxDecision` in `src/cli/commands/inbox.ts`
+- Quote: "For a publication, a second line has the last line of `statusText` (GIT-26)." and "`approve` for a publication prints `statusText`, the title and the body as a quote (`quoteOutside`)"
+- Problem: `InboxDecision.print` returns one `text` for the entry, but `approve` needs `statusText` followed by a title and body quote, while `inbox` needs specifically the last line of `statusText` (the GIT-26 line) after the table. If `print` returns the full contents, the last line is the end of the body quote and not the GIT-26 line; if `print` returns only `statusText`, `approve` has no title and body from it. The step also does not give the `source` argument for `statusText` or `quoteOutside` (`PublicationView` has `workspaceId`, no workspace name).
+- Options: (a) `print` returns the full display text in the order `statusText`, title, quoted body, and `inbox` keeps the last line of the `statusText` part (or calls `inbox.publication` itself to compute it); the source for both is the `workspaceId`; (b) `print` returns only the `statusText` part and `approve` calls `inbox.publication` again for the title and body quote; (c) another split and exact source value
+- Proposal: a, because it keeps one call to `inbox.publication` per entry and no text depends on the workspace name, which `PublicationView` does not contain.
+- Evidence: `InboxDecision.print` returns `{ text: string; commit?: string }`; `PublicationView` has `workspaceId`, `branch`, `title`, `body`, `status` and no name; step 2 says last line of `statusText`, step 3 says `statusText` then title then quote.
+- Status: open
+
+## M3-S9 question 35 approve and refuse give no success text and no exact inbox table values
+
+- Task: M3-S9-T12b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T12b steps 2 and 3 and the test `CLI-29: approve publishes and refuse does not`
+- Quote: "`inbox` prints a table with `ENTRY`, `KIND`, `WORKSPACE`, `TITLE` and `AGE`" and "`approve` for a publication ... sends `inbox.publish`"
+- Problem: The step does not give the exact value of each table column (in particular whether `ENTRY` is the request id, whether `WORKSPACE` is the workspace name or its identifier, and the format of `AGE`), nor what `approve` and `refuse` print on success after `inbox.publish` returns `{ approved, at }`.
+- Options: (a) `ENTRY` is `entry.id`, `WORKSPACE` is the workspace name from the state list, `AGE` is seconds or `0s`/`5m` text, and `approve` prints `The request is approved.` / `refuse` prints `The request is refused.`; (b) `ENTRY` is the first 10 characters of the id, `WORKSPACE` is `workspaceId`, `AGE` is milliseconds, and no success line; (c) another exact table and success text
+- Proposal: a, because the person selects an entry by its identifier, names a workspace by its name, and needs a confirmation line after a change that has no other output in this card.
+- Evidence: no column format or success line appears in T12b steps 2 to 5 or in the tests; `RequestEntry` has both `workspaceId` and `title`; `inbox.publish` returns only `{ approved, at }`.
+- Status: open
+
+## M3-S9 question 36 pullToDirectory gives no way to report a failed branch in the everything case
+
+- Task: M3-S9-T13
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T13 step 5 and `Pulled` in `src/shared/api/repository.ts`
+- Quote: "A name whose parent is a branch of the directory gives `git_failed` for this name, and the others continue."
+- Problem: `pullToDirectory` returns one `Outcome<Pulled, PullRefusal>`, and `Pulled` has only `branches: { name; head }[]`, `leftOut` and `dirtyFiles`. There is no per-branch failure field or list of failed names, so a `git_failed` "for this name" cannot be returned while the other branches continue, and it is not stated whether the whole result is a failure or a success that leaves the name out.
+- Options: (a) add a field `failed: { name: string; cause: string }[]` to `Pulled` and continue with the other branches, or fail the whole result only if no branch was copied (b) fail the whole call with `failure("git_failed", ...)` naming the branch and do not continue (c) another exact result field and rule
+- Proposal: a, because the step says "the others continue" and a caller like `manamurl pull --all` must show which branch did not come; changing `Pulled` is an addition to the specification.
+- Evidence: T13 Gives `type Pulled = { branches: { name: string; head: string }[]; leftOut: boolean | "not_known"; dirtyFiles: number | "not_known" }`; step 5 names `git_failed` per name.
+- Status: open
