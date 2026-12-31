@@ -173,9 +173,9 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `host-service.ts`, export `sshAccess`. `route` is that of `makeSshRoute`, and `programs` are those of `enginePrograms` for this route.
 2. Export `productAccess`: `localAccess` for a host without `ssh`, and `sshAccess` for one with it. `start-controller.ts` uses it in each place of `localAccess`, one time for all parts. `directory` is `controlSockets` of the directories. Keep one route object for each host identifier, so that all commands of a host share it. Make a new one only if the SSH settings differ.
-3. In `engineAddress`, take the words from `routeCommand` for a route `ssh`. A `failure` of it gives the address `ext::false`, thus git fails and no `ssh` starts. Let `enginePush` make its address with `engineAddress` for each route.
+3. In `engineAddress`, take the words from `routeCommand` for a route `ssh`. A `failure` of it gives the address `ext::false`, thus git fails and no `ssh` starts. Let `enginePush` make its address with `engineAddress` for each route. The address keeps the placeholder `%S`, as `extAddress` of `enginePush` does today: `%S` is not escaped, each other `%` is `%%` and each space is `% `.
 4. In `e2e-target.ts`, delete the error `the SSH test target needs M3-S13`. For a target with `ssh://`, `engine.route` comes from `makeSshRoute` with the user, the host and the port of the entry.
-5. For such a target, put `bin` of the directory of `sshd-start.sh` first into `PATH` of the route and of `process.env`. The product code thus has no option for tests.
+5. For such a target, put `bin` of the directory of `sshd-start.sh` first into `PATH` of the route and of `process.env`: `MANAMURL_E2E_SSHD_DIR` when set, else `$XDG_RUNTIME_DIR/manamurl-e2e-sshd`, else `/tmp/manamurl-e2e-sshd-<user id>` (T01 step 1). The product code thus has no option for tests.
 
 **Tests**
 
@@ -314,6 +314,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `runHostCommand` in `src/controller/transport/host-command.ts`: `runHostCommand(route: HostRoute, command: HostCommand, clock: Clock): Promise<Outcome<CommandOutput, never>>` (M1-S1-T01)
   - `openHostStream` in `src/controller/transport/host-command.ts`: `openHostStream(route: HostRoute, argv: readonly string[]): ByteProcess` (M2-S5-T06b)
   - `HostEngine` in `src/controller/containers/host-engine.ts`: `interface HostEngine { read(args: string[]): EngineReply; change(args: string[], stdin?: string): EngineReply; inspect(kind: ObjectKind, name: string): InspectReply; readHostFile(path: string): FileReply; openStream(args: string[]): ByteProcess } // also run, facts of M2-S1-T01` (M2-S5-T06b)
+  - `openHostEngine` in `src/controller/containers/host-engine.ts`: `openHostEngine(access: EngineAccess, facts: HostEngineFacts): HostEngine` (M2-S1-T01)
 
 **Goal.** Commands use slot 0, links use the slots from 1 on, and each combination of target, port, identity file and slot has its own control socket.
 
@@ -377,7 +378,7 @@ Expected: `4 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
 3. If the signal aborts during the wait, end the wait immediately with `unknown("interrupted", ...)`.
 4. After steps 2 and 3, never start the work (TRN-53). A work that throws or gives `unknown` also frees its place.
 5. Export `COLLECTED_LIMIT = 7 // TRN-19` and `COLLECTED_WAIT_MS = 30000 // TRN-51`. `makeSshRoute` makes one queue for its host with these values.
-6. In `runHostCommand`, run each command of a route `ssh` in `route.collected`. The time limit of the command starts when its process starts, not during the wait. The routes `local` and `shell` use no queue.
+6. In `runHostCommand`, run each command of a route `ssh` in `route.collected`, with `command.signal` as the signal of `run`. The time limit of the command starts when its process starts, not during the wait. The routes `local` and `shell` use no queue.
 
 **Tests**
 
@@ -473,6 +474,7 @@ Expected: `3 pass`, `0 fail`; `9 pass`, `0 fail`; exit code 0.
   - `controlPath` in `src/controller/transport/slots.ts`: `controlPath(directory: string, ssh: SshSettings, slot: number): Outcome<string, "path_too_long">` (M3-S13-T05)
   - `openControlDirectory` in `src/controller/transport/control-directory.ts`: `openControlDirectory(path: string, userId: number): Outcome<string, "symbolic_link" | "wrong_owner" | "wrong_mode" | "not_a_directory" | "no_permission">` (M3-S13-T04)
   - `parseSshTarget` in `src/controller/transport/ssh-arguments.ts`: `parseSshTarget(text: string): Outcome<string, "bad_target">` (M3-S13-T03)
+  - `slotForSession` in `src/controller/transport/slots.ts`: `slotForSession(session: number | null): number` (M3-S13-T05)
   - `makeFakeSsh` in `src/testing/fake-ssh.ts`: `makeFakeSsh(): Promise<FakeSsh>` (M3-S13-T02)
   - `makeSshRoute` in `src/controller/transport/ssh-route.ts`: `makeSshRoute(ssh: SshSettings, options: { directory: string; clock: Clock; env?: Record<string, string> }): SshRoute` (M3-S13-T02)
   - `runHostCommand` in `src/controller/transport/host-command.ts`: `runHostCommand(route: HostRoute, command: HostCommand, clock: Clock): Promise<Outcome<CommandOutput, never>>` (M1-S1-T01)
@@ -528,6 +530,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
   - `makeFakeSsh` in `src/testing/fake-ssh.ts`: `makeFakeSsh(): Promise<FakeSsh>` (M3-S13-T02)
   - `serveController` in `src/server/serve.ts`: `serveController(controller: Controller, options: ServeOptions): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted" | "file-not-writable">>` (M3-S1-T02)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
 
 **Goal.** `manamurl host login <host>` opens the shared connections in the terminal of the person, and later commands use them without a question.
 
@@ -703,7 +706,7 @@ Expected: `9 pass`, `0 fail`; exit code 0.
 1. In `src/shared/api/hosts.ts`, define `host.lost` with the class `record`. `loss` is `z.literal(true)`: a call without it gives `parameter-not-valid`.
 2. In `src/controller/hosts/calls.ts`, register the effect of `host.lost` with `controller.effects.register`. Its function calls `lostHostEffect`.
 3. In `hostHandlers`, add `host.lost`. It calls `forgetWorkspacesOfLostHost` with `by: { kind: "person" }` and the effect of the call. The operation identifier is the first 32 hexadecimal digits of the SHA-256 of `host-lost:<operation>`.
-4. Map the reasons: `not_found` to `object-not-known`, `not_offline` to `state-not-permitted`, `effect_changed` to `effect-changed`, `not_saved` to `store-not-writable`, `person_only` to `internal-error`.
+4. Map the reasons of `lostHostEffect` in the registered effect and of `forgetWorkspacesOfLostHost` in the handler: `not_found` to `object-not-known`, `not_offline` to `state-not-permitted`, `effect_changed` to `effect-changed`, `not_saved` to `store-not-writable`, `person_only` to `internal-error`.
 
 **Tests**
 
@@ -753,7 +756,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 2. Before the question, print on standard error `Manamurl forgets the workspaces of <host>. If the host answers again, they come back as adopted workspaces.`
 3. Call `confirmEffect` for `host.lost`. It prints each workspace and each loss with the commit, its time and the reference, and asks. Without a terminal, it makes a confirmation request, and the command ends with the code 3.
 4. After its `success`, send `host.lost` with the effect identifier and `loss: true`. For each other result, return `confirmResult`.
-5. After the success, print one line for each removal record: `<name>: <mirror> <saved>`, or `<name>: no saved work`. Then print `Next step: manamurl host rm <host>`.
+5. After the success, print one line for each removal record: when the record has `saved`, `<name>: <mirror> <saved>`, else `<name>: no saved work`. Then print `Next step: manamurl host rm <host>`.
 
 **Tests**
 
@@ -789,10 +792,10 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `endStart` in `src/controller/lifecycle/start.ts`: `endStart(deps: LifecycleDeps, workspaceId: string, cause: "stop_command" | "removal_command"): Promise<void>` (M2-S8-T03)
   - `WorkspaceLocks` in `src/controller/lifecycle/workspace-lock.ts`: `class WorkspaceLocks { run<T>(workspaceId: string, sequence: string, work: (signal: AbortSignal) => Promise<T>): Promise<T>; busy(workspaceId: string): Found<string>; abort(workspaceId: string, cause: string): Promise<void> }` (M2-S7-T02)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
-  - `LifecycleBench` in `src/testing/lifecycle-bench.ts`: `type LifecycleBench = { setSupervisor(s: SupervisorScript): void; supervisor(id: string): TestSupervisor; received(): Promise<LinkCall[]>; commands(): { at: number; argv: string[] }[]; restartController(): Promise<void> } // also hostId projectId deps clock engine directory addWorkspace read stop` (M2-S7-T01b)
   - `manamurl host lost` in `src/cli/commands/host.ts`: `manamurl host lost <host>` (M3-S13-T11)
   - `manamurl ls` in `src/cli/commands/workspaces.ts`: `manamurl ls [--archived] [--json]` (M3-S2-T08b)
   - `runWithAnswer` in `src/testing/run-with-answer.ts`: `runWithAnswer(argv: string[], answers: string[], options?: { env?: Record<string, string>; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; output: string }, "not_found">>` (M3-S11-T12)
+  - `forEachTarget` in `src/testing/e2e-target.ts`: `forEachTarget(subject: string, body: (target: E2eTarget) => void): void` (M1-S1-T12)
   - `scripts/e2e/sshd-start.sh`: `sh scripts/e2e/sshd-start.sh // prints podman@ssh://<user>@127.0.0.1:<port>; MANAMURL_E2E_SSHD_DIR and MANAMURL_E2E_SSHD_PORT (2222); <directory>/bin/ssh calls the real ssh with -F <directory>/ssh_config` (M3-S13-T01)
   - `scripts/e2e/sshd-stop.sh`: `sh scripts/e2e/sshd-stop.sh // ends the server of the same directory and deletes the directory` (M3-S13-T01)
   - `connectLifecycle` in `src/controller/lifecycle/host-events.ts`: `connectLifecycle(deps: LifecycleDeps, continueRemoval?: ContinueRemoval): { reconcile: ReconcileHost; settled(): Promise<void>; stop(): void }` (M2-S8-T05)
