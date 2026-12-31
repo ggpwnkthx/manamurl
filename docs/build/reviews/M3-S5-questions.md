@@ -75,3 +75,29 @@
 - Proposal: b, because the three cases have different facts behind them, and the cause is the only data that tells them apart when diagnosis is needed.
 - Evidence: M3-S5-T05 Gives requires `cause: string`; steps 3 and 4 name the cases without a text; docs/specs/agents/delivery.md DLV-22 names only the result "not known".
 - Status: open
+
+## M3-S5 question 7 The typed prompt of a resumed or lost conversation has no delivery identifier rule
+
+- Task: M3-S5-T06c
+- Date: 2026-12-31
+- Kind: unclear requirement
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T06c step 1, and `src/controller/lifecycle/agent-start.ts` `runResumeAgentStep`
+- Quote: "`runAgentStep` gives it for `promptRoute: \"terminal\"` and the command `first`, with the prompt after `withSetupNotice`. The `deliveryId` is the first 32 hexadecimal digits of the SHA-256 of `task-<workspace identifier>`. A repeat thus has the same identifier."
+- Problem: `runResumeAgentStep` calls `openAgentTerminal(context, commands, commands.first(text))` in two places: once with the task prompt for `resume_then_first` and once with `LOST_CONVERSATION_TEXT` for `resume_then_lost_text`. The card gives only the task-prompt identifier derived from `task-<workspace identifier>`; if the lost-conversation text uses that identifier after the task prompt was recorded as submitted, the supervisor answers `submitted` without typing the new text.
+- Options: (a) give the task prompt the identifier of `task-<workspace identifier>` and give `LOST_CONVERSATION_TEXT` the first 32 hexadecimal digits of the SHA-256 of `lost-<workspace identifier>`; (b) derive the identifier from the text as well as the workspace, for example the SHA-256 of `task-<workspace identifier>-<text>`; (c) do not send `typed` in `runResumeAgentStep`, so route `terminal` does not type the prompt after a resume
+- Proposal: a, because a repeat of the same start keeps the same identifier (the task prompt and the lost-conversation text each repeat unchanged), and LFC-23 says the lost conversation text is a different text that must be typed once.
+- Evidence: `src/controller/lifecycle/agent-start.ts` lines 378 and 441 call `commands.first`; M3-S5-T06c step 1 gives one identifier; docs/specs/workspaces/lifecycle.md LFC-22 and LFC-23 require the lost-conversation text instead of the task prompt.
+- Status: open
+
+## M3-S5 question 8 The effect of workspace.renew is not defined when the second others read for drafts is not success
+
+- Task: M3-S5-T06c
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T06c step 4
+- Quote: "`processesThatEnd` keeps its result; read `drafts` with `requestRead` of the same method."
+- Problem: The card tells `calls.ts` to add draft items to the effect from a second `others` request, but it does not say what the effect of `workspace.renew` is when that `requestRead` gives `failure` or `unknown`. M3-S2-T10 step 6 makes the effect not known when processes are not known, and an omitted draft would let a restart delete it without showing it to the person.
+- Options: (a) if the second `others` read is `failure` or `unknown`, the effect is not known, as when processes are not known; (b) add no draft items and keep the effect from the processes
+- Proposal: a, because the person must see every draft that the restart deletes, and M3-S2-T10 step 6 already treats unknown process data as an unknown effect.
+- Evidence: M3-S2-T10 step 6 "If the processes are not known, the effect is not known."; M3-S5-T06c step 4 gives no result for a failed draft read.
+- Status: open
