@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { createLogger, type Logger } from "../controller/diagnostics/logger";
 import { createSecretRegistry } from "../controller/diagnostics/redact";
-import { defineMethod, type MethodClass } from "../shared/api/method";
+import { defineMethod, METHODS, type MethodClass } from "../shared/api/method";
 import { parseSecret, type Secret } from "../shared/secret";
 import { RecordingTarget } from "../testing/recording-target";
 import { SequenceIdSource, TestClock } from "../testing/test-clock";
@@ -18,21 +18,26 @@ const TOKEN_TEXT = "test-token";
 
 const params = z.object({ id: z.string() });
 for (const methodClass of CLASSES) {
+  const name = `test.${methodClass}`;
+  if (!METHODS.has(name)) {
+    defineMethod({
+      name,
+      class: methodClass,
+      params,
+      result: z.unknown(),
+      what: `The test method ${methodClass} failed.`,
+    });
+  }
+}
+if (!METHODS.has("test.empty")) {
   defineMethod({
-    name: `test.${methodClass}`,
-    class: methodClass,
-    params,
+    name: "test.empty",
+    class: "read",
+    params: z.object({}),
     result: z.unknown(),
-    what: `The test method ${methodClass} failed.`,
+    what: "The test method failed.",
   });
 }
-defineMethod({
-  name: "test.empty",
-  class: "read",
-  params: z.object({}),
-  result: z.unknown(),
-  what: "The test method failed.",
-});
 
 const silentLogger: Logger = {
   log: () => undefined,
@@ -317,4 +322,33 @@ test("DGN-4: the log entry has the request identifier of the answer", async () =
   const entry = JSON.parse(lines[0] ?? "") as { request?: string; code?: string };
   expect(entry.request).toBe(body.error.request);
   expect(entry.code).toBe("token-not-valid");
+});
+
+test("API-2: the call context has the client and the operation", async () => {
+  const target = new RecordingTarget();
+  const server = await launch(target);
+
+  const withHeaders = await fetch(`${server.url}/api/test.read`, {
+    method: "POST",
+    headers: {
+      ...authorizedHeaders(),
+      "Manamurl-Client": "c1",
+      "Manamurl-Operation": "o1",
+    },
+    body: JSON.stringify({ id: "a" }),
+  });
+  expect(withHeaders.status).toBe(200);
+  expect(target.calls[0]?.context.client).toBe("c1");
+  expect(target.calls[0]?.context.operation).toBe("o1");
+
+  const withoutHeaders = await fetch(`${server.url}/api/test.read`, {
+    method: "POST",
+    headers: authorizedHeaders(),
+    body: JSON.stringify({ id: "a" }),
+  });
+  expect(withoutHeaders.status).toBe(200);
+  const context = target.calls[1]?.context;
+  expect(context?.client).toBe("");
+  expect(context?.operation).toBeUndefined();
+  expect(context !== undefined && "operation" in context).toBe(false);
 });

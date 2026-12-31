@@ -121,10 +121,17 @@ export async function handleCall(request: Request, deps: CallDeps): Promise<Resp
 
   let response: Response;
   try {
-    const outcome: Outcome<unknown, ErrorCode> = await deps.target.call(methodName, parsed.data, {
-      request: requestId,
-      client: "",
-    });
+    const client = request.headers.get("Manamurl-Client") ?? "";
+    const operation = request.headers.get("Manamurl-Operation");
+    const context =
+      operation === null
+        ? { request: requestId, client }
+        : { request: requestId, client, operation };
+    const outcome: Outcome<unknown, ErrorCode> = await deps.target.call(
+      methodName,
+      parsed.data,
+      context,
+    );
     response = answerFor(outcome, definition, requestId);
   } catch (error) {
     const errorBody = unexpectedError(deps.logger, requestId, definition.what, error);
