@@ -918,6 +918,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `KnownHarness` in `src/controller/harnesses/definitions.ts`: `type KnownHarness = HarnessDefinition & { builtIn: boolean; updateOff: { args: string[]; env: Record<string, string> }; fixtures: "complete" | "incomplete" }` (M3-S3-T01)
   - `recordFoundVersion` in `src/controller/harnesses/version-store.ts`: `recordFoundVersion(store: Store, harnessId: string, found: PackageVersion, now: number): Promise<Outcome<"new" | "known", "integrity_changed">>` (M3-S6-T04)
   - `openStore` in `src/controller/store/store.ts`: `openStore(options: StoreOptions): Promise<Outcome<Store, OpenRefusal>>` (M0-S2-T01b)
+  - `ALL_RECORD_KINDS` in `src/shared/records/all-kinds.ts`: `const ALL_RECORD_KINDS: readonly RecordKind<unknown>[]` (M0-S3-T02, source)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08, source)
 
 **Goal.** Each start gets the current version, or the last version that operated on that host.
 

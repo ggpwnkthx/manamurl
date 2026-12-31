@@ -324,3 +324,120 @@
 - Proposal: a, because one helper serves all three e2e test files of the sprint and keeps the Uses line within the 12-entry limit.
 - Evidence: `M3-S6-T08c` Uses has 11 entries after the two added entries; `publishScriptedHarness` needs a `RegistryServer`; `statusStep` needs a `HarnessTestContext` with an image.
 - Status: open
+
+## M3-S6 question 26 The failure messages of addException are not given
+
+- Task: M3-S6-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T09 step 5
+- Quote: "A version that does not match `EXACT_VERSION` gives `not_exact`, and a version that the store does not have gives `absent`."
+- Problem: `addException` returns an `Outcome` failure with a message for `not_exact` and for `absent`, but the card gives no message text for either. The `person_only` message comes from `onlyPerson`, and the handler also needs the message it returns for the mapped error codes.
+- Options: (a) `failure("not_exact", "The version "<version>" is not an exact version.")` and `failure("absent", "The store has no version <version> of <harness>.")`, and the handler passes each failure message to its error code (b) another pair of texts
+- Proposal: a, because each text names the refused value, and the handler can keep the message of `addException` with the mapped error code.
+- Evidence: `addException` signature in Gives returns `Outcome<true, "person_only" | "absent" | "not_exact">`; `onlyPerson` in `src/controller/caller.ts` gives `failure("person_only", "Only a person can harness.except.")`.
+- Status: open
+
+## M3-S6 question 27 The what text and schema details of harness.except are not given
+
+- Task: M3-S6-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T09 step 6
+- Quote: "In `src/shared/api/harnesses.ts`, define `harness.except` with `defineMethod` and the class `record`."
+- Problem: `MethodDefinition` also needs `what` (and a parameter schema), and the card gives neither the exact `what` text nor the schema for the `{ id, version }` parameters. It also does not give the message text the handler returns with the mapped error codes.
+- Options: (a) `what` is `"The harness version does not accept an exception."`, params is a strict object with `id` as text and `version` as text, result is `null`, and the handler gives the message of `addException` with the mapped code (b) another `what` text and schema
+- Proposal: a, because `MethodDefinition` requires `what`, the method table gives `id: Text` and `version: Text`, and keeping the message of `addException` preserves the reason for a person.
+- Evidence: `MethodDefinition` in `src/shared/api/method.ts` has `name`, `class`, `params`, `result` and `what`; `docs/specs/interfaces/server-interface.md` table 25 gives only `id: Text` and `version: Text` with result `null`.
+- Status: open
+
+## M3-S6 question 28 T09's Uses line is full and lacks the host list and test helpers
+
+- Task: M3-S6-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T09 line Uses, step 4 and tests
+- Quote: "`controller.versionSchedule` with `run` = `testVersion` with `HARNESS_STEPS`, `ensureVersionImages` and the hosts of the controller."
+- Problem: `Controller.hosts` has no list method, so step 4 needs the host records (for example `hostKind` with `store.list`) to make `TestHost[]` and `engineOf`; and `version-wait.test.ts` needs `openStore`, `ALL_RECORD_KINDS`, `TestClock` and version records. None of these is in Uses, which already has 12 entries, the card limit.
+- Options: (a) add `hostKind` and the test helpers to Uses and allow more than 12 entries for this card (b) put the controller wiring in a helper of `start-controller.ts` and make the test use an exported test helper named in Uses (c) another place gives the host list and store
+- Proposal: b, because the card limit is enforced and a named helper keeps the card small while the tests get one way to make a store and version records.
+- Evidence: `HostService` in `src/controller/hosts/host-service.ts` has no list method; `HostRecords.list()` is not on `Controller`; T09 Uses has 12 entries; the test table names `TestClock`.
+- Status: open
+
+## M3-S6 question 29 The failure message of not_approved is not given
+
+- Task: M3-S6-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T10 step 3
+- Quote: "A version in a different state gives `not_approved`."
+- Problem: `approveForStart` returns a failure with a message for `not_approved`, but the card gives no message text and does not say what happens when the version record is absent. No requirement or source file decides the text.
+- Options: (a) `failure("not_approved", "The harness version <version> is not approved.")` for a different state and the same reason with `The harness has no version <version>.` when the record is absent (b) one text for both cases, `failure("not_approved", "The harness version <version> is not approved.")`
+- Proposal: a, because a missing record and a waiting or failed record are different facts, and both messages name the version.
+- Evidence: `ApprovalDeps` and `approveForStart` signature in Gives; T10 step 4 says a failure refuses the start with the same message, so a person sees this text.
+- Status: open
+
+## M3-S6 question 30 The results of run other than a passed or failed test in approveForStart are not given
+
+- Task: M3-S6-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T10 step 3
+- Quote: "With a different hash, call `run` first and give `success` only after a pass (HRN-20). A failed run gives `failure("test_failed", "The harness test <test> failed: <cause>")`."
+- Problem: `run` is `testVersion`, whose failure reasons include `no_host` and `absent`, and whose `unknown` results can occur. The card does not say how `approveForStart` maps those results, nor where `<test>` and `<cause>` come from when `run` fails without a last failed result.
+- Options: (a) a `failure` of `run` with reason `test_failed` gives `failure("test_failed", "The harness test <test> failed: <cause>")` from the last `fail` result of the record; `no_host` gives `failure("test_failed", "The harness tests did not run: <message>")`; `absent` gives `not_approved`; an `unknown` stays `unknown` (b) every failure of `run` gives `test_failed` with the message of `run`
+- Proposal: a, because it keeps the exact failed test and cause from the record, reports no host as a test failure for the start, and keeps unknown unknown.
+- Evidence: `testVersion` in M3-S6-T06 returns `Outcome<HarnessTestResult[], "no_host" | "test_failed" | "absent">`; T10 step 4 says a failure refuses the start with the same message and an unknown stays unknown.
+- Status: open
+
+## M3-S6 question 31 The T10 test needs store and version helpers that Uses does not name
+
+- Task: M3-S6-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T10 line Uses and tests
+- Quote: "1.0.0 is approved." / "After a failed `skills` step for 1.1.0, `readFailedVersions` gives one entry..."
+- Problem: `approval.test.ts` needs `openStore`, `ALL_RECORD_KINDS`, `TestClock`, `recordFoundVersion` and `makeCurrent` to make its version records, but none is in Uses, which has 11 entries and a limit of 12. It also needs a `HarnessSet` to make a `VersionSchedule`.
+- Options: (a) add these names to Uses and allow more than 12 entries for this card (b) use a named test helper that makes a store with version records (c) another card gives the test helper
+- Proposal: b, because the test card limit is enforced and the same store/version setup recurs in the tests of T09, T10 and T11.
+- Evidence: `M3-S6-T10` Uses has 11 entries; `approval.test.ts` is created by this card; version records are only made by `recordFoundVersion` and `makeCurrent`.
+- Status: open
+
+## M3-S6 question 32 The lastGoodImage and the non-success results for the last good version are not specified
+
+- Task: M3-S6-T11
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T11 steps 1, 2, 3 and 4
+- Quote: "`success` adds the version to `versions` of the record of this host and harness, sets `lastGoodVersion` and `lastGoodImage`, and removes `failureCause`." / "If `images` gives `failure`, store its message as `failureCause`. With a `lastGoodVersion`, call `images` for it and return it with `note`"
+- Problem: The card does not say which of the three names of `VersionImages` (`workspace`, `helper` or `harness`) is stored in `lastGoodImage`, nor what `selectVersion` gives when the `images` call for `lastGoodVersion` returns `unknown`, nor which failure message is used when both the current and the last good image fail.
+- Options: (a) `lastGoodImage` is `images.workspace`; a `failure` of the current call updates the record with `failureCause` and `lastGoodVersion` stays as it was; an `unknown` of the last good call gives `unknown` and keeps the record; when both fail, the message and external text are those of the current call (the cause already stored); (b) another member for `lastGoodImage` and another mapping
+- Proposal: a, because the workspace image is the last image that started a workspace (table 14 of Data model and IMG-36), and keeping the first failure cause gives the note one stable cause.
+- Evidence: `VersionImages` in M3-S6-T05b is `{ workspace: string; helper: string; harness: string }`; `HarnessOnHostRecord` in `src/shared/records/hosts.ts` has `lastGoodImage?: string`; T11 step 4 says an unknown of `images` is not a failed installation.
+- Status: open
+
+## M3-S6 question 33 T11b's Uses line is full and lacks version reads and test helpers
+
+- Task: M3-S6-T11b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T11b line Uses, steps 4 and 5 and tests
+- Quote: "The value is `lifecycle.harnessVersion`..." / "Replace the value of `statusTested`: it is `true` if the last result of the test `status` in the record of the version is `ok`..."
+- Problem: Step 5 needs `readVersion` (or `readCurrentVersion`) to read the version record and its last `status` result, but neither is in Uses. The new e2e test also needs a store, version records, `makeCurrent` and a test controller, and Uses already has 12 entries, the card limit.
+- Options: (a) add `readVersion` and `readCurrentVersion` and allow the needed test helpers to exceed 12 entries (b) move the status-tested rule into a helper named in Uses and use the shared test helper proposed in question 17 (c) another helper gives both
+- Proposal: b, because the rule is part of the start-agent path and the same test helper covers the e2e test while keeping the card limit.
+- Evidence: `M3-S6-T11b` Uses has 12 entries; `HarnessVersionRecord.tests` holds the results; its common mistakes note that tests set a version current with `makeCurrent`.
+- Status: open
+
+## M3-S6 question 34 T11b changes LifecycleParts but Gives does not include it
+
+- Task: M3-S6-T11b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T11b step 3 and Gives
+- Quote: "In `open-lifecycle.ts`, add the optional part `selectForStart` to `LifecycleParts`; with it, the start steps get `selectedImages` around `productImages`."
+- Problem: The line Gives does not list the changed `LifecycleParts`. Later cards that use `LifecycleParts` from M2-S11-T01 will not see `selectForStart`, and step 3 changes a declaration shared by other cards.
+- Options: (a) the person adds `LifecycleParts` with the optional `selectForStart` to the Gives of this card (b) another card owns that change
+- Proposal: a, because the change is in this card's Files and the type is shared with later sprints; without it later cards cannot pass the new part through `openLifecycle`.
+- Evidence: `LifecycleParts` from M2-S11-T01 has no `selectForStart`; `src/controller/lifecycle/open-lifecycle.ts` is changed by this card.
+- Status: open
