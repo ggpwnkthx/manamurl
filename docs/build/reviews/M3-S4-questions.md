@@ -142,3 +142,42 @@
 - Proposal: (a), because table 4 of Agent status gives a client for `unknown` only the cause, the last known state and its age, and an old message or exit code of an unreachable workspace would show stale data as present.
 - Evidence: `docs/specs/agents/agent-status.md` table 4 row `unknown`; `AgentStatus` in M3-S3-T05 has the five optional fields; M3-S4-T08 Gives `AgentView = Omit<AgentStatus, "runId"> & { runId: string; lastKnown?: AgentState }`.
 - Status: open
+
+## M3-S4 question 12 The exact agentText form without a source or an age is not given
+
+- Task: M3-S4-T08b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-04.md M3-S4-T08b step 1
+- Quote: "In `agent-column.ts`, let `agentText` give `unknown (last: <lastKnown>, <age>)` for a view with `lastKnown`. A view without a source or an age gives `not known` in its place, and never `0 s`."
+- Problem: "in its place" does not give the exact complete string for the cases, for example `unknown (not known, 3 h)`, `unknown (event, not known)` or `unknown (last: working, not known)`. The existing `agentText` of M3-S3-T08c always writes `<state> (<source>, <age>)`, and a test or a person needs one exact text.
+- Options: (a) write the word `not known` in the place of each missing part inside the parentheses, as `unknown (not known, not known)`, `idle (event, not known)` and `unknown (last: working, not known)`, and keep the rest of M3-S3-T08c unchanged (b) another exact form
+- Proposal: (a), because it keeps the existing form of M3-S3-T08c, puts the fixed word `not known` of the glossary in the missing slot, and never prints `0 s`.
+- Evidence: M3-S3-T08c step 1 gives `<state> (<source>, <age>)`; `AgentStatus` has required `source` and `ageMs`, so missing values can only come from old or damaged state data.
+- Status: open
+
+## M3-S4 question 13 AgentNotices has no Given member that takes a view, a parent workspace or an OrchestratorNews
+
+- Task: M3-S4-T08c
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-04.md M3-S4-T08c Gives and steps 1 to 3
+- Quote: "`OrchestratorNews` ... Its stand-in in this sprint is a list in memory in `AgentNotices`." / "If `agentView` of a workspace gives `unknown` ... make one notice ... If the workspace object has the field `parentId`, whose agent is an orchestrator, give the notice to `OrchestratorNews.add` and not to `list()`."
+- Problem: The card changes `notices.ts` and `notices.test.ts` but its Gives line gives no new method on `AgentNotices` and no way to give it a workspace view, a test `OrchestratorNews` or a parent workspace. `AgentNotices` from M3-S4-T05 has only `onStatus(workspaceId, status)` and `list()`, and its constructor has only `{ logger, clock }`; the test cannot inject the `OrchestratorNews` object that it counts.
+- Options: (a) add to `AgentNotices` a constructor option `news?: OrchestratorNews`, a method `onView(workspaceId: string, view: AgentView, parentIsOrchestrator: boolean): void`, and a method `add(workspaceId, notice)` that implements `OrchestratorNews` for the in-memory stand-in; `onView` tracks the first time of `unknown` for the run and makes the notice (b) put the check in a separate exported function that takes `AgentNotices`, `OrchestratorNews`, the view and the parent flag
+- Proposal: (a), because the card says the stand-in is a list in memory in `AgentNotices`, and `onView` lets the test pass 240000 ms unknown, one idle and 240000 ms unknown without a controller; the parent flag is decided by the caller that has the workspace records.
+- Evidence: M3-S4-T05 Gives `class AgentNotices { constructor(deps: { logger: Logger; clock: Clock }); onStatus(workspaceId: string, status: AgentStatus): void; list(): AgentNotice[] }`; M3-S4-T08c Gives lists only `UNKNOWN_LIMIT_MS` and `OrchestratorNews`.
+- Status: open
+
+## M3-S4 question 14 The 10000 ms examination loop has no owner, start, stop or task name
+
+- Task: M3-S4-T08c
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-04.md M3-S4-T08c step 4 and Uses runBackgroundTask
+- Quote: "The next notice for the same run can come only after a known state. Examine each workspace each 10000 ms on the `Clock`, in `runBackgroundTask` of the controller."
+- Problem: The card does not say which function starts the loop, who stops it when the controller stops, which name `runBackgroundTask` gets, or what the task returns so that a failure raises or ends a problem. `start-controller.ts` is in Files but has no Given function for this loop, and `Controller` has no reference to `AgentNotices` with the unknown-time state (M3-S4-T05 adds only the field).
+- Options: (a) `startController` starts one `runBackgroundTask` named `"agent-status-unknown"` when it makes `AgentNotices`; its task sets one `clock.after(10000, tick)` timer, on each tick calls `onView` for each workspace of the store and returns `success(true)`, and the task timer is cancelled in `controller.stop()` (b) another start, name, stop and return
+- Proposal: (a), because `runBackgroundTask` already logs a throw or failure as the problem `task:<name>` and keeps the controller alive, one timer cancels cleanly at stop, and every tick returns `success(true)` so no problem stays for the normal case.
+- Evidence: `runBackgroundTask` in `src/controller/diagnostics/background.ts` takes `name` and a task that returns `Promise<Outcome<true>>`; its key is `task:${name}`; `startController` in `src/controller/components/start-controller.ts` makes and stops the controller fields.
+- Status: open
