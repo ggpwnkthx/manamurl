@@ -602,7 +602,7 @@ Expected: `6 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 **Goal.** The report has each Git LFS object that the saved commits need and that the mirror did not give to the workspace.
 
 **Steps**
-1. In `lfs-list.ts`, export `listLfsData`. List the objects with `git rev-list --objects <refs> --not <known>`, and read the blobs of at most 1024 bytes with one `git cat-file --batch`.
+1. In `lfs-list.ts`, export `listLfsData`. List the objects with `git rev-list --objects` and the commits of `refs`, `--not` the entries of `known`, and read the blobs of at most 1024 bytes with one `git cat-file --batch`.
 2. A blob is a pointer if its first line is `version https://git-lfs.github.com/spec/v1`, and it has a line `oid sha256:<64 hexadecimal digits>` and a line `size <n>`. Each other blob has no effect.
 3. If the size is above `limitBytes`, add an omitted item with the path, the type `large_file` and the size.
 4. If the file `.git/lfs/objects/<first 2 digits>/<next 2 digits>/<oid>` is absent, add an omitted item with the type `other` and the cause `the Git LFS data is not in the workspace`.
@@ -715,7 +715,7 @@ Expected: `8 pass`, `0 fail`; `5 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 
 2. In `save-work.ts`, add `auditMain` to `SnapshotDeps`. `makeSnapshotDeps` makes it from `createAudit` for one target: the main container of `workspaceNames` with the role `workspace`.
 3. In `snapshot-run.ts`, export `runForSnapshot`. It runs in `runOperation` with the method `snapshot.run`, the workspace identifier as the object and the given operation identifier. The caller has the lock of the workspace.
 4. First store `snapshotRun: true` in the workspace record (SNP-50). If this write fails, return `failure("container_failed", ...)` and send no engine command. Do not change the stored state.
-5. Call `startMainContainer`, then `auditMain`, then `deps.links.connect(workspaceId)`, then call `saveRunningWork`. Go to the next one only after `success`. Send no `term.open` (SNP-40).
+5. Call `startMainContainer`, then `deps.links.connect(workspaceId)`, then `auditMain`, then call `saveRunningWork`. Go to the next one only after `success`. Send no `term.open` (SNP-40).
 6. A `failure` of `startMainContainer` or of the link gives `container_failed`. An `unknown` stays `unknown`. A result of `auditMain` that is not `success` gives `snapshot_failed`.
 7. In each case, call `deps.links.close` and `stopContainers` with the `engine` of `deps.hostOf` (SNP-41). After its `success`, store `snapshotRun: false` and return the result of the steps before. After `failure` or `unknown`, keep `snapshotRun: true` and return `unknown("no_answer", "The main container of the snapshot run possibly still runs.")`.
 
