@@ -56,7 +56,7 @@ Expected: exit code 0 for each command; the trace prints `0 requirements without
 
 **Steps**
 1. In `generic.ts`, export `GENERIC_RECORD_PATH` and `readGenericRecordLine`. A line has `at` (milliseconds) and `type`. `turn-start` and `turn-end` give signals with the source `record`; an absent `background` counts as 0. `prompt` and `output` give `undefined`. A line that is not JSON, or has a different `type`, gives `not-readable`.
-2. The clock of the record and of the event is the clock of the same container. Thus `at` of a signal is the smaller one of the field `at` and the time of the supervisor. Change `readGenericEvent` for this. An absent field `at` becomes the time of the supervisor.
+2. The clock of the record and of the event is the clock of the same container. Thus `at` of a signal is the smaller one of the field `at` and the time of the supervisor. Change `readGenericEvent` and `readGenericRecordLine` for this. An absent field `at` becomes the time of the supervisor.
 3. In `record-reader.ts`, export `RecordReader`. `start` begins at the present end of the file, because earlier turns are of an earlier agent run. Each 200 ms on the `Clock`, it reads the new bytes, gives each complete line to `readLine`, and keeps the rest until its line feed arrives.
 4. A file that is absent is no error: when it appears, read it from its start. A file that became shorter is read again from its start. A different error calls `onFailure` one time. A line of more than 1048576 bytes gives `not-readable`, and the reader continues at the next line.
 5. In `machine.ts`, add the fields `event` and `record` with the newest signal of each source. `step` ignores a signal that is older than the newest one of its own source.
@@ -263,6 +263,8 @@ Expected: `13 pass`, `0 fail`; `11 pass`, `0 fail`; exit code 0.
   - `isReadyForInput` in `src/supervisor/agent-status/machine.ts`: `isReadyForInput(state: MachineState): boolean` (M3-S4-T02)
   - `AgentRun` in `src/supervisor/agent-status/agent-run.ts`: `class AgentRun { constructor(options: AgentRunOptions); readonly runId: string; readonly startedAt: number; readonly terminal: string; hook(body: string): void; ended(exit: ProcessEnd): void; status(): AgentStatus; machine(): MachineState; output(): void }` (M3-S4-T02b)
   - `MachineState` in `src/supervisor/agent-status/machine.ts`: `type MachineState = { state: AgentState; source: StatusSource; since: number; prompts: string[]; background: number; message?: string; cause?: string; event?: StatusSignal; record?: StatusSignal; activeSince?: number; lastOutput?: number }` (M3-S4-T03)
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `step` in `src/supervisor/agent-status/machine.ts`: `step(state: MachineState, signal: StatusSignal): MachineState` (M3-S3-T07)
 
 **Goal.** The supervisor finds that the event interface gives nothing more and continues with the record.
 
@@ -316,6 +318,8 @@ Expected: `4 pass`, `0 fail`; `12 pass`, `0 fail`; exit code 0.
 - Uses:
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `statusOf` in `src/controller/components/workspace-access.ts`: `statusOf(controller: Controller, workspaceId: string): Found<WorkspaceStatus>` (M3-S1-T08c)
+  - `WorkspaceStatus` in `src/controller/transport/workspace-status.ts`: `class WorkspaceStatus { baseline(hello: HelloAnswer): void; apply(event: string, changes: StateChanges): void; view(): LinkStatusView | undefined; terminals(): ReadonlyMap<string, TerminalDetails>; ports(): Found<readonly number[]>; agent(): Found<AgentStatus & { receivedAt: number }> }` (M3-S3-T08b)
+  - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; registry: SecretRegistry; problems: Problems; hosts: HostService; projects: ProjectService; refresher: Refresher; lifecycle: LifecycleDeps; clock: Clock; ids: IdSource; stop(): Promise<void> }` (M3-S1-T02)
   - `onLinkOpen` in `src/controller/lifecycle/control.ts`: `onLinkOpen(controller: Pick<Controller, "lifecycle">, listener: (workspaceId: string, link: WorkspaceLink) => void): () => void` (M2-S8-T10)
   - `onStateEvent` in `src/controller/lifecycle/control.ts`: `onStateEvent(controller: Pick<Controller, "lifecycle">, name: string, listener: (workspaceId: string, changes: StateChanges) => void): () => void` (M2-S8-T10)
   - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
@@ -505,6 +509,7 @@ Expected: `17 pass`, `0 fail`; `13 pass`, `0 fail`; exit code 0.
   - `subscribe` in `src/controller/agent-status/receive.ts`: `subscribe(listener: (workspaceId: string, status: ReceivedStatus) => void): () => void`
 - Uses:
   - `AgentRuns` in `src/supervisor/agent-status/agent-run.ts`: `class AgentRuns { constructor(deps: { clock: Clock; ids: IdSource }); open(params: AgentOpenParams, view: { screen(): string[]; lastInputAt(): number | undefined }): OpenedRun; newest(): AgentRun | undefined; onChange(listener: (run: AgentRun, params: AgentOpenParams) => void): () => void }` (M3-S4-T02b)
+  - `Terminals` in `src/supervisor/terminals.ts`: `class Terminals { constructor(deps: { clock: Clock; onChange?: () => void }); list(): TerminalDetails[]; stop(): Promise<void>; input(id: string): Found<InputTarget> }` (M2-S6-T07)
   - `noteAgentEnd` in `src/controller/lifecycle/agent-start.ts`: `noteAgentEnd(controller: Controller, workspaceId: string): Promise<Outcome<true>>` (M3-S3-T08b)
   - `WorkspaceStatus` in `src/controller/transport/workspace-status.ts`: `class WorkspaceStatus { baseline(hello: HelloAnswer): void; apply(event: string, changes: StateChanges): void; view(): LinkStatusView | undefined; terminals(): ReadonlyMap<string, TerminalDetails>; ports(): Found<readonly number[]>; agent(): Found<AgentStatus & { receivedAt: number }> }` (M3-S3-T08b)
   - `statusOf` in `src/controller/components/workspace-access.ts`: `statusOf(controller: Controller, workspaceId: string): Found<WorkspaceStatus>` (M3-S1-T08c)
@@ -567,6 +572,8 @@ Expected: `3 pass`, `0 fail`; `14 pass`, `0 fail`; exit code 0.
   - `lastAgentStatus` in `src/controller/agent-status/receive.ts`: `lastAgentStatus(workspaceId: string): Found<AgentStatus & { receivedAt: number }>` (M3-S4-T07)
   - `viewsOf` in `src/controller/components/workspace-access.ts`: `viewsOf(controller: Controller): WorkspaceView[]` (M3-S1-T08b)
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; registry: SecretRegistry; problems: Problems; hosts: HostService; projects: ProjectService; refresher: Refresher; lifecycle: LifecycleDeps; clock: Clock; ids: IdSource; stop(): Promise<void> }` (M3-S1-T02)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
 
 **Goal.** Each reader gets the three values from one function, also when the workspace cannot be reached.
 
