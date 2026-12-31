@@ -22,6 +22,7 @@ const OBJECT_FIELDS = ["id", "workspaceId", "projectId"] as const;
 type RunningEntry = {
   readonly method: string;
   readonly paramsHash: string;
+  readonly promise: Promise<Outcome<unknown, ErrorCode>>;
 };
 
 const runningByStore = new WeakMap<Store, Map<string, RunningEntry>>();
@@ -115,74 +116,34 @@ function mapOperationOutcome(outcome: Outcome<unknown>): Outcome<unknown, ErrorC
   return withCode(outcome, SAME_CODES);
 }
 
-async function runThroughOperation(
+async function operationResult(
   controller: Controller,
   request: { id: string; method: string; object: string; paramsHash: string },
   handler: Handler,
   params: unknown,
   context: CallContext,
 ): Promise<Outcome<unknown, ErrorCode>> {
-  const running = runningFor(controller.store);
-  const active = running.get(request.id);
-  if (active !== undefined) {
-    if (active.method !== request.method || active.paramsHash !== request.paramsHash) {
-      return reusedIdentifier();
-    }
-    const outcome = await runOperation(controller.store, controller.clock, request, () =>
-      handler.run(params, context),
-    );
-    return mapOperationOutcome(outcome);
-  }
-  const entry: RunningEntry = {
-    method: request.method,
-    paramsHash: request.paramsHash,
-  };
-  running.set(request.id, entry);
-  try {
-    const outcome = await runOperation(controller.store, controller.clock, request, () =>
-      handler.run(params, context),
-    );
-    return mapOperationOutcome(outcome);
-  } finally {
-    if (running.get(request.id) === entry) {
-      running.delete(request.id);
-    }
-  }
+  const outcome = await runOperation(controller.store, controller.clock, request, () =>
+    handler.run(params, context),
+  );
+  return mapOperationOutcome(outcome);
 }
 
-export async function runChange(
+async function performChange(
   controller: Controller,
-  method: string,
+  request: { id: string; method: string; object: string; paramsHash: string },
+  handler: Handler,
   params: unknown,
   context: CallContext,
-  handler: Handler,
 ): Promise<Outcome<unknown, ErrorCode>> {
-  const id = context.operation;
-  if (id === undefined) {
-    return failure("operation-id-absent", ABSENT_ID_MESSAGE);
-  }
-  const request = {
-    id,
-    method,
-    object: objectOf(params),
-    paramsHash: paramsHash(params),
-  };
-  const running = runningFor(controller.store);
-  const active = running.get(id);
-  if (active !== undefined) {
-    if (active.method !== method || active.paramsHash !== request.paramsHash) {
-      return reusedIdentifier();
-    }
-    return runThroughOperation(controller, request, handler, params, context);
-  }
-  const stored = controller.store.get(OPERATION, [id]);
+  const stored = controller.store.get(OPERATION, [request.id]);
   if (stored.found) {
     const record = stored.item;
-    if (record.method !== method || record.paramsHash !== request.paramsHash) {
+    if (record.method !== request.method || record.paramsHash !== request.paramsHash) {
       return reusedIdentifier();
     }
     if (record.state !== "intended") {
-      return runThroughOperation(controller, request, handler, params, context);
+      return operationResult(controller, request, handler, params, context);
     }
     if (handler.examine === undefined) {
       return writeNotKnown(controller, record);
@@ -202,11 +163,11 @@ export async function runChange(
           }
           return success(examined.value.item);
         }
-        const deleted = await deleteIntendedRecord(controller, id);
+        const deleted = await deleteIntendedRecord(controller, request.id);
         if (deleted.kind !== "success") {
           return deleted;
         }
-        return runThroughOperation(controller, request, handler, params, context);
+        return operationResult(controller, request, handler, params, context);
       }
       case "failure":
       case "unknown":
@@ -215,5 +176,46 @@ export async function runChange(
         return assertNever(examined);
     }
   }
-  return runThroughOperation(controller, request, handler, params, context);
+  return operationResult(controller, request, handler, params, context);
+}
+
+export function runChange(
+  controller: Controller,
+  method: string,
+  params: unknown,
+  context: CallContext,
+  handler: Handler,
+): Promise<Outcome<unknown, ErrorCode>> {
+  const id = context.operation;
+  if (id === undefined) {
+    return Promise.resolve(failure("operation-id-absent", ABSENT_ID_MESSAGE));
+  }
+  const request = {
+    id,
+    method,
+    object: objectOf(params),
+    paramsHash: paramsHash(params),
+  };
+  const running = runningFor(controller.store);
+  const active = running.get(id);
+  if (active !== undefined) {
+    if (active.method !== method || active.paramsHash !== request.paramsHash) {
+      return Promise.resolve(reusedIdentifier());
+    }
+    return active.promise;
+  }
+  const promise = performChange(controller, request, handler, params, context);
+  const entry: RunningEntry = {
+    method,
+    paramsHash: request.paramsHash,
+    promise,
+  };
+  running.set(id, entry);
+  const remove = (): void => {
+    if (running.get(id) === entry) {
+      running.delete(id);
+    }
+  };
+  void promise.then(remove, remove);
+  return promise;
 }

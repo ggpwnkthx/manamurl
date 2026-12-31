@@ -252,6 +252,63 @@ test("API-16: a repeat after an interruption examines the effect", async () => {
       if (unknownRecord.found) {
         expect(unknownRecord.item.state).toBe("not_known");
       }
+
+      const simultaneousId = operationId("8");
+      const intended: StoredOperation = {
+        id: simultaneousId,
+        method: "test.change",
+        object: "workspace-1",
+        paramsHash: hash,
+        state: "intended",
+        startedAt: clock.now(),
+      };
+      const putIntended = await store.put(OPERATION, intended);
+      expect(putIntended.kind).toBe("success");
+      let releaseSecondExamine = (): void => undefined;
+      const secondExamineGate = new Promise<void>((resolve) => {
+        releaseSecondExamine = resolve;
+      });
+      let simultaneousExamines = 0;
+      let simultaneousRuns = 0;
+      const simultaneousHandler: Handler = {
+        async run() {
+          simultaneousRuns += 1;
+          return success({ created: true });
+        },
+        async examine() {
+          simultaneousExamines += 1;
+          if (simultaneousExamines === 1) {
+            return success(ABSENT);
+          }
+          await secondExamineGate;
+          return success(ABSENT);
+        },
+      };
+      const firstSimultaneous = runChange(
+        controller,
+        "test.change",
+        params,
+        context(simultaneousId),
+        simultaneousHandler,
+      );
+      const secondSimultaneous = runChange(
+        controller,
+        "test.change",
+        params,
+        context(simultaneousId),
+        simultaneousHandler,
+      );
+      const firstSimultaneousResult = await firstSimultaneous;
+      releaseSecondExamine();
+      const secondSimultaneousResult = await secondSimultaneous;
+      expect(simultaneousExamines).toBe(1);
+      expect(simultaneousRuns).toBe(1);
+      expect(firstSimultaneousResult).toEqual(secondSimultaneousResult);
+      const simultaneousRecord = store.get(OPERATION, [simultaneousId]);
+      expect(simultaneousRecord.found).toBe(true);
+      if (simultaneousRecord.found) {
+        expect(simultaneousRecord.item.state).toBe("success");
+      }
     } finally {
       await store.close();
     }
