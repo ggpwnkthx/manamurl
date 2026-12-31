@@ -77,3 +77,42 @@
 - Proposal: a, because conventions section 5.5 requires a caller to pass the clock and identifier source, and a deterministic value makes different contents on the same path look like a changed request of the same operation.
 - Evidence: `src/shared/link/catalog.ts` line 81: `const operationSchema = z.string().regex(/^[0-9a-f]{32}$/);`; `requestChange` line 620 takes `op: string`.
 - Status: open
+
+## M3-S3 question 7 The Gives signature of makeStartSteps drops the existing givenAudit parameter
+
+- Task: M3-S3-T03
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T03 Gives and step 1; `src/controller/lifecycle/start-steps.ts` lines 367-371
+- Quote: "`makeStartSteps` in `src/controller/lifecycle/start-steps.ts`: `makeStartSteps(images: StartImages, agent: AgentCommands | AgentStep): StartStep[]`"
+- Problem: The existing function has a third parameter `givenAudit?: Audit` and callers pass it (`makeLifecycleBench` calls `makeStartSteps(DEFAULT_IMAGES, DEFAULT_AGENT, audit)`). The Gives line cannot be changed during preparation and, if followed literally, breaks those callers; the card's Files do not include `lifecycle-bench.ts`.
+- Options: (a) change Gives to `makeStartSteps(images: StartImages, agent: AgentCommands | AgentStep, givenAudit?: Audit): StartStep[]`; (b) remove the parameter and change all callers
+- Proposal: a, because the source signature already has the optional parameter and keeping it preserves all callers.
+- Evidence: `plan.py verify M3-S3-T03` prints `DIFFERENT makeStartSteps ... parameters in the card: (images, agent); in the file: (images, agent, givenAudit)`.
+- Status: open
+
+## M3-S3 question 8 T03 needs helpers that Uses does not list, and Uses is already at the 12-entry maximum
+
+- Task: M3-S3-T03
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T03 Uses; step 2, step 3 and step 5
+- Quote: "`agentStepOf` ... gets the harness of the start settings of the workspace"; "makes a client from `readConnection`"; "`exec` runs the engine command `exec` for the main container"
+- Problem: Step 2 needs `workspaceKind` (`src/shared/records/projects.ts`, M0-S3-T02b) to read the workspace record; step 5 needs `workspaceNames` (`src/controller/data-model/object-names.ts`, M2-S1-T08) for the main container name; step 3 needs a way from `target.home` to `ManamurlDirectories` (`resolveDirectories`, `src/controller/installation/directories.ts`, M0-S1-T12). None is in Uses, and Uses already has 12 entries, which `plan.py check` limits to 12.
+- Options: (a) raise the Uses limit for this card or let it exceed 12, and add `workspaceKind`, `workspaceNames` and `resolveDirectories`; (b) keep 12 and replace lower-priority entries (which ones?) with these three; (c) permit constructing container names and directories in the test helper without the product helpers
+- Proposal: a, because each helper is a product name with one definition and hard-coding `manamurl-<id>` or directory layout in a test helper would duplicate it; the alternative is to replace the old `makeStartSteps` entry (its new signature is in Gives) and still exceed 12 by two.
+- Evidence: `src/controller/data-model/object-names.ts` defines `workspaceNames`; `src/shared/records/projects.ts` defines `workspaceKind`; `src/controller/installation/directories.ts` defines `resolveDirectories`; `plan.py check` rejects a 13th entry.
+- Status: open
+
+## M3-S3 question 9 The TST-11 file rule catches nine e2e files that Files does not name
+
+- Task: M3-S3-T04
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T04 Files, step 5 and test `TST-11: each lifecycle test uses the scripted harness`
+- Quote: "A file that contains `createWorkspace(`, `workspace.create`, `startScriptedWorkspace` or `\"new\"` must contain `forEachTarget(`, and one of `startScriptedWorkspace`, `buildScripted` and `\"scripted\"`." and the test expects "The list of the files that break the rule is `[]`."
+- Problem: In the present source, twelve files below `tests/e2e/` contain `createWorkspace(`; Files changes only `start`, `stop` and `reconcile`. The other nine (`custom-start`, `e2e-lifecycle`, `nested-start`, `ownership`, `refresh`, `repository-volume`, `start-image`, `started-workspace`, `workspace-output`) contain no `startScriptedWorkspace`, `buildScripted` or `"scripted"`, so the new rule reports them and its test fails.
+- Options: (a) add those nine files to `Files` and change them to the scripted harness (or split them into a follow-up card and raise the card's Files limit); (b) limit the rule to a named list of lifecycle files (the ones this card changes, `command-line.test.ts` and `agent.test.ts`), or to files that pass `AgentCommands` to a start
+- Proposal: a, because TST-11 says the lifecycle tests use the scripted harness, and the alternative leaves a rule that names files it cannot change.
+- Evidence: `for f in tests/e2e/*.test.ts; do grep -l 'createWorkspace(' "$f"; done` lists the twelve files; `grep -L -E 'startScriptedWorkspace|buildScripted|"scripted"'` on the other nine returns all nine.
+- Status: open
