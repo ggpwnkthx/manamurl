@@ -118,9 +118,9 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Goal.** The method `agent.say` sends one text with its own delivery identifier to the agent terminal of a workspace.
 
 **Steps**
-1. In `messages.ts`, define `agent.say` with the class `delivery`. Its parameter `force` goes into the field `authorization` of the link request.
+1. In `messages.ts`, define `agent.say` with the class `delivery` and the parameter `force`. In `say.ts`, the handler of `agent.say` calls `say` with `force` as `authorization`.
 2. In `say.ts`, export `agentTerminalId`: the terminal in `terminals()` of `statusOf` for which `isAgentTerminal` is `true` and `state` is `running`. It gives `ABSENT` without one.
-3. Export `say`. Without an agent terminal, give `failure("state-not-permitted", "The workspace has no running agent.")`. Else make a delivery identifier with 32 hexadecimal digits, and send one `agent.tell` with `request` of the link of `linkToWorkspace` and the limit `TELL_LIMIT_MS = 30000` (addition to the specification), with `automatic: false`, `recordCheck: true` and `retry: false`.
+3. Export `say`. Without an agent terminal, give `failure("state-not-permitted", "The workspace has no running agent.")`. Else make a 32-hexadecimal-digit delivery identifier and send `agent.tell` on the link of `linkToWorkspace` with limit `TELL_LIMIT_MS = 30000` (addition to the specification), `automatic: false`, `recordCheck: true`, `retry: false`, and `authorization` if present.
 4. `submitted` gives `{ status: "sent" }`. `refused` gives `{ status: "failed", cause }`, with the cause `The agent is not idle.` for `not-idle`, and `The agent terminal closed.` for `terminal-closed`. `not-known`, and an answer that is lost, give `{ status: "maybe" }`.
 5. Export `messageHandlers` and add it to `productHandlers`. A repeat of the call with the same operation identifier gets the stored answer of `runOperation`, and sends nothing a second time.
 
@@ -169,11 +169,12 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `agent.say` in `src/shared/api/messages.ts`: `agent.say({ id: string; text: string; force?: string }): Delivery` (M3-S5-T01b)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
 
 **Goal.** `manamurl send <workspace> "<text>"` gives a text to an idle agent.
 
 **Steps**
-1. In `messages.ts`, export `MESSAGE_COMMANDS` with `send <workspace> "<text>" [--force]` and `say <workspace> "<text>"`, and add it to `COMMANDS`. The two commands find the workspace with `selectWorkspace`, call `agent.say` and give the answer to `messageResult`.
+1. In `messages.ts`, export `MESSAGE_COMMANDS` with `send <workspace> "<text>" [--force]` and `say <workspace> "<text>"`, and add it to `COMMANDS`. The two commands call `state`, find the workspace in `objects.workspace` with `selectWorkspace`, call `agent.say` and give the answer to `messageResult`.
 2. An empty text is a usage failure. Until M3-S5-T04c, `--force` gives `commandFailure("function-not-available", ...)`.
 3. In `delivery.test.ts`, use `forEachTarget("delivery", ...)` with `startServe(target.home)` in `beforeAll`. The workspace `demo` comes from `startScriptedWorkspace` with the prompt `$ echo ready`, and the test waits for `waitForMarker(workspace, 1)` and for `agent.state` as `idle`.
 
