@@ -218,7 +218,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `definition.ts`, export `SCRIPTED`, the definition without its program, for a test that starts no harness. Export `buildScripted`. It builds the program of M3-S3-T02 to one file with `Bun.build` and `target: "bun"`, one time for each process.
 2. It returns `SCRIPTED` with a `seed`. The definition `scripted` has `install: "true"`, `bin: "bun"`, `args: ["/home/agent/.scripted/main.js"]`, `prompt: { via: "arg" }`, `resume: ["--continue"]`, `status: "generic"`, and only in the result of `buildScripted` `seed` with the built text at `/home/agent/.scripted/main.js`, `updateOff.env` with `SCRIPTED_UPDATE` as `off`, and `fixtures: "complete"`.
-3. Export `writeScriptedDefinition`. It writes the same definition, with `SCRIPTED_UPDATE` in its `env`, as the only item of the file `harnessDefinitions` of `controllerFiles`, for a server that runs as its own process.
+3. Export `writeScriptedDefinition`. It writes the result of `buildScripted()` (with its `seed`), with `env: { SCRIPTED_UPDATE: "off" }` (T02 step 8, T03 HRN-6 test), as the only item of the file `harnessDefinitions` of `controllerFiles`, for a server that runs as its own process.
 4. In `e2e-target.ts`, call `writeScriptedDefinition` for the `home` of each target before the tests of the target.
 
 **Tests**
