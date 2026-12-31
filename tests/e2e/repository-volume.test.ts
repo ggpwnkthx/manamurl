@@ -239,7 +239,9 @@ forEachTarget("repository volume", (target) => {
     }
 
     const later = current.commands.slice(before);
-    const creates = later.filter((args) => args.includes("create") && args.includes(volume));
+    const creates = later.filter(
+      (args) => args.includes("create") && args.some((arg) => arg.includes(volume)),
+    );
     expect(creates.length).toBe(1);
     const helper = creates[0];
     expect(helper).toBeDefined();
