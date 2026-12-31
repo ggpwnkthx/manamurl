@@ -597,6 +597,12 @@ Expected: `1 pass`, `0 fail`; `5 pass`, `0 fail`; exit code 0.
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `StoredSecret` in `src/controller/projects/secrets.ts`: `type StoredSecret = { scope: SecretScope; name: string; value: Secret; changedAt: number }` (M3-S8-T06)
+  - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M3-S1-T02, source)
+  - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10, source)
+  - `projectKind` in `src/shared/records/projects.ts`: `const projectKind: RecordKind<ProjectRecord>` (M0-S3-T02b, source)
+  - `hostKind` in `src/shared/records/hosts.ts`: `const hostKind: RecordKind<HostRecord>` (M0-S3-T02, source)
+  - `valuesForWorkspace` in `src/controller/projects/workspace-values.ts`: `valuesForWorkspace(request: Partial<WorkspaceValues>, project: ProjectRecord): WorkspaceValues` (M1-S5-T06, source)
 
 **Goal.** A host that the person does not trust gets only the secrets that the harness needs, and the answer has the names of the others.
 
@@ -648,11 +654,12 @@ Expected: `4 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
   - `workspace.create` in `src/shared/api/workspaces.ts`: `workspace.create({ projectId: string; prompt?: string; name?: string; base?: string; hostId?: string; harness?: string; model?: string; nested?: boolean; egress?: Egress; limits?: Limits }): Workspace & { secretsNotSent?: string[] }` (M3-S8-T10)
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `ErrorCode` in `src/shared/errors/error-codes.ts`: `type ErrorCode = keyof typeof ERROR_CODES` (M0-S4-T06)
+  - `makeCliBench` in `src/testing/cli-bench.ts`: `makeCliBench(target: CallTarget): Promise<CliBench>` (M3-S2-T04)
 
 **Goal.** The person knows which secrets are absent before a workspace starts on a host with the policy off.
 
 **Steps**
-1. In `workspaces.ts`, export `printOmittedSecrets`. It calls `secret.left` and prints on standard error `These secrets do not go to <host>, because its login policy is off: <names with commas>`. An empty list prints nothing.
+1. In `workspaces.ts`, export `printOmittedSecrets`. It calls `secret.left` and prints on standard error `These secrets do not go to <host>, because its login policy is off: <names joined by ", ">`. An empty list prints nothing.
 2. `manamurl new` calls it immediately before `workspace.create` (PRJ-61). `manamurl start`, `manamurl restart` and `manamurl launch` call it before their change, with the project, the harness and the host of the workspace from `state`.
 3. If the call gives a `failure` or an `unknown`, print its error, send no change, and exit with 1, or with 2 for `unknown`.
 
@@ -701,11 +708,13 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `restartWorkspace` in `src/controller/lifecycle/restart.ts`: `restartWorkspace(deps: LifecycleDeps, workspaceId: string): Promise<Outcome<{ state: "running" }, string>>` (M2-S8-T02)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `Controller.store` in `src/controller/components/start-controller.ts`: `store: Store` (M3-S1-T02, source)
+  - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10, source)
 
 **Goal.** After a change of a secret, the person sees which running workspaces still have the old value.
 
 **Steps**
-1. In `old-secrets.ts`, export `workspacesWithOldValue`. For each workspace with the state `running`, compare the entries of `secretsGiven` for this scope and name with the present record of `secretKind`. No value is read. An entry with an earlier `changedAt`, or without a present secret, is an old value.
+1. In `old-secrets.ts`, export `workspacesWithOldValue`. For each workspace with the state `running`, compare the entries of `secretsGiven` for this scope and name with the present record of `secretKind` (its range is `all` for the scope `*`, M3-S8-T06). No value is read. An entry with an earlier `changedAt`, or without a present secret, is an old value.
 2. Count only an entry whose terminal still runs in `terminals()` of `statusOf`. An entry with the terminal `agent` counts for each terminal for which `isAgentTerminal` is `true`, and is shown as `agent`. Without an open link, the terminals are `not_known`, and the workspace is in the list. It is never omitted.
 3. A new secret that no process has is not an old value.
 4. In `secret-calls.ts`, give the answers of the two methods the field `old` with the name of each workspace (addition to the specification), and fill `workspaces` of `secret.delete` with the same identifiers.

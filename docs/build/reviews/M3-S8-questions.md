@@ -207,3 +207,55 @@
 - Proposal: a, because the terminal `agent` represents the current agent process and T11 compares each entry with the current secret; keeping an old entry for the same terminal would still show an old value after a restart.
 - Evidence: M3-S8-T09 Gives `secretsGiven?: { terminal; name; scope; changedAt }[]`; M3-S8-T11 step 1 compares every entry of `secretsGiven` with the current `changedAt`; a restart starts the terminal `agent` again.
 - Status: open
+
+## M3-S8 question 17 secretsNotSent and secret.left have no result for an unknown project or harness
+
+- Task: M3-S8-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T10 steps 2 and 5 and Gives `secretsNotSent`
+- Quote: "Export `secretsNotSent`: `leftOut` for a project, a harness and a host." / "Without `harness` or `hostId`, use the defaults of the project. `host` is the name of the host."
+- Problem: The card does not say what `secretsNotSent` or `secret.left` do when the project identifier is unknown, when the harness identifier is unknown or incomplete, or when a given host identifier has no record. `secretsNotSent` can fail only with `not_readable`, and `secret.left` is not an `Outcome`, so the handlers cannot report these cases as `object-not-known` without a rule.
+- Options: (a) add `project-not-known` and `harness-not-known` to `secretsNotSent`'s failure union and map them to `object-not-known`; `secret.left` fails the same way; an absent host record counts as logins off and returns the host identifier if no name exists (b) treat an unknown project or harness as having no secrets or no used names and always succeed
+- Proposal: a, because the handler's type `Host` and `SecretScope` can name unknown objects and other handlers map `object-not-known`; b would silently report no omitted secrets.
+- Evidence: M3-S8-T10 Gives `secretsNotSent(controller, projectId, harnessId, hostId): Promise<Outcome<string[], "not_readable">>` and `secret.left(...): { host: string; names: string[] }`; M3-S7-T12 `hostPermitsLogins` is false for an absent host record.
+- Status: open
+
+## M3-S8 question 18 workspace.create does not say which harness and host defaults it uses for secretsNotSent
+
+- Task: M3-S8-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T10 steps 3 and 4
+- Quote: "Give the result of `workspace.create` the field `secretsNotSent` (PRJ-62, addition to the specification). It is absent if the list is empty." / "If the secrets are not readable, `workspace.create` gives `file-not-readable` and makes no record."
+- Problem: `workspace.create` has optional `harness` and `hostId`, and the card does not say whether `secretsNotSent` uses those values alone or the project defaults (as `secret.left` does in step 5). It also does not say whether the failure happens before `makeWorkspaceRecord`, though step 4 requires no record.
+- Options: (a) resolve `host` and `harness` with `valuesForWorkspace(input, project)` as the existing handler does for `makeWorkspaceRecord`, call `secretsNotSent(controller, projectId, values.harness, values.host)` before `makeWorkspaceRecord`, and return `failure("file-not-readable", message)` on its failure (b) pass only the fields that the request contains and let empty strings stand for defaults
+- Proposal: a, because the started workspace's own defaults decide its host and harness, and `secret.left` uses the same defaults.
+- Evidence: M3-S2-T08 step 4 already uses `valuesForWorkspace` for the host and other values of `workspace.create`; M3-S8-T10 step 5 says `secret.left` uses the defaults of the project.
+- Status: open
+
+## M3-S8 question 19 printOmittedSecrets drops the error fields that step 3 says to print
+
+- Task: M3-S8-T10b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T10b Gives `printOmittedSecrets` and step 3
+- Quote: "`printOmittedSecrets(...): Promise<Outcome<true, ErrorCode>>`" / "If the call gives a `failure` or an `unknown`, print its error, send no change, and exit with 1, or with 2 for `unknown`."
+- Problem: `ApiClient.call` returns `Outcome<unknown, ErrorCode> & { error?: ApiError }`, whose `error` has `what`, `cause`, `next` and `request`. `printOmittedSecrets` returns a plain `Outcome<true, ErrorCode>`, so it cannot pass that `ApiError` to `new`/`start`/`restart`/`launch`, and the command cannot print the server error in the `finish` form; it also has no `ErrorCode` for a local `unknown` cause. The card does not say whether `printOmittedSecrets` prints the error itself or returns it.
+- Options: (a) `printOmittedSecrets` returns `Promise<Outcome<true, ErrorCode> & { error?: ApiError }>` and keeps the `error` from `ApiClient.call`; the commands turn it into a `CommandResult` with `resultOf` or `finish` (b) `printOmittedSecrets` itself prints the error with `finish` and returns a failure reason that tells the caller the exit code
+- Proposal: a, because the commands already return `CommandResult` and M3-S2-T04 makes `finish` the only printer of errors; an `ApiError` must stay in the outcome to print its `what`, `cause` and `next`.
+- Evidence: M3-S1-T09 Gives `ApiClient.call` as `Promise<Outcome<unknown, ErrorCode> & { error?: ApiError }>`; M3-S2-T04 Gives `resultOf` and `finish`; M3-S8-T10b Gives `printOmittedSecrets` as `Promise<Outcome<true, ErrorCode>>`.
+- Status: open
+
+## M3-S8 question 20 Files does not name shared/api/state.ts for the new workspace field oldSecrets
+
+- Task: M3-S8-T11
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T11 step 5 and Files
+- Quote: "In `state.ts`, give each workspace the field `oldSecrets` with the names of its old values. It is absent if there is none."
+- Problem: `Workspace` and its schema live in `src/shared/api/state.ts` (M3-S1-T10), not in `src/controller/server-interface/state.ts`; the card's Files changes only the controller state file. Adding `oldSecrets` to the object without the schema/type change either does not type-check or sends a field that the schema drops.
+- Options: (a) add `src/shared/api/state.ts` to Files and add optional `oldSecrets: string[]` to the `Workspace` schema and type, then fill it in `stateHandlers`/`workspaceObject` (b) make `oldSecrets` an unvalidated extra field in the controller's object
+- Proposal: a, because `Workspace` is a valided API object of table 16 and spec-gaps.md records `oldSecrets` as an addition to disk/state; the plan keeps new API fields in the shared schema.
+- Evidence: M3-S1-T10 Gives `state` in `src/shared/api/state.ts` and `Workspace` type there; M3-S8-T11 Files lists `src/controller/server-interface/state.ts` only.
+- Status: open
