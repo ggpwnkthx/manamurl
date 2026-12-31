@@ -1,0 +1,54 @@
+ARG OS_IMAGE
+FROM ${OS_IMAGE}
+ARG SUBORDINATE_IDS
+COPY scripts/ /opt/manamurl-build/
+RUN sh /opt/manamurl-build/install-packages.sh podman fuse-overlayfs uidmap netavark aardvark-dns passt crun tini libcap2-bin ca-certificates nftables && \
+    find / -xdev -type f -perm /6000 -exec chmod ug-s {} +
+RUN set -eu; \
+    getcap -r / 2>/dev/null | while IFS= read -r line; do \
+      file="${line%% *}"; \
+      case "$file" in \
+        /usr/bin/newuidmap|/usr/bin/newgidmap) ;; \
+        *) setcap -r "$file" ;; \
+      esac; \
+    done; \
+    setcap cap_setuid+ep /usr/bin/newuidmap; \
+    setcap cap_setgid+ep /usr/bin/newgidmap; \
+    test "$(getcap -r / 2>/dev/null | wc -l | tr -d '[:space:]')" = "2"; \
+    getcap -r / 2>/dev/null | grep -Eq '^/usr/bin/newuidmap cap_setuid[=+]ep$'; \
+    getcap -r / 2>/dev/null | grep -Eq '^/usr/bin/newgidmap cap_setgid[=+]ep$'; \
+    test -z "$(find / -xdev -type f -perm /6000)"
+COPY certificates/ /usr/local/share/ca-certificates/
+RUN update-ca-certificates
+RUN groupadd --gid 59000 engine && \
+    useradd --uid 59000 --gid 59000 --home-dir /storage/home --shell /bin/sh engine && \
+    mkdir -p /storage /workspace /run/engine && \
+    chown 59000:59000 /storage /workspace /run/engine && \
+    chmod 0700 /run/engine
+RUN set -eu; \
+    test -n "${SUBORDINATE_IDS}" || { echo "SUBORDINATE_IDS is empty" >&2; exit 1; }; \
+    : > /etc/subuid; \
+    : > /etc/subgid; \
+    for entry in ${SUBORDINATE_IDS}; do \
+      printf '%s\n' "$entry" >> /etc/subuid; \
+      printf '%s\n' "$entry" >> /etc/subgid; \
+    done
+RUN mkdir -p /etc/containers && \
+    printf '%s\n' \
+      '[storage]' \
+      'driver = "overlay"' \
+      'runroot = "/run/engine/containers"' \
+      'graphroot = "/storage/containers"' \
+      '[storage.options.overlay]' \
+      'mount_program = "/usr/bin/fuse-overlayfs"' \
+      > /etc/containers/storage.conf && \
+    printf '%s\n' \
+      '[containers]' \
+      'cgroups = "disabled"' \
+      'events_logger = "file"' \
+      'keyring = false' \
+      > /etc/containers/containers.conf
+COPY start.sh /opt/manamurl/engine/start.sh
+RUN chmod 0755 /opt/manamurl/engine/start.sh
+ENTRYPOINT ["/usr/bin/tini", "--", "/opt/manamurl/engine/start.sh"]
+USER 59000:59000

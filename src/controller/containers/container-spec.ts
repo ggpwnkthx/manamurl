@@ -1,4 +1,6 @@
+import { assertNever } from "../../shared/bug";
 import { failure, type Outcome, success } from "../../shared/outcome";
+import type { HostEngineFacts } from "./host-engine";
 
 export type ContainerRole = "workspace" | "egress" | "engine" | "helper" | "room";
 
@@ -13,7 +15,9 @@ export type ResourceLimits = {
 };
 
 export type ContainerNetwork =
-  { kind: "none" } | { kind: "network"; name: string; address: string };
+  | { kind: "none" }
+  | { kind: "network"; name: string; address: string }
+  | { kind: "container"; name: string };
 
 export type ContainerSpec = {
   name: string;
@@ -39,6 +43,10 @@ export type SpecReason =
   | "bad_network";
 
 const CONTAINER_USER = "59000:59000"; // ISO-1
+
+export const ENGINE_CAPABILITIES: readonly ["SETUID", "SETGID"] = ["SETUID", "SETGID"]; // NST-20
+
+export const ENGINE_DEVICES: readonly ["/dev/net/tun", "/dev/fuse"] = ["/dev/net/tun", "/dev/fuse"]; // NST-23
 
 // A newer network backend sets arp_notify on a container interface, so a replacement gate announces its address at once.
 // An older backend such as netavark 1.4.0 does not, so each gate sets arp_notify in its own network namespace instead of depending on the backend.
@@ -66,9 +74,20 @@ function isIpv4Address(text: string): boolean {
   return true;
 }
 
-export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecReason> {
+export function renderCreateArgs(
+  spec: ContainerSpec,
+  facts: HostEngineFacts,
+): Outcome<string[], SpecReason | "fact_not_known"> {
   if (!CONTAINER_NAME.test(spec.name)) {
     return failure("bad_name", `${spec.name} is not a container name`);
+  }
+  if (spec.network.kind === "container") {
+    if (spec.role !== "engine") {
+      return failure("bad_name", "the network container belongs only to the engine container");
+    }
+    if (!CONTAINER_NAME.test(spec.network.name)) {
+      return failure("bad_network", `${spec.network.name} is not a container name`);
+    }
   }
   if (spec.network.kind === "network") {
     if (!CONTAINER_NAME.test(spec.network.name)) {
@@ -83,8 +102,30 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
       return failure("bad_label", `${key} is not a name of a Manamurl label`);
     }
   }
+  const engineSecurityArgs: string[] = [];
   if (spec.role === "engine") {
-    return failure("role_not_ready", "the engine container comes with M2-S10");
+    switch (facts.engine) {
+      case "podman":
+        engineSecurityArgs.push("--security-opt", "unmask=ALL");
+        break;
+      case "docker":
+        engineSecurityArgs.push("--security-opt", "systempaths=unconfined");
+        break;
+      default:
+        return assertNever(facts.engine);
+    }
+    engineSecurityArgs.push("--security-opt", "label=disable");
+    switch (facts.appArmor) {
+      case "yes":
+        engineSecurityArgs.push("--security-opt", "apparmor=unconfined");
+        break;
+      case "no":
+        break;
+      case "not_known":
+        return failure("fact_not_known", "It is not known if the host uses AppArmor.");
+      default:
+        return assertNever(facts.appArmor);
+    }
   }
   for (const volume of spec.volumes) {
     if (!VOLUME_NAME.test(volume.name)) {
@@ -127,13 +168,20 @@ export function renderCreateArgs(spec: ContainerSpec): Outcome<string[], SpecRea
     "--cap-drop",
     "ALL",
     "--read-only",
-    "--security-opt",
-    "no-new-privileges",
+    // NST-21: the two map programs need their file capabilities, so the engine container has no no-new-privileges.
+    ...(spec.role === "engine" ? [] : ["--security-opt", "no-new-privileges"]),
     "--security-opt",
     "seccomp=/dev/stdin",
+    ...(spec.role === "engine"
+      ? ENGINE_CAPABILITIES.flatMap((capability) => ["--cap-add", capability])
+      : []),
+    ...(spec.role === "engine" ? ENGINE_DEVICES.flatMap((device) => ["--device", device]) : []),
+    ...engineSecurityArgs,
     ...(spec.network.kind === "none"
       ? ["--network", "none"]
-      : ["--network", spec.network.name, "--ip", spec.network.address]),
+      : spec.network.kind === "container"
+        ? ["--network", `container:${spec.network.name}`]
+        : ["--network", spec.network.name, "--ip", spec.network.address]),
     ...(spec.role === "workspace" ? ["--restart=unless-stopped"] : []),
     ...(spec.interactive === true ? ["--interactive"] : []),
     ...spec.volumes.flatMap((volume) => [

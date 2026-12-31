@@ -2,7 +2,7 @@ import { assertNever } from "../../shared/bug";
 import type { Clock } from "../../shared/clock";
 import type { KernelStatus } from "../../shared/kernel-status";
 import { failure, type Outcome, success } from "../../shared/outcome";
-import { type AuditCheck, auditReport, readAuditReport } from "./audit-report";
+import { type AuditCheck, auditReport, type EngineReport, readAuditReport } from "./audit-report";
 import type { ContainerRole } from "./container-spec";
 import { checkDeviceMounts } from "./device-mounts";
 import type { HostEngine } from "./host-engine";
@@ -101,17 +101,46 @@ export function createAudit(deps: AuditDeps): Audit {
       }
     }
 
+    const reports: Outcome<{ report: EngineReport; raw: unknown }, "absent" | "bad_report">[] = [];
+    for (const target of targets) {
+      reports.push(await readAuditReport(deps.engine, target.name));
+    }
+    let mainContainer: { id: string; name: string } | undefined;
+    for (const [index, target] of targets.entries()) {
+      if (target.role !== "workspace") {
+        continue;
+      }
+      const read = reports[index];
+      if (read === undefined || read.kind !== "success") {
+        continue;
+      }
+      const id = read.value.report.Id;
+      if (typeof id !== "string") {
+        continue;
+      }
+      const rawName = read.value.report.Name;
+      const name = typeof rawName === "string" ? rawName.replace(/^\//, "") : target.name;
+      if (name === "") {
+        continue;
+      }
+      mainContainer = { id, name };
+      break;
+    }
+
     const containers: AuditResult["containers"] = [];
     for (const [index, target] of targets.entries()) {
       const checks: AuditCheck[] = [];
-      const read = await readAuditReport(deps.engine, target.name);
+      const read = reports[index];
+      if (read === undefined) {
+        continue;
+      }
       switch (read.kind) {
         case "failure":
         case "unknown":
           checks.push(missingCheck("container", "ISO-24", read));
           break;
         case "success": {
-          checks.push(...auditReport(target.role, read.value.report));
+          checks.push(...auditReport(target.role, read.value.report, mainContainer));
           const identity = await checkProfileIdentity(deps.engine, target.role, read.value.raw);
           switch (identity.kind) {
             case "failure":

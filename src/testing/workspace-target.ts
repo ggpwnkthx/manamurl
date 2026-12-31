@@ -51,6 +51,7 @@ export type TestChange = {
   projectId?: string;
   displayName?: string;
   network?: WorkspaceNetworkInput;
+  nestedEngine?: boolean;
 };
 
 export type TestWorkspace = {
@@ -269,6 +270,7 @@ export async function makeTestWorkspace(
     source: "https://example.invalid/repo",
   };
   const limits = { processes: 512, memoryMiB: 1024, processors: 1.5 };
+  const nestedEngine = change?.nestedEngine ?? false;
   const network: WorkspaceNetworkInput = change?.network ?? {
     mode: "public",
     rules: { mode: "public" },
@@ -322,6 +324,7 @@ export async function makeTestWorkspace(
         discovery,
         limits,
         network,
+        nestedEngine,
       });
       if (created.kind !== "success") {
         throw new Error(created.message);
@@ -359,6 +362,7 @@ export async function makeTestWorkspace(
       configLabel: config.value,
       network: { kind: "none" },
       env: {},
+      nestedEngine,
     });
     if (change === undefined) {
       const created = await createContainer(engine, spec);
@@ -366,7 +370,7 @@ export async function makeTestWorkspace(
         throw new Error(created.message);
       }
     } else {
-      const rendered = renderCreateArgs(spec);
+      const rendered = renderCreateArgs(spec, engine.facts);
       if (rendered.kind !== "success") {
         throw new Error(rendered.message);
       }

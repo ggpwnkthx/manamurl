@@ -1,4 +1,6 @@
 import baseContainerfile from "../../../images/base/Containerfile" with { type: "text" };
+import engineContainerfile from "../../../images/engine/Containerfile" with { type: "text" };
+import engineStartSh from "../../../images/engine/start.sh" with { type: "text" };
 import helperContainerfile from "../../../images/helper/Containerfile" with { type: "text" };
 import addAgentUserSh from "../../../images/scripts/add-agent-user.sh" with { type: "text" };
 import bundleProgramsSh from "../../../images/scripts/bundle-programs.sh" with { type: "text" };
@@ -17,6 +19,8 @@ export const BASE_CONTAINERFILE: string = baseContainerfile;
 export const BUNDLE_PROGRAMS_SH: string = bundleProgramsSh;
 export const CHECK_SYSTEM_SH: string = checkSystemSh;
 export const CUSTOM_CONTAINERFILE: string = customContainerfile;
+export const ENGINE_CONTAINERFILE: string = engineContainerfile;
+export const ENGINE_START_SH: string = engineStartSh;
 export const FETCH_CLIENTS_SH: string = fetchClientsSh;
 export const FETCH_PACKAGE_SH: string = fetchPackageSh;
 export const HELPER_CONTAINERFILE: string = helperContainerfile;

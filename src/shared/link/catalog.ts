@@ -4,8 +4,6 @@ import { SUPERVISOR_LOG_LIMIT_BYTES } from "../log/memory-log";
 import { WorkspaceName } from "../records/identifiers";
 import { changeAnswerSchema } from "./change-answer";
 import {
-  engineWaitAnswerSchema,
-  engineWaitParamsSchema,
   helloAnswerSchema,
   helloParamsSchema,
   pingParamsSchema,
@@ -93,6 +91,11 @@ const termSchema = z.string().regex(/^[a-z0-9-]{1,64}$/);
 const generationSchema = z.number().int().min(1);
 const INPUT_TEXT_LIMIT_BYTES = 1048576; // addition to the specification
 const textEncoder = new TextEncoder();
+const engineWaitParamsSchema = z.object({ details: z.literal(true).optional() });
+const engineWaitAnswerSchema = z.union([
+  z.boolean(),
+  z.object({ ready: z.boolean(), cause: z.string().optional() }),
+]);
 const supervisorLogParamsSchema = z.object({});
 const supervisorLogAnswerSchema = z.object({
   text: z

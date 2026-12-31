@@ -1,5 +1,5 @@
 import workspaceProfile from "../../../images/seccomp/workspace.json";
-import { failure, type Outcome, success } from "../../shared/outcome";
+import { type Outcome, success } from "../../shared/outcome";
 import type { ContainerRole } from "./container-spec";
 
 export type FlatProfile = {
@@ -40,6 +40,24 @@ type RawProfile = {
 
 const raw: RawProfile = workspaceProfile;
 
+// NST-31: the 14 calls of the table in the specification, in its sequence.
+export const ENGINE_CALLS: readonly string[] = [
+  "clone",
+  "clone3",
+  "unshare",
+  "setns",
+  "mount",
+  "umount",
+  "umount2",
+  "pivot_root",
+  "chroot",
+  "mount_setattr",
+  "move_mount",
+  "open_tree",
+  "sethostname",
+  "setdomainname",
+];
+
 const ARCHITECTURES: Record<"x86_64" | "arm64", string[]> = {
   x86_64: ["SCMP_ARCH_X86_64", "SCMP_ARCH_X86", "SCMP_ARCH_X32"],
   arm64: ["SCMP_ARCH_AARCH64", "SCMP_ARCH_ARM"],
@@ -62,13 +80,7 @@ function flattenRule(rule: RawRule): FlatRule {
   return flat;
 }
 
-export function profileFor(
-  role: ContainerRole,
-  architecture: "x86_64" | "arm64",
-): Outcome<FlatProfile, "role_not_ready"> {
-  if (role === "engine") {
-    return failure("role_not_ready", "the engine container comes with M2-S10");
-  }
+function workspaceSyscalls(architecture: "x86_64" | "arm64"): FlatRule[] {
   const syscalls: FlatRule[] = [];
   for (const rule of raw.syscalls) {
     if (rule.processors !== undefined && !rule.processors.includes(architecture)) {
@@ -76,6 +88,29 @@ export function profileFor(
     }
     syscalls.push(flattenRule(rule));
   }
+  return syscalls;
+}
+
+function engineSyscalls(architecture: "x86_64" | "arm64"): FlatRule[] {
+  const calls = new Set(ENGINE_CALLS);
+  const syscalls: FlatRule[] = [];
+  for (const rule of workspaceSyscalls(architecture)) {
+    const names = rule.names.filter((name) => !calls.has(name));
+    if (names.length === 0) {
+      continue;
+    }
+    syscalls.push({ ...rule, names });
+  }
+  syscalls.push({ names: [...ENGINE_CALLS], action: "SCMP_ACT_ALLOW" });
+  return syscalls;
+}
+
+export function profileFor(
+  role: ContainerRole,
+  architecture: "x86_64" | "arm64",
+): Outcome<FlatProfile, "role_not_ready"> {
+  const syscalls =
+    role === "engine" ? engineSyscalls(architecture) : workspaceSyscalls(architecture);
   return success({
     defaultAction: raw.defaultAction,
     defaultErrnoRet: raw.defaultErrnoRet,

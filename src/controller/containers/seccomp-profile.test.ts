@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { decideCall, type FlatProfile, profileFor } from "./seccomp-profile";
+import { decideCall, ENGINE_CALLS, type FlatProfile, profileFor } from "./seccomp-profile";
 
 function workspaceProfile(architecture: "x86_64" | "arm64"): FlatProfile {
   const result = profileFor("workspace", architecture);
@@ -7,6 +7,37 @@ function workspaceProfile(architecture: "x86_64" | "arm64"): FlatProfile {
     throw new Error(result.message);
   }
   return result.value;
+}
+
+function engineProfile(architecture: "x86_64" | "arm64"): FlatProfile {
+  const result = profileFor("engine", architecture);
+  if (result.kind !== "success") {
+    throw new Error(result.message);
+  }
+  return result.value;
+}
+
+function allNames(profile: FlatProfile): Set<string> {
+  const names = new Set<string>();
+  for (const rule of profile.syscalls) {
+    for (const name of rule.names) {
+      names.add(name);
+    }
+  }
+  return names;
+}
+
+function unconditionalCalls(profile: FlatProfile): Set<string> {
+  const permitted = new Set<string>();
+  for (const name of allNames(profile)) {
+    if (
+      decideCall(profile, name, [0]).action === "SCMP_ACT_ALLOW" &&
+      decideCall(profile, name, [0x7e020000]).action === "SCMP_ACT_ALLOW"
+    ) {
+      permitted.add(name);
+    }
+  }
+  return permitted;
 }
 
 test("ISO-7: the profile refuses the calls that change the isolation", () => {
@@ -109,8 +140,45 @@ test("ISO-7: each processor type has its own rules", () => {
     }
   }
   const engineResult = profileFor("engine", "x86_64");
-  expect(engineResult.kind).toBe("failure");
-  if (engineResult.kind === "failure") {
-    expect(engineResult.reason).toBe("role_not_ready");
+  expect(engineResult.kind).toBe("success");
+});
+
+test("NST-30: the default action is an error", () => {
+  for (const architecture of ["x86_64", "arm64"] as const) {
+    expect(engineProfile(architecture).defaultAction).toBe("SCMP_ACT_ERRNO");
+  }
+});
+
+test("NST-31: the profile adds exactly 14 calls", () => {
+  for (const architecture of ["x86_64", "arm64"] as const) {
+    const workspace = workspaceProfile(architecture);
+    const engine = engineProfile(architecture);
+    const workspaceNames = allNames(workspace);
+    const engineNames = allNames(engine);
+    for (const name of workspaceNames) {
+      expect(engineNames.has(name)).toBe(true);
+    }
+    const workspaceCalls = unconditionalCalls(workspace);
+    const engineCalls = unconditionalCalls(engine);
+    for (const name of workspaceCalls) {
+      expect(engineCalls.has(name)).toBe(true);
+    }
+    const added = new Set<string>();
+    for (const name of engineCalls) {
+      if (!workspaceCalls.has(name)) {
+        added.add(name);
+      }
+    }
+    expect(added).toEqual(new Set(ENGINE_CALLS));
+    expect(added.size).toBe(14);
+  }
+});
+
+test("NST-32: bpf and keyctl are refused", () => {
+  for (const architecture of ["x86_64", "arm64"] as const) {
+    const profile = engineProfile(architecture);
+    for (const name of ["bpf", "keyctl", "fsopen", "init_module", "perf_event_open"]) {
+      expect(decideCall(profile, name, []).action).toBe("SCMP_ACT_ERRNO");
+    }
   }
 });

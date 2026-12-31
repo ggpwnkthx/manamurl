@@ -2,11 +2,13 @@ import { assertNever, Bug } from "../../shared/bug";
 import type { RepositoryInit } from "../../shared/link/catalog";
 import { failure, type Outcome, success, unknown } from "../../shared/outcome";
 import { newOperationId } from "../../shared/records/identifiers";
+import type { StartedImages } from "../../shared/records/lifecycle-data";
 import { type WorkspaceRecord, workspaceKind } from "../../shared/records/projects";
 import { createAudit } from "../containers/audit";
 import { auditRecorder } from "../containers/audit-record";
 import type { ResourceLimits } from "../containers/container-spec";
 import { linkKernelReport } from "../containers/kernel-report";
+import type { Audit } from "../containers/startup-sequence";
 import { ensureVolume } from "../containers/volumes";
 import { createWorkspaceObjects } from "../containers/workspace-objects";
 import { discoveryDataOf } from "../data-model/label-data";
@@ -14,6 +16,7 @@ import { workspaceLabels } from "../data-model/object-labels";
 import { workspaceNames } from "../data-model/object-names";
 import { readAuthor } from "../git-flow/author";
 import { updateRepositoryVolume } from "../git-flow/repository-volume";
+import { startNestedEngine } from "../nested-engine/start-engine";
 import { requestChange } from "../transport/workspace-link";
 import { type AgentCommands, runAgentStep } from "./agent-start";
 import { giveOwner } from "./owner-place";
@@ -46,10 +49,7 @@ function limitsOf(settings: Readonly<Record<string, unknown>>): ResourceLimits {
   };
 }
 
-async function saveImages(
-  context: StartContext,
-  images: { workspace: string; helper: string },
-): Promise<Outcome<true>> {
+async function saveImages(context: StartContext, images: StartedImages): Promise<Outcome<true>> {
   const result = await context.deps.store.transact<string>((tx) => {
     const stored = tx.get(workspaceKind, [context.workspaceId]);
     if (!stored.found) {
@@ -63,7 +63,11 @@ async function saveImages(
       ...stored.item,
       lifecycle: {
         ...lifecycle,
-        images: { workspace: images.workspace, helper: images.helper },
+        images: {
+          workspace: images.workspace,
+          helper: images.helper,
+          ...(images.engine === undefined ? {} : { engine: images.engine }),
+        },
       },
     });
     return success(true);
@@ -230,6 +234,7 @@ async function runContainers(context: StartContext): Promise<Outcome<true>> {
     discovery: discoveryDataOf({ id: record.id, record }, storedProject.item),
     limits: limitsOf(record.startSettings),
     network: network.value,
+    nestedEngine: record.startSettings.nested === true,
   });
   switch (created.kind) {
     case "success":
@@ -256,18 +261,36 @@ async function runContainers(context: StartContext): Promise<Outcome<true>> {
   }
 }
 
-async function runAudit(context: StartContext): Promise<Outcome<true>> {
+function auditFor(context: StartContext, given?: Audit): Outcome<Audit, string> {
+  if (given !== undefined) {
+    return success(given);
+  }
   const link = context.deps.links.get(context.workspaceId);
   if (!link.found) {
     return failure("absent", `There is no link for workspace ${context.workspaceId}.`);
   }
-  const audit = createAudit({
-    engine: context.host.engine,
-    kernelReport: linkKernelReport(link.item),
-    clock: context.deps.clock,
-    record: auditRecorder(context.deps.store, context.workspaceId),
-  });
-  return await audit(context.targets);
+  return success(
+    createAudit({
+      engine: context.host.engine,
+      kernelReport: linkKernelReport(link.item),
+      clock: context.deps.clock,
+      record: auditRecorder(context.deps.store, context.workspaceId),
+    }),
+  );
+}
+
+async function runAudit(context: StartContext, given?: Audit): Promise<Outcome<true>> {
+  const audit = auditFor(context, given);
+  switch (audit.kind) {
+    case "success":
+      return await audit.value(context.targets);
+    case "failure":
+      return failure(audit.reason, audit.message, audit.externalText);
+    case "unknown":
+      return unknown(audit.cause, audit.message, audit.externalText);
+    default:
+      return assertNever(audit);
+  }
 }
 
 async function runCheckout(context: StartContext): Promise<Outcome<true>> {
@@ -320,7 +343,32 @@ async function runCheckout(context: StartContext): Promise<Outcome<true>> {
   }
 }
 
-export function makeStartSteps(images: StartImages, agent: AgentCommands): StartStep[] {
+async function runNestedEngine(context: StartContext, given?: Audit): Promise<Outcome<true>> {
+  const stored = context.deps.store.get(workspaceKind, [context.workspaceId]);
+  if (!stored.found) {
+    return failure("absent", `There is no workspace ${context.workspaceId}.`);
+  }
+  if (stored.item.startSettings.nested !== true) {
+    return success(true);
+  }
+  const audit = auditFor(context, given);
+  switch (audit.kind) {
+    case "success":
+      return await startNestedEngine(context, audit.value);
+    case "failure":
+      return failure(audit.reason, audit.message, audit.externalText);
+    case "unknown":
+      return unknown(audit.cause, audit.message, audit.externalText);
+    default:
+      return assertNever(audit);
+  }
+}
+
+export function makeStartSteps(
+  images: StartImages,
+  agent: AgentCommands,
+  givenAudit?: Audit,
+): StartStep[] {
   return [
     {
       name: "images",
@@ -337,11 +385,17 @@ export function makeStartSteps(images: StartImages, agent: AgentCommands): Start
     },
     {
       name: "audit",
-      run: async (context: StartContext): Promise<Outcome<true>> => await runAudit(context),
+      run: async (context: StartContext): Promise<Outcome<true>> =>
+        await runAudit(context, givenAudit),
     },
     {
       name: "checkout",
       run: async (context: StartContext): Promise<Outcome<true>> => await runCheckout(context),
+    },
+    {
+      name: "nested_engine",
+      run: async (context: StartContext): Promise<Outcome<true>> =>
+        await runNestedEngine(context, givenAudit),
     },
     {
       name: "setup",

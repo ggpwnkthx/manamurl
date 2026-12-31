@@ -1,30 +1,76 @@
 import { expect, test } from "bun:test";
 import { ABSENT, success, unknown } from "../../shared/outcome";
 import { makeRecordingEngine } from "../../testing/recording-engine";
+import { engineContainerSpec } from "../nested-engine/engine-container";
 import {
   type ContainerRole,
   type ContainerSpec,
   type ResourceLimits,
   renderCreateArgs,
 } from "./container-spec";
+import type { HostEngineFacts } from "./host-engine";
 import { mainContainerSpec } from "./main-container";
 import { ensureVolume } from "./volumes";
+
+const PODMAN_FACTS: HostEngineFacts = {
+  engine: "podman",
+  version: "4.0.0",
+  architecture: "x86_64",
+  seccomp: "yes",
+  appArmor: "no",
+};
+
+const DOCKER_FACTS: HostEngineFacts = {
+  engine: "docker",
+  version: "24.0.0",
+  architecture: "x86_64",
+  seccomp: "yes",
+  appArmor: "no",
+};
+
+function engineSpec(): ContainerSpec {
+  return engineContainerSpec({
+    workspaceId: "aaaaaa",
+    projectId: "bbbbbb",
+    image: "localhost/manamurl-test:engine",
+    processLimit: 512,
+    gateAddress: undefined,
+  });
+}
+
+function optionValues(args: readonly string[], option: string): string[] {
+  return args
+    .map((arg, index) => (arg === option ? args[index + 1] : undefined))
+    .filter((value): value is string => value !== undefined);
+}
+
+function engineArgs(facts: HostEngineFacts): string[] {
+  const result = renderCreateArgs(engineSpec(), facts);
+  expect(result.kind).toBe("success");
+  if (result.kind !== "success") {
+    throw new Error(result.message);
+  }
+  return result.value;
+}
 
 test("ISO-1 ISO-2 ISO-3 ISO-4 ISO-8: the arguments of a container have only the permitted settings", () => {
   const roles: ContainerRole[] = ["workspace", "egress", "helper"];
   for (const role of roles) {
-    const result = renderCreateArgs({
-      name: `test-${role}`,
-      role,
-      image: "localhost/manamurl-test:workspace",
-      command: ["tini", "--", "sleep", "1"],
-      network: { kind: "none" },
-      volumes: [],
-      tmpfs: [],
-      limits: { processes: 1 },
-      labels: {},
-      env: {},
-    });
+    const result = renderCreateArgs(
+      {
+        name: `test-${role}`,
+        role,
+        image: "localhost/manamurl-test:workspace",
+        command: ["tini", "--", "sleep", "1"],
+        network: { kind: "none" },
+        volumes: [],
+        tmpfs: [],
+        limits: { processes: 1 },
+        labels: {},
+        env: {},
+      },
+      PODMAN_FACTS,
+    );
     expect(result.kind).toBe("success");
     if (result.kind !== "success") {
       throw new Error(result.message);
@@ -44,18 +90,21 @@ test("ISO-1 ISO-2 ISO-3 ISO-4 ISO-8: the arguments of a container have only the 
 test("ISO-5: the main container and the gate get no-new-privileges", () => {
   const roles: ContainerRole[] = ["workspace", "egress", "helper"];
   for (const role of roles) {
-    const result = renderCreateArgs({
-      name: `test-${role}`,
-      role,
-      image: "localhost/manamurl-test:workspace",
-      command: ["tini", "--", "sleep", "1"],
-      network: { kind: "none" },
-      volumes: [],
-      tmpfs: [],
-      limits: { processes: 1 },
-      labels: {},
-      env: {},
-    });
+    const result = renderCreateArgs(
+      {
+        name: `test-${role}`,
+        role,
+        image: "localhost/manamurl-test:workspace",
+        command: ["tini", "--", "sleep", "1"],
+        network: { kind: "none" },
+        volumes: [],
+        tmpfs: [],
+        limits: { processes: 1 },
+        labels: {},
+        env: {},
+      },
+      PODMAN_FACTS,
+    );
     expect(result.kind).toBe("success");
     if (result.kind !== "success") {
       throw new Error(result.message);
@@ -70,18 +119,21 @@ test("ISO-5: the main container and the gate get no-new-privileges", () => {
 
 test("ISO-10: a volume name with a slash is refused before the engine", async () => {
   for (const name of ["a/b", "/etc"]) {
-    const result = renderCreateArgs({
-      name: "test-workspace",
-      role: "workspace",
-      image: "localhost/manamurl-test:workspace",
-      command: ["tini", "--", "sleep", "1"],
-      network: { kind: "none" },
-      volumes: [{ name, at: "/x", readOnly: false }],
-      tmpfs: [],
-      limits: { processes: 1 },
-      labels: {},
-      env: {},
-    });
+    const result = renderCreateArgs(
+      {
+        name: "test-workspace",
+        role: "workspace",
+        image: "localhost/manamurl-test:workspace",
+        command: ["tini", "--", "sleep", "1"],
+        network: { kind: "none" },
+        volumes: [{ name, at: "/x", readOnly: false }],
+        tmpfs: [],
+        limits: { processes: 1 },
+        labels: {},
+        env: {},
+      },
+      PODMAN_FACTS,
+    );
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
       expect(result.reason).toBe("bad_volume");
@@ -98,18 +150,21 @@ test("ISO-10: a volume name with a slash is refused before the engine", async ()
 
 test("ISO-11: a mount path with a colon is refused before the engine", () => {
   for (const at of ["/a:b", "/a/../b"]) {
-    const result = renderCreateArgs({
-      name: "test-workspace",
-      role: "workspace",
-      image: "localhost/manamurl-test:workspace",
-      command: ["tini", "--", "sleep", "1"],
-      network: { kind: "none" },
-      volumes: [{ name: "v", at, readOnly: false }],
-      tmpfs: [],
-      limits: { processes: 1 },
-      labels: {},
-      env: {},
-    });
+    const result = renderCreateArgs(
+      {
+        name: "test-workspace",
+        role: "workspace",
+        image: "localhost/manamurl-test:workspace",
+        command: ["tini", "--", "sleep", "1"],
+        network: { kind: "none" },
+        volumes: [{ name: "v", at, readOnly: false }],
+        tmpfs: [],
+        limits: { processes: 1 },
+        labels: {},
+        env: {},
+      },
+      PODMAN_FACTS,
+    );
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
       expect(result.reason).toBe("bad_path");
@@ -188,6 +243,7 @@ test("ISO-14 ISO-15 ISO-16 ISO-17: each tmpfs has its options", () => {
       network: { kind: "none" },
       env: {},
     }),
+    PODMAN_FACTS,
   );
   expect(result.kind).toBe("success");
   if (result.kind !== "success") {
@@ -203,6 +259,7 @@ test("ISO-14 ISO-15 ISO-16 ISO-17: each tmpfs has its options", () => {
 test("ISO-18 ISO-19 ISO-20: only positive limits go to the engine", () => {
   const full = renderCreateArgs(
     workspaceSpec({ processes: 512, memoryMiB: 1024, processors: 1.5 }),
+    PODMAN_FACTS,
   );
   expect(full.kind).toBe("success");
   if (full.kind !== "success") {
@@ -219,7 +276,7 @@ test("ISO-18 ISO-19 ISO-20: only positive limits go to the engine", () => {
   ]);
 
   for (const limits of [{ processes: 512 }, { processes: 512, memoryMiB: 0, processors: 0 }]) {
-    const result = renderCreateArgs(workspaceSpec(limits));
+    const result = renderCreateArgs(workspaceSpec(limits), PODMAN_FACTS);
     expect(result.kind).toBe("success");
     if (result.kind !== "success") {
       throw new Error(result.message);
@@ -234,7 +291,7 @@ test("ISO-18 ISO-19 ISO-20: only positive limits go to the engine", () => {
 
   for (const value of [-1, Number.NaN]) {
     for (const field of ["processes", "memoryMiB", "processors"] as const) {
-      const result = renderCreateArgs(workspaceSpec(limitsWith(field, value)));
+      const result = renderCreateArgs(workspaceSpec(limitsWith(field, value)), PODMAN_FACTS);
       expect(result.kind).toBe("failure");
       if (result.kind === "failure") {
         expect(result.reason).toBe("bad_limit");
@@ -243,7 +300,7 @@ test("ISO-18 ISO-19 ISO-20: only positive limits go to the engine", () => {
     }
   }
   for (const value of [0, 1.5]) {
-    const result = renderCreateArgs(workspaceSpec(limitsWith("processes", value)));
+    const result = renderCreateArgs(workspaceSpec(limitsWith("processes", value)), PODMAN_FACTS);
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
       expect(result.reason).toBe("bad_limit");
@@ -253,36 +310,42 @@ test("ISO-18 ISO-19 ISO-20: only positive limits go to the engine", () => {
 
 test("EGR-6: a network address that is not valid makes no container", () => {
   for (const address of ["10.213.7", "10.213.7.300", "::1"]) {
-    const result = renderCreateArgs({
-      name: "test-workspace",
-      role: "workspace",
-      image: "localhost/manamurl-test:workspace",
-      command: ["tini", "--", "sleep", "1"],
-      network: { kind: "network", name: "n", address },
-      volumes: [],
-      tmpfs: [],
-      limits: { processes: 1 },
-      labels: {},
-      env: {},
-    });
+    const result = renderCreateArgs(
+      {
+        name: "test-workspace",
+        role: "workspace",
+        image: "localhost/manamurl-test:workspace",
+        command: ["tini", "--", "sleep", "1"],
+        network: { kind: "network", name: "n", address },
+        volumes: [],
+        tmpfs: [],
+        limits: { processes: 1 },
+        labels: {},
+        env: {},
+      },
+      PODMAN_FACTS,
+    );
     expect(result.kind).toBe("failure");
     if (result.kind === "failure") {
       expect(result.reason).toBe("bad_network");
       expect(result.message).toBe(`${address} is not an IPv4 address`);
     }
   }
-  const result = renderCreateArgs({
-    name: "test-workspace",
-    role: "workspace",
-    image: "localhost/manamurl-test:workspace",
-    command: ["tini", "--", "sleep", "1"],
-    network: { kind: "network", name: "n", address: "10.213.7.19" },
-    volumes: [],
-    tmpfs: [],
-    limits: { processes: 1 },
-    labels: {},
-    env: {},
-  });
+  const result = renderCreateArgs(
+    {
+      name: "test-workspace",
+      role: "workspace",
+      image: "localhost/manamurl-test:workspace",
+      command: ["tini", "--", "sleep", "1"],
+      network: { kind: "network", name: "n", address: "10.213.7.19" },
+      volumes: [],
+      tmpfs: [],
+      limits: { processes: 1 },
+      labels: {},
+      env: {},
+    },
+    PODMAN_FACTS,
+  );
   expect(result.kind).toBe("success");
   if (result.kind === "success") {
     const networkAt = result.value.indexOf("--network");
@@ -297,18 +360,21 @@ test("EGR-6: a network address that is not valid makes no container", () => {
 
 test("EGR-51 EGR-52: a gate announces its address in its own network namespace", () => {
   const image = "localhost/manamurl-test:workspace";
-  const gate = renderCreateArgs({
-    name: "test-egress",
-    role: "egress",
-    image,
-    command: ["tini", "--", "sleep", "1"],
-    network: { kind: "network", name: "n", address: "10.213.7.18" },
-    volumes: [],
-    tmpfs: [],
-    limits: { processes: 1 },
-    labels: {},
-    env: {},
-  });
+  const gate = renderCreateArgs(
+    {
+      name: "test-egress",
+      role: "egress",
+      image,
+      command: ["tini", "--", "sleep", "1"],
+      network: { kind: "network", name: "n", address: "10.213.7.18" },
+      volumes: [],
+      tmpfs: [],
+      limits: { processes: 1 },
+      labels: {},
+      env: {},
+    },
+    PODMAN_FACTS,
+  );
   expect(gate.kind).toBe("success");
   if (gate.kind !== "success") {
     throw new Error(gate.message);
@@ -323,22 +389,121 @@ test("EGR-51 EGR-52: a gate announces its address in its own network namespace",
   expect(sysctlAt).toBeLessThan(gate.value.indexOf(image));
 
   for (const role of ["workspace", "helper", "room"] as const) {
-    const result = renderCreateArgs({
-      name: `test-${role}`,
-      role,
-      image,
-      command: ["tini", "--", "sleep", "1"],
-      network: { kind: "network", name: "n", address: "10.213.7.19" },
-      volumes: [],
-      tmpfs: [],
-      limits: { processes: 1 },
-      labels: {},
-      env: {},
-    });
+    const result = renderCreateArgs(
+      {
+        name: `test-${role}`,
+        role,
+        image,
+        command: ["tini", "--", "sleep", "1"],
+        network: { kind: "network", name: "n", address: "10.213.7.19" },
+        volumes: [],
+        tmpfs: [],
+        limits: { processes: 1 },
+        labels: {},
+        env: {},
+      },
+      PODMAN_FACTS,
+    );
     expect(result.kind).toBe("success");
     if (result.kind !== "success") {
       throw new Error(result.message);
     }
     expect(result.value).not.toContain("--sysctl");
+  }
+});
+
+test("NST-2: only the engine container can join a container", () => {
+  const result = renderCreateArgs(
+    {
+      name: "test-workspace",
+      role: "workspace",
+      image: "localhost/manamurl-test:workspace",
+      command: ["tini", "--", "sleep", "1"],
+      network: { kind: "container", name: "manamurl-aaaaaa" },
+      volumes: [],
+      tmpfs: [],
+      limits: { processes: 1 },
+      labels: {},
+      env: {},
+    },
+    PODMAN_FACTS,
+  );
+  expect(result.kind).toBe("failure");
+  if (result.kind === "failure") {
+    expect(result.reason).toBe("bad_name");
+    expect(result.message).toBe("the network container belongs only to the engine container");
+  }
+});
+
+test("NST-20 NST-21: the two capabilities and no other", () => {
+  const args = engineArgs(PODMAN_FACTS);
+  expect(optionValues(args, "--cap-drop")).toEqual(["ALL"]);
+  expect(optionValues(args, "--cap-add")).toEqual(["SETUID", "SETGID"]);
+  expect(args.some((arg) => arg.includes("no-new-privileges"))).toBe(false);
+});
+
+test("NST-23: the two devices and no other", () => {
+  const args = engineArgs(PODMAN_FACTS);
+  expect(optionValues(args, "--device")).toEqual(["/dev/net/tun", "/dev/fuse"]);
+});
+
+test("NST-25 NST-26: each engine gets its path option", () => {
+  const podman = optionValues(engineArgs(PODMAN_FACTS), "--security-opt");
+  expect(podman).toContain("unmask=ALL");
+  expect(podman.some((value) => value.includes("systempaths"))).toBe(false);
+
+  const docker = optionValues(engineArgs(DOCKER_FACTS), "--security-opt");
+  expect(docker).toContain("systempaths=unconfined");
+  expect(docker.some((value) => value.includes("unmask"))).toBe(false);
+});
+
+test("NST-27 NST-28: the access control options", () => {
+  const withAppArmor = optionValues(
+    engineArgs({ ...PODMAN_FACTS, appArmor: "yes" }),
+    "--security-opt",
+  );
+  expect(withAppArmor).toContain("apparmor=unconfined");
+  expect(withAppArmor).toContain("label=disable");
+
+  const withoutAppArmor = optionValues(
+    engineArgs({ ...PODMAN_FACTS, appArmor: "no" }),
+    "--security-opt",
+  );
+  expect(withoutAppArmor).not.toContain("apparmor=unconfined");
+  expect(withoutAppArmor).toContain("label=disable");
+
+  const notKnown = renderCreateArgs(engineSpec(), { ...PODMAN_FACTS, appArmor: "not_known" });
+  expect(notKnown.kind).toBe("failure");
+  if (notKnown.kind === "failure") {
+    expect(notKnown.reason).toBe("fact_not_known");
+  }
+});
+
+test("NST-20: the other roles did not change", () => {
+  const roles: ContainerRole[] = ["workspace", "egress", "helper"];
+  for (const role of roles) {
+    const result = renderCreateArgs(
+      {
+        name: `test-${role}`,
+        role,
+        image: "localhost/manamurl-test:workspace",
+        command: ["tini", "--", "sleep", "1"],
+        network: { kind: "none" },
+        volumes: [],
+        tmpfs: [],
+        limits: { processes: 1 },
+        labels: {},
+        env: {},
+      },
+      { ...DOCKER_FACTS, appArmor: "yes" },
+    );
+    expect(result.kind).toBe("success");
+    if (result.kind !== "success") {
+      throw new Error(result.message);
+    }
+    const args = result.value;
+    expect(args).not.toContain("--cap-add");
+    expect(args).not.toContain("--device");
+    expect(args.some((arg) => arg.includes("unconfined"))).toBe(false);
   }
 });

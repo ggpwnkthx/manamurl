@@ -15,7 +15,7 @@ export function goodReport(
     IpcMode: "shareable",
     UsernsMode: "",
     UTSMode: "",
-    NetworkMode: "",
+    NetworkMode: role === "engine" ? "container:manamurl-workspace-test" : "",
   };
   if (engine === "docker") {
     hostConfig.CapDrop = ["ALL"];

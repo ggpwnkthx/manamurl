@@ -11,6 +11,7 @@ import type {
   InspectReply,
   ProgramReply,
 } from "../controller/containers/host-engine";
+import type { Audit } from "../controller/containers/startup-sequence";
 import { workspaceLabels } from "../controller/data-model/object-labels";
 import { workspaceNames } from "../controller/data-model/object-names";
 import type { Logger } from "../controller/diagnostics/logger";
@@ -68,6 +69,7 @@ export type BenchOptions = {
   workspaces?: number;
   supervisor?: SupervisorScript;
   faults?: StoreFaults;
+  audit?: Audit;
 };
 
 export type LifecycleBench = {
@@ -316,6 +318,7 @@ type BenchContainer = {
   id: string;
   image: string;
   labels: Record<string, string>;
+  env?: Record<string, string>;
   running: boolean;
   exitCode?: number;
   outOfMemory?: boolean;
@@ -718,6 +721,7 @@ export class BenchEngine implements HostEngine {
       id,
       image: existing?.image ?? "",
       labels: existing?.labels ?? {},
+      ...(existing?.env === undefined ? {} : { env: existing.env }),
       running: state.running,
       ...(state.exitCode === undefined ? {} : { exitCode: state.exitCode }),
       ...(state.outOfMemory === undefined ? {} : { outOfMemory: state.outOfMemory }),
@@ -863,6 +867,7 @@ export class BenchEngine implements HostEngine {
     let name: string | undefined;
     let image = "";
     const labels: Record<string, string> = {};
+    const env: Record<string, string> = {};
     let index = 1;
     while (index < args.length) {
       const token = args[index];
@@ -878,6 +883,19 @@ export class BenchEngine implements HostEngine {
         const pair = args[index + 1];
         if (pair !== undefined) {
           addLabel(labels, pair);
+        }
+        index += 2;
+        continue;
+      }
+      if (token === "--env") {
+        const pair = args[index + 1];
+        if (pair !== undefined) {
+          const separator = pair.indexOf("=");
+          if (separator === -1) {
+            env[pair] = "";
+          } else {
+            env[pair.slice(0, separator)] = pair.slice(separator + 1);
+          }
         }
         index += 2;
         continue;
@@ -916,7 +934,14 @@ export class BenchEngine implements HostEngine {
     }
     const id = `container-${data.nextId}`;
     data.nextId += 1;
-    data.containers.push({ name, id, image, labels, running: false });
+    data.containers.push({
+      name,
+      id,
+      image,
+      labels,
+      ...(Object.keys(env).length === 0 ? {} : { env }),
+      running: false,
+    });
     this.writeState(data);
     return success({ stdout: id, stderr: "" });
   }
@@ -939,6 +964,7 @@ export class BenchEngine implements HostEngine {
       id: existing.id,
       image: existing.image,
       labels: existing.labels,
+      ...(existing.env === undefined ? {} : { env: existing.env }),
       running: true,
     };
     this.writeState(data);
@@ -1053,6 +1079,11 @@ export class BenchEngine implements HostEngine {
         Config: {
           Image: container.image,
           Labels: { ...container.labels },
+          ...(container.env === undefined
+            ? {}
+            : {
+                Env: Object.entries(container.env).map(([name, value]) => `${name}=${value}`),
+              }),
         },
         NetworkSettings: { Networks: {} },
       }),
@@ -1103,7 +1134,22 @@ async function repositoryHead(path: string): Promise<string> {
   return "0".repeat(40);
 }
 
-const DEFAULT_IMAGES: StartImages = async () => success({ workspace: "w1", helper: "h1" });
+const DEFAULT_IMAGES: StartImages = async (context) => {
+  const stored = context.deps.store.get(workspaceKind, [context.workspaceId]);
+  const images = stored.found ? stored.item.lifecycle?.images : undefined;
+  const nested = stored.found && stored.item.startSettings.nested === true;
+  if (nested) {
+    return success({
+      workspace: images?.workspace ?? "w1",
+      helper: images?.helper ?? "h1",
+      engine: images?.engine ?? "e1",
+    });
+  }
+  return success({
+    workspace: images?.workspace ?? "w1",
+    helper: images?.helper ?? "h1",
+  });
+};
 
 const DEFAULT_AGENT: AgentCommands = {
   first: () => ["bash"],
@@ -1112,8 +1158,8 @@ const DEFAULT_AGENT: AgentCommands = {
   promptRoute: "terminal",
 };
 
-function defaultStartSteps(): StartStep[] {
-  return makeStartSteps(DEFAULT_IMAGES, DEFAULT_AGENT).map((step) => {
+function defaultStartSteps(audit?: Audit): StartStep[] {
+  return makeStartSteps(DEFAULT_IMAGES, DEFAULT_AGENT, audit).map((step) => {
     if (step.name === "audit" || step.name === "repository") {
       return {
         name: step.name,
@@ -1331,7 +1377,7 @@ export async function makeLifecycleBench(options?: BenchOptions): Promise<Lifecy
   const locks = new WorkspaceLocks();
 
   const steps: readonly StartStep[] =
-    options?.steps === undefined ? defaultStartSteps() : [...options.steps];
+    options?.steps === undefined ? defaultStartSteps(options?.audit) : [...options.steps];
 
   const defaultLifecycle: LifecycleData = {
     taskPrompt: "Test task",

@@ -10,7 +10,9 @@ import type { Frame } from "../shared/link/frames";
 import { PROTOCOL } from "../shared/link/protocol";
 import type { HelloAnswer } from "../shared/link/schemas";
 import { type LinkHandlers, LinkSession, type RequestReason } from "../shared/link/session";
+import { NESTED_ENGINE_ADDRESS } from "../shared/nested-engine";
 import { ABSENT, failure, found, type Outcome, success, unknown } from "../shared/outcome";
+import { waitForEngine } from "./engine-wait";
 import { fileHandlers } from "./files";
 import { tcpOpenHandler } from "./forward";
 import { startGuestSocket } from "./guest-socket";
@@ -57,7 +59,7 @@ export const SUPERVISOR_FUNCTIONS: {
   supports: readonly string[];
   needs: readonly string[];
 } = {
-  supports: ["tcp.confirm", "file.version"],
+  supports: ["tcp.confirm", "file.version", "engine.details"],
   needs: [],
 };
 
@@ -478,6 +480,14 @@ export async function startSupervisor(
       return success(answer);
     };
     handlers.ping = async () => success("pong");
+    handlers["engine.wait"] = async (rawParams) => {
+      const params = rawParams as { details?: true };
+      const result = await waitForEngine(deps.clock, NESTED_ENGINE_ADDRESS);
+      if (params.details === true) {
+        return success(result);
+      }
+      return success(result.ready);
+    };
     for (const part of deps.parts) {
       const partHandlers = part.handlers?.(session) ?? {};
       for (const [name, handler] of Object.entries(partHandlers)) {

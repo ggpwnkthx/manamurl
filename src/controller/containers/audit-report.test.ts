@@ -28,6 +28,23 @@ function checkOf(role: ContainerRole, raw: unknown, id: string): AuditCheck {
   return check;
 }
 
+const MAIN_CONTAINER = {
+  id: "0123456789abcdef0123456789abcdef",
+  name: "manamurl-workspace-test",
+};
+
+function engineChecksOf(raw: unknown): AuditCheck[] {
+  return auditReport("engine", reportOf(raw), MAIN_CONTAINER);
+}
+
+function engineCheckOf(raw: unknown, id: string): AuditCheck {
+  const check = engineChecksOf(raw).find((entry) => entry.id === id);
+  if (check === undefined) {
+    throw new Error(`the audit has no check ${id}`);
+  }
+  return check;
+}
+
 test("ISO-25: only the value false for Privileged passes", () => {
   for (const role of ROLES) {
     for (const engine of ENGINES) {
@@ -331,4 +348,65 @@ test("ISO-31: each socket name in a source or destination is refused", () => {
     expect(checkOf("workspace", inDestination, "sockets").state).toBe("fail");
     expect(checkOf("workspace", inDestination, "mount-types").state).toBe("ok");
   }
+});
+
+test("NST-22: an added capability is refused", () => {
+  const good = engineChecksOf(goodReport("engine", "podman"));
+  expect(good.map((check) => check.state)).toEqual(good.map(() => "ok"));
+
+  const addedBase = goodReport("engine", "podman");
+  const added = {
+    ...addedBase,
+    HostConfig: {
+      ...(addedBase.HostConfig as Record<string, unknown>),
+      CapAdd: ["SYS_ADMIN"],
+    },
+  };
+  const addedCheck = engineCheckOf(added, "capabilities");
+  expect(addedCheck.state).toBe("fail");
+  expect(addedCheck.found).toContain("SYS_ADMIN");
+
+  const bounding = { ...addedBase, BoundingCaps: ["SYS_ADMIN"] };
+  const boundingCheck = engineCheckOf(bounding, "capabilities");
+  expect(boundingCheck.state).toBe("fail");
+  expect(boundingCheck.found).toContain("SYS_ADMIN");
+});
+
+test("NST-24: a third device is refused", () => {
+  const base = goodReport("engine", "podman");
+  const hostConfig = { ...(base.HostConfig as Record<string, unknown>) };
+  const raw = {
+    ...base,
+    HostConfig: {
+      ...hostConfig,
+      Devices: [
+        { PathOnHost: "/dev/net/tun" },
+        { PathOnHost: "/dev/fuse" },
+        { PathOnHost: "/dev/kvm" },
+      ],
+    },
+  };
+  const check = engineCheckOf(raw, "devices");
+  expect(check.state).toBe("fail");
+  expect(check.found).toContain("/dev/kvm");
+});
+
+test("NST-22: the main container still permits no capability", () => {
+  const base = goodReport("workspace", "podman");
+  const hostConfig = { ...(base.HostConfig as Record<string, unknown>) };
+  const raw = {
+    ...base,
+    HostConfig: { ...hostConfig, CapAdd: ["SETUID"] },
+  };
+  expect(checkOf("workspace", raw, "capabilities").state).toBe("fail");
+});
+
+test("NST-24: the network of a different container is refused", () => {
+  const base = goodReport("engine", "podman");
+  const hostConfig = { ...(base.HostConfig as Record<string, unknown>) };
+  const raw = {
+    ...base,
+    HostConfig: { ...hostConfig, NetworkMode: "container:manamurl-other1" },
+  };
+  expect(engineCheckOf(raw, "engine-network").state).toBe("fail");
 });

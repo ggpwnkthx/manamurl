@@ -25,6 +25,7 @@ const INPUT: WorkspaceObjectsInput = {
   },
   limits: { processes: 512, memoryMiB: 1024, processors: 1.5 },
   network: { mode: "public", rules: { mode: "public" } },
+  nestedEngine: false,
 };
 
 test("ISO-43 ISO-44: a host without seccomp makes no object", async () => {

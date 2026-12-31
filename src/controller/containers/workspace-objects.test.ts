@@ -31,6 +31,7 @@ const INPUT: WorkspaceObjectsInput = {
   },
   limits: { processes: 512, memoryMiB: 1024, processors: 1.5 },
   network: { mode: "public", rules: { mode: "public" } },
+  nestedEngine: false,
 };
 
 function isCreateContainer(call: { method: string; args: string[] }): boolean {
