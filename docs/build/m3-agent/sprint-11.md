@@ -130,7 +130,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
 **Goal.** The controller can start a snapshot with one link request, sees its progress, and a repeat of the request starts nothing.
 
 **Steps**
-1. In `src/shared/link/catalog.ts`, replace the `notReady` schemas of rows `repo.snapshot` and `snapshot`: `repo.snapshot` has parameters `{ op: string }` and answer `changeAnswerSchema`; `snapshot` has `params: stateEventSchema` (the wrapper of `src/shared/link/schemas.ts`, as the other state events, so `isStateEventEntry` of `workspace-link.ts` routes it), and `watchSnapshot` parses its `changes.set` with `snapshotEventSchema`. `op` is the operation identifier.
+1. In `catalog.ts`, replace the `notReady` schemas of rows `repo.snapshot` and `snapshot`: `repo.snapshot` has parameters `{ op: string }` and answer `changeAnswerSchema`; `snapshot` has `params: stateEventSchema` (the wrapper of `schemas.ts`, as the other state events); the snapshot watcher parses its `changes.set` with `snapshotEventSchema`. `op` is the operation identifier.
 2. In `snapshot-request.ts`, export `makeSnapshotHandler`. `take` is `takeSnapshot` by default, so that a test can give a different function.
 3. For a new `op`, make a `SnapshotProgress` with `clock`, `events` and `op`, start `take(repo, { onProgress })` without a wait for its end, and answer at once with `{ state: "done", result: { operation: op } }`.
 4. Give each value of `onProgress` to `examined` and `saved` of the `SnapshotProgress`. At the end, keep the report in memory with its `op`, then call `finish` with `ok: true`, the reference of `snapshot`, `complete` and the paths of `omitted`. A failed report gives `ok: false` and `failure` as the message.
@@ -451,7 +451,7 @@ Expected: `4 pass`, `0 fail`; `2 pass`, `0 fail`; exit code 0.
 3. For each tag that leads to a commit outside `known`, return `tags/<tag>`. The commit of an annotated tag is the identifier of its tag object. Return a tag of a tree or of a file always.
 4. For each line of `git stash list --format=%H`, return `stash/<number>`. The newest one has the number 0.
 5. In `takeSnapshot`, call it with `options.known`. If this is absent, `known` is the list of the commits of `git for-each-ref --format=%(objectname) refs/remotes/origin/`.
-6. Set `refs/manamurl/snapshot/<name>` for each entry and add it to `report.refs`. Delete each name below `refs/manamurl/snapshot/` that is not in the new list.
+6. Set `refs/manamurl/snapshot/<name>` for each entry and add it to `report.refs`. Delete each name below `refs/manamurl/snapshot/` that is not a name in `report.refs` (the snapshot reference stays).
 7. If `listOtherCommits` gives `failure` or `unknown`, return the failed report of T01 step 7.
 
 **Tests**
