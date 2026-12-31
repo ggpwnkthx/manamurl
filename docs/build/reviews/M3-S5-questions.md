@@ -270,3 +270,42 @@
 - Proposal: a, because `result-not-known` is the table-28 code for an effect that is not known, the words name the effect and the next action, and the store message is already a sentence from M0-S2.
 - Evidence: M3-S4-T08 problem example in M3-S1-T08c/M3-S4 cards uses `makeError` with all six fields; `Problems.raise` signature in M0-S4-T08; M3-S5-T12 step 6 gives only the key.
 - Status: open
+
+## M3-S5 question 22 The result of say --queue is not given when queue.add fails
+
+- Task: M3-S5-T14
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T14 step 1
+- Quote: "In `messages.ts`, `say --queue` calls `queue.add` and gives a wait with `The message is in the message queue at position <n>.`"
+- Problem: `queue.add` returns a failure with `resource-limit` or another `QueueRefusal` (for example a text above 100000 characters or a full queue). The card does not say what `say --queue` returns then: the `what`, `cause` and exit code of this failure are not given.
+- Options: (a) use `resultOf` on the call outcome with what `The text did not go into the message queue.` and text `The message is in the message queue at position <position>.`, so the server cause and next step are printed and the exit code is 1; (b) a `commandFailure` with the returned error code and the server message as cause
+- Proposal: a, because `queue.add` returns the server error with its cause and next step, and `output.ts` already formats `resultOf` failures (M3-S2-T04).
+- Evidence: M3-S5-T07 step 4 returns `resource-limit` failures with messages; M3-S5-T14 step 1 names only the successful wait text; M3-S2-T04 `resultOf` takes a `what` and a `toText`.
+- Status: open
+
+## M3-S5 question 23 The output of queue without a workspace is not given
+
+- Task: M3-S5-T14b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T14b step 1
+- Quote: "Without a workspace, it does this for each workspace whose queue has an entry."
+- Problem: The table has only the columns `POSITION`, `TEXT`, `STATUS` and `CAUSE`, so with several workspaces a person cannot tell which queue a row belongs to, and the card does not say whether it prints one table for each workspace with a heading, or one combined table with the workspace name.
+- Options: (a) one table for each workspace, preceeded by a line `<workspace name>:` on standard output, in the order of `objects.workspace`; (b) one table with an added `WORKSPACE` column; (c) one table with no workspace name
+- Proposal: a, because the columns of step 1 keep their given names and each queue is shown separately, as `queue [workspace]` shows it.
+- Evidence: M3-S5-T14b step 1 names only the four columns and says "for each workspace whose queue has an entry"; `QueueEntry` has `workspaceId` but no workspace name.
+- Status: open
+
+## M3-S5 question 24 The failure messages and CLI result of askYesNo without a terminal are not given
+
+- Task: M3-S5-T14b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T14b Gives row `askYesNo` and step 5
+- Quote: "`askYesNo(question: string, context: CliContext): Promise<Outcome<true, \"refused\" | \"no-terminal\">>`" and "Without a terminal, it fails and changes nothing."
+- Problem: `Outcome` failures need a message. `confirmEffect` of M3-S2-T09b gives `The person did not confirm.` for the answer `n`, but the card gives no message for `no-terminal`, and for `queue clear` it gives neither the exit code nor the `what`/`cause`/`next` of the failure or the text when the answer is `n` or there is no terminal.
+- Options: (a) `askYesNo` gives `failure("refused", "The person did not confirm.")` and `failure("no-terminal", "The question needs a terminal.")`; `queue clear` maps both to `commandFailure("confirmation-necessary", "The message queue was not cleared.", <message>)`, exit code 1; (b) `no-terminal` gives another message and `queue clear` returns `waits`
+- Proposal: a, because `confirmResult` of M3-S2-T09b maps `refused` to `commandFailure("confirmation-necessary", ...)`, and the card says clear changes nothing without a terminal, not that it waits.
+- Evidence: M3-S2-T09b step 2 gives the refusal message `The person did not confirm.`; M3-S2-T09b step 5 maps `refused` to `confirmation-necessary`; M3-S5-T14b step 5 names no message or result.
+- Status: open

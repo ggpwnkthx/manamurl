@@ -1272,12 +1272,14 @@ Expected: `8 pass`, `0 fail`; `7 pass`, `0 fail`; exit code 0.
   - `queue.delete` in `src/shared/api/queue.ts`: `queue.delete({ id: string; workspaceId?: string; revision: number }): { items: QueueEntry[]; order: string[] }` (M3-S5-T07b)
   - `queue.send` in `src/shared/api/queue.ts`: `queue.send({ workspaceId: string; id?: string; text?: string; force?: string }): Delivery` (M3-S5-T07b)
   - `messageResult` in `src/cli/output.ts`: `messageResult(delivery: Delivery, workspace?: string): CommandResult` (M3-S5-T14)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
+  - `selectWorkspace` in `src/cli/select.ts`: `selectWorkspace(name: string, workspaces: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
 
 **Goal.** A person sees and changes the queue of one workspace, and an old position or revision changes nothing.
 
 **Steps**
-1. In `queue.ts`, export `QUEUE_COMMANDS`, and let `COMMANDS` include it. `queue [workspace]` reads `queue.list` and prints a table with `POSITION`, `TEXT` (at most 60 characters), `STATUS` and `CAUSE`. For a paused queue, the last line is `The queue is paused.` Without a workspace, it does this for each workspace whose queue has an entry.
-2. `queue add`, `edit`, `move`, `now`, `rm`, `clear`, `pause` and `resume` use the methods `queue.*`. `now` uses `queue.send` with the `id`, and gives its answer to `messageResult`.
+1. In `queue.ts`, export `QUEUE_COMMANDS`, and let `COMMANDS` include it. `queue [workspace]` reads `queue.list` and prints a table with `POSITION`, `TEXT` (at most 60 characters), `STATUS` and `CAUSE`. For a paused queue, the last line is `The queue is paused.` Without a workspace, it calls `state` and does this for each workspace in `objects.workspace` whose queue has an entry.
+2. `queue add`, `edit`, `move`, `now`, `rm`, `clear`, `pause` and `resume` call `state`, select the workspace in `objects.workspace` with `selectWorkspace`, and use the methods `queue.*`. `now` uses `queue.send` with the `id` and gives its answer to `messageResult`.
 3. `edit`, `move`, `now` and `rm` read `queue.list` immediately before, take the entry at the position, and send its identifier. `edit`, `move` and `rm` also send the revision of this answer. There is no option `--revision`.
 4. A position that is not a whole number is a usage failure with `<text> is not a position.` A position that the list does not have fails with `The queue has no position <n>.` The error `revision-old` prints the new list on standard error and gives 1.
 5. In `confirm.ts`, export `askYesNo`, the question that `confirmEffect` already contains. `queue clear` prints the entries on standard error, asks `Continue? [y/N]` with it, and sends the revision that it showed. Without a terminal, it fails and changes nothing.
@@ -1318,6 +1320,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `writeScriptedDefinition` in `src/testing/scripted-harness/definition.ts`: `writeScriptedDefinition(directories: ManamurlDirectories): Promise<void>` (M3-S3-T02b)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12)
 
 **Goal.** One script shows messages that arrive one time, wait, and are not known.
 
