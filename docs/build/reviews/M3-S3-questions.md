@@ -116,3 +116,29 @@
 - Proposal: a, because TST-11 says the lifecycle tests use the scripted harness, and the alternative leaves a rule that names files it cannot change.
 - Evidence: `for f in tests/e2e/*.test.ts; do grep -l 'createWorkspace(' "$f"; done` lists the twelve files; `grep -L -E 'startScriptedWorkspace|buildScripted|"scripted"'` on the other nine returns all nine.
 - Status: open
+
+## M3-S3 question 10 The term.open answer has no decided place for runId, and requestChange returns only result
+
+- Task: M3-S3-T05
+- Date: 2026-12-31
+- Kind: unclear requirement
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T05 step 1 and step 6; `term.open` in `src/shared/link/catalog.ts`; `requestChange` in `src/controller/transport/workspace-link.ts`
+- Quote: "In `catalog.ts`, add the optional field `statusInterface` (text) to the parameters of `term.open`, and the optional field `runId` to its answer." and "adds its `env` to the process and `runId` to the answer"
+- Problem: The existing answer of `term.open` is `changeAnswerSchema` (`{ state: "done", result: ... }`), and `requestChange` returns only `result`. If `runId` is put on the answer envelope, the controller loses it and `workspace-link.ts` (not in Files) must change; if it is put in `result`, the answer schema statement in step 1 and T09 step 2 ("the `runId` of the answer of `term.open`") must say so.
+- Options: (a) `runId` is an optional field of the `result` object (with `TerminalDetails`), and the `term.open` catalog answer schema is narrowed to accept `result: { ...terminalDetails, runId?: string }`; (b) `runId` is an optional field of the change answer envelope, and T05/T09 also change `change-answer.ts`/`workspace-link.ts` to keep it
+- Proposal: a, because `requestChange` and all controller callers already use the `result` object, and T05's Files do not include `workspace-link.ts` or `change-answer.ts`; the T09 controller can then read `runId` from the result.
+- Evidence: `src/shared/link/catalog.ts` lines 190-193 use `answer: changeAnswerSchema`; `src/controller/transport/workspace-link.ts` lines 629-643 return `parsed.data.result` and drop other envelope fields.
+- Status: open
+
+## M3-S3 question 11 The cause text written when a hook is ignored is not given
+
+- Task: M3-S3-T06b
+- Date: 2026-12-31
+- Kind: unclear requirement
+- Where: docs/build/m3-agent/sprint-03.md M3-S3-T06b steps 1 and 3; `handleHook` and `AgentRuns.onGuestLine`
+- Quote: "A different or an absent `runId` calls `onIgnored` one time with a cause that does not contain the body." and "`onIgnored` writes the cause to standard error."
+- Problem: The card fixes only that the cause does not contain the body; the exact sentence written to standard error is user-visible and no specification text gives it. A test in this sprint does not assert it, but later work and the Done when row ("No body of an event is in a log") depend on the text.
+- Options: (a) `The hook has run identifier <runId>, not the present run <runId>.` for a different run and `The hook has no run identifier.` for an absent one; (b) another exact pair of sentences
+- Proposal: a, because each names the problem to a person and contains no body of the event.
+- Evidence: no text for ignored hooks exists in `docs/specs/agents/agent-status.md` section 4.3 or in `src/`; the card only requires the cause not to contain the body.
+- Status: open

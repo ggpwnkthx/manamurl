@@ -477,7 +477,7 @@ Expected: `8 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 **Steps**
 1. The default harness of a project is the one of the first complete case, and its definition comes in M3-S6. Until then, a start with the default fails with `harness-not-available`. Thus each test must select a harness.
 2. In `command-line.test.ts` and `demo-m3-s2.ts`, add `"--harness", "scripted"` to `project add`. In `demo-m3-s2.ts`, call `writeScriptedDefinition` for the temporary home before `serve`.
-3. In the three files of M2 (`start`, `stop` and `reconcile`; `startup-sequence.ts` has no `AgentCommands`) and in `m2.ts`, the test gives its own `AgentCommands` as the option or the part `agent`. Give `makeAgentCommands` of the harness `scripted` there, from `loadHarnesses([await buildScripted()], <an absent path>)`, in place of `test-agent.sh`.
+3. In the three files of M2 (`start`, `stop` and `reconcile`) and in `m2.ts`, the test gives its own `AgentCommands` as the option or the part `agent`. Give `makeAgentCommands` of the harness `scripted` there, from `loadHarnesses([await buildScripted()], <an absent path>)`, in place of `test-agent.sh`.
 4. Where such a test reads `/home/agent/test-agent.log`, read the lines with the type `prompt` of `/home/agent/.scripted/record.jsonl`. Change no name of a test, no expected number and no time limit.
 5. In `lifecycle-tests.test.ts`, read each file of `tests/e2e/` as text. A file that contains `createWorkspace(`, `workspace.create`, `startScriptedWorkspace` or `"new"` must contain `forEachTarget(`, and one of `startScriptedWorkspace`, `buildScripted` and `"scripted"`.
 
@@ -528,7 +528,7 @@ Expected: `2 pass`, `0 fail`; `0 fail`; the last line is `M2 DEMO PASSED`; the l
   - `LINK_CATALOG` in `src/shared/link/catalog.ts`: `const LINK_CATALOG: Readonly<Record<string, LinkCatalogEntry>>` (M2-S5-T02)
   - `SupervisorPart` in `src/supervisor/supervisor.ts`: `type SupervisorPart = { handlers?(session: LinkSession): LinkHandlers; hello?(): Partial<HelloAnswer>; onData?(session: LinkSession, frame: Frame): void; onLinkClosed?(session: LinkSession): void; onStart?(events: StateEvents): void }` (M2-S6-T08)
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
-  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen">>` (M2-S5-T05)
+  - `startSupervisor` in `src/supervisor/supervisor.ts`: `startSupervisor(deps: SupervisorDeps): Promise<Outcome<Supervisor, "cannot_listen" | "not_readable">>` (M2-S5-T05, source)
   - `Terminals` in `src/supervisor/terminals.ts`: `class Terminals { constructor(deps: { clock: Clock; onChange?: () => void }); list(): TerminalDetails[]; stop(): Promise<void>; input(id: string): Found<InputTarget> }` (M2-S6-T07)
   - `StateEvents` in `src/supervisor/state-events.ts`: `class StateEvents { constructor(instance: string, send: (name: string, data: StateEventData) => void); publish(name: string, values: ReadonlyMap<string, unknown>): void; announce(name: string, fields: Record<string, unknown>): void; revision(): number }` (M2-S6-T08)
   - `AGENT_STATES` in `src/shared/agent-status.ts`: `const AGENT_STATES: readonly ["starting", "working", "idle", "waiting", "signed-out", "limited", "failed", "exited", "unknown"]` (M2-S5-T13b)
