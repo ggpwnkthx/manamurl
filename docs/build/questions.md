@@ -3105,7 +3105,7 @@ Answer: a. An assumption of the orchestrator: no specification text names the ca
 - Evidence: On the machine of the person, the main container ends with code 127 and `[FATAL tini (2)] exec /opt/manamurl/bin/manamurl failed: No such file or directory`. In the workspace of the orchestrator, a bun with a changed loader path gives a program with that path, and it ends with 127 when the loader is absent. With the standard path it runs.
 - Status: answered
 
-Answer: a. An assumption of the orchestrator: no specification text names the case. `scripts/program-loader.ts` does it. `dist/manamurl` keeps the loader of the machine that built it, because it runs there; the release (M6-S9) must not use such a bun.
+Answer: at first a, which was not sufficient: a bun of a package manager can also need libraries that the images do not have (`libicui18n.so.79` on the machine of the person). Now b in a different form: `package.json` has the bun of `.bun-version` as the optional dependencies `@oven/bun-linux-x64` and `@oven/bun-linux-aarch64`, with the integrity values in `bun.lock`, and `buildContainerProgram` compiles with this bun and never with the installed one. If the package is absent, the build ends with `run bun install`. An assumption of the orchestrator: no specification text names the case. `dist/manamurl` keeps the bun of the machine that built it, because it runs there; the release (M6-S9) must not use such a bun. A change of `.bun-version` changes the two packages too; a test compares them.
 
 ## Q-205 e2e-target makeSshRoute has no control-socket directory
 

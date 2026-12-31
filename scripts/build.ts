@@ -1,13 +1,14 @@
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { Bug } from "../src/shared/bug";
-import { setProgramLoader } from "./program-loader";
 
 const root = resolve(import.meta.dir, "..");
 
-// The loader of the images, which are Ubuntu
-const CONTAINER_LOADER = {
-  x64: "/lib64/ld-linux-x86-64.so.2",
-  arm64: "/lib/ld-linux-aarch64.so.1",
+// The compiler copies a bun into the program. The installed one can come from a package manager, with a loader
+// or libraries that are only on that machine. The packages of bun.lock run in the images (Q-204).
+export const CONTAINER_BUN = {
+  x64: "node_modules/@oven/bun-linux-x64/bin/bun",
+  arm64: "node_modules/@oven/bun-linux-aarch64/bin/bun",
 } as const;
 
 export async function buildProgram(entry: string, outfile: string): Promise<number> {
@@ -40,12 +41,18 @@ function containerProcessor(): "x64" | "arm64" {
 }
 
 export async function buildContainerProgram(processor: "x64" | "arm64"): Promise<number> {
+  const containerBun = resolve(root, CONTAINER_BUN[processor]);
+  if (!existsSync(containerBun)) {
+    console.error(`${CONTAINER_BUN[processor]} is absent: run bun install`);
+    return 1;
+  }
   const child = Bun.spawn(
     [
       "bun",
       "build",
       "--compile",
       "--target=bun-linux-" + processor,
+      `--compile-executable-path=${containerBun}`,
       "src/container/main.ts",
       "--outfile",
       "dist/manamurl-container",
@@ -56,19 +63,7 @@ export async function buildContainerProgram(processor: "x64" | "arm64"): Promise
       stderr: "inherit",
     },
   );
-  const code = await child.exited;
-  if (code !== 0) {
-    return code;
-  }
-  const set = setProgramLoader(
-    resolve(root, "dist/manamurl-container"),
-    CONTAINER_LOADER[processor],
-  );
-  if (set.kind !== "success") {
-    console.error(set.message);
-    return 1;
-  }
-  return 0;
+  return child.exited;
 }
 
 if (import.meta.main) {
