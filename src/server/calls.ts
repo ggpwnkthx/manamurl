@@ -4,13 +4,15 @@ import {
   reportError,
   unexpectedError,
 } from "../controller/diagnostics/request-errors";
+import { loginCode } from "../shared/api/login";
 import { type CallTarget, METHODS } from "../shared/api/method";
 import type { ErrorCode } from "../shared/errors/error-codes";
 import type { ErrorBody } from "../shared/errors/error-message";
 import type { IdSource } from "../shared/id-source";
-import type { Outcome } from "../shared/outcome";
+import { type Outcome, success } from "../shared/outcome";
 import { parseSecret } from "../shared/secret";
 import { answerFor, refusal } from "./answers";
+import type { SignInCodes } from "./sign-in";
 import type { TokenState } from "./token";
 
 export type CallDeps = {
@@ -18,6 +20,7 @@ export type CallDeps = {
   target: CallTarget;
   ids: IdSource;
   logger: Logger;
+  codes: SignInCodes;
 };
 
 const AUTHORIZATION_PATTERN = /^Bearer ([A-Za-z0-9_-]+)$/;
@@ -60,7 +63,7 @@ function credentialAllowed(request: Request, token: TokenState): boolean {
   return token.token.equals(presented.value);
 }
 
-async function reportResponse(response: Response, logger: Logger): Promise<Response> {
+export async function reportResponse(response: Response, logger: Logger): Promise<Response> {
   if (response.status === 200) {
     return response;
   }
@@ -73,48 +76,47 @@ async function reportResponse(response: Response, logger: Logger): Promise<Respo
 
 export async function handleCall(request: Request, deps: CallDeps): Promise<Response> {
   const requestId = newRequestId(deps.ids);
+  const url = new URL(request.url);
+  const isLoginCode = url.pathname === "/api/login.code";
+  const finish = async (response: Response): Promise<Response> => {
+    const logged = await reportResponse(response, deps.logger);
+    if (isLoginCode) {
+      logged.headers.set("Cache-Control", "no-store");
+    }
+    return logged;
+  };
 
   if (request.method !== "POST") {
-    return reportResponse(
-      refusal("verb-not-correct", "The HTTP verb is not POST.", requestId),
-      deps.logger,
-    );
+    return finish(refusal("verb-not-correct", "The HTTP verb is not POST.", requestId));
   }
   if (!credentialAllowed(request, deps.token)) {
-    return reportResponse(
+    return finish(
       refusal("token-not-valid", "The server token is absent or not correct.", requestId),
-      deps.logger,
     );
   }
-  const url = new URL(request.url);
   const methodName = url.pathname.slice("/api/".length);
   const definition = METHODS.get(methodName);
   if (definition === undefined) {
-    return reportResponse(
+    return finish(
       refusal("method-not-known", "The server has no such route or method.", requestId),
-      deps.logger,
     );
   }
   if (!isJsonContentType(request.headers.get("Content-Type"))) {
-    return reportResponse(
+    return finish(
       refusal("json-not-valid", "The content type is not application/json.", requestId),
-      deps.logger,
     );
   }
   const raw = await request.text();
   const body = parseJsonObject(raw);
   if (body === undefined) {
-    return reportResponse(
-      refusal("json-not-valid", "The body is not one JSON object.", requestId),
-      deps.logger,
-    );
+    return finish(refusal("json-not-valid", "The body is not one JSON object.", requestId));
   }
   const parsed = definition.params.safeParse(body);
   if (!parsed.success) {
-    return reportResponse(
-      refusal("parameter-not-valid", "The parameters are not valid.", requestId),
-      deps.logger,
-    );
+    return finish(refusal("parameter-not-valid", "The parameters are not valid.", requestId));
+  }
+  if (methodName === loginCode.name) {
+    return finish(answerFor(success({ code: deps.codes.issue() }), definition, requestId));
   }
 
   let response: Response;
@@ -131,5 +133,5 @@ export async function handleCall(request: Request, deps: CallDeps): Promise<Resp
       headers: { "Content-Type": "application/json" },
     });
   }
-  return reportResponse(response, deps.logger);
+  return finish(response);
 }

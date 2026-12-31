@@ -2,13 +2,14 @@ import { isIPv4 } from "node:net";
 import type { Logger } from "../controller/diagnostics/logger";
 import { newRequestId } from "../controller/diagnostics/request-errors";
 import type { CallTarget } from "../shared/api/method";
-import { Bug } from "../shared/bug";
+import { assertNever, Bug } from "../shared/bug";
 import type { Clock } from "../shared/clock";
 import type { IdSource } from "../shared/id-source";
 import { failure, type Outcome, success } from "../shared/outcome";
 import { refusal } from "./answers";
-import { handleCall } from "./calls";
+import { handleCall, reportResponse } from "./calls";
 import { type AddressList, checkOrigin, windowAddresses } from "./origin";
+import { SignInCodes } from "./sign-in";
 import type { TokenState } from "./token";
 
 export const DEFAULT_ADDRESS = "127.0.0.1"; // CMP-11
@@ -67,6 +68,95 @@ function isAddressInUse(error: unknown): boolean {
   return /EADDRINUSE|address already in use|in use/i.test(message);
 }
 
+function isJsonContentType(contentType: string | null): boolean {
+  if (contentType === null) {
+    return false;
+  }
+  const mediaType = contentType.split(";")[0]?.trim().toLowerCase();
+  return mediaType === "application/json";
+}
+
+function parseLoginCode(raw: string): string | undefined {
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return undefined;
+  }
+  const code = (value as Record<string, unknown>).code;
+  return typeof code === "string" ? code : undefined;
+}
+
+function noStoreForSignIn(response: Response, pathname: string): Response {
+  if (pathname === "/login" || pathname === "/api/login.code") {
+    response.headers.set("Cache-Control", "no-store");
+  }
+  return response;
+}
+
+type LoginDeps = {
+  token: TokenState;
+  ids: IdSource;
+  logger: Logger;
+  codes: SignInCodes;
+};
+
+async function handleLogin(
+  request: Request,
+  sourceAddress: string,
+  deps: LoginDeps,
+): Promise<Response> {
+  const requestId = newRequestId(deps.ids);
+  const finish = async (response: Response): Promise<Response> => {
+    const logged = await reportResponse(response, deps.logger);
+    logged.headers.set("Cache-Control", "no-store");
+    return logged;
+  };
+
+  if (request.method !== "POST") {
+    return finish(refusal("verb-not-correct", "The HTTP verb is not POST.", requestId));
+  }
+  if (!isJsonContentType(request.headers.get("Content-Type"))) {
+    return finish(
+      refusal("json-not-valid", "The content type is not application/json.", requestId),
+    );
+  }
+  const code = parseLoginCode(await request.text());
+  if (code === undefined) {
+    return finish(
+      refusal("json-not-valid", "The body is not one JSON object with a code.", requestId),
+    );
+  }
+  if (deps.token.kind === "closed") {
+    return finish(refusal("file-not-readable", deps.token.cause, requestId));
+  }
+  const token = deps.token;
+  const exchanged = deps.codes.exchange(code, sourceAddress);
+  switch (exchanged.kind) {
+    case "success": {
+      const answer = new Response(JSON.stringify({ token: token.token.reveal() }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+      return finish(answer);
+    }
+    case "failure": {
+      const answer = refusal(exchanged.reason, exchanged.message, requestId);
+      if (exchanged.reason === "rate-limit") {
+        answer.headers.set("Retry-After", String(deps.codes.retryAfterSeconds(sourceAddress)));
+      }
+      return finish(answer);
+    }
+    case "unknown":
+      return finish(refusal("result-not-known", exchanged.message, requestId));
+    default:
+      return assertNever(exchanged);
+  }
+}
+
 export async function startServer(
   options: ServerOptions,
 ): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted">> {
@@ -77,6 +167,7 @@ export async function startServer(
     cause: "The server has no token.",
   };
   const target: CallTarget = options.target ?? NO_CONTROLLER;
+  const codes = new SignInCodes(options.clock, options.ids);
   let boundPort = port;
   const addresses: AddressList =
     options.addresses ?? (() => success(windowAddresses(address, boundPort)));
@@ -90,7 +181,7 @@ export async function startServer(
     server = Bun.serve({
       hostname: address,
       port,
-      fetch(request) {
+      async fetch(request, server) {
         const url = new URL(request.url);
         if (request.method === "GET" && url.pathname === "/health") {
           return new Response("manamurl", {
@@ -100,7 +191,23 @@ export async function startServer(
         }
         const allowed = checkOrigin(request.headers, addresses);
         if (allowed.kind !== "success") {
-          return refusal("origin-not-permitted", allowed.message, newRequestId(options.ids));
+          const answer = refusal(
+            "origin-not-permitted",
+            allowed.message,
+            newRequestId(options.ids),
+          );
+          const logged = await reportResponse(answer, options.logger);
+          return noStoreForSignIn(logged, url.pathname);
+        }
+        if (url.pathname === "/login") {
+          const ip = server.requestIP(request);
+          const sourceAddress = ip === null ? "" : ip.address;
+          return handleLogin(request, sourceAddress, {
+            token,
+            ids: options.ids,
+            logger: options.logger,
+            codes,
+          });
         }
         if (url.pathname.startsWith("/api/")) {
           return handleCall(request, {
@@ -108,6 +215,7 @@ export async function startServer(
             target,
             ids: options.ids,
             logger: options.logger,
+            codes,
           });
         }
         return new Response(null, { status: 404 });
