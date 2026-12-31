@@ -259,3 +259,107 @@
 - Proposal: a, because `Workspace` is a valided API object of table 16 and spec-gaps.md records `oldSecrets` as an addition to disk/state; the plan keeps new API fields in the shared schema.
 - Evidence: M3-S1-T10 Gives `state` in `src/shared/api/state.ts` and `Workspace` type there; M3-S8-T11 Files lists `src/controller/server-interface/state.ts` only.
 - Status: open
+
+## M3-S8 question 21 The range text in secret rm messages is not defined
+
+- Task: M3-S8-T12
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T12 steps 2 and 5
+- Quote: "With it, it prints `Range: project <name>`." / "`secret rm` for a range that has no such secret exits with 1, prints `<name> is not a secret of <range>. It is a secret of: <ranges>`"
+- Problem: Step 2 defines `all projects` for the all-projects range but not the `--project` text (`project <name>` leaves open whether `<name>` is what the person typed or the selected project name). Step 5 uses `<range>` in the first sentence and `<ranges>` for several ranges without giving their text or separator; the test asserts only the ending `It is a secret of: all projects`.
+- Options: (a) use `all projects` or `project <selected project name>` for a range, both in `Range:` and in the `secret rm` messages, and join several range texts with `, ` (b) use the project identifier in one place and the name in another
+- Proposal: a, because step 2 already uses the words `project <name>` and `all projects`, and a person sees project names, not identifiers.
+- Evidence: M3-S8-T12 step 2 and the test `CLI-35: a range without the secret changes nothing`; PRJ-38/CLI-35 give no message text.
+- Status: open
+
+## M3-S8 question 22 Interactive logout gives no answer handling or refusal result
+
+- Task: M3-S8-T13
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T13 step 4
+- Quote: "`manamurl logout <name>` asks `End the access of <name>? [y/N]` on standard error; the option `--yes` omits the question."
+- Problem: The card does not say which answers confirm (for example `y` and `yes` only, as M3-S2-T09b), what a different answer or the end of the input prints, which exit code it gives, or whether it sends `login.out`. It also does not say what happens without a terminal and without `--yes`.
+- Options: (a) only `y` and `yes` on a terminal confirm; each other answer and the end of input give `failure("refused", "The person did not confirm.")` and the command maps `refused` to `confirmation-necessary`; without a terminal and without `--yes`, it gives the same refusal (b) without a terminal it continues without asking, as `--yes`
+- Proposal: a, because it follows the confirmation rule of M3-S2-T09b and never deletes a login without the person's answer or `--yes`.
+- Evidence: M3-S2-T09b step 2 uses `y`/`yes`, `failure("refused", "The person did not confirm.")` and `confirmation-necessary`; CLI-33 does not decide the interactive answer.
+- Status: open
+
+## M3-S8 question 23 The cell texts of the login table are not defined
+
+- Task: M3-S8-T13
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T13 step 1
+- Quote: "`manamurl login` prints for each login: `NAME`, `GROUP`, `ACCOUNT`, `EXPIRES`, `RENEWED`, `PROJECTS`, `HARNESSES` and `COPIES`. An absent expiration time is `no known end`."
+- Problem: The card gives the columns and one absent text but not the cell text of an absent account or renewed time, the time format of `EXPIRES`/`RENEWED`, or how lists of projects, harnesses and copies are written (`all`, commas, workspace names?). CLI-33 only says the login is listed without its value.
+- Options: (a) ISO time for present times, `no known end` for an absent `expiresAt`, `no known renewal` for an absent `renewedAt`, `all` for projects `all`, and comma+space names for projects, harnesses and copy workspace identifiers (b) another exact set
+- Proposal: a, because step 6 uses ISO time and `all projects` elsewhere, and comma+space matches the omitted-secrets list of T10b.
+- Evidence: M3-S8-T13 step 1 and 6; M3-S7-T13 step 1 also lists login columns without cell formats.
+- Status: open
+
+## M3-S8 question 24 login renew does not say what it prints when the new login has no expiration time
+
+- Task: M3-S8-T13
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T13 step 6
+- Quote: "`manamurl login renew <name>` sends `login.renew`, reads the state again and prints `The login <name> ends at <ISO time>.` or the cause."
+- Problem: A login can have no `expiresAt` (T02 accepts that when the current login also has none, and the list says `no known end`), but step 6 gives only the ISO-time sentence. It also does not say which `name` is used: the word the person typed or the login's name from state.
+- Options: (a) use the name from state; when `expiresAt` is absent print `The login <name> has no known end.` (b) use the typed name and print `no known end` in place of the ISO time
+- Proposal: a, because `findLogin` already selects the login by identifier or name and the state has the canonical name and expiration.
+- Evidence: M3-S8-T02 step 3 allows an absent `expiresAt`; M3-S8-T13 step 1 says `no known end`; step 6 names only the ISO sentence.
+- Status: open
+
+## M3-S8 question 25 The failure message texts of putProvider and deleteProvider are not given
+
+- Task: M3-S8-T14
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T14 steps 2 and 3 and Gives `ProviderInput`
+- Quote: "The identifier ... must match `^[a-z0-9-]{1,31}$`; else give `bad_name`. The address must be `https` without a user name and a password. `http` is accepted only for `127.0.0.1`, `::1` and `localhost`. Else give `bad_address`." / "`deleteProvider` removes the record and the key, and gives the running workspaces of its projects."
+- Problem: `putProvider` and `deleteProvider` return failure reasons but the card gives no message sentence for `bad_name`, `bad_address`, `absent` or a `CredentialRefusal` (`not_readable`, `not_writable`, `store_refused`). CLI-34 and table 25 do not give messages, so the cause of the API error cannot be written without a guess.
+- Options: (a) `The provider identifier <id> is not valid.`, `The provider address <url> is not valid.`, `There is no provider <id>.`, and for credentials use the message of the key operation (b) another exact sentence for each reason
+- Proposal: a, because each sentence names the refused value or object; the key messages come from the existing KeyStore results and contain no key.
+- Evidence: M3-S8-T14 step 2 and 3; docs/specs/interfaces/data-model.md table 5 only defines the record fields.
+- Status: open
+
+## M3-S8 question 26 service.put and service.delete have no mapping from refusal reasons to ErrorCodes
+
+- Task: M3-S8-T14
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T14 step 5
+- Quote: "Define the two methods with the class `record` and add their handlers."
+- Problem: `putProvider` can fail with `bad_address`, `bad_name` or `CredentialRefusal`, and `deleteProvider` with `absent` or `CredentialRefusal`. The card gives no `ErrorCode` for any of these reasons; table 25 of server-interface lists no mapping, and the existing login handler does not cover them.
+- Options: (a) `bad_address` and `bad_name` -> `parameter-not-valid`; `absent` -> `object-not-known`; `not_readable` -> `file-not-readable`; `not_writable` -> `file-not-writable`; `store_refused` -> `store-not-writable` (b) another set of codes
+- Proposal: a, because it follows the secret handler mapping of M3-S8-T06 and the file codes of M3-S7-T03.
+- Evidence: M3-S8-T14 Gives both failure unions; M3-S7-T02 defines `CredentialRefusal`; M3-S7-T03 step 4 maps `not_readable` to `file-not-readable` and `not_writable` to `file-not-writable`.
+- Status: open
+
+## M3-S8 question 27 The loginViews entry of a provider definition leaves its Login fields open
+
+- Task: M3-S8-T14
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T14 step 5
+- Quote: "`loginViews` has one entry for each provider with the group `models` and `use` `key`."
+- Problem: The `Login` type needs `id`, `name`, `group`, `signedIn`, `use`, `harnesses`, `copies` and optional `account`, `at`, `expiresAt`, `renewedAt`, `problem`, `projects`. The card gives only group and use; it does not say the name (`record.name` or `id`), the `signedIn` value, which `copies` a provider has, or how `harnesses: string[]` represents a provider with `harnesses: "all"`.
+- Options: (a) `id` is the record id, `name` is `record.name`, `signedIn` is `true`, `projects` is `record.projects`, `harnesses` is all harness identifiers from `controller.harnesses.list()` when it is `all`, `copies` is `[]`, and no account/time fields (b) another exact set
+- Proposal: a, because a provider with a stored key is a key credential and M3-S7-T03 already sets `use: "key"` and `signedIn: true`; `all` can only be shown as the list of known harnesses.
+- Evidence: M3-S7-T03 Gives `Login` and step 3 makes key entries with `signedIn: true`; M3-S8-T14 Gives `ProviderDefinitionRecord` with `harnesses: string[] | "all"`; `Login.harnesses` is `string[]`.
+- Status: open
+
+## M3-S8 question 28 login.update on a provider does not define how without changes harnesses
+
+- Task: M3-S8-T14
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T14 step 5
+- Quote: "`login.update` with its identifier changes `projects` and `harnesses` by `projects` and `without`."
+- Problem: `ProviderDefinitionRecord` has `harnesses: string[] | "all"` and no `without` field. The card does not say whether `without` removes those harnesses from the current list, replaces `harnesses` with the complement of `without` in `controller.harnesses.list()`, or is stored elsewhere; it also does not say what `projects` does when it is absent or `"all"`.
+- Options: (a) when `projects` is present, set `projects` to that value; when `without` is present, set `harnesses` to the identifiers of `controller.harnesses.list()` that are not in `without` (if `without` is empty, `"all"`); absent fields stay as they are (b) when `without` is present, remove its entries from the current `harnesses` list only
+- Proposal: a, because M3-S8-T14b step 4 says `--for <harnesses>` gives `without` with each other harness, so `without` is the complement of the selected harnesses among all known harnesses.
+- Evidence: M3-S8-T14b step 4; M3-S8-T14 Gives `ProviderDefinitionRecord` has `harnesses: string[] | "all"` and no `without`; M3-S7-T08b `login.update` accepts `projects?: string[] | "all"` and `without?: string[]`.
+- Status: open
