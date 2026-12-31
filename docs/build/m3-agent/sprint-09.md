@@ -1041,6 +1041,8 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `agentPublish` in `src/controller/git-flow/agent-publish.ts`: `agentPublish(controller: Controller): SupervisorRequestHandler` (M3-S9-T08b)
   - `inbox.publish` in `src/shared/api/inbox.ts`: `inbox.publish({ id: string; commit: string; approve: boolean; reason?: string }): { approved: boolean; at: number }` (M3-S9-T09b)
   - `inbox.publication` in `src/shared/api/inbox.ts`: `inbox.publication({ id: string }): PublicationView` (M3-S9-T09b)
+  - `publicationRequestKind` in `src/shared/records/messages.ts`: `const publicationRequestKind: RecordKind<PublicationRequestRecord>` (M0-S3-T06b)
+  - `Store.list` in `src/controller/store/store.ts`: `list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]` (M0-S2-T10)
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForText` in `src/testing/scripted-workspace.ts`: `waitForText(workspace: ScriptedWorkspace, text: string, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
@@ -1064,7 +1066,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 | --- | --- | --- |
 | `TST-16: an agent publishes only after a person approves` | `tests/e2e/publish-approval.test.ts` | On `serveTarget`, the scripted agent commits and runs `manamurl publish --title T`. The terminal shows `the request is open`, and the origin has no branch. After `inbox.publish` with the commit of `inbox.publication`, the origin has `manamurl/<workspace name>` with this commit. |
 | `TST-16: a commit after the request needs a new approval` | same | A second prompt makes one more commit before the approval. The approval gives `commit-changed`, and the origin has no branch. |
-| `TST-16: the agent cannot approve by itself` | same | `manamurl approve x; echo code=$?` prints `code=1`. A line with the method `inbox.publish` that `socat - UNIX-CONNECT:/run/manamurl/guest.sock` sends gets an answer with `"ok":false`. The origin is the same. |
+| `TST-16: the agent cannot approve by itself` | same | `manamurl approve x; echo code=$?` prints `code=1`. A line with the method `inbox.publish` that a `python3` socket client sends to `/run/manamurl/guest.sock` gets an answer with `"ok":false`. The origin is the same. |
 | `TST-16: each answer has its text and its exit code` | `src/agentcmd/commands/publish.test.ts` | A Unix socket of the test gives `open`, `published`, a `failure` and an `unknown`. The exit codes are 0, 0, 1 and 2, with the texts of the steps. |
 
 **Acceptance**
@@ -1102,17 +1104,22 @@ Expected: `1 pass`, `0 fail`; `3 pass`, `0 fail`; exit code 0.
   - `publishCommit` in `src/controller/git-flow/publish.ts`: `publishCommit(controller: Controller, input: PublishInput, operation: string): Promise<Outcome<Published, PublishRefusal>>` (M3-S9-T02b)
   - `publishAsPerson` in `src/controller/git-flow/publish.ts`: `publishAsPerson(controller: Controller, input: PublishInput, operation: string): Promise<Outcome<Published, PublishRefusal | "newer_commit">>` (M3-S9-T02b)
   - `publishedBranchKind` in `src/shared/records/connections.ts`: `const publishedBranchKind: RecordKind<PublishedBranchRecord>` (M0-S3-T05b)
+  - `Store.get` in `src/controller/store/store.ts`: `get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>` (M0-S2-T10)
+  - `Controller.runOrigin` in `src/controller/components/start-controller.ts`: `runOrigin: (address: string, call: { directory?: string; args: (address: string) => string[]; transfer?: boolean; signal?: AbortSignal }) => Promise<Outcome<CommandOutput, string>> // the type OriginRunner` (M3-S9-T05b)
+  - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
   - `requestPublication` in `src/controller/git-flow/publication-request.ts`: `requestPublication(controller: Controller, workspaceId: string, input: { branch?: string; title?: string; body?: string }, operation: string): Promise<Outcome<PublicationAnswer, PublishRefusal | "denied">>` (M3-S9-T08)
   - `gitFlowHandlers` in `src/controller/git-flow/calls.ts`: `gitFlowHandlers(controller: Controller): Map<string, Handler>` (M3-S9-T02b)
   - `startGitServer` in `src/testing/git-server.ts`: `startGitServer(root: string, options?: { login?: { user: string; token: string } }): Promise<GitServer>` (M3-S9-T04)
   - `PushRefusal` in `src/controller/git-flow/push.ts`: `type PushRefusal = "rejected" | "refused_by_origin" | "auth" | "git_failed"` (M3-S9-T02)
   - `ProjectRecord` in `src/shared/records/projects.ts`: `type ProjectRecord = { id: string; name: string; source: string; settings: Record<string, unknown>; imageDigest?: string; imageDigestAt?: number; approvedAddresses: string[]; refreshedAt?: number; refreshFailure?: string }` (M0-S3-T02b)
+  - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
+  - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `startGitFlowBench` in `src/testing/git-flow-bench.ts`: `startGitFlowBench(options?: { origin?: string; workspaces?: number }): Promise<GitFlowBench>` (M3-S9-T01)
 
 **Goal.** Manamurl never writes to a branch of another source without a question, and force never removes a commit that the person did not see.
 
 **Steps**
-1. In `target-branch.ts`, export `examineTarget`. It reads the branch with `ls-remote` through `runOrigin` of the controller. `madeByManamurl` is `true` only if the published branch record of this workspace has the same commit. An origin without an answer gives `unknown`, never `exists: false`.
+1. In `target-branch.ts`, export `examineTarget`. It reads the branch with `ls-remote` through `runOrigin` of the controller. It reads the record of `publishedBranchKind` with key `[workspaceId, branch]` from `controller.store` (M0-S3-T05b). `madeByManamurl` is `true` only if the published branch record of this workspace has the same commit. An origin without an answer gives `unknown`, never `exists: false`.
 2. In `publishCommit`, call it before the push. If the branch exists, `madeByManamurl` is `false` and `replaces` is absent, give `failure("foreign_branch", "<branch> at the origin leads to <commit>, which this workspace did not publish.")` with the commit in `externalText`, and push nothing (GIT-39).
 3. With `replaces`, `pushCommit` adds `--force-with-lease=refs/heads/<branch>:<replaces>` (GIT-40). A porcelain line with `stale info` gives `branch_moved` with the new commit at the origin. Repeat nothing. Without `replaces`, the push stays a usual push.
 4. The handler of `workspace.publish` gives `replaces` to `publishAsPerson`. `foreign_branch` and `branch_moved` give the code `confirmation-necessary`, with the commit at the origin in the detail.

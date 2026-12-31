@@ -337,3 +337,68 @@
 - Proposal: a, because the existing source list names an agent rather than a workspace and API-18 only checks the source value against the `outside` map; no new `OutsideSource` member is needed.
 - Evidence: `src/shared/outside-text.ts:1` defines the five values; T09b Files does not include `outside-text.ts`; M3-S1-T04 says `outside` has paths of fields with their `OutsideSource`.
 - Status: open
+
+## M3-S9 question 27 runPublish gives no rule for the operation identifier op
+
+- Task: M3-S9-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T10 step 1 and `runPublish` in `src/agentcmd/commands/publish.ts`
+- Quote: "It writes one JSON line `{ \"method\": \"agent.publish\", \"params\": { \"title\", \"body\", \"op\" } }`"
+- Problem: The step does not say how `op` is made from `io.ids`, which is the only source in the `runPublish` signature; `newOperationId` needs a `Clock` and `IdSource.randomId` gives letters outside hexadecimal, while the link parameter `op` must match `^[0-9a-f]{32}$`.
+- Options: (a) use `newLongId(io.ids)` (32 hexadecimal digits from `randomBytes(16)`) (b) change `io` in the Gives to add `clock: Clock` and use `newOperationId(io.ids, clock)`
+- Proposal: a, because the signature already gives `ids` and no clock, and `OperationId` in `src/shared/records/identifiers.ts` accepts 32 hexadecimal digits.
+- Evidence: `runPublish` Gives has `ids: IdSource` only; `operationSchema` in `src/shared/link/catalog.ts` is `^[0-9a-f]{32}$`; `newLongId` and `newOperationId` in `src/shared/records/identifiers.ts`.
+- Status: open
+
+## M3-S9 question 28 runPublish has no Clock for its 600 second limit
+
+- Task: M3-S9-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T10 step 3 and `runPublish` in `src/agentcmd/commands/publish.ts`
+- Quote: "Without an answer in 600 seconds, or after an `unknown`, print `The result is not known. Run the command again.` on standard error and exit with 2."
+- Problem: The `runPublish` `io` parameter has `socketPath`, `out`, `err` and `ids` but no `Clock`, so the 600 second limit has no time source; `docs/build/conventions.md` section 5.5 forbids a direct timer call outside the clock files and rule R7 checks it.
+- Options: (a) add `clock: Clock` to `io` in the Gives and use `clock.after(600000, ...)` (b) use `systemClock` inside `runPublish` (c) another exact time source and constant name
+- Proposal: a, because `main.ts` and unit tests can pass a `Clock` with the other `io` fields and the time limit can be tested without a real 600 seconds.
+- Evidence: T10 Gives `runPublish(args: string[], io: { socketPath: string; out(text: string): void; err(text: string): void; ids: IdSource }): Promise<number>`; `docs/build/conventions.md` section 5.5.
+- Status: open
+
+## M3-S9 question 29 the answer line of guest.sock for agent.publish has no form
+
+- Task: M3-S9-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T10 steps 1 and 5 and `src/supervisor/guest-socket.ts`
+- Quote: "reads one line with an `Outcome`" and "In `supervisor.ts`, a line of `guest.sock` with the method `agent.publish` goes there"
+- Problem: The guest socket of M3-S3-T06b answers other lines with JSON of the form `{"ok":true}` or `{"ok":false,"e":"not available"}`, while `answerAgentPublish` returns an `Outcome` and `runPublish` must read an `Outcome` from the line. The card does not give the JSON fields that encode success, failure and unknown on this line, so the supervisor, `runPublish` and the test socket of T10 can disagree.
+- Options: (a) the supervisor writes `JSON.stringify(outcome)` (`{"kind":"success","value":...}`, `{"kind":"failure","reason":...,"message":...}`, `{"kind":"unknown","cause":...,"message":...}`) and `runPublish` parses that object with `kind` (b) the supervisor keeps the `{"ok":...}` form with extra fields for the `Outcome` and `runPublish` reads them (c) another exact form
+- Proposal: a, because the step says the line is an `Outcome`, and it needs no lossy conversion of `success`, `failure` and `unknown`.
+- Evidence: `src/supervisor/guest-socket.ts` has `NOT_AVAILABLE_LINE = '{"ok":false,"e":"not available"}\n'`; M3-S3-T06b answer returns strings; T10 step 1 says reads one line with an `Outcome`.
+- Status: open
+
+## M3-S9 question 30 branch_moved and confirmation-necessary give no message or detail place for the origin commit
+
+- Task: M3-S9-T11
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T11 steps 3 and 4 and the test of GIT-40
+- Quote: "A porcelain line with `stale info` gives `branch_moved` with the new commit at the origin." and "`foreign_branch` and `branch_moved` give the code `confirmation-necessary`, with the commit at the origin in the detail."
+- Problem: `pushCommit` returns `Outcome<{ note?: string }, PushRefusal | "branch_moved">`, which has no field for the commit of the branch at the origin, and step 3 gives no message or `externalText` for `branch_moved`. Step 4 says the commit is "in the detail" but `Handler.run` returns `Outcome<unknown, ErrorCode>` with no details field, and `ErrorBody` has only `externalText`. T12 step 5 needs the branch and the commit at the origin to print the confirmation question.
+- Options: (a) step 3 gives `failure("branch_moved", "<branch> at the origin leads to <new commit>, which this workspace did not publish.", "<new commit>")`, and the `workspace.publish` handler puts that commit in `externalText` for both `foreign_branch` and `branch_moved`, which T12 reads from `ApiError.external` or the failure message (b) add a result field to `pushCommit` and a detail to the handler (c) another exact message and field
+- Proposal: a, because it uses the existing failure message/external text of T11 step 2 for `foreign_branch`, needs no type change in `Gives`, and gives T12 both the branch from its argument and the commit from the error text.
+- Evidence: T11 Gives `pushCommit` has no commit field; `ErrorBody` in `src/shared/errors/error-message.ts` has `external` and no `details`; T12 step 5 prints the branch and `<commit>` for `confirmation-necessary`.
+- Status: open
+
+## M3-S9 question 31 the test of an unknown target branch cannot hang with the present hang mode
+
+- Task: M3-S9-T11
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-09.md M3-S9-T11 test `GIT-39: an unknown branch state is not absent` and M3-S9-T04 step 3 and `src/testing/git-server.ts`
+- Quote: "With the mode `hang` of the git server and the idle limit of the clock, the result is `unknown`, and no `POST` arrived."
+- Problem: `startGitServer` in M3-S9-T04 keeps the mode `hang` for a `POST` with `command=fetch` only (`src/testing/git-server.ts`, `if ((mode === "cut" || mode === "hang") && isFetch)`), and a `git ls-remote` first gets the advertisement with `GET` and then normally sends a `POST` with `command=ls-refs` in git protocol v2. Thus the mode `hang` neither hangs the `ls-remote` of `examineTarget` nor leaves "no POST" as the request sequence.
+- Options: (a) `hang` also hangs the `GET /<name>/info/refs` answer or the `ls-refs` POST, and the test expects one request that does not finish, not "no POST" (b) the test uses the mode `stop-in-answer` or a server that sends the advertisement slowly (c) another exact mode and assertion
+- Proposal: a, because GIT-39 needs a branch read that has no answer, and the existing server mode already means a transfer that hangs; the test should assert that no push `POST` with `git-receive-pack` arrived, not that no POST arrived.
+- Evidence: `src/testing/git-server.ts` hangs in `mode === "hang" && isFetch`; `git ls-remote` in the git protocol sends `command=ls-refs`; T11 step 1 uses `ls-remote`, while the test says "no `POST` arrived".
+- Status: open
