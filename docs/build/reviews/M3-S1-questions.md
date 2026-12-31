@@ -33,3 +33,27 @@
 - Proposal: (a), because T01 permits `::1` and gives its URL with square brackets, and a browser sends the bracketed form in the `Host` and `Origin` headers.
 - Evidence: `docs/build/m3-agent/sprint-01.md` M3-S1-T01 step 2: "`url` is `http://<address>:<port>`, with square brackets around an IPv6 address."
 - Status: open
+
+## M3-S1 question 4 Handler.examine has two return types in the card
+
+- Task: M3-S1-T08
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T08 Gives `Handler` and step 1, step 7, table Tests row `API-16: a repeat after an interruption examines the effect`
+- Quote: Gives: "`examine?(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>>`"; step 1: "Its `success` has a value of the type `Found<unknown>`: found with the result of the method, or absent."; test: "`examine` with `success(found(5))` gives 5 ... `success(ABSENT)` gives 1 run"
+- Problem: The Gives signature says the success value of `examine` is `unknown`, while step 1, step 7 and the tests require `success` with a `Found<unknown>` value. The signature cannot be changed in this preparation session (Gives is fixed).
+- Options: (a) change the Gives signature of `Handler.examine` to `Promise<Outcome<Found<unknown>, ErrorCode>>`; (b) change step 1, step 7 and the tests to use an `Outcome<unknown>` value
+- Proposal: (a), because the tests pass `success(found(5))` and `success(ABSENT)`, and the later cards (M3-S2-T08 `lifecycleHandlers`, M3-S2-T13 `terminal.shell`) expect `examine` to answer a `Found` value or `ABSENT`.
+- Evidence: M3-S1-T08 Gives `Handler`; step 1 and step 7; test row `API-16: a repeat after an interruption examines the effect`; `docs/build/m3-agent/sprint-02.md` M3-S2-T08 step 6 says `examine` gives its `workspaceObject` or `ABSENT`.
+- Status: open
+
+## M3-S1 question 5 The failure messages of operation-id-absent and operation-id-reused are not given
+
+- Task: M3-S1-T08
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T08 steps 4 and 5
+- Quote: "Without `context.operation`, give `failure(\"operation-id-absent\", ...)`." / "A different method or hash gives `failure(\"operation-id-reused\", ...)` and runs nothing (API-17)."
+- Problem: The card gives neither message text, and no specification decides them. `plan.py check --warnings` reports failure-text warnings for steps 4 and 5.
+- Options: (a) `failure("operation-id-absent", "The change has no operation identifier.")` and `failure("operation-id-reused", "the operation identifier belongs to a different operation")`; (b) another exact pair
+- Proposal: (a), because the second text is the existing message of `src/controller/store/run-operation.ts` for the same condition, and the first states the table 28 condition of `operation-id-absent`.
+- Evidence: `src/controller/store/run-operation.ts` `reusedIdentifier`; table 28 of `docs/specs/interfaces/server-interface.md`; `plan.py check docs/build/m3-agent/sprint-01.md --warnings` lines for M3-S1-T08 steps 4 and 5.
+- Status: open

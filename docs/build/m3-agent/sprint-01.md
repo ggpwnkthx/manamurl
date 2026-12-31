@@ -115,7 +115,6 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `writePrivateFile` in `src/controller/data-model/private-file.ts`: `writePrivateFile(path: string, data: string | Uint8Array): Promise<Outcome<true, "not_writable">>` (M0-S3-T12)
-  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms; agent?: AgentCommands }): Promise<Outcome<Controller, string>>` (M2-S7-T11)
   - `Logger` in `src/controller/diagnostics/logger.ts`: `interface Logger { log(input: LogInput): void; setLevel(level: LogInput["level"]): void }` (M0-S4-T04)
   - `RunningServer` in `src/server/server.ts`: `type RunningServer = { address: string; port: number; url: string; stop(): Promise<void> }` (M3-S1-T01)
   - `startServer` in `src/server/server.ts`: `startServer(options: ServerOptions): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted">>` (M3-S1-T01)
@@ -549,6 +548,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `WorkspaceLinks` in `src/controller/lifecycle/workspace-links.ts`: `class WorkspaceLinks { connect(workspaceId: string): Promise<Outcome<HelloAnswer, "not_owner">>; get(workspaceId: string): Found<WorkspaceLink>; close(workspaceId: string): void; refusal(workspaceId: string): Found<HelloRefused> } // also onStateEvent, onStatus, onEnd of M2-S7-T01b, M2-S8-T10` (M2-S9-T04b)
   - `ByteProcess` in `src/controller/transport/host-command.ts`: `type ByteProcess = { write(bytes: Uint8Array): void; onBytes(run: (bytes: Uint8Array) => void): void; onEnd(run: (cause: string) => void): void; kill(): void }` (M2-S5-T06b)
   - `TestSupervisor` in `src/testing/test-supervisor.ts`: `type TestSupervisor = { argv: string[]; received(): Promise<{ method: string; id: number; params: unknown }[]>; answers(): Promise<unknown[]>; send(step: ScriptedStep): Promise<void>; stop(): Promise<void> }` (M2-S5-T04)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04, source)
 
 **Goal.** Each handler reaches the link and the shown state of a workspace through the one controller, and a test starts the same controller on stand-ins.
 
@@ -607,11 +607,12 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `WorkspaceStatus` in `src/controller/transport/workspace-status.ts`: `class WorkspaceStatus { baseline(hello: HelloAnswer): void; apply(event: string, changes: StateChanges): void; view(): LinkStatusView | undefined; terminals(): ReadonlyMap<string, TerminalDetails>; ports(): Found<readonly number[]> }` (M2-S6-T08b)
   - `LifecycleBench` in `src/testing/lifecycle-bench.ts`: `type LifecycleBench = { setSupervisor(s: SupervisorScript): void; supervisor(id: string): TestSupervisor; received(): Promise<LinkCall[]>; commands(): { at: number; argv: string[] }[]; restartController(): Promise<void> } // also hostId projectId deps clock engine directory addWorkspace read stop` (M2-S7-T01b)
   - `makeLifecycleBench` in `src/testing/lifecycle-bench.ts`: `makeLifecycleBench(options?: BenchOptions): Promise<LifecycleBench>` (M2-S7-T01b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04, source)
 
 **Goal.** A handler reads the last checked status of a workspace, and a test calls a handler on the parts of the lifecycle bench.
 
 **Steps**
-1. In `workspace-link.ts`, make the one `WorkspaceStatus` of the link readable as `workspaceStatus`. The link already calls its `baseline` and its `apply`. Make no second one.
+1. In `workspace-link.ts`, add the one `WorkspaceStatus` of the link and make it readable as `workspaceStatus`. On a `hello`, call its `baseline(hello)`. On each state event that the link accepts, call its `apply(name, changes)`. Make no second one.
 2. In `workspace-access.ts`, export `statusOf`. It gives `workspaceStatus` of the link that `openLink` gives, and `ABSENT` without an open link. Data of a link that is not open is old, thus no handler gets it.
 3. In `test-controller.ts`, export `benchController`. It starts a controller with `startTestController` and the clock of the bench. In a copy of it, `store`, `clock`, `ids`, `logger` and `problems` are those of `bench.deps`, and `lifecycle` is `bench.deps`.
 4. In this copy, `hosts.status` gives the status of the host from `bench.deps.hostOf`, and for a host that it refuses a status with the state `offline`. All other members of `hosts` stay. `stop` ends only the started controller; the test ends its bench.
