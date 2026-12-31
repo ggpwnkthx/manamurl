@@ -412,7 +412,7 @@
 - Quote: "`success` adds the version to `versions` of the record of this host and harness, sets `lastGoodVersion` and `lastGoodImage`, and removes `failureCause`." / "If `images` gives `failure`, store its message as `failureCause`. With a `lastGoodVersion`, call `images` for it and return it with `note`"
 - Problem: The card does not say which of the three names of `VersionImages` (`workspace`, `helper` or `harness`) is stored in `lastGoodImage`, nor what `selectVersion` gives when the `images` call for `lastGoodVersion` returns `unknown`, nor which failure message is used when both the current and the last good image fail.
 - Options: (a) `lastGoodImage` is `images.workspace`; a `failure` of the current call updates the record with `failureCause` and `lastGoodVersion` stays as it was; an `unknown` of the last good call gives `unknown` and keeps the record; when both fail, the message and external text are those of the current call (the cause already stored); (b) another member for `lastGoodImage` and another mapping
-- Proposal: a, because the workspace image is the last image that started a workspace (table 14 of Data model and IMG-36), and keeping the first failure cause gives the note one stable cause.
+- Proposal: a, because the workspace image is the last image that started a workspace (the term `last good image` of Data model and IMG-36 of Images), and keeping the first failure cause gives the note one stable cause.
 - Evidence: `VersionImages` in M3-S6-T05b is `{ workspace: string; helper: string; harness: string }`; `HarnessOnHostRecord` in `src/shared/records/hosts.ts` has `lastGoodImage?: string`; T11 step 4 says an unknown of `images` is not a failed installation.
 - Status: open
 
@@ -441,3 +441,288 @@
 - Proposal: a, because the change is in this card's Files and the type is shared with later sprints; without it later cards cannot pass the new part through `openLifecycle`.
 - Evidence: `LifecycleParts` from M2-S11-T01 has no `selectForStart`; `src/controller/lifecycle/open-lifecycle.ts` is changed by this card.
 - Status: open
+
+## M3-S6 question 35 The T11c e2e test needs helpers that Uses does not name
+
+- Task: M3-S6-T11c
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T11c line Uses and tests
+- Quote: "Start and remove a workspace with each of 1.0.0, 1.1.0 and 1.2.0. After `pruneImages(engine, keepRulesOf(controller, "local"))`, the engine has harness images..."
+- Problem: The changed test `tests/e2e/harness-selection.test.ts` needs the e2e target, lifecycle, registry and version-record setup to start workspaces with three versions and obtain the controller; Uses names no `forEachTarget`, `openE2eLifecycle`, `startRegistryServer`, `openStore`, `ALL_RECORD_KINDS`, `recordFoundVersion` or `makeCurrent`.
+- Options: (a) the shared helper proposed in question 17/33 provides the target, controller, registry and version setup and is named in Uses (b) add each helper name to Uses
+- Proposal: a, because the same e2e harness-selection test file is shared with M3-S6-T11b and already needs this setup, and one helper keeps the Uses line small.
+- Evidence: `M3-S6-T11c` Uses has 8 entries after adding `workspaceKind` and `Controller.harnesses`; the test file is created and changed by M3-S6-T11b and M3-S6-T11c.
+- Status: open
+
+## M3-S6 question 36 T12's Uses line is full and lacks store, clock and harness-set helpers
+
+- Task: M3-S6-T12
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T12 line Uses and tests
+- Quote: "With `npm` `manamurl-scripted-harness@1.0.0` and the approved versions 1.0.0 and 1.1.0 (current), `selectVersion` gives 1.0.0."
+- Problem: `pin.test.ts` needs `openStore`, `ALL_RECORD_KINDS`, `TestClock`, `changeVersion` or `makeCurrent`, `loadHarnesses` and probably registry publishing to create the store, the versions and the harness set. None is in Uses, which already has 12 entries, the card limit.
+- Options: (a) add these names to Uses and allow more than 12 entries for this card (b) use named test helpers for the store/versions and harness set, and the shared e2e helper proposed in question 17 (c) another card gives the helpers
+- Proposal: b, because the card limit is enforced, and the store/version setup recurs in T09, T10, T11 and T12.
+- Evidence: `M3-S6-T12` Uses has 12 entries; `selectVersion` and `HarnessDiscovery` need a `Store` and a `HarnessSet`; the test table uses `TestClock` indirectly through the registry timeout.
+- Status: open
+
+## M3-S6 question 37 askNow has no given result mapping for a failed or unknown readExactVersion
+
+- Task: M3-S6-T12
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T12 step 3
+- Quote: "In `discovery.ts`, `askNow` also calls `readExactVersion` for the pin if the store does not have this version, and gives the result to `recordFoundVersion`."
+- Problem: The card says what happens on a `success`, but not what `askNow` writes or returns when `readExactVersion` gives a `failure` or an `unknown`, nor whether it replaces the `lastFailure` of the newest-version question.
+- Options: (a) use the same rule as M3-S6-T04b step 3: write `lastFailure` with the present time and the reason or unknown cause, keep `lastAnswerAt` and the known versions; the newest question continues independently (b) write nothing for the pin and ignore the result
+- Proposal: a, because HRN-18 asks for the cause of a later failure and the pin is another question to the package registry.
+- Evidence: `readExactVersion` returns `Outcome<PackageVersion, RegistryRefusal>`; M3-S6-T04b step 3 gives the failure rule for the registry answer of a harness.
+- Status: open
+
+## M3-S6 question 38 The result of an approved pin whose images fail is not given
+
+- Task: M3-S6-T12
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T12 step 4
+- Quote: "A pin takes the place of the current version." / "Use no earlier version of the host for a pin."
+- Problem: The card says a failed pin gives `pin_failed`, a waiting or absent pin gives `unknown`, and an approved pin is selected, but it does not say what `selectVersion` gives when `images` fails or is unknown for an approved pin. It forbids the last-good fallback but leaves the failure reason open.
+- Options: (a) a failed `images` for an approved pin gives `failure("installation_failed", <message of images>)` with its `externalText`, and an `unknown` stays `unknown`, as for the current version without a last good image (b) every failure of an approved pin gives `pin_failed` with a message
+- Proposal: a, because the host could not install the exact pinned version, which is an installation failure, and an unknown is not a failed installation (HRN-27).
+- Evidence: `selectVersion` in M3-S6-T11 steps 2-4 maps an `images` failure without a last good version to `installation_failed` and keeps an `unknown`; M3-S6-T12 step 4 says not to use an earlier version for a pin.
+- Status: open
+
+## M3-S6 question 39 The refusal of a built-in harness with incomplete fixtures has no element or message
+
+- Task: M3-S6-T13
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T13 step 5 and the test `HRN-19: the definition starts no agent before its fixtures are complete`
+- Quote: "in `definitions.ts`, `HarnessSet.get("claude")` gives `harness-not-complete` for a built-in definition with `status` and `incomplete` fixtures"
+- Problem: The card gives the failure reason but not the message or the element that `get` reports for this built-in case. M3-S3-T01's `get` message is `The harness <id> has no element <element>.`, which does not describe incomplete fixtures, and no requirement decides the new text.
+- Options: (a) `failure("harness-not-complete", "The harness <id> has incomplete status fixtures.")` (b) keep the existing form with the element `fixtures`, `The harness <id> has no element fixtures.`
+- Proposal: a, because the cause is incomplete fixtures, not an absent element, and the test checks only the reason.
+- Evidence: M3-S3-T01 step 6 gives `The harness <id> has no element <element>.` only for `refused`; M3-S6-T13 step 5 adds a built-in case with `status` and `fixtures: "incomplete"`.
+- Status: open
+
+## M3-S6 question 40 The real-harness script has no given way to record and approve the Claude version
+
+- Task: M3-S6-T13
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T13 steps 6 and 7
+- Quote: "It starts a controller on a temporary `MANAMURL_HOME`, records the version of `claudeFacts`, makes its images with `ensureVersionImages` and `controller.versionImages`, and runs `HARNESS_STEPS` in the sequence of `HARNESS_TESTS` on `podman@local`, up to the name of `--until`."
+- Problem: `ensureVersionImages` reads a version record with an integrity value, but the script has no name or step to query the registry for the integrity value, to call `recordFoundVersion` or to set the state `approved`/`current`. It also has no name for getting the local `HostEngine` from the controller to make the `HarnessTestContext`. Uses names none of `recordFoundVersion`, `readExactVersion`, `ensureVersionImages` dependencies or a host engine access helper.
+- Options: (a) the script calls `readExactVersion` for the registry and version of `claudeFacts`, `recordFoundVersion`, `changeVersion` to `approved` (or `makeCurrent`), and `controller.lifecycle.hostOf("local")` for the engine; add those names to Uses (b) the script uses `controller.discovery` and the schedule to record and approve the version, and a helper for the local host engine
+- Proposal: b, because the product path already records and approves a version, and the script is a developer program that must follow the same path; a read-only script may call the schedule with an exception instead of writing an approved record itself.
+- Evidence: `ensureVersionImages` in M3-S6-T05b reads `readVersion` and refuses `absent`; `HarnessTestContext` needs `engine` and `harness`; M3-S6-T13 Uses does not name `recordFoundVersion`, `readVersion`, `readExactVersion`, `changeVersion`, `makeCurrent` or `hostOf`.
+- Status: open
+
+## M3-S6 question 41 The T13 test needs loadHarnesses and harnessDefinitionSchema that Uses does not name
+
+- Task: M3-S6-T13
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T13 line Uses and tests
+- Quote: "`loadHarnesses` with `claudeHarness` and `fixtures: "incomplete"`: `get("claude")` gives `failure` `harness-not-complete`." / "`harnessDefinitionSchema` accepts `claudeHarness.definition`."
+- Problem: The tests call `loadHarnesses` and `harnessDefinitionSchema`, but neither is in Uses, and Uses already has 11 entries with a limit of 12.
+- Options: (a) add both names to Uses and allow 13 entries for this card (b) remove an unused Uses entry such as `buildStartCommand` if step 2 is only a statement, or move a check into the script
+- Proposal: a, because both tests directly call these names; `buildStartCommand` is only referred to in step 2 and can be checked if step 2 needs it, so the person should decide which entry to drop or allow the higher count.
+- Evidence: `M3-S6-T13` Uses has 11 entries; `loadHarnesses` is from M3-S3-T01 and `harnessDefinitionSchema` from M0-S3-T13.
+- Status: open
+
+## M3-S6 question 42 The not-readable causes for malformed JSON and missing fields are not exact
+
+- Task: M3-S6-T14
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T14 step 2
+- Quote: "A text that is not JSON, an unknown event name and a missing field give the signal `not-readable` with the cause `<event name>: <field or "not known">`."
+- Problem: The card gives no event name when the body is not JSON, does not list the required fields of each of the 11 events, and does not say whether a missing `hook_event_name` uses `not known` for the event name. The exact cause text for these cases is therefore open.
+- Options: (a) a non-JSON body gives `not known: not known`; a missing `hook_event_name` gives `not known: hook_event_name`; each event requires the fields its mapping uses (`SessionStart`, `UserPromptSubmit`, `Interrupt`, `SubagentStart`, `SubagentStop` require no field, `Stop` has optional `background_tasks`, `StopFailure` requires `error`, prompt events require `tool_name` and `tool_input`; `tool_use_id` stays optional) with the cause `<event>: <field>` (b) another exact cause rule
+- Proposal: a, because it gives one deterministic cause for each unreadable body and lists the required fields from the mapping in steps 3 to 5.
+- Evidence: `docs/build/m3-agent/sprint-06.md` T14 step 4 and step 5 use `tool_name`, `tool_input`, `tool_use_id`, `error` and `last_assistant_message`; the test checks only the unknown event `StopNow: not known`.
+- Status: open
+
+## M3-S6 question 43 playFixture drops background from its result in T14 but compareFixture expects it
+
+- Task: M3-S6-T14
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T14 Gives `playFixture` against M3-S4-T10 Gives `playFixture` and `compareFixture`
+- Quote: "`playFixture` in `src/testing/status-fixtures/player.ts`: `playFixture(fixture: StatusFixture, adapter: "generic" | "claude"): Promise<{ at: number; state: string; source: string }[]>`"
+- Problem: M3-S4-T10 gives `playFixture` with `background: number` in each result, and `compareFixture` compares an expected `background` against the played entries (T14b uses `playFixture` with `compareFixture` for the claude fixtures). Removing `background` from the return type would drop that comparison and can fail the existing scripted fixture test for `turn-end-background`.
+- Options: (a) keep `background: number` in the T14 `playFixture` return type, as in M3-S4-T10 (b) keep the shorter type and change `compareFixture` to omit background
+- Proposal: a, because M3-S4-T10's compareFixture and its scripted fixture tests already depend on background, and the claude Adapter also gives background from `Stop`.
+- Evidence: `ExpectedState` in M3-S4-T10 has `background?: number`; T14 test `HRN-53: the events of a turn give the states` checks `turn-end` with `background` 2; M3-S6-T14b test calls `compareFixture(fixture, await playFixture(fixture, "claude"))`.
+- Status: open
+
+## M3-S6 question 44 record-status-fixtures has no given way to make the Claude test container and context
+
+- Task: M3-S6-T14b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T14b step 1 and step 2
+- Quote: "It calls `requirePublicAccess("registry.npmjs.org", process.env)`, starts `startTestContainer` with the version of `claudeFacts`, and does each condition of `STATUS_CONDITIONS` with its `make` for `claude`."
+- Problem: `startTestContainer` needs a `HarnessTestContext` with a `HostEngine`, a known harness, an image and a controller id; the card gives no way for `scripts/dev/record-status-fixtures.ts` to obtain or build these, and Uses does not name `startController`, `Controller`, `ensureVersionImages`, `hostOf`, `recordFoundVersion` or `makeCurrent` (and already has 12 entries).
+- Options: (a) the script starts a controller on a temporary home with `claudeHarness`, records/approves the Claude version from `claudeFacts` and the registry, gets the local host engine with `controller.lifecycle.hostOf("local")`, and makes the image with `ensureVersionImages`; add those names to Uses and allow more than 12 entries (b) a named helper in `src/testing/` makes the test context for Claude and is used by the script
+- Proposal: b, because the real-harness script of T13 needs the same setup and the card limit is already full; one helper can follow the product path.
+- Evidence: `M3-S6-T14b` Uses has 12 entries; `startTestContainer` takes `HarnessTestContext`; `ensureVersionImages` reads a version record with `lock` and integrity.
+- Status: open
+
+## M3-S6 question 45 There is no given way to put the hook recording manamurl first in PATH
+
+- Task: M3-S6-T14b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T14b step 2
+- Quote: "In the container, a program `manamurl` first in `PATH` writes each hook input with its time to a file, as for the scripted harness."
+- Problem: The test container is created with `--read-only` and only `/home/agent`, `/workspace`, `/run`, `/tmp` tmpfs, and `startTestContainer` takes no environment or PATH option; the workspace image's `manamurl` is at `/usr/local/bin/manamurl`. The card does not say how a wrapper first in PATH is installed or how PATH is passed to the Claude hooks.
+- Options: (a) write the wrapper below `/home/agent/.manamurl-bin/manamurl`, set `PATH` in the harness definition `test.env` or in the condition `make` before `openHarness`, and restore it after; the wrapper writes the input and times and calls `/usr/local/bin/manamurl` (b) mount or write the wrapper to `/usr/local/bin/manamurl` in the image for this test only (c) add an environment option to `startTestContainer`
+- Proposal: a, because the home and workspace are writable, the harness `test` element already gives environment variables to the start command (T07), and the product image stays unchanged.
+- Evidence: `startTestContainer` in M3-S6-T07 step 3 has an empty `env`, `--read-only` and tmpfs only; `startTestContainer` options are `{ image?, home? }`.
+- Status: open
+
+## M3-S6 question 46 T15's Uses line is full and lacks controller members and test helpers
+
+- Task: M3-S6-T15
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T15 line Uses, steps 2 and 4 and tests
+- Quote: "`harnessViews`: one entry for each harness of the set." / "It calls `repeatFailed` for the harness, or for each one, starts `askNow` and answers `null` at once."
+- Problem: `harnessViews` reads `controller.harnesses` (not in the Controller signature of M3-S1-T02) and the handler uses `controller.versionSchedule` (added by M3-S6-T09); `harness-view.test.ts` needs `openStore`, `ALL_RECORD_KINDS`, `TestClock`, `changeVersion`, `recordFoundVersion`, `makeCurrent` and a host name source. None is in Uses, which already has 12 entries.
+- Options: (a) add `Controller.harnesses`, `Controller.versionSchedule` and the test helpers to Uses and allow more than 12 entries (b) move the view/handler construction into named helpers and use the shared store/version test helper proposed in question 31 (c) another card gives the helpers
+- Proposal: b, because the card limit is enforced, the same store/version setup recurs in the tests of T09 to T12, and `Controller.harnesses` and `Controller.versionSchedule` are members of declarations changed by earlier cards.
+- Evidence: `M3-S6-T15` Uses has 12 entries; M3-S3-T01 adds `Controller.harnesses`; M3-S6-T09 adds `Controller.versionSchedule`; `Controller` from M3-S1-T02 has neither.
+- Status: open
+
+## M3-S6 question 47 The view has no rule for the harness name or for an OutsideText cause as text
+
+- Task: M3-S6-T15
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T15 step 2
+- Quote: "`failed` comes from `readFailedVersions`, `hosts` from `readHostVersions` with the name of the host..."
+- Problem: `HarnessDefinition.name` is optional, so the card does not say what `HarnessView.name` is when it is absent. `readFailedVersions` returns `cause: OutsideText`, while `VersionView.failed.cause` is a `string`, and the card does not say whether the text is the raw value or is cleaned; the hosts step also does not name the source of the host name.
+- Options: (a) `name` is `definition.name ?? definition.id`; `failed.cause` is `stripControlCharacters(outsideText(cause.raw, cause.source))`; the host name comes from `controller.hosts.view(hostId)` when found, else `hostId` (b) `name` is `definition.name ?? ""`; `failed.cause` is `cause.raw`; the host name comes from a host record
+- Proposal: a, because the identifier is always there for a name, cleaned text is what the schema sends to clients, and `HostService.view` already gives the name of a host.
+- Evidence: `HarnessDefinition` in `src/shared/harness-definition.ts` has optional `name`; `readFailedVersions` in M3-S6-T10 has `cause: OutsideText`; `HostService.view(hostId)` in `src/controller/hosts/host-service.ts` returns a `HostView` with `name`.
+- Status: open
+
+## M3-S6 question 48 The what text and error message of harness.update are not given
+
+- Task: M3-S6-T15
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T15 steps 1 and 4
+- Quote: "define `harness.update` with `defineMethod`, the class `external` and the result `null`." / "An unknown identifier gives `object-not-known`."
+- Problem: `MethodDefinition` needs a `what` text and the handler needs a message for the `object-not-known` failure; the card gives neither exact text, and no requirement or source file decides them.
+- Options: (a) `what` is `"The controller did not look for new harness versions."` and the unknown identifier gives `failure("object-not-known", "There is no harness <id>.")` (b) `what` is `"The harness versions could not be asked for."` and the unknown identifier gives `failure("object-not-known", "There is no harness with the identifier <id>.")`
+- Proposal: a, because it matches the wording of the `what` texts for other methods and the existing absent-object messages in the controller.
+- Evidence: `MethodDefinition` in `src/shared/api/method.ts` requires `what`; `docs/specs/interfaces/server-interface.md` table 25 gives `id?: Text` and result `null` without texts.
+- Status: open
+
+## M3-S6 question 49 T15b's Uses line is full and lacks the test server and demo helpers
+
+- Task: M3-S6-T15b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T15b line Uses, step 7 and tests
+- Quote: "Create `scripts/dev/demo-m3-s6.ts` with `registry-server` and a server on a temporary `MANAMURL_HOME`." / "With 1.0.0 current, publish 1.1.0 and run `harness update` with `runCli`..."
+- Problem: The new e2e test and demonstration need a registry server, a live controller/server on a temporary home, and version setup (`startRegistryServer`, `startController` or `startTestServer`, `serveController`, `openStore`, `recordFoundVersion`, `makeCurrent`, `ensureVersionImages`), none of which is in Uses, which already has 12 entries. They also need a way to get the published scripted package image.
+- Options: (a) add all these names to Uses and allow more than 12 entries (b) use the shared test helper proposed in question 17 for the server, registry and versions, and name it in Uses (c) another card gives the demonstration server
+- Proposal: b, because the CLI test needs the same product server and registry setup as the other e2e harness tests, and the card limit is already reached.
+- Evidence: `M3-S6-T15b` Uses has 12 entries; `tests/e2e/cli-harness.test.ts` is created by this card; `scripts/dev/demo-m3-s6.ts` needs a controller server on a temporary `MANAMURL_HOME`.
+- Status: open
+
+## M3-S6 question 50 harness update has no given baseline for newer answer times and no result at the limit
+
+- Task: M3-S6-T15b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T15b step 5
+- Quote: "`manamurl harness update [name]` calls `harness.update`. Then it reads `state` each second, until `lastAnswerAt` or `lastFailure.at` of each asked harness is new, at most 15 seconds."
+- Problem: The card does not say how the CLI knows a time is "new": it must read the state before calling `harness.update` to keep the old times, or compare with the time at which the command started. It also does not say what the command prints or exits with when the 15 seconds end without a new time.
+- Options: (a) read `state` before `harness.update` and keep each asked harness's old `lastAnswerAt` and `lastFailure.at`; when the poll finds a new time or 15 seconds end, print `harnessText` and the sentence and exit 0 (b) use the time at the start of the command as baseline and exit 2 (not known) at the limit
+- Proposal: a, because the old stored times are the only exact reference for a new answer, and the server method answers at once while the questions continue (the card says "the questions and the tests continue"), so the command ends normally at its short limit.
+- Evidence: T15 step 4 says `harness.update` answers `null` at once and starts the questions; `lastAnswerAt` and `lastFailure.at` are fields of `harnessAnswerKind`.
+- Status: open
+
+## M3-S6 question 51 T04b's Uses line is full and lacks store and clock helpers for its test
+
+- Task: M3-S6-T04b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T04b line Uses and tests
+- Quote: "With `SCRIPTED_PACKAGE` and a copy with the identifier `second` and the package `second-package`, `start` gives two requests at the registry, one for each package name."
+- Problem: `discovery.test.ts` needs `openStore` and `ALL_RECORD_KINDS` (or the record kinds) to make the store for `HarnessDiscovery` and to read `harnessAnswerKind` and the version records; neither is in Uses, which already has 12 entries, the card limit.
+- Options: (a) add `openStore` and `ALL_RECORD_KINDS` to Uses and allow more than 12 entries for this card (b) use the shared store/version test helper proposed in question 31 (c) another helper gives the store
+- Proposal: b, because the store and record-kind setup recurs in the tests of T04 to T12 and the card limit is already full.
+- Evidence: `M3-S6-T04b` Uses has 12 entries; `HarnessDiscovery` takes a `Store`; the test table names `TestClock` for the 10-second and 24-hour times.
+- Status: open
+
+## M3-S6 question 52 The failure messages and result mappings of ensureVersionImages are not given
+
+- Task: M3-S6-T05b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T05b steps 5 and 6
+- Quote: "Map a build `failure` of type `harness` to `failure("installation_failed", ...)`. Its message is the `what` and `cause` of `buildFailureText`, and `externalText` has the output lines. For the cause `hash_not_correct` the message ends with `Do not continue. Tell the owner of the server.` An `unknown` stays `unknown`."
+- Problem: The card does not give the exact separator or ordering of `what`, `cause` and (for `hash_not_correct`) the next step in the message. It also does not map a `failure` or `unknown` of `resolvePackageLock` (`resolve_failed`, `integrity_changed`) or a build failure of type `base`, `helper` or `workspace` to the `VersionImageRefusal` reasons (`installation_failed`, `integrity_changed`, `absent`).
+- Options: (a) a build failure of type `harness` gives `failure("installation_failed", "<what>: <cause>" + (report.cause == "hash_not_correct" ? " Do not continue. Tell the owner of the server." : ""), output.join("\n"))`; any other build failure also gives `installation_failed` with the same text form; `resolvePackageLock` `integrity_changed` gives `integrity_changed` with its message and `resolve_failed` gives `installation_failed` with its message and external text; an `unknown` stays `unknown` (b) another exact composition and mapping
+- Proposal: a, because the test checks `Do not continue.` in the message, `buildFailureText` supplies those three parts, and the other build types have no separate refusal reason in `VersionImageRefusal`.
+- Evidence: `buildFailureText` in `src/shared/build-failure.ts` returns `{ what, cause, nextStep, output }` where `nextStep` of `hash_not_correct` is `Do not continue. Tell the owner of the server.`; `VersionImageRefusal` has only `installation_failed`, `integrity_changed` and `absent`.
+- Status: open
+
+## M3-S6 question 53 T05b's Uses line is full and lacks packageParts and test helpers
+
+- Task: M3-S6-T05b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-06.md M3-S6-T05b line Uses and tests
+- Quote: "In `version-image.ts`, export `ensureVersionImages` ... It gets the host with `hostOf` and the build values with `images(host)`..."
+- Problem: To build `HarnessPackage.packageName` from `harness.npm` (which may contain `@version`) the card needs `packageParts`, which is not in Uses. The new e2e test also needs a store and version records (`openStore`, `ALL_RECORD_KINDS`, `recordFoundVersion`, `TestClock` or a helper) to seed version 1.0.0 before `ensureVersionImages`; Uses already has 12 entries, the card limit.
+- Options: (a) add `packageParts` and the test helpers to Uses and allow more than 12 entries (b) use the shared e2e helper proposed in question 17 and a named version-record helper, and add `packageParts` (c) another card gives the package name and helpers
+- Proposal: b, because `packageParts` is needed in product code and the e2e setup recurs in the tests of T07 to T15b; a shared helper keeps the card limit.
+- Evidence: `M3-S6-T05b` Uses has 12 entries; `KnownHarness.npm` can be `@scope/name@1.2.3` from table 10; `ensureVersionImages` reads a version record with `readVersion`.
+- Status: open
+
+## Order
+
+### (a) Cards that need another card not in `Depends on` or `Uses`
+
+No card of M3-S6 needs a name, file or behavior of another card of M3-S6 that is absent from both its `Depends on` (direct or transitive) and its `Uses`. Every same-sprint entry of `Uses` points to a card that is earlier in its `Depends on` chain, and every file shared by two cards of the sprint is already ordered by that chain. The earlier-sprint names in `Uses` (M0 to M2 and M3-S1 to M3-S5) are complete before M3-S6 starts, because M3-S6 depends on M3-S5.
+
+### (b) `Depends on` entries that no name, file or behavior needs
+
+- `M3-S6-T06` depends on `M3-S6-T05b`: T06 names nothing of T05b and changes no file of T05b; its `images` function is passed in by the caller. If T06 drops T05b, T07b still needs T05b (it uses `ensureVersionImages`).
+- `M3-S6-T08` depends on `M3-S6-T07b`: T08 names nothing of T07b and changes no file of T07b. T08 changes `src/supervisor/main.ts`, which T07 changes, so T08 can depend on T07 directly and run at the same time as T07b.
+- `M3-S6-T11` depends on `M3-S6-T10`: T11 names nothing of T10 and changes no file of T10; it needs T04 and T05b (and M3-S3-T01). It could run at the same time as T10 if it depends on T05b instead; T11b then still needs T10 added, because it uses `approveForStart`.
+- `M3-S6-T12` depends on `M3-S6-T11c`: T12 names nothing of T11c (`keepRulesOf` or `pruneImages`) and changes no file of T11c; it needs T11's `selectVersion`, T10's `readFailedVersions`, T04b, T03 and T04. T12 could run at the same time as T11b and T11c if it depends on T11 instead.
+- `M3-S6-T15` depends on `M3-S6-T14b`: T15 names nothing of T14b and changes no file of T14b; it needs T12's `readPinView`, T10's `readFailedVersions`, T11's `readHostVersions` and T04/T09. T15 could run at the same time as T13, T14 and T14b if it depends on T12 instead; T15b still depends on T15.
+
+### (c) Files that several cards change
+
+| File | Cards | Kind of change |
+| --- | --- | --- |
+| `src/controller/harnesses/claude-facts.json` | T01 create, T14b change | T14b adds two new keys (`recordTurnStart`, `recordTurnEnd`) to `values`; separate additions. |
+| `src/controller/harnesses/claude-facts.test.ts` | T01 create, T14b change | T14b adds two names to the existing list of names in the test; changes the same list. |
+| `src/testing/scripted-package.ts` | T02 create, T07 change | T07 adds the `test` property to `SCRIPTED_PACKAGE`; separate line inside the object. |
+| `src/controller/harnesses/discovery.ts` | T04b create, T12 change | T12 changes the existing `askNow` to call `readExactVersion`; same function lines. |
+| `src/controller/components/start-controller.ts` | T04b, T09, T11b | T04b and T09 change the same construction/stop/`onAnswer` area (overlap); T11b adds the `selectForStart` part in the lifecycle parts area, separate from it but in the same file. |
+| `src/controller/harnesses/harness-tests.ts` | T06 create, T10 change | T10 changes the end-of-run state/record update to write `approvedFor`; same lines. |
+| `src/controller/harnesses/test-container.ts` | T07 create, T08b change | T08b adds the `provider` member and starts `test-provider` in the opened path; mostly new lines beside the return object, touching `startTestContainer`. |
+| `src/supervisor/main.ts` | T07, T08 | T07 adds the `--room` handling in the `supervisor` case; T08 adds a new `test-provider` case; separate switch cases. |
+| `src/controller/harnesses/definitions.ts` | T07, T12, T13 | T07 changes the type fields (`test`); T12 adds npm-version validation in `loadHarnesses`; T13 changes `get`/refusal and built-in fixture handling. T12 and T13 touch the same load/get/refusal area; T07 is separate. |
+| `tests/e2e/harness-tests.test.ts` | T07 create, T07b change, T08b change | T07b and T08b add new test blocks (separate additions), but T08b may also extend shared setup from T07. |
+| `src/controller/harnesses/test-steps-run.ts` | T07b create, T08b change | T08b changes `textInHarness` to read the newest provider request; same function lines. |
+| `src/controller/harnesses/version-wait.ts` | T09 create, T10 change | T10 adds the public `run` field and `repeatFailed` (new lines) and changes `start` to repeat failed versions on product version; same `start` lines plus new members. |
+| `src/shared/api/harnesses.ts` | T09 create, T15 change | T09 adds `harness.except`; T15 adds `HarnessView`, `VersionView` and `harness.update`; separate exports. |
+| `src/controller/harnesses/calls.ts` | T09 create, T15 change | T15 adds a new handler entry for `harness.update` to `harnessHandlers`; a separate handler addition in the existing map. |
+| `src/controller/server-interface/state.ts` | T09 change, T15 change | T09 adds `harnessHandlers` to `productHandlers`; T15 adds the `harness` list to the state objects; separate regions/additions. |
+| `src/controller/harnesses/start-agent.ts` | T10 change, T11b change | T11b changes the `approveForStart` call added by T10 (same lines) and adds the `harnessVersion`/`statusTested` changes after `term.open`. |
+| `src/controller/harnesses/version-selection.ts` | T11 create, T12 change | T12 changes `selectVersion` to check the pin first and map pin results; same function lines. |
+| `tests/e2e/harness-selection.test.ts` | T11b create, T11c change | T11c adds a new test for pruning; separate new test block. |
+| `src/controller/harnesses/claude-definition.ts` | T13 create, T14 change, T14b change | T14 adds `CLAUDE_EVENTS` and the hooks in the settings seed; T14b changes the `fixtures` field to `complete`; separate members/fields. |

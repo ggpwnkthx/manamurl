@@ -1024,6 +1024,8 @@ Expected: `1 pass`, `0 fail`; exit code 0.
   - `pruneImages` in `src/controller/images/prune.ts`: `pruneImages(engine: EngineAccess, keep: KeepRules): Promise<Outcome<PruneResult, EngineRefusal>>` (M1-S4-T02)
   - `KeepRules` in `src/controller/images/prune.ts`: `type KeepRules = { currentNames: ReadonlySet<string>; lastGood: ReadonlyMap<string, string>; keptVersions: ReadonlyMap<string, readonly string[]> }` (M1-S4-T02)
   - `versionsToKeep` in `src/controller/harnesses/version-selection.ts`: `versionsToKeep(store: Store, harnessId: string): string[]` (M3-S6-T11)
+  - `workspaceKind` in `src/shared/records/projects.ts`: `const workspaceKind: RecordKind<WorkspaceRecord>` (M0-S3-T02, source)
+  - `Controller.harnesses` in `src/controller/components/start-controller.ts`: `controller.harnesses: HarnessSet` (M3-S3-T01, source)
 
 **Goal.** The removal of old images knows the versions that a host can need again.
 
@@ -1313,7 +1315,7 @@ Expected: the last line `14 conditions recorded or absent`; `6 pass`, `0 fail`; 
 
 **Steps**
 1. In `src/shared/api/harnesses.ts`, export `HarnessView` and `VersionView` with their schemas, and define `harness.update` with `defineMethod`, the class `external` and the result `null`. The view is an addition to the specification: table 4 of Server interface has no field names for this row.
-2. In `harness-view.ts`, export `harnessViews`: one entry for each harness of the set. `testsAt` of a `waiting` version is `mayTestAt`. `failed` comes from `readFailedVersions`, `hosts` from `readHostVersions` with the name of the host, `pin` and `newest` from `readPinView`, and the times from the record of `harnessAnswerKind`. An absent fact is an absent field.
+2. In `harness-view.ts`, export `harnessViews`: one entry for each harness of the set. `testsAt` of `waiting` is `mayTestAt`. `failed` comes from `readFailedVersions`, `hosts` from `readHostVersions` with the host name, `pin` from `readPinView` (`ABSENT` without pin), and `newest`, `lastAnswerAt` and `lastFailure` from `harnessAnswerKind`. An absent fact is absent.
 3. In `state.ts`, put the result into the list `harness` of the objects of `state`.
 4. In `calls.ts`, add the handler of `harness.update`. It calls `repeatFailed` for the harness, or for each one, starts `askNow` and answers `null` at once. The questions and the tests continue. An unknown identifier gives `object-not-known`.
 
@@ -1371,7 +1373,7 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 1. In `harness.ts`, export `HARNESS_COMMANDS` and add them to `COMMANDS`. `manamurl harness` reads the list `harness` of `state` and prints `harnessText`. With `--json`, the data is `{ harnesses: HarnessView[] }`.
 2. `harnessText` prints `table` with the columns `HARNESS`, `CURRENT`, `NEWEST`, `STATE` and `LAST ANSWER`, one row for each harness. An absent value is `not known`, and for a harness without a package `-`. `STATE` is the state of the newest version; for `waiting` it is `waiting, tests at <ISO time>`.
 3. Below the table, print one line for each fact: `<harness> <version> failed the test <test>:` and the cause; `Host <host> uses <harness> <version>:` and the cause; `<harness> is pinned to <pin>. The newest version is <newest>.`
-4. Also `The package registry did not answer for <harness> at <ISO time>:` and the cause, and `<harness> has no structured status source.` Each cause is `quoteOutside(cause, <source>)`, with the source `harness` or `package registry`.
+4. Also `The package registry did not answer for <harness> at <ISO time>:` and the cause, and `<harness> has no structured status source.` Each cause is `quoteOutside(cause, <source>)`, with the source `harness` for the failed test and host lines and `package registry` for the package registry line.
 5. `manamurl harness update [name]` calls `harness.update`. Then it reads `state` each second, until `lastAnswerAt` or `lastFailure.at` of each asked harness is new, at most 15 seconds. It prints `harnessText` and the line `An agent gets a new version only after its harness tests pass.`
 6. `manamurl harness except <name> <version>` calls `harness.except` and prints `The tests of <name> <version> start without the wait.` This subcommand is an addition to the specification.
 7. Create `scripts/dev/demo-m3-s6.ts` with `registry-server` and a server on a temporary `MANAMURL_HOME`. Publish 1.0.0 with an old time and start an agent. Publish 1.1.0 now and show `waiting`. Give the exception, wait for `approved`, and start a second agent with 1.1.0. Publish a 1.2.0 with `replace` of `turn-end` by `turn-over`, give the exception, and show the failed test `status`.
