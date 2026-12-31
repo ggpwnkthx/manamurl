@@ -4,6 +4,7 @@ import { Bug } from "../shared/bug";
 import type { Clock } from "../shared/clock";
 import type { IdSource } from "../shared/id-source";
 import { failure, type Outcome, success } from "../shared/outcome";
+import type { TokenState } from "./token";
 
 export const DEFAULT_ADDRESS = "127.0.0.1"; // CMP-11
 export const DEFAULT_PORT = 4310; // API-1
@@ -15,6 +16,7 @@ export type ServerOptions = {
   clock: Clock;
   ids: IdSource;
   logger: Logger;
+  token?: TokenState;
 };
 
 export type RunningServer = {
@@ -57,6 +59,11 @@ export async function startServer(
 ): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted">> {
   const address = options.address ?? DEFAULT_ADDRESS;
   const port = options.port ?? DEFAULT_PORT;
+  const token: TokenState = options.token ?? {
+    kind: "closed",
+    cause: "The server has no token.",
+  };
+  void token;
 
   if (!isLoopbackAddress(address) && options.encryptedRoute !== true) {
     return failure("address-not-permitted", `The address ${address} is not a loopback address.`);
