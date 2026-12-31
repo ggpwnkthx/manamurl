@@ -1,6 +1,8 @@
 import type { Controller } from "../controller/components/start-controller";
 import { controllerFiles } from "../controller/data-model/controller-files";
 import { writeServerContact } from "../controller/data-model/server-contact";
+import { createCallTarget } from "../controller/server-interface/call-target";
+import { productHandlers } from "../controller/server-interface/state";
 import { assertNever } from "../shared/bug";
 import { failure, type Outcome, success } from "../shared/outcome";
 import { type RunningServer, startServer } from "./server";
@@ -25,6 +27,7 @@ export async function serveController(
     ids: controller.ids,
     logger: controller.logger,
     token,
+    target: createCallTarget(controller, productHandlers(controller)),
     ...(options.address === undefined ? {} : { address: options.address }),
     ...(options.port === undefined ? {} : { port: options.port }),
     ...(options.encryptedRoute === undefined ? {} : { encryptedRoute: options.encryptedRoute }),
