@@ -35,6 +35,7 @@ import { stopWorkspace } from "../../src/controller/lifecycle/stop";
 import { openProjectRecords } from "../../src/controller/projects/project-records";
 import { assertNever } from "../../src/shared/bug";
 import { systemClock } from "../../src/shared/clock";
+import { DEFAULT_GLOBAL_SETTINGS } from "../../src/shared/global-settings";
 import { systemIdSource } from "../../src/shared/id-source";
 import { type Outcome, success } from "../../src/shared/outcome";
 import { workspaceKind } from "../../src/shared/records/projects";
@@ -368,6 +369,12 @@ forEachTarget("start image", (target) => {
         return success({ settings, programs: currentPrograms });
       },
       accessOf: localAccess(programs, systemClock, systemIdSource),
+      settings: () => ({
+        settings: DEFAULT_GLOBAL_SETTINGS,
+        errors: [],
+        unknownNames: [],
+        mayMakeWorkspace: success(true),
+      }),
       agent,
     });
   });
