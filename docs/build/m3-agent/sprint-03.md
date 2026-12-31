@@ -117,7 +117,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 **Goal.** A project can select each harness of the loaded set, and the adoption of a workspace accepts the same names.
 
 **Steps**
-1. In `project-service.ts`, add the optional function `harnessIds(): ReadonlySet<string>` to `ProjectServiceDeps`. `knownValues` uses it for `harnesses`. Without it, the set is `claude`, as before; thus the tests of M1-S5 stay.
+1. In `project-service.ts`, add the optional function `harnessIds(): ReadonlySet<string>` to `ProjectServiceDeps`. `knownValues` and `add` use it for `harnesses` (PRJ-9, table 1 row Harness, T04 step 2). Without it, the set is `claude`, as before; thus the tests of M1-S5 stay.
 2. In `adoption.ts`, export `useHarnessNames`. It keeps the function for this `LifecycleDeps` in a `WeakMap`. `adoptWorkspaces` gives its result to `readLabelData`, and uses the constant `HARNESS_NAMES` only without an entry.
 3. In `start-controller.ts`, load the harness set before the project service. Give the two places one function: the identifiers of `list()` of `controller.harnesses`, read at each call.
 
