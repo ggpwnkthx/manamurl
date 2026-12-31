@@ -118,9 +118,9 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Goal.** The method `agent.say` sends one text with its own delivery identifier to the agent terminal of a workspace.
 
 **Steps**
-1. In `messages.ts`, define `agent.say` with the class `delivery`. Its parameter `force` goes into the field `authorization` of the link request.
+1. In `messages.ts`, define `agent.say` with the class `delivery` and the parameter `force`. In `say.ts`, the handler of `agent.say` calls `say` with `force` as `authorization`.
 2. In `say.ts`, export `agentTerminalId`: the terminal in `terminals()` of `statusOf` for which `isAgentTerminal` is `true` and `state` is `running`. It gives `ABSENT` without one.
-3. Export `say`. Without an agent terminal, give `failure("state-not-permitted", "The workspace has no running agent.")`. Else make a delivery identifier with 32 hexadecimal digits, and send one `agent.tell` with `request` of the link of `linkToWorkspace` and the limit `TELL_LIMIT_MS = 30000` (addition to the specification), with `automatic: false`, `recordCheck: true` and `retry: false`.
+3. Export `say`. Without an agent terminal, give `failure("state-not-permitted", "The workspace has no running agent.")`. Else make a 32-hexadecimal-digit delivery identifier and send `agent.tell` on the link of `linkToWorkspace` with limit `TELL_LIMIT_MS = 30000` (addition to the specification), `automatic: false`, `recordCheck: true`, `retry: false`, and `authorization` if present.
 4. `submitted` gives `{ status: "sent" }`. `refused` gives `{ status: "failed", cause }`, with the cause `The agent is not idle.` for `not-idle`, and `The agent terminal closed.` for `terminal-closed`. `not-known`, and an answer that is lost, give `{ status: "maybe" }`.
 5. Export `messageHandlers` and add it to `productHandlers`. A repeat of the call with the same operation identifier gets the stored answer of `runOperation`, and sends nothing a second time.
 
@@ -169,11 +169,12 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `startScriptedWorkspace` in `src/testing/scripted-workspace.ts`: `startScriptedWorkspace(target: E2eTarget, options: { prompt: string; name?: string }): Promise<Outcome<ScriptedWorkspace, "start_failed">>` (M3-S3-T03)
   - `waitForMarker` in `src/testing/scripted-workspace.ts`: `waitForMarker(workspace: ScriptedWorkspace, n: number, timeoutMs?: number): Promise<Outcome<true, "not_seen">>` (M3-S3-T03)
   - `agent.say` in `src/shared/api/messages.ts`: `agent.say({ id: string; text: string; force?: string }): Delivery` (M3-S5-T01b)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
 
 **Goal.** `manamurl send <workspace> "<text>"` gives a text to an idle agent.
 
 **Steps**
-1. In `messages.ts`, export `MESSAGE_COMMANDS` with `send <workspace> "<text>" [--force]` and `say <workspace> "<text>"`, and add it to `COMMANDS`. The two commands find the workspace with `selectWorkspace`, call `agent.say` and give the answer to `messageResult`.
+1. In `messages.ts`, export `MESSAGE_COMMANDS` with `send <workspace> "<text>" [--force]` and `say <workspace> "<text>"`, and add it to `COMMANDS`. The two commands call `state`, find the workspace in `objects.workspace` with `selectWorkspace`, call `agent.say` and give the answer to `messageResult`.
 2. An empty text is a usage failure. Until M3-S5-T04c, `--force` gives `commandFailure("function-not-available", ...)`.
 3. In `delivery.test.ts`, use `forEachTarget("delivery", ...)` with `startServe(target.home)` in `beforeAll`. The workspace `demo` comes from `startScriptedWorkspace` with the prompt `$ echo ready`, and the test waits for `waitForMarker(workspace, 1)` and for `agent.state` as `idle`.
 
@@ -226,8 +227,8 @@ Expected: `1 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 4. With `lost: true`, `tell` answers each request that has `retry: true` and an identifier that `get` does not find with `not-known` and `none`.
 5. In `tell`, the sequence is: `get`; an entry `submitted` answers `submitted` and `all` without a write (DLV-7); the check of the state; the paste; `attempt`; 0x0D; `submitted`; the answer.
 6. If `attempt` gives `not-saved` and `recordCheck` is `true`, do not write 0x0D, and answer `refused` with `part` and the reason `record-not-saved` (DLV-9). With `recordCheck: false`, continue with the entry in memory.
-7. If the terminal refuses 0x0D, call `restore`. It gives the entry in memory its value from before `attempt`, and saves (DLV-4). Answer `refused` with `part`.
-8. If `submitted` gives `not-saved` after 0x0D and `recordCheck` is `true`, answer `not-known` with `all` (DLV-44).
+7. If the terminal refuses 0x0D, call `restore`. It gives the entry in memory its value from before `attempt`, and saves (DLV-4). Answer `refused` with `part` and `terminal-closed`.
+8. If `submitted` gives `not-saved` after 0x0D and `recordCheck` is `true`, answer `not-known` with `all` (DLV-44). With `recordCheck: false`, answer `submitted` with `all` and keep the entry in memory.
 
 **Tests**
 
@@ -322,8 +323,8 @@ Expected: `11 pass`, `0 fail`; exit code 0.
 1. In `input-check.ts`, export `InputRefusal` and the pure function `checkInput`. `terminalId` is the identifier of the present agent terminal. A new agent run always has a new identifier.
 2. With `request.authorization`: give `success(true)` if it is equal to `terminalId`, else `failure("other-terminal", "The input authorization is for a different terminal.")`. Do not examine the state.
 3. Without it, examine `state.state`: `waiting` gives `failure("prompt-open", "The harness shows a question.")`, and `unknown` gives `failure("state-unknown", "The agent state is not known.")`. Each other state for which `isReadyForInput(state)` is `false` gives `failure("not-idle", "The agent is not idle.")`. Else give `success(true)`.
-4. In `Deliveries.tell`, remove the direct call of `isReadyForInput`. Call `checkInput(deps.state(), request, id)` immediately before the write of the paste (DLV-18), where `id` is `deps.terminalId()`. If `id` is `undefined`, or at a `failure`, answer `{ status: "refused", written: "none", reason }` with the reason of the failure, or `not-idle` without a terminal.
-5. Call `checkInput` with new values of `deps.state()` and `deps.terminalId()` again after the write of the paste ended and immediately before the write of `Enter` (DLV-19). At a `failure`, do not write `Enter`, call `deps.record.restore(request.deliveryId)`, and answer `{ status: "refused", written: "part", reason }`.
+4. In `Deliveries.tell`, remove the direct call of `isReadyForInput`. If `deps.terminalId()` is `undefined`, answer `{ status: "refused", written: "none", reason: "not-idle" }`. Else call `checkInput(deps.state(), request, id)` with that `id` immediately before the write of the paste (DLV-18); at a `failure`, answer `{ status: "refused", written: "none", reason }` with its reason.
+5. Call `checkInput` with new values of `deps.state()` and `deps.terminalId()` again after `attempt` and immediately before the write of `Enter` (DLV-19). At a `failure`, do not write `Enter`, call `deps.record.restore(request.deliveryId)`, and answer `{ status: "refused", written: "part", reason }`.
 6. Put no `await` between a call of `checkInput` and the call of `deps.write` that follows it.
 
 **Tests**
@@ -411,7 +412,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
 - Depends on: M3-S5-T01c, M3-S5-T04b
 - Implements: none
 - Secondary: DLV-16, DLV-17
-- Read: docs/specs/interfaces/command-line.md section 4 "Confirmation and force"; docs/build/conventions.md section 7
+- Read: docs/specs/interfaces/command-line.md section 4 "Confirmation and force" and "Secret values and text from outside"; docs/build/conventions.md section 7
 - Files: change `src/cli/commands/messages.ts`; change `tests/e2e/delivery.test.ts`
 - Gives:
   - `manamurl send` in `src/cli/commands/messages.ts`: `manamurl send <workspace> <text> [--force]`
@@ -424,13 +425,14 @@ Expected: `7 pass`, `0 fail`; exit code 0.
   - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `agent.say` in `src/shared/api/messages.ts`: `agent.say({ id: string; text: string; force?: string }): Delivery` (M3-S5-T01b)
   - `MESSAGE_COMMANDS` in `src/cli/commands/messages.ts`: `const MESSAGE_COMMANDS: CommandSpec[]` (M3-S5-T01c)
+  - `inlineOutside` in `src/cli/quote.ts`: `inlineOutside(text: string): string` (M3-S2-T12)
 
 **Goal.** `manamurl send <workspace> <text> --force` shows the question that the person answers, and sends the text with the identifier of the terminal that the command saw.
 
 **Steps**
 1. In the `run` of `send` with `--force`, call the method `state` first and take the workspace from `objects.workspace` with `selectWorkspace`. The agent terminal is the entry of `terminals` with `kind: "agent"` and `running: true`.
 2. Without such an entry, call nothing more and fail with the text `The workspace <name> has no running agent.` and the exit code 1.
-3. Write one line to standard error before the call: `The harness asks: "<agent.message>"` if `agent.state` is `waiting` and `agent.message` is there, `The agent state is not known.` if `agent.state` is `unknown`, and no line in each other state.
+3. Write one line to standard error before the call: `The harness asks: "<agent.message>"` with `agent.message` through `inlineOutside` if `agent.state` is `waiting` and `agent.message` is there, `The agent state is not known.` if `agent.state` is `unknown`, and no line in each other state.
 4. Call `agent.say` with `{ id, text, force: <the id of the terminal entry> }`. Remove the failure that M3-S5-T01c gave for `--force`.
 5. Without `--force`, call `agent.say` without `force`, as before. The error `harness-prompt-open` goes to standard error in the error form of the command line, with the exit code 1.
 6. In the end-to-end test, start a workspace with `startScriptedWorkspace(target, { prompt: "$ !ask go", name: "demo" })` in `forEachTarget("delivery", ...)`, and wait with `waitForText(workspace, "? go [y/n]")`.
@@ -481,8 +483,8 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `input-field.ts`, export `FieldContent` and `previousText`. A field with the text `""` is `absent`. The same text is `present`; remove white space at the end of each line, and make each CRLF one line feed, in the two texts before the comparison. Each other field is `not-known`.
 2. In `terminals.ts`, register a handler for OSC 133 in the headless terminal. The sequence `ESC ] 133 ; B BEL` sets a marker at the present position, which moves with its line. Add `inputField(terminal): ScreenField`: the text from the last marker to the cursor, one entry for each screen line with its wrap flag. Without a marker, or if its line left the buffer, give `lost`.
-3. In `generic.ts`, export `ScreenField` and `readGenericField`. It joins each line with the next one if this one is `wrapped`, so that a long line is one line. `lost`, and a text of the form `[Pasted <n> characters]`, give `not-known`.
-4. In `deliveryPart`, `field` gives `readGenericField(inputField(<terminal>))` for `statusInterface: "generic"`. For each other harness it gives `not-known` until its adapter exists.
+3. In `generic.ts`, export `ScreenField` and `readGenericField`. It joins each line with the previous one if this one is `wrapped` (xterm `isWrapped`), so that a long line is one line. `lost`, and a text of the form `[Pasted <n> characters]`, give `not-known`.
+4. In `deliveryPart`, keep the `statusInterface` of the newest run from `params` of the `onChange` listener of `runs`. `field` gives `readGenericField(inputField(<terminal>))` for `statusInterface: "generic"`. For each other harness it gives `not-known` until its adapter exists.
 5. In `tell`, for `retry: true` without an entry `submitted`, read `deps.field()` after the check of the state. `present` writes only 0x0D (DLV-20). `absent` writes the paste and 0x0D (DLV-21).
 6. `not-known` without an `authorization` writes nothing and answers `not-known` with `part` (DLV-22). With an `authorization`, write the paste and 0x0D, because the person looked at the terminal.
 
@@ -595,7 +597,7 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `catalog.ts`, add the optional field `typed: { deliveryId: string; text: string }` to the parameters of `term.open`, and give the event `told` the schema `stateEventSchema`. The field is an addition to the specification. In `agent-run.ts`, add `typed` to `AgentOpenParams`, and `onOutput` to `AgentRuns`: it calls the listener after each output of the newest run.
 2. In `task-prompt.ts`, export `TaskPrompt`. It keeps `typed` of the newest agent terminal until its delivery is `submitted`.
-3. `deliveryPart` makes one `TaskPrompt`. With `onChange` of `AgentRuns`, it calls `expect` for a new run that has `typed`, and `stateChanged` after each change; the state `exited` calls `ended`. When `isReadyForInput` gives `true` for this state, call `tell` one time with the text, `automatic: true`, `recordCheck: false`, `retry: false` and the `deliveryId` of `typed`.
+3. `deliveryPart` makes one `TaskPrompt`. With `onChange` of `AgentRuns`, it calls `expect` for a new run with `typed` and `stateChanged` after each change; `exited` calls `ended`. With `onOutput`, it calls `outputSeen`. When `isReadyForInput` gives `true`, call `tell` once with the text, `automatic: true`, `recordCheck: false`, `retry: false` and the `deliveryId` of `typed`.
 4. After `submitted`, call `onTold`: `deliveryPart` sends the event `told` with `announce` of the `StateEvents` and the items `terminal` and `deliveryId`. After `refused` with `none`, wait for the next change of the state or 3000 ms on the `Clock`, and try again with `retry: true`. After `not-known`, or `refused` with `part`, do not write again: call `onTold` too, because the text is possibly there.
 5. Add `taskPrompt(): string | undefined` to `DeliveryDeps`; `deliveryPart` gives `waiting()`, which is the `deliveryId` of the text that waits. `tell` answers each request with a different `deliveryId` with `refused`, `none` and the reason `task-prompt` (DLV-15). The end of the agent process removes the text that waits.
 6. With `structured: false` (`statusInterface` is absent), the agent is never ready. Then type the text after the first output of the program and 1000 ms without output, with the identifier of the terminal as `authorization`: the person started this harness with this prompt.
@@ -695,7 +697,7 @@ Expected: `26 pass`, `0 fail`; exit code 0.
 **Goal.** One delivery can start the next turn of an agent in the state `limited`.
 
 **Steps**
-1. In `src/shared/delivery.ts`, add the optional field `limitTry: boolean` to `TellRequest`.
+1. In `src/shared/delivery.ts`, add the optional field `limitTry: boolean` to `TellRequest` and to `tellRequestSchema`.
 2. In `input-check.ts`, `checkInput` gives `success(true)` in the state `limited` if `limitTry` and `automatic` are `true` and the new parameter `limitUsed` is `false`. Each other request in `limited` keeps `not-idle`.
 3. `Deliveries` keeps the value `since` of the period `limited` in which it submitted a `limitTry`. A second one with the same `since` has `limitUsed: true`.
 4. All other checks stay: the draft, the task prompt, and the second `checkInput` before 0x0D.
@@ -864,6 +866,8 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `DeliveryScheduler` in `src/controller/delivery/scheduler.ts`: `class DeliveryScheduler { constructor(controller: Controller, limits: LimitInfo); start(): void; stop(): void; examine(workspaceId: string): Promise<void> }`
 - Uses:
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `runBackgroundTask` in `src/controller/diagnostics/background.ts`: `runBackgroundTask(context: { logger: Logger; problems: Problems; ids: IdSource }, name: string, task: () => Promise<Outcome<true>>): Promise<void>` (M0-S4-T09)
   - `AgentState` in `src/shared/agent-status.ts`: `type AgentState = (typeof AGENT_STATES)[number]` (M3-S3-T05)
   - `subscribe` in `src/controller/agent-status/receive.ts`: `subscribe(listener: (workspaceId: string, status: ReceivedStatus) => void): () => void` (M3-S4-T07)
@@ -921,6 +925,7 @@ Expected: `4 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 - Uses:
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `Delivery` in `src/shared/api/delivery.ts`: `type Delivery = { status: "sent" | "waits" | "started" | "failed" | "maybe"; queueId?: string; position?: number; cause?: string }` (M3-S2-T04)
   - `TellAnswer` in `src/shared/delivery.ts`: `type TellAnswer = { status: "submitted" | "refused" | "not-known"; written: "all" | "part" | "none"; reason?: string }` (M3-S5-T01)
   - `say` in `src/controller/delivery/say.ts`: `say(controller: Controller, workspaceId: string, text: string, authorization?: string): Promise<Outcome<Delivery, ErrorCode>>` (M3-S5-T01b)
@@ -977,6 +982,8 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `SendNow` in `src/controller/delivery/send-now.ts`: `type SendNow = { workspaceId: string; id?: string; text?: string; authorization?: string }`
   - `sendNow` in `src/controller/delivery/send-now.ts`: `sendNow(controller: Controller, input: SendNow): Promise<Outcome<Delivery, ErrorCode>>`
 - Uses:
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `Delivery` in `src/shared/api/delivery.ts`: `type Delivery = { status: "sent" | "waits" | "started" | "failed" | "maybe"; queueId?: string; position?: number; cause?: string }` (M3-S2-T04)
   - `refusalError` in `src/controller/delivery/say.ts`: `refusalError(reason: string, terminalId: string, question: string | undefined): Outcome<never, "harness-prompt-open">` (M3-S5-T04b)
   - `MessageQueue` in `src/controller/delivery/queue.ts`: `class MessageQueue { constructor(store: Store, clock: Clock, ids: IdSource); list(workspaceId: string): StoredEntry[]; status(workspaceId: string): { paused: boolean; revision: number }; onChange(listener: (workspaceId: string) => void): void } // and the functions of QueueChanges and QueueRemovals` (M3-S5-T07)
@@ -992,10 +999,10 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 1. In `queue-calls.ts`, let the handler of `queue.send` call `sendNow`, with `force` as `authorization`. Exactly one of `id` and `text` is necessary, else give `parameter-not-valid`.
 2. In `send-now.ts`, export `sendNow`. With `text`, it calls `add` first, so that the text is in the store before the try. The limits of DLV-49 apply.
 3. If `active` is set, wait for its end with `onChange` first (DLV-27). Then store `active` for this entry and call `deliverWithRetry` with `automatic: false`. An entry with the mark `maybe` goes out with its `deliveryId` and `retry: true` (DLV-12).
-4. `sent` removes the entry and stores `lastSubmitAt`. `maybe` marks it. `not-idle`, `draft` and `task-prompt` give `waits`: in `queue.ts`, `defer(id, cause)` sets `sendNow` and `sendNowAt`, and puts the entry after the earlier entries with `sendNow` and before the others (DLV-25). The `Delivery` has `queueId`, `position` and `cause`.
+4. `sent` removes the entry, removes `active` and stores `lastSubmitAt`; each other result also removes `active`. `maybe` marks it. `not-idle`, `draft` and `task-prompt` give `waits`: in `queue.ts`, `defer(id, cause)` sets `sendNow`, `sendNowAt` and `cause`, and puts the entry after earlier `sendNow` entries and before the others (DLV-25). The `Delivery` has `queueId`, `position` and `cause`.
 5. The reasons `prompt-open`, `state-unknown` and `other-terminal`: a call with `text` removes its entry and gives `refusalError`. A call with `id` keeps the entry with `sendNow` and gives `waits`.
 6. The scheduler takes the entries with `sendNow` first, by the rules of `isEligible` (DLV-26).
-7. `say` calls `sendNow` with `text`. Thus a text for an agent that works waits in the queue: the answer is `waits` and not `failed`.
+7. `say` keeps its authorization check of M3-S5-T04b and calls `sendNow` with the text and `authorization`. Thus a text for an agent that works waits in the queue: the answer is `waits` and not `failed`.
 
 **Tests**
 
@@ -1033,6 +1040,10 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `SendNow` in `src/controller/delivery/send-now.ts`: `type SendNow = { workspaceId: string; id?: string; text?: string; authorization?: Authorization }`
   - `sendAsPerson` in `src/controller/delivery/send-now.ts`: `sendAsPerson(controller: Controller, input: { workspaceId: string; text: string }, force: string | undefined): Promise<Outcome<Delivery, ErrorCode>>`
 - Uses:
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
+  - `runCli` in `src/testing/run-cli.ts`: `runCli(args: string[], options?: { home?: string; stdin?: string; cwd?: string; env?: Record<string, string>; timeoutMs?: number }): Promise<{ exitCode: number; stdout: string; stderr: string }>` (M3-S2-T01)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
   - `Delivery` in `src/shared/api/delivery.ts`: `type Delivery = { status: "sent" | "waits" | "started" | "failed" | "maybe"; queueId?: string; position?: number; cause?: string }` (M3-S2-T04)
   - `hasStructuredSource` in `src/shared/harness-definition.ts`: `hasStructuredSource(definition: HarnessDefinition): boolean` (M3-S3-T01)
   - `say` in `src/controller/delivery/say.ts`: `say(controller: Controller, workspaceId: string, text: string, authorization?: string): Promise<Outcome<Delivery, ErrorCode>>` (M3-S5-T01b)
@@ -1092,6 +1103,9 @@ Expected: `2 pass`, `0 fail`; `6 pass`, `0 fail`; exit code 0.
   - `AgentMessageRecord` in `src/shared/records/messages.ts`: `type AgentMessageRecord = { receiverId: string; id: string; text: SourcedText; source: RecordActor; at: number; group?: string; deliveryId?: string; maybe?: true }`
   - `Controller.news` in `src/controller/components/start-controller.ts`: `controller.news: NewsQueue`
 - Uses:
+  - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `SourcedText` in `src/shared/records/common.ts`: `const SourcedText: z.ZodType<SourcedText>; type SourcedText = { text: string; source: OutsideSource }` (M0-S3-T08)
   - `agentMessageKind` in `src/shared/records/messages.ts`: `const agentMessageKind: RecordKind<AgentMessageRecord>` (M0-S3-T06b)
   - `AgentMessageRecord` in `src/shared/records/messages.ts`: `type AgentMessageRecord = { receiverId: string; id: string; text: SourcedText; source: RecordActor; at: number; group?: string }` (M0-S3-T08)
@@ -1258,12 +1272,14 @@ Expected: `8 pass`, `0 fail`; `7 pass`, `0 fail`; exit code 0.
   - `queue.delete` in `src/shared/api/queue.ts`: `queue.delete({ id: string; workspaceId?: string; revision: number }): { items: QueueEntry[]; order: string[] }` (M3-S5-T07b)
   - `queue.send` in `src/shared/api/queue.ts`: `queue.send({ workspaceId: string; id?: string; text?: string; force?: string }): Delivery` (M3-S5-T07b)
   - `messageResult` in `src/cli/output.ts`: `messageResult(delivery: Delivery, workspace?: string): CommandResult` (M3-S5-T14)
+  - `state` in `src/shared/api/state.ts`: `state({}): { revision: string; objects: Record<string, object[]> } // one list for each kind of table 4 of docs/specs/interfaces/server-interface.md that has a card; here host, project, workspace and seenMark` (M3-S1-T10)
+  - `selectWorkspace` in `src/cli/select.ts`: `selectWorkspace(name: string, workspaces: readonly NamedObject[]): Outcome<NamedObject, "absent" | "ambiguous">` (M3-S2-T05)
 
 **Goal.** A person sees and changes the queue of one workspace, and an old position or revision changes nothing.
 
 **Steps**
-1. In `queue.ts`, export `QUEUE_COMMANDS`, and let `COMMANDS` include it. `queue [workspace]` reads `queue.list` and prints a table with `POSITION`, `TEXT` (at most 60 characters), `STATUS` and `CAUSE`. For a paused queue, the last line is `The queue is paused.` Without a workspace, it does this for each workspace whose queue has an entry.
-2. `queue add`, `edit`, `move`, `now`, `rm`, `clear`, `pause` and `resume` use the methods `queue.*`. `now` uses `queue.send` with the `id`, and gives its answer to `messageResult`.
+1. In `queue.ts`, export `QUEUE_COMMANDS`, and let `COMMANDS` include it. `queue [workspace]` reads `queue.list` and prints a table with `POSITION`, `TEXT` (at most 60 characters), `STATUS` and `CAUSE`. For a paused queue, the last line is `The queue is paused.` Without a workspace, it calls `state` and does this for each workspace in `objects.workspace` whose queue has an entry.
+2. `queue add`, `edit`, `move`, `now`, `rm`, `clear`, `pause` and `resume` call `state`, select the workspace in `objects.workspace` with `selectWorkspace`, and use the methods `queue.*`. `now` uses `queue.send` with the `id` and gives its answer to `messageResult`.
 3. `edit`, `move`, `now` and `rm` read `queue.list` immediately before, take the entry at the position, and send its identifier. `edit`, `move` and `rm` also send the revision of this answer. There is no option `--revision`.
 4. A position that is not a whole number is a usage failure with `<text> is not a position.` A position that the list does not have fails with `The queue has no position <n>.` The error `revision-old` prints the new list on standard error and gives 1.
 5. In `confirm.ts`, export `askYesNo`, the question that `confirmEffect` already contains. `queue clear` prints the entries on standard error, asks `Continue? [y/N]` with it, and sends the revision that it showed. Without a terminal, it fails and changes nothing.
@@ -1304,6 +1320,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `makeGitRepository` in `src/testing/git-repository.ts`: `makeGitRepository(files: Record<string, string>): Promise<Outcome<{ path: string; head: string }, "git_failed">>` (M0-S1-T09)
   - `runProgram` in `src/testing/run-program.ts`: `runProgram(argv: string[], options?: { env?: Record<string, string>; stdin?: string; cwd?: string; timeoutMs?: number }): Promise<Outcome<{ exitCode: number; stdout: string; stderr: string }, "not_found">>` (M0-S1-T09)
   - `writeScriptedDefinition` in `src/testing/scripted-harness/definition.ts`: `writeScriptedDefinition(directories: ManamurlDirectories): Promise<void>` (M3-S3-T02b)
+  - `resolveDirectories` in `src/controller/installation/directories.ts`: `resolveDirectories(env: Record<string, string | undefined>, homeDir: string, tmpDir: string, userId: number): ManamurlDirectories` (M0-S1-T12)
 
 **Goal.** One script shows messages that arrive one time, wait, and are not known.
 
