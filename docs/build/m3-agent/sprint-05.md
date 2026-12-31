@@ -866,6 +866,8 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `DeliveryScheduler` in `src/controller/delivery/scheduler.ts`: `class DeliveryScheduler { constructor(controller: Controller, limits: LimitInfo); start(): void; stop(): void; examine(workspaceId: string): Promise<void> }`
 - Uses:
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `runBackgroundTask` in `src/controller/diagnostics/background.ts`: `runBackgroundTask(context: { logger: Logger; problems: Problems; ids: IdSource }, name: string, task: () => Promise<Outcome<true>>): Promise<void>` (M0-S4-T09)
   - `AgentState` in `src/shared/agent-status.ts`: `type AgentState = (typeof AGENT_STATES)[number]` (M3-S3-T05)
   - `subscribe` in `src/controller/agent-status/receive.ts`: `subscribe(listener: (workspaceId: string, status: ReceivedStatus) => void): () => void` (M3-S4-T07)
@@ -923,6 +925,7 @@ Expected: `4 pass`, `0 fail`; `4 pass`, `0 fail`; exit code 0.
 - Uses:
   - `TestClock` in `src/testing/test-clock.ts`: `class TestClock implements Clock { constructor(start: number); advance(ms: number): void }` (M0-S1-T08)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `Delivery` in `src/shared/api/delivery.ts`: `type Delivery = { status: "sent" | "waits" | "started" | "failed" | "maybe"; queueId?: string; position?: number; cause?: string }` (M3-S2-T04)
   - `TellAnswer` in `src/shared/delivery.ts`: `type TellAnswer = { status: "submitted" | "refused" | "not-known"; written: "all" | "part" | "none"; reason?: string }` (M3-S5-T01)
   - `say` in `src/controller/delivery/say.ts`: `say(controller: Controller, workspaceId: string, text: string, authorization?: string): Promise<Outcome<Delivery, ErrorCode>>` (M3-S5-T01b)
@@ -979,6 +982,8 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `SendNow` in `src/controller/delivery/send-now.ts`: `type SendNow = { workspaceId: string; id?: string; text?: string; authorization?: string }`
   - `sendNow` in `src/controller/delivery/send-now.ts`: `sendNow(controller: Controller, input: SendNow): Promise<Outcome<Delivery, ErrorCode>>`
 - Uses:
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
+  - `startTestSupervisor` in `src/testing/test-supervisor.ts`: `startTestSupervisor(script: SupervisorScript): Promise<TestSupervisor>` (M2-S5-T04)
   - `Delivery` in `src/shared/api/delivery.ts`: `type Delivery = { status: "sent" | "waits" | "started" | "failed" | "maybe"; queueId?: string; position?: number; cause?: string }` (M3-S2-T04)
   - `refusalError` in `src/controller/delivery/say.ts`: `refusalError(reason: string, terminalId: string, question: string | undefined): Outcome<never, "harness-prompt-open">` (M3-S5-T04b)
   - `MessageQueue` in `src/controller/delivery/queue.ts`: `class MessageQueue { constructor(store: Store, clock: Clock, ids: IdSource); list(workspaceId: string): StoredEntry[]; status(workspaceId: string): { paused: boolean; revision: number }; onChange(listener: (workspaceId: string) => void): void } // and the functions of QueueChanges and QueueRemovals` (M3-S5-T07)
@@ -994,10 +999,10 @@ Expected: `5 pass`, `0 fail`; exit code 0.
 1. In `queue-calls.ts`, let the handler of `queue.send` call `sendNow`, with `force` as `authorization`. Exactly one of `id` and `text` is necessary, else give `parameter-not-valid`.
 2. In `send-now.ts`, export `sendNow`. With `text`, it calls `add` first, so that the text is in the store before the try. The limits of DLV-49 apply.
 3. If `active` is set, wait for its end with `onChange` first (DLV-27). Then store `active` for this entry and call `deliverWithRetry` with `automatic: false`. An entry with the mark `maybe` goes out with its `deliveryId` and `retry: true` (DLV-12).
-4. `sent` removes the entry and stores `lastSubmitAt`. `maybe` marks it. `not-idle`, `draft` and `task-prompt` give `waits`: in `queue.ts`, `defer(id, cause)` sets `sendNow` and `sendNowAt`, and puts the entry after the earlier entries with `sendNow` and before the others (DLV-25). The `Delivery` has `queueId`, `position` and `cause`.
+4. `sent` removes the entry, removes `active` and stores `lastSubmitAt`; each other result also removes `active`. `maybe` marks it. `not-idle`, `draft` and `task-prompt` give `waits`: in `queue.ts`, `defer(id, cause)` sets `sendNow`, `sendNowAt` and `cause`, and puts the entry after earlier `sendNow` entries and before the others (DLV-25). The `Delivery` has `queueId`, `position` and `cause`.
 5. The reasons `prompt-open`, `state-unknown` and `other-terminal`: a call with `text` removes its entry and gives `refusalError`. A call with `id` keeps the entry with `sendNow` and gives `waits`.
 6. The scheduler takes the entries with `sendNow` first, by the rules of `isEligible` (DLV-26).
-7. `say` calls `sendNow` with `text`. Thus a text for an agent that works waits in the queue: the answer is `waits` and not `failed`.
+7. `say` keeps its authorization check of M3-S5-T04b and calls `sendNow` with the text and `authorization`. Thus a text for an agent that works waits in the queue: the answer is `waits` and not `failed`.
 
 **Tests**
 

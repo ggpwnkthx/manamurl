@@ -127,3 +127,94 @@
 - Proposal: a, because every `QueueRefusal` must carry one exact message before T07b maps it to an error code, and the CLI messages of T14b are about a person's position, not the queue internal bounds.
 - Evidence: `Outcome.failure(reason, message)` requires a message (docs/build/conventions.md section 5.1); M3-S5-T07 step 4 gives messages only for `resource-limit`; T07b step 3 maps each `QueueRefusal` reason to an error code without a message.
 - Status: open
+
+## M3-S5 question 11 The card does not say how or for which entries the cause of an isEligible wait is stored
+
+- Task: M3-S5-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T08 steps 2, 5, 6, Done when row 1, and M3-S5-T11 test `DLV-46: a harness without a structured source gets no automatic message`
+- Quote: "`refused` removes `active` and keeps the entry with the cause of its wait." and "- [ ] Each entry that waits has a cause in words in the state."
+- Problem: `isEligible` returns a `cause` for pause, active, limited, not-idle, just-idle, no-new-turn and structured false, but the card never says that the scheduler writes this cause into queue entries or which entries get it. Step 6 only speaks of a refused `agent.tell`, whose `TellAnswer.reason` is a code such as `draft` or `task-prompt`, and gives no sentence for it. The Done-when row and the T11 test require both queued entries to show the DLV-46 sentence while the scheduler examines them.
+- Options: (a) after each `examine`, store `result.cause` in every non-held entry of the workspace that is not `maybe` and not after a `maybe` entry, and for a refused `agent.tell` map `not-idle` to `The agent is not idle.`, `draft` to `A person is typing in the terminal.`, `task-prompt` to `The task prompt is being typed.`, and another reason to its `reason`; clear `cause` when the entry becomes active; (b) update only the head entry, and change the T11 test; (c) add a method to `MessageQueue` that stores one workspace cause instead of one per entry
+- Proposal: a, because T11 expects every entry in `queue.list` to have the cause, and a person sees the cause of each entry in the queue table (M3-S5-T14b).
+- Evidence: M3-S5-T08 step 2 gives causes; step 5 sends only the head entry; step 6 speaks only of a refused answer; M3-S5-T11 test says "Each entry of `queue.list` has the cause of DLV-46 for 5000 ms".
+- Status: open
+
+## M3-S5 question 12 The meaning of DeliveryFacts.idleSince and of an absent idleSince is not given
+
+- Task: M3-S5-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T08 Gives row `DeliveryFacts`, steps 3 and 4
+- Quote: "`idleSince?: number`" and "With `turnSinceSubmit`, or without a `lastSubmitAt`: less than `IDLE_WAIT_MS` after `idleSince` gives `The agent just became idle.` and `again` (DLV-32)."
+- Problem: The card does not say how the scheduler computes `idleSince`, although `ReceivedStatus` has `ageMs` and `receivedAt` and no absolute start time (`AgentStatus` of M3-S3-T05 has no `since`). It also does not say what `isEligible` does when the state is `idle` and `idleSince` is absent.
+- Options: (a) the scheduler sets `idleSince` to `status.receivedAt - status.ageMs` for a status whose state is `idle` and leaves it absent otherwise; in `isEligible`, when the 3-second rule applies and `idleSince` is absent, give `The agent just became idle.` with `again: now + IDLE_WAIT_MS`; (b) the scheduler sets `idleSince` to the time it first sees an `idle` status and an absent `idleSince` gives `ok`; (c) make `idleSince` required for every status delivery
+- Proposal: a, because `ageMs` is the age of the status from its start, so `receivedAt - ageMs` is the time the agent became idle, and an absent time must not skip DLV-32.
+- Evidence: M3-S3-T05 Gives `AgentStatus = { runId; state; source; ageMs; ... }` without an absolute start time; M3-S4-T07 Gives `ReceivedStatus = AgentStatus & { receivedAt: number }`; M3-S5-T08 step 3 uses `idleSince` without defining it.
+- Status: open
+
+## M3-S5 question 13 The card does not name how say adds a maybe entry with the same deliveryId
+
+- Task: M3-S5-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T09 step 6 and M3-S5-T07 Gives rows `MessageQueue` and `QueueChanges`
+- Quote: "For a `maybe` of `say`, make a queue entry with the same `deliveryId` and the mark `maybe`, so that the person sees it. The `Delivery` has its `queueId`."
+- Problem: `MessageQueue.add(workspaceId, text)` makes a new `deliveryId` by M3-S5-T07 step 3, and the only method that sets `maybe` named in the card is `markMaybe(id, cause)`, which needs an existing entry and does not change its `deliveryId`. No method is given to add an entry with a given `deliveryId` and the mark `maybe`.
+- Options: (a) add a method to `MessageQueue`, for example `addMaybe(workspaceId: string, text: string, deliveryId: string, cause: string): Promise<Outcome<StoredEntry, QueueRefusal>>`, used by `say`; (b) add an optional `deliveryId` parameter to `add` and let T09 pass it; (c) add a `setDeliveryId` method
+- Proposal: a, because the entry is created with the mark `maybe` and the original delivery identifier in one transaction, and `add` keeps its M3-S5-T07 signature.
+- Evidence: M3-S5-T07 step 3 "a new `deliveryId` with 32 hexadecimal digits"; M3-S5-T09 step 5 gives only `markMaybe(id, cause)`; M3-S5-T09 step 6 requires the same delivery identifier and the mark `maybe`.
+- Status: open
+
+## M3-S5 question 14 The scheduler cannot read the stored active delivery through the given MessageQueue signature
+
+- Task: M3-S5-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T09 step 7 and M3-S5-T07 Gives row `MessageQueue`
+- Quote: "After a start of the controller, the scheduler continues each stored `active` with `retry: true` and its stored `deliveryId`, before it examines an entry."
+- Problem: M3-S5-T07 Gives `MessageQueue.status(workspaceId)` as `{ paused: boolean; revision: number }` and only `list` returns entries; neither exposes the stored `active` (`{ entryId?, group?, deliveryId }`) of `queueStatusKind`, and there is no method to list the workspaces that have an active delivery. M3-S5-T09 changes `queue.ts` but names no reader for `active`.
+- Options: (a) add `active(workspaceId: string): Found<{ entryId?: string; group?: string; deliveryId: string }>` and `workspacesWithActive(): { workspaceId: string; entryId?: string; group?: string; deliveryId: string }[]` to `MessageQueue`; (b) let `status(workspaceId)` include `active?`; (c) read `queueStatusKind` directly in the scheduler through `controller.store`
+- Proposal: a, because the queue owns its record kinds (M3-S5-T07 step 2) and the scheduler gets all workspaces that need continuation after a restart.
+- Evidence: M3-S5-T07 Gives `queueStatusKind` contains `active?: { entryId?: string; group?: string; deliveryId: string }`; its `MessageQueue.status` return type has no `active`; M3-S5-T09 step 7 expects the scheduler to find every stored `active`.
+- Status: open
+
+## M3-S5 question 15 The result of deliverWithRetry is not given for every sequence up to the third request
+
+- Task: M3-S5-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T09 steps 2, 3 and 4
+- Quote: "If an answer is `refused` with `record-not-saved`, send the same `deliveryId` with `retry: true` and `recordCheck: false`. If this one is `unknown`, the result is `maybe` (DLV-11). There are at most three requests."
+- Problem: The card does not give the result when the second or third request is refused with `record-not-saved` again, or when a first `unknown` followed by `retry: true` gets `refused` with `record-not-saved` and the third request is `unknown` or refused again. It also does not say which request fields the third request keeps.
+- Options: (a) a loop of at most three requests: `unknown` -> `retry: true, recordCheck: true` after `waitForLink`; `record-not-saved` -> `retry: true, recordCheck: false`; when the third request ends with `unknown` or `record-not-saved`, the result is `maybe`; (b) at most two requests on each path, and a second `record-not-saved` gives `failed` for `automatic: false` and `waits` for `automatic: true`
+- Proposal: a, because DLV-10 and DLV-11 both protect against duplicate text, so a further unanswered write must end as `maybe`, and the "at most three requests" limit then covers the chain `unknown` -> `retry true` -> `record-not-saved` -> `retry false`.
+- Evidence: M3-S5-T09 steps 2 and 3 name only the first follow-up of each kind and the limit of three requests without a result for the third refusal.
+- Status: open
+
+## M3-S5 question 16 The card does not say when the stored active delivery ends after a maybe or a final answer
+
+- Task: M3-S5-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T09 steps 5, 6 and 7, and M3-S5-T08 step 6
+- Quote: "An answer that is lost keeps `active` for M3-S5-T09." and "After a start of the controller, the scheduler continues each stored `active` with `retry: true` and its stored `deliveryId`, before it examines an entry."
+- Problem: M3-S5-T08 step 6 says an answer that is lost keeps `active` for T09, but T09 never says when the stored `active` is removed after the retries end. It speaks only of `markMaybe(id, cause)` and then step 7 expects a later controller start to continue the same `active`. If `active` remains after a `maybe`, DLV-27 blocks every later automatic delivery and T10 step 3 waits forever.
+- Options: (a) keep `active` only while `deliverWithRetry` has an unanswered request; when it returns `maybe`, `waits`, `failed` or `sent`, remove `active` in the same transaction as the entry change; (b) keep `active` on `maybe` until a person uses Send now; (c) keep `active` on `maybe` until the entry is deleted
+- Proposal: a, because after the final `maybe` result no request is active any more, and DLV-27 allows only one active automatic request at a time.
+- Evidence: M3-S5-T08 step 6 "An answer that is lost keeps `active` for M3-S5-T09."; M3-S5-T09 steps 5 and 6 have no removal of `active`; M3-S5-T10 step 3 waits for the end of `active`.
+- Status: open
+
+## M3-S5 question 17 The card does not define a failed Send now for reasons other than the prompt reasons
+
+- Task: M3-S5-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T10 steps 4, 5 and Done when row 2
+- Quote: "The reasons `prompt-open`, `state-unknown` and `other-terminal`: a call with `text` removes its entry and gives `refusalError`. A call with `id` keeps the entry with `sendNow` and gives `waits`." and "- [ ] No answer `failed` leaves an entry in the queue."
+- Problem: `deliverWithRetry` for `automatic: false` gives `failed` for every refused reason not named in step 4 (`not-idle`, `draft`, `task-prompt`), for example `terminal-closed` (M3-S5-T01) or `record-not-saved` if the retry also fails. The card does not say what Send now does with the entry, its `sendNow` mark, the `Delivery.cause` text or the `Delivery` status for these reasons.
+- Options: (a) for a `failed` result remove the entry for a call with `text` or `id`, and return `{ status: "failed", cause }` with the cause texts of M3-S5-T01b and M3-S5-T04b (`The agent terminal closed.` for `terminal-closed`, and the message of `checkInput` or `refusalError` otherwise); (b) keep the entry for a call with `id` and return `waits` with the cause, and remove only a text entry; (c) return `waits` for every refused reason and never `failed`
+- Proposal: a, because Done when row 2 forbids a `failed` answer that leaves an entry, and the cause texts already exist in M3-S5-T01b and M3-S5-T04b for the reasons that can arrive.
+- Evidence: M3-S5-T01b step 4 gives `The agent terminal closed.` for `terminal-closed`; M3-S5-T04b steps 2 and 4 give `refusalError` for prompt reasons; M3-S5-T10 step 5 names only the prompt reasons and Done when row 2 forbids `failed` with an entry.
+- Status: open
