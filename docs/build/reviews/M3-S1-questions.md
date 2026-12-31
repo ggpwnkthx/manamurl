@@ -57,3 +57,51 @@
 - Proposal: (a), because the second text is the existing message of `src/controller/store/run-operation.ts` for the same condition, and the first states the table 28 condition of `operation-id-absent`.
 - Evidence: `src/controller/store/run-operation.ts` `reusedIdentifier`; table 28 of `docs/specs/interfaces/server-interface.md`; `plan.py check docs/build/m3-agent/sprint-01.md --warnings` lines for M3-S1-T08 steps 4 and 5.
 - Status: open
+
+## M3-S1 question 6 The message texts of the client results that are not known are not given
+
+- Task: M3-S1-T09
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T09 steps 4 and 5
+- Quote: step 4: "`outcome: \"not known\"` gives `unknown(\"no_answer\", <cause>)`."; step 5: "Without a connection, give `unknown(\"no_answer\", ...)`; at the time limit `unknown(\"timeout\", ...)`; for a connection that ends in the answer `unknown(\"connection_lost\", ...)`; for each other body `unknown(\"bad_answer\", ...)`."
+- Problem: The specification gives the result kinds and the client is told to record not known, but no message text is given for these five cases. The card has placeholders in both steps.
+- Options: (a) use `error.cause` for the server's `outcome: "not known"`; `"The server did not answer."` for no connection; `"the request has no answer before its time limit"` for timeout; `"the link is closed before the answer"` for connection lost; and `"the answer does not have the fields of its operation"` for bad answer; (b) another exact set of texts
+- Proposal: (a), because the timeout and bad-answer texts already exist in `src/shared/link/session.ts`, the server error already gives its `cause`, and the no-connection text matches the supervisor no-answer wording.
+- Evidence: `src/shared/link/session.ts` lines 27 and 29 (`TIMEOUT_TEXT`, `BAD_ANSWER_TEXT`); `src/controller/transport/workspace-link.ts` `CONNECTION_LOST_TEXT`; `docs/build/m3-agent/sprint-01.md` M3-S1-T09 steps 4 and 5.
+- Status: open
+
+## M3-S1 question 7 The sources of several fields of Workspace in workspaceObject are not given
+
+- Task: M3-S1-T10
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T10 step 5; table 16 row `Workspace` of `docs/specs/interfaces/server-interface.md`
+- Quote: "Export `workspaceObject`. It reads the record with `workspaceKind`; `state` is the stored state, and `shown.state` of the view gives `shown`. `terminals` has one entry for each of `terminals()` of `statusOf`, and is empty without an open link."
+- Problem: Table 16 requires `harness`, `branch`, `base`, `stateAt`, `controlled`, and `route` (and optional `model`, `role`, `parentId`, `cause`, `archivedAt`, `pinnedAt`). The card gives sources only for `state`, `shown` and `terminals`; no source is given for `stateAt`, `controlled`, `route`, `cause`, or the mapping of `harness`/`model` from the workspace record or project.
+- Options: (a) `harness` and `model` from the record's `startSettings` (or project defaults), `branch`/`base` from the record, `controlled` from `view.own`, `cause` from `view.shown.cause`, `route` `"fail"` if the record has `networkFault` else `"ok"`, `stateAt` from the controller clock, `role`/`parentId` from the record, and omit `archivedAt`, `pinnedAt`, `agent` and `progress` until M3-S2/M3-S3 add them; (b) another exact mapping
+- Proposal: (a), because each named field has that source in the existing record or view, and the later cards M3-S2-T08 and M3-S3-T08b add `pinnedAt` and `agent` in separate steps.
+- Evidence: `src/shared/records/projects.ts` `workspaceSchema`; `src/controller/lifecycle/workspace-view.ts` `WorkspaceView`; `src/controller/lifecycle/create-workspace.ts` `startSettings`; `docs/build/spec-gaps.md` row "Fields of a workspace record for clients" (M3-S2-T08).
+- Status: open
+
+## M3-S1 question 8 The source of Host.facts and lastCheck in hostObject is not given
+
+- Task: M3-S1-T10
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T10 step 4; table 16 rows `Host` and `HostFacts`
+- Quote: "The host state comes from `controller.hosts.status`. `containersKnown` is `true` only for an `online` host with a container list."
+- Problem: Table 16 gives the `Host` object optional `facts` and `lastCheck`, but the card gives no source or conversion for them. Existing `HostFacts` has `engine`/`system`/`mark` with `Known` values and uses the processor name `x86_64`, while table 16 uses flat names such as `arch` with `"x64"`, and `cgroup`/`nesting` have no direct existing fact.
+- Options: (a) fill `facts` only from known members of `status.facts` with the table 16 names and map `x86_64` to `x64`, leave unknown and unsupported facts out, and use `status.lastGoodCheck` for `lastCheck` or omit it when absent; (b) another exact mapping
+- Proposal: (a), because table 16 says an absent fact field means that the fact is not known, and the existing `Known` values already say which facts are known.
+- Evidence: `src/controller/hosts/examination.ts` `HostFacts`; `src/controller/hosts/engine-facts.ts` `EngineFacts`; `src/controller/hosts/system-facts.ts` `SystemFacts`; `src/controller/hosts/host-state.ts` `HostStatus`.
+- Status: open
+
+## M3-S1 question 9 The result of agent.seen when Store.put fails is not given
+
+- Task: M3-S1-T10
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T10 step 8; M3-S1-T10c test row `STO-3: a change that the store refuses gives its cause`
+- Quote: "`agent.seen` writes a `seenMarkKind` record with `Store.put`: the workspace, the turn and `clock.now()`." / test: "`agent.seen` gives `failure` with the reason `store-not-writable`. `error.cause` contains `disk refused the write`, and `state` has no seen mark."
+- Problem: `Store.put` returns `Outcome<number, StoreRefusal>`, whose reasons are `not_writable`, `invalid`, `write_timeout` and `bad_record`, not an `ErrorCode`. The card does not say whether `agent.seen` maps that failure to `store-not-writable` or how it keeps the store message; `Handler.run` requires `Outcome<unknown, ErrorCode>`.
+- Options: (a) a `failure` of `Store.put` gives `failure("store-not-writable", result.message)` and an `unknown` gives `unknown(result.cause, result.message)`; (b) another exact mapping
+- Proposal: (a), because it keeps the store's message (which contains the disk refusal) and T10c expects `store-not-writable`; `withCode` in M3-S1-T08 already makes the same mapping for store refusals.
+- Evidence: `src/controller/store/store.ts` `StoreRefusal` and `Store.put`; `src/controller/server-interface/call-target.ts` planned `Handler`; `docs/build/m3-agent/sprint-01.md` M3-S1-T10c test row STO-3.
+- Status: open
