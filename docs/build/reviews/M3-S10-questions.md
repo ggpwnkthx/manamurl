@@ -237,3 +237,63 @@
 - Options: (a) use `The file changed while Manamurl saved it.` when the second hash of the file differs from the first, and `Git did not save this file.` when the file is absent from the tree or its saved hash is not the disk hash (b) always use one of the two texts, for example `Git did not save this file.`
 - Proposal: a, because step 4 says to compare a different file one more time, which tells whether the disk changed during the save.
 - Evidence: none
+
+## M3-S10 question 21 T12 adds beforeInput to DeliveryDeps without a Gives entry for the changed type
+
+- Task: M3-S10-T12
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T12 step 3 and Gives
+- Quote: "In `deliver.ts`, `Deliveries` gets the dependency `beforeInput?: (text: string) => Promise<void>`"
+- Problem: `DeliveryDeps` is given by M3-S5-T06b without `beforeInput`, and T12 has no Gives entry for the changed type. The constructor of `Deliveries` and its callers in `supervisor.ts` and in the M3-S5 tests use `DeliveryDeps`.
+- Options: (a) add a Gives entry for the changed `DeliveryDeps` in T12 with `beforeInput?: (text: string) => Promise<void>` (b) pass `beforeInput` as a separate parameter of the `Deliveries` constructor
+- Proposal: a, because the card already changes `DeliveryDeps` in `deliver.ts` and all callers get it from the same type.
+- Evidence: none
+
+## M3-S10 question 22 TurnCheckpoints.tell has no exact cause text for a slow or failed checkpoint
+
+- Task: M3-S10-T12
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T12 step 4
+- Quote: "`tell` gets each different cause one time, and the supervisor writes it as one line on standard error, which goes into its log."
+- Problem: The step does not give the cause text for the two conditions, a checkpoint that reaches the 30 second limit and a checkpoint that fails. The line goes into the log and is shown to a person.
+- Options: (a) `The checkpoint before the delivery took 30 seconds.` and `The checkpoint before the delivery failed: <message>` (b) use the message of the timeout or failure without another sentence
+- Proposal: a, because the first sentence names the 30 second condition and the second keeps the message of a failed checkpoint.
+- Evidence: none
+
+## M3-S10 question 23 checkpoint.plan has no result for an origin that refuses or has no branch
+
+- Task: M3-S10-T13b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T13b step 2
+- Quote: "If the commit of the branch there is in `commits`, `ok` is `false` with `The origin has a commit after this checkpoint.` An origin without an answer gives `ok` `false` with `It is not known if the origin has a later commit.`"
+- Problem: `runOrigin` can also fail with `auth`, `insecure`, `redirect`, `git_refused` or `git_absent`, and the origin can have no branch of the workspace. The step gives `move` only for a later commit and for an unknown result.
+- Options: (a) a failure of `runOrigin` gives `ok: false` with `It is not known if the origin has a later commit.`, and an absent branch gives `ok: true` (b) a failure gives the failure result of `checkpoint.plan` instead of a plan
+- Proposal: a, because the person cannot be told that no later commit exists when the origin refused or has no branch, and `ok: true` is safe only when the branch is absent because no commit is there.
+- Evidence: none
+
+## M3-S10 question 24 the restore notice has no source for controller.news.add
+
+- Task: M3-S10-T13b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T13b step 4
+- Quote: "After a restore, and unless `tell` is `false`, call `controller.news.add` with `A person restored the files of checkpoint <n>. Read a file again before you change it.`"
+- Problem: `NewsQueue.add(workspaceId, news)` takes `news: { text: string; source: string }`, and the step does not give the source. M3-S5-T12 uses `manamurl` for an automatic message and an agent name for an agent message.
+- Options: (a) source `manamurl` (b) source `person`
+- Proposal: a, because the message is written by the controller after the restore and M3-S5-T12 gives `manamurl` the actor `{ kind: "automatic" }` and the text source `service`.
+- Evidence: none
+
+## M3-S10 question 25 checkpoint.restore has no exact cause text for state-not-permitted
+
+- Task: M3-S10-T13b
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-10.md M3-S10-T13b step 3
+- Quote: "With `branch` and `move.ok` `false`, or with an agent state other than `idle` or `exited` and without `anyway`, it gives `state-not-permitted` with the cause."
+- Problem: The step does not give the cause text. For a moved origin the `move.why` text exists, but for an agent state in a turn or an unknown state no sentence is given; one test uses both `working` and an unknown state.
+- Options: (a) for a refused branch move use `move.why`; for an agent state use `The agent is in state <state>. Use --force to restore anyway.` and for an unknown state `The agent state is not known. Use --force to restore anyway.` (b) use one fixed sentence `The agent is not idle. Use --force to restore anyway.` for both agent cases
+- Proposal: a, because the person must see which state blocks the restore, and an unknown state is not the same as a working one.
+- Evidence: none
