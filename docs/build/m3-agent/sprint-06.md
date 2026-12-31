@@ -341,7 +341,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
 2. Else run one container with `changeEngine` and `run`, `--rm`, `--name`, `manamurl-helper-<10 random hexadecimal digits>`, `--user=59000:59000`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, `--read-only`, `--tmpfs=/tmp`, `--network=<network>` if it is given, then the base image, `sh`, `-c` and the script of the next step. The time limit is 300000 ms (addition to the specification).
 3. The script is `mkdir /tmp/p && cd /tmp/p && printf %s "$0" > package.json && HOME=/tmp npm install --package-lock-only --ignore-scripts --no-audit --no-fund --registry "$1" >&2 && cat package-lock.json`. Its arguments are `{"name":"manamurl-harness","version":"1.0.0","dependencies":{"<package name>":"<version>"}}` and the registry. It installs nothing.
 4. Read `packages` of the output with a `zod` schema. If `packages["node_modules/<package name>"].integrity` differs from the recorded value, or an entry other than `""` has no `integrity`, give `failure("integrity_changed", ...)` with the name of the package.
-5. `changeEngine` gives `failure` for a recognised engine refusal and `unknown("error_text_not_known", ...)` for a command that ends with a code that is not 0 (source `src/controller/engine-results/engine.ts`). A `failure` of `changeEngine` and an `unknown` with cause `error_text_not_known` give `failure("resolve_failed", ...)` with the last 2000 characters of the error output in `externalText`. An output that is no lock file gives `unknown("bad_answer", ...)`. Other `unknown` results stay `unknown`; after an `unknown`, run `rm --force <name of the container>` one time.
+5. `changeEngine` gives `failure` for a recognised refusal or `unknown("error_text_not_known", ...)` for a nonzero exit (`engine.ts`). A `failure` or that `unknown` gives `failure("resolve_failed", ...)` with the last 2000 characters of output in `externalText`. A non-lock output gives `unknown("bad_answer", ...)`. Other `unknown` results stay; after an `unknown`, run `rm --force <name>` once.
 6. Store the text with `changeVersion` in the field `lock`, one time, on the first host. Each later host uses this text.
 
 **Tests**
@@ -588,7 +588,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 2. `installation`: remove old test containers, then `exec([bin, "--version"])`. It passes if the output has the version as a word between spaces or line ends. Else the failure has the text `The program gives "<output>", expected <version>.`
 3. `start`: `openHarness` without a prompt. It passes if `waitForState(["idle"], 60_000)` gives `idle`. A different state gives the failure `The harness is <state>: <message>.` A definition without `status` passes if the harness still runs after `waitForState(["exited"], 10_000)` gave `not_seen`.
 4. `task_prompt`: the prompt is the line `--check "é" $HOME`, a line feed, and `second line <12 random letters>`. After `idle`, each of the two lines must occur exactly one time by `textInHarness`. Else the failure is `The line "<line>" is there <n> times.`
-5. `continuation`: start with a prompt that has 12 random letters, wait for `idle`, `closeHarness`, then `openHarness({ resume: true })`, wait for `idle`, and send `go on` and Enter with `type`. After the next `idle` it passes if `textInHarness` finds the letters, or the text `test.continued`. Without `resume` in the definition, give `not_applicable`.
+5. `continuation`: start with a prompt of 12 random letters, wait for `idle`, `closeHarness`, run `openHarness({ resume: true })`, wait for `idle`, then send `go on` and two line feeds with `type` (the scripted field ends at an empty line; M3-S3-T02). After the next `idle` it passes if `textInHarness` finds the letters, or `test.continued`. Without `resume`, give `not_applicable`.
 6. `continuation_from_current`: the same, but the first part runs in a container of `currentImage`, and `copyHome` goes into the container of the new image. Without `resume` or `currentImage`, give `not_applicable`.
 
 **Tests**
@@ -637,14 +637,14 @@ Expected: `6 pass`, `0 fail`; exit code 0.
 1. Create `src/supervisor/test-provider/main.ts` with `runTestProvider`. It listens on `127.0.0.1` only; port 0 selects a free one. It is product code: it imports nothing from the test helpers. In `src/supervisor/main.ts`, the word `test-provider` starts it with `TEST_PROVIDER_PORT` or the value of `--port`.
 2. `POST /v1/messages` answers in the public form of the Messages interface with the text `MANAMURL-TEST-ANSWER`. Without `"stream": true`, it is one JSON object with `id`, `type` `message`, `role` `assistant`, `model`, `content`, `stop_reason` `end_turn` and `usage` with `input_tokens` and `output_tokens`.
 3. With `"stream": true`, send the server-sent events `message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_delta` and `message_stop` in this sequence, each with its JSON object.
-4. `POST /control` with a `ProviderControl` sets the answer of the next request, and `text` follows it. `tool` gives a `tool_use` block with the name, the input and `stop_reason` `tool_use`. `hang` never answers. A number gives this status with `{ "type": "error", "error": { "type": ..., "message": "test refusal" } }`; the types are `authentication_error`, `rate_limit_error` and `api_error`.
+4. `POST /control` with a `ProviderControl` sets the next answer; later requests get the text again. `tool` gives a `tool_use` block with the name, the input and `stop_reason` `tool_use`. `hang` never answers. A number gives its status with `{ "type": "error", "error": { "type": ..., "message": "test refusal" } }`: `401` is `authentication_error`, `429` is `rate_limit_error`, `500` is `api_error`.
 5. `GET /control` gives `ProviderRequests`, without a header value. Each other path, also `/v1/messages/count_tokens`, gives status 404 with a JSON error of the type `not_found_error`.
 
 **Tests**
 
 | Test name | File | Asserts |
 | --- | --- | --- |
-| `the provider gives the text in its two forms` | `src/supervisor/test-provider/main.test.ts` | A request without `stream` has `content[0].text` `MANAMURL-TEST-ANSWER`. With `stream`, the names of the events are the six names of step 3 in this sequence. |
+| `the provider gives the text in its two forms` | `src/supervisor/test-provider/main.test.ts` | A request without `stream` has `content[0].text` `MANAMURL-TEST-ANSWER`. With `stream`, the event names are `message_start`, `content_block_start`, `content_block_delta`, `content_block_stop`, `message_delta` and `message_stop` in this sequence. |
 | `the provider gives a tool, an error and no answer` | same | After `tool` with the name `Bash`, the answer has a `tool_use` block with this name, and the next one has the text. After 401, 429 and 500, the statuses are these numbers. After `hang`, a `fetch` with `AbortSignal.timeout(100)` is rejected. |
 | `the provider lists the requests without a header` | same | After a request with the model `m1`, the user text `hello` and the header `x-api-key: k-random`, `GET /control` has `m1` and `hello` and does not contain `k-random`. |
 
@@ -690,7 +690,7 @@ Expected: `3 pass`, `0 fail`; exit code 0.
 **Steps**
 1. In `test-container.ts`, start the program `test-provider` with `exec -d` after the link opens, if the harness has `test.env`. Add `provider` to `TestContainer`: it runs `curl -s` on `http://127.0.0.1:8099/control` in the container with `exec`. Without `test.env`, `requests` gives an empty list.
 2. In `test-steps-run.ts`, `textInHarness` counts in the newest provider request if there is one, and only else on the screen.
-3. In `test-steps-provider.ts`, export the step `model_option`: start with the model `manamurl-test-model` and a prompt. It passes if a request has this `model`. Else the failure is `The request has the model "<model>".` Without `modelFlag`, or without `test.env`, give `not_applicable`.
+3. In `test-steps-provider.ts`, export the step `model_option`: start with the model `manamurl-test-model` and a prompt. It passes if a request has this `model`. Else the failure is `The request has the model "<model>".` with the model of the request in `<model>`. Without `modelFlag`, or without `test.env`, give `not_applicable`.
 4. Export the step `skills`: write `manamurl-test-skill/SKILL.md` below the directory of `skills` in the home directory, with the front matter `name: manamurl-test-skill` and `description: <12 random letters>`, then start with the prompt `$ cat "$HOME"/<directory of skills>/*/SKILL.md`. It passes if `textInHarness` finds the letters. Without `skills`, give `not_applicable`.
 5. A model harness gets the same prompt: its request contains the descriptions of the skills that it found. The scripted harness runs the line and prints the file.
 
@@ -737,6 +737,8 @@ Expected: `9 pass`, `0 fail`; exit code 0.
   - `publishScriptedHarness` in `src/testing/scripted-package.ts`: `publishScriptedHarness(server: RegistryServer, version: string, options?: PublishOptions & { replace?: { from: string; to: string }; cutPrompt?: true }): Promise<void>` (M3-S6-T02)
   - `CONDITIONS` in `src/testing/status-fixtures/conditions.ts`: `const CONDITIONS: readonly { id: string; row: string; states: AgentState[]; background?: true }[]` (M3-S4-T10)
   - `AgentState` in `src/shared/agent-status.ts`: `type AgentState = (typeof AGENT_STATES)[number]` (M3-S3-T05)
+  - `TestContainer.provider` in `src/controller/harnesses/test-container.ts`: `provider: { control(next: ProviderControl): Promise<Outcome<true>>; requests(): Promise<Outcome<ProviderRequests>> }` (M3-S6-T08b)
+  - `SCRIPTED_PACKAGE` in `src/testing/scripted-package.ts`: `const SCRIPTED_PACKAGE: BuiltInHarness` (M3-S6-T02)
 
 **Goal.** A version without status fixtures of the release gets its status test from the conditions themselves.
 
