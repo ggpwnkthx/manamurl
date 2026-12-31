@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { listenOnFreePort } from "../../src/testing/free-port";
@@ -27,14 +27,22 @@ afterEach(async () => {
   }
 });
 
-function scriptEnvironment(context: Context): Record<string, string> {
+function scriptEnvironment(
+  context: Context,
+  directory = context.directory,
+): Record<string, string> {
   return {
     ...process.env,
     ...realEnvironment,
     HOME: context.home,
-    MANAMURL_E2E_SSHD_DIR: context.directory,
+    MANAMURL_E2E_SSHD_DIR: directory,
     MANAMURL_E2E_SSHD_PORT: String(context.port),
   };
+}
+
+function processArguments(pid: number | string): string {
+  const result = Bun.spawnSync(["ps", "-o", "args=", "-p", String(pid)]);
+  return new TextDecoder().decode(result.stdout);
 }
 
 async function makeContext(): Promise<Context> {
@@ -91,14 +99,31 @@ function localUser(): string {
 
 test("TST-10: the start script prints an entry for a server that answers", async () => {
   const context = await makeContext();
-  await startServer(context);
+  const sleeper = Bun.spawn(["sleep", "30"], {
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  try {
+    await mkdir(context.directory, { recursive: true });
+    await writeFile(join(context.directory, "sshd.pid"), `${sleeper.pid}\n`);
+    await startServer(context);
+    const serverPid = (await readFile(join(context.directory, "sshd.pid"), "utf8")).trim();
+    expect(serverPid).not.toBe(String(sleeper.pid));
+    expect(serverPid).toMatch(/^\d+$/);
+    expect(processArguments(serverPid)).toContain(join(context.directory, "sshd_config"));
+    expect(() => process.kill(sleeper.pid, 0)).not.toThrow();
 
-  const ssh = join(context.directory, "bin", "ssh");
-  const result = requireSuccess(
-    await runProgram([ssh, "127.0.0.1", "echo", "ok"], { env: scriptEnvironment(context) }),
-    "ssh command",
-  );
-  expect(result.stdout.trim()).toBe("ok");
+    const ssh = join(context.directory, "bin", "ssh");
+    const result = requireSuccess(
+      await runProgram([ssh, "127.0.0.1", "echo", "ok"], { env: scriptEnvironment(context) }),
+      "ssh command",
+    );
+    expect(result.stdout.trim()).toBe("ok");
+  } finally {
+    sleeper.kill();
+    await sleeper.exited;
+  }
 });
 
 test("TST-10: a second start gives the same entry", async () => {
@@ -107,6 +132,7 @@ test("TST-10: a second start gives the same entry", async () => {
   const pidFile = join(context.directory, "sshd.pid");
   const firstPid = (await readFile(pidFile, "utf8")).trim();
   expect(firstPid).toMatch(/^\d+$/);
+  expect(processArguments(firstPid)).toContain(join(context.directory, "sshd_config"));
 
   const second = await startServer(context);
   expect(second.entry).toBe(first.entry);
@@ -146,4 +172,40 @@ test("TST-10: the stop script leaves nothing", async () => {
     throw new Error("the connection did not give ECONNREFUSED");
   }
   expect(existsSync(context.directory)).toBe(false);
+
+  const sleeper = Bun.spawn(["sleep", "30"], {
+    stdin: "ignore",
+    stdout: "ignore",
+    stderr: "ignore",
+  });
+  try {
+    const stale = join(context.base, "stale");
+    await mkdir(stale);
+    await writeFile(join(stale, "sshd_config"), "# stale\n");
+    await writeFile(join(stale, "sshd.pid"), `${sleeper.pid}\n`);
+    const staleStop = requireSuccess(
+      await runProgram(["sh", STOP_SCRIPT], { env: scriptEnvironment(context, stale) }),
+      "stop script with a stale process",
+    );
+    expect(staleStop.stdout).toBe("");
+    expect(staleStop.stderr).toBe("");
+    expect(existsSync(stale)).toBe(false);
+    expect(() => process.kill(sleeper.pid, 0)).not.toThrow();
+
+    const foreign = join(context.base, "foreign");
+    await mkdir(foreign);
+    await writeFile(join(foreign, "other"), "x\n");
+    const foreignStop = await runProgram(["sh", STOP_SCRIPT], {
+      env: scriptEnvironment(context, foreign),
+    });
+    if (foreignStop.kind !== "success") {
+      throw new Error(`stop script failed: ${foreignStop.message}`);
+    }
+    expect(foreignStop.value.exitCode).toBe(1);
+    expect(foreignStop.value.stderr).toBe(`${foreign} is not a directory of sshd-start.sh\n`);
+    expect(existsSync(foreign)).toBe(true);
+  } finally {
+    sleeper.kill();
+    await sleeper.exited;
+  }
 });

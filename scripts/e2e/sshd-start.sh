@@ -20,9 +20,20 @@ if [ ! -f "$SSHD" ] || [ ! -x "$SSHD" ]; then
   exit 1
 fi
 
+is_server_pid() {
+  if [ -z "$1" ] || ! kill -0 "$1" 2>/dev/null; then
+    return 1
+  fi
+  server_args=$(ps -o args= -p "$1" 2>/dev/null || true)
+  case "$server_args" in
+    *"$DIR/sshd_config"*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 if [ -f "$PIDFILE" ]; then
   RUNNING_PID=$(cat "$PIDFILE" 2>/dev/null || true)
-  if [ -n "$RUNNING_PID" ] && kill -0 "$RUNNING_PID" 2>/dev/null; then
+  if is_server_pid "$RUNNING_PID"; then
     RUNNING_PORT=$(cat "$DIR/port" 2>/dev/null || printf '%s' "$PORT")
     printf 'podman@ssh://%s@127.0.0.1:%s\n' "$USER_NAME" "$RUNNING_PORT"
     exit 0
