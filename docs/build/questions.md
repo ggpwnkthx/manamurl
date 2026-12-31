@@ -4352,3 +4352,200 @@ Answer: a. If an event and a record line of one moment give the same state, the 
 - Status: answered
 
 Answer: a. The card examines the value one time in the test: `PATH` of the started harness is `/home/agent/bin:` and the `PATH` of the image.
+
+## Q-284 The message texts of the server contact failures are not given
+
+- Task: M3-S1-T02
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T02 steps 2 and 7
+- Quote: "Each other read error gives `failure(\"not_readable\", ...)`. A text that is not JSON, an absent field, and a token that `parseSecret` refuses give `failure(\"not_correct\", ...)`." / "If the write fails, stop the server and return `failure(\"file-not-writable\", ...)`."
+- Problem: The specification tables 9 and 27 do not give the message texts of these three failures, and no existing source file reads or writes the server contact file. `plan.py check --warnings` reports a failure-text warning for both steps.
+- Options: (a) `not_readable` keeps the message of `readPrivateFile` (the disk error text), `not_correct` is `failure("not_correct", "The server contact file is not correct.")`, and `file-not-writable` keeps the message of `writeServerContact` (the disk error text); (b) another exact set of texts
+- Proposal: (a), because `src/controller/data-model/private-file.ts` already returns the disk error text for the two file errors and one fixed sentence for invalid contents keeps the token out of every message.
+- Evidence: `src/controller/data-model/private-file.ts` `readPrivateFile` and `writePrivateFile`; `plan.py check docs/build/m3-agent/sprint-01.md --warnings` lines for M3-S1-T02 steps 2 and 7.
+- Status: answered
+
+Answer: a.
+
+## Q-285 The exact next-step sentences of NEXT_STEP are not given
+
+- Task: M3-S1-T04
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T04 step 1; src/shared/api/errors.ts `NEXT_STEP`
+- Quote: "export `ApiError`, `apiErrorSchema` with the fields of table 27, and `NEXT_STEP` with one sentence for each `ErrorCode`, for example `Correct the value and try again.` for `parameter-not-valid`."
+- Problem: The specification gives table 28's condition for each code but no next-step sentence, and only one example is in the card. The `NEXT_STEP` value is shown in every error answer under DGN-24.
+- Options: (a) add one exact sentence for every code of `ERROR_CODES` to step 1 of the card; (b) keep one fixed sentence for all codes; the tests of API-12 DGN-16 check only that the keys equal `ERROR_CODES` and that no sentence is empty
+- Proposal: (a), because DGN-16 requires a next step that gives the person one action, and table 28 gives the condition of each code but not the action.
+- Evidence: `src/shared/errors/error-codes.ts` and table 28 of `docs/specs/interfaces/server-interface.md`; the test `API-12 DGN-16` asserts only the keys and non-empty values.
+- Status: answered
+
+Answer: a, with these sentences. An addition of the orchestrator to the specification.
+
+| Code | Sentence |
+| --- | --- |
+| `parameter-not-valid` | Correct the value and try again. |
+| `json-not-valid` | Send one JSON object with the content type application/json. |
+| `operation-id-absent` | Send the change again with an operation identifier. |
+| `operation-id-expired` | Examine the clock of this machine and try again. |
+| `template-field-empty` | Give each field of the template a value and try again. |
+| `token-not-valid` | Run "manamurl" to open the window with a new sign-in code. |
+| `code-not-valid` | Run "manamurl" to get a new sign-in code. |
+| `origin-not-permitted` | Run "manamurl" to open the window with its correct address. |
+| `method-not-known` | Examine that the client and the server have the same version. |
+| `verb-not-correct` | Send the call with POST. |
+| `version-not-supported` | Install the same version of the client and the server. |
+| `operation-id-reused` | Send the change again with a new operation identifier. |
+| `revision-old` | Read the object again and repeat the change. |
+| `effect-changed` | Read the new effect and confirm it again. |
+| `loss-not-confirmed` | Read what is lost and confirm the loss, or save the work first. |
+| `confirmation-necessary` | Read the effect and confirm the operation. |
+| `name-in-use` | Use a different name. |
+| `object-in-use` | Remove the objects that use it and try again. |
+| `state-not-permitted` | Read the state of the object and use an operation that this state permits. |
+| `not-owner` | Take over the workspace and try again. |
+| `file-conflict` | Compare the two versions of the file and save again. |
+| `harness-prompt-open` | Answer the question of the agent, or permit the input. |
+| `port-in-use` | Use a different port, or end the program that uses it. |
+| `branch-protected` | Use a different branch. |
+| `commit-changed` | Read the newer commit and decide again. |
+| `request-ended` | Read the present state. No answer is necessary. |
+| `body-too-large` | Send less data in one call. |
+| `rate-limit` | Wait for one minute and try again. |
+| `object-not-known` | Read the list of the objects and use a name that it has. |
+| `host-no-answer` | Examine the connection to the host and try again. |
+| `host-refused` | Examine the login of the host with ssh and try again. |
+| `engine-no-answer` | Start the engine service of the host and try again. |
+| `engine-refused` | Read the text of the engine and correct the cause. |
+| `seccomp-absent` | Use a host whose engine applies seccomp profiles. |
+| `audit-failed` | Read the failed check and correct the settings of the engine. |
+| `resource-limit` | Remove an object that you do not need, or raise the limit. |
+| `image-failed` | Read the output of the build and try again. |
+| `workspace-no-answer` | Wait for the link, or start the workspace again. |
+| `supervisor-too-old` | Start the workspace again. |
+| `function-not-available` | Start the workspace again to get the present supervisor. |
+| `network-route-absent` | Start the workspace again. |
+| `snapshot-failed` | Read the cause and try again. Do not remove the workspace before it. |
+| `checkpoint-failed` | Read the cause and try again. |
+| `file-not-readable` | Examine that the file exists and that you can read it. |
+| `path-not-permitted` | Use a path in the permitted directory. |
+| `git-failed` | Read the text of git and correct the cause. |
+| `origin-no-answer` | Examine the network and the address of the origin, and try again. |
+| `origin-refused` | Examine your access to the origin and try again. |
+| `provider-no-answer` | Examine the network and try again. |
+| `provider-refused` | Examine the login or the key of the provider and try again. |
+| `login-absent` | Sign in to the provider with "manamurl login" and try again. |
+| `harness-not-available` | Examine the harness definition and its version. |
+| `device-not-available` | Connect the device, or end the program that uses it. |
+| `store-not-writable` | Examine the free space and the permissions of the Manamurl directory. |
+| `file-not-writable` | Examine the free space and the permissions of the file. |
+| `settings-not-valid` | Correct the settings file and try again. |
+| `result-not-known` | Read the present state before you try again. |
+| `not-available-in-demo` | Use Manamurl without the demo mode for this operation. |
+| `internal-error` | Read the log for the cause. |
+
+## Q-286 The Host form of an IPv6 address in windowAddresses is not given
+
+- Task: M3-S1-T05
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T05 step 1 and step 2; M3-S1-T01 step 2
+- Quote: "The result is `127.0.0.1:<port>`, `localhost:<port>` and `<address>:<port>` without a double entry." / "the header `Host` in small letters must be in the list."
+- Problem: For the permitted loopback address `::1`, `<address>:<port>` gives `::1:4310`, but an HTTP `Host` header and T01's URL use `[::1]:4310`. The card does not state whether `windowAddresses` adds the square brackets for IPv6.
+- Options: (a) `windowAddresses` writes `[<address>]:<port>` when the address contains `:`, as T01's `url` does; (b) keep `<address>:<port>` and refuse all IPv6 Host headers
+- Proposal: (a), because T01 permits `::1` and gives its URL with square brackets, and a browser sends the bracketed form in the `Host` and `Origin` headers.
+- Evidence: `docs/build/m3-agent/sprint-01.md` M3-S1-T01 step 2: "`url` is `http://<address>:<port>`, with square brackets around an IPv6 address."
+- Status: answered
+
+Answer: a.
+
+## Q-287 Handler.examine has two return types in the card
+
+- Task: M3-S1-T08
+- Date: 2026-12-31
+- Kind: texts disagree
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T08 Gives `Handler` and step 1, step 7, table Tests row `API-16: a repeat after an interruption examines the effect`
+- Quote: Gives: "`examine?(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>>`"; step 1: "Its `success` has a value of the type `Found<unknown>`: found with the result of the method, or absent."; test: "`examine` with `success(found(5))` gives 5 ... `success(ABSENT)` gives 1 run"
+- Problem: The Gives signature says the success value of `examine` is `unknown`, while step 1, step 7 and the tests require `success` with a `Found<unknown>` value. The signature cannot be changed in this preparation session (Gives is fixed).
+- Options: (a) change the Gives signature of `Handler.examine` to `Promise<Outcome<Found<unknown>, ErrorCode>>`; (b) change step 1, step 7 and the tests to use an `Outcome<unknown>` value
+- Proposal: (a), because the tests pass `success(found(5))` and `success(ABSENT)`, and the later cards (M3-S2-T08 `lifecycleHandlers`, M3-S2-T13 `terminal.shell`) expect `examine` to answer a `Found` value or `ABSENT`.
+- Evidence: M3-S1-T08 Gives `Handler`; step 1 and step 7; test row `API-16: a repeat after an interruption examines the effect`; `docs/build/m3-agent/sprint-02.md` M3-S2-T08 step 6 says `examine` gives its `workspaceObject` or `ABSENT`.
+- Status: answered
+
+Answer: a.
+
+## Q-288 The failure messages of operation-id-absent and operation-id-reused are not given
+
+- Task: M3-S1-T08
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T08 steps 4 and 5
+- Quote: "Without `context.operation`, give `failure(\"operation-id-absent\", ...)`." / "A different method or hash gives `failure(\"operation-id-reused\", ...)` and runs nothing (API-17)."
+- Problem: The card gives neither message text, and no specification decides them. `plan.py check --warnings` reports failure-text warnings for steps 4 and 5.
+- Options: (a) `failure("operation-id-absent", "The change has no operation identifier.")` and `failure("operation-id-reused", "the operation identifier belongs to a different operation")`; (b) another exact pair
+- Proposal: (a), because the second text is the existing message of `src/controller/store/run-operation.ts` for the same condition, and the first states the table 28 condition of `operation-id-absent`.
+- Evidence: `src/controller/store/run-operation.ts` `reusedIdentifier`; table 28 of `docs/specs/interfaces/server-interface.md`; `plan.py check docs/build/m3-agent/sprint-01.md --warnings` lines for M3-S1-T08 steps 4 and 5.
+- Status: answered
+
+Answer: a, with the second text as a sentence: `The operation identifier belongs to a different operation.`
+
+## Q-289 The message texts of the client results that are not known are not given
+
+- Task: M3-S1-T09
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T09 steps 4 and 5
+- Quote: step 4: "`outcome: \"not known\"` gives `unknown(\"no_answer\", <cause>)`."; step 5: "Without a connection, give `unknown(\"no_answer\", ...)`; at the time limit `unknown(\"timeout\", ...)`; for a connection that ends in the answer `unknown(\"connection_lost\", ...)`; for each other body `unknown(\"bad_answer\", ...)`."
+- Problem: The specification gives the result kinds and the client is told to record not known, but no message text is given for these five cases. The card has placeholders in both steps.
+- Options: (a) use `error.cause` for the server's `outcome: "not known"`; `"The server did not answer."` for no connection; `"the request has no answer before its time limit"` for timeout; `"the link is closed before the answer"` for connection lost; and `"the answer does not have the fields of its operation"` for bad answer; (b) another exact set of texts
+- Proposal: (a), because the timeout and bad-answer texts already exist in `src/shared/link/session.ts`, the server error already gives its `cause`, and the no-connection text matches the supervisor no-answer wording.
+- Evidence: `src/shared/link/session.ts` lines 27 and 29 (`TIMEOUT_TEXT`, `BAD_ANSWER_TEXT`); `src/controller/transport/workspace-link.ts` `CONNECTION_LOST_TEXT`; `docs/build/m3-agent/sprint-01.md` M3-S1-T09 steps 4 and 5.
+- Status: answered
+
+Answer: `error.cause` for `outcome: "not known"`. The others: `The server did not answer.` without a connection, `The server did not answer before the time limit.` at the time limit, `The connection ended before the answer.` for a lost connection, and `The answer of the server is not correct.` for a bad answer.
+
+## Q-290 The sources of several fields of Workspace in workspaceObject are not given
+
+- Task: M3-S1-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T10 step 5; table 16 row `Workspace` of `docs/specs/interfaces/server-interface.md`
+- Quote: "Export `workspaceObject`. It reads the record with `workspaceKind`; `state` is the stored state, and `shown.state` of the view gives `shown`. `terminals` has one entry for each of `terminals()` of `statusOf`, and is empty without an open link."
+- Problem: Table 16 requires `harness`, `branch`, `base`, `stateAt`, `controlled`, and `route` (and optional `model`, `role`, `parentId`, `cause`, `archivedAt`, `pinnedAt`). The card gives sources only for `state`, `shown` and `terminals`; no source is given for `stateAt`, `controlled`, `route`, `cause`, or the mapping of `harness`/`model` from the workspace record or project.
+- Options: (a) `harness` and `model` from the record's `startSettings` (or project defaults), `branch`/`base` from the record, `controlled` from `view.own`, `cause` from `view.shown.cause`, `route` `"fail"` if the record has `networkFault` else `"ok"`, `stateAt` from the controller clock, `role`/`parentId` from the record, and omit `archivedAt`, `pinnedAt`, `agent` and `progress` until M3-S2/M3-S3 add them; (b) another exact mapping
+- Proposal: (a), because each named field has that source in the existing record or view, and the later cards M3-S2-T08 and M3-S3-T08b add `pinnedAt` and `agent` in separate steps.
+- Evidence: `src/shared/records/projects.ts` `workspaceSchema`; `src/controller/lifecycle/workspace-view.ts` `WorkspaceView`; `src/controller/lifecycle/create-workspace.ts` `startSettings`; `docs/build/spec-gaps.md` row "Fields of a workspace record for clients" (M3-S2-T08).
+- Status: answered
+
+Answer: a, with two changes. `stateAt` is the time of the last change of the state and never the present time, because `sortWorkspaces` (M3-S2-T08b) and each client use it: `LifecycleData` gets the optional field `stateAt`, and `changeState` and each function that makes a workspace record write `clock.now()` into it in the same transaction as the state. A record without the field gives 0. For this, M3-S1-T10 can change `src/shared/records/lifecycle-data.ts`, `src/controller/lifecycle/transitions.ts`, the files that make a workspace record, and their tests, only for this field. `route` is `fail` with `networkFault`, `not known` if `shown.state` is `unreachable` or the workspace is not controlled, and `ok` in the other cases.
+
+## Q-291 The source of Host.facts and lastCheck in hostObject is not given
+
+- Task: M3-S1-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T10 step 4; table 16 rows `Host` and `HostFacts`
+- Quote: "The host state comes from `controller.hosts.status`. `containersKnown` is `true` only for an `online` host with a container list."
+- Problem: Table 16 gives the `Host` object optional `facts` and `lastCheck`, but the card gives no source or conversion for them. Existing `HostFacts` has `engine`/`system`/`mark` with `Known` values and uses the processor name `x86_64`, while table 16 uses flat names such as `arch` with `"x64"`, and `cgroup`/`nesting` have no direct existing fact.
+- Options: (a) fill `facts` only from known members of `status.facts` with the table 16 names and map `x86_64` to `x64`, leave unknown and unsupported facts out, and use `status.lastGoodCheck` for `lastCheck` or omit it when absent; (b) another exact mapping
+- Proposal: (a), because table 16 says an absent fact field means that the fact is not known, and the existing `Known` values already say which facts are known.
+- Evidence: `src/controller/hosts/examination.ts` `HostFacts`; `src/controller/hosts/engine-facts.ts` `EngineFacts`; `src/controller/hosts/system-facts.ts` `SystemFacts`; `src/controller/hosts/host-state.ts` `HostStatus`.
+- Status: answered
+
+Answer: a.
+
+## Q-292 The result of agent.seen when Store.put fails is not given
+
+- Task: M3-S1-T10
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-01.md M3-S1-T10 step 8; M3-S1-T10c test row `STO-3: a change that the store refuses gives its cause`
+- Quote: "`agent.seen` writes a `seenMarkKind` record with `Store.put`: the workspace, the turn and `clock.now()`." / test: "`agent.seen` gives `failure` with the reason `store-not-writable`. `error.cause` contains `disk refused the write`, and `state` has no seen mark."
+- Problem: `Store.put` returns `Outcome<number, StoreRefusal>`, whose reasons are `not_writable`, `invalid`, `write_timeout` and `bad_record`, not an `ErrorCode`. The card does not say whether `agent.seen` maps that failure to `store-not-writable` or how it keeps the store message; `Handler.run` requires `Outcome<unknown, ErrorCode>`.
+- Options: (a) a `failure` of `Store.put` gives `failure("store-not-writable", result.message)` and an `unknown` gives `unknown(result.cause, result.message)`; (b) another exact mapping
+- Proposal: (a), because it keeps the store's message (which contains the disk refusal) and T10c expects `store-not-writable`; `withCode` in M3-S1-T08 already makes the same mapping for store refusals.
+- Evidence: `src/controller/store/store.ts` `StoreRefusal` and `Store.put`; `src/controller/server-interface/call-target.ts` planned `Handler`; `docs/build/m3-agent/sprint-01.md` M3-S1-T10c test row STO-3.
+- Status: answered
+
+Answer: a.
