@@ -103,3 +103,42 @@
 - Proposal: a, because LGN-38 needs the stored renewed login to be sent at the next controller start and only `LoginChanges` does that send.
 - Evidence: M3-S7-T08b Gives `LoginChanges` in `src/controller/logins/login-changes.ts`; M3-S8-T03 Files lists `renew-login.ts`, `credentials.ts`, `login-view.ts` and the two test files only.
 - Status: open
+
+## M3-S8 question 9 The no_eligible_host message format for several hosts is open
+
+- Task: M3-S8-T05
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T05 step 2
+- Quote: "Without an eligible host, give `failure(\"no_eligible_host\", \"No host can renew the login: <name> is <state>, account logins <on or off>; ...\")` with each host."
+- Problem: The template shows one host followed by `; ...`, but does not give the separator or punctuation for several hosts. The test fixes the single-host text only (`No host can renew the login: local is not_known, account logins on`), so the multi-host text cannot be written without a guess.
+- Options: (a) repeat `<name> is <state>, account logins <on or off>` for each host joined by `; ` after `No host can renew the login: ` and with no final punctuation (b) join with `, ` or put each host on its own sentence ending in `.`
+- Proposal: a, because it matches the single-host test text exactly and names every host in list order.
+- Evidence: M3-S8-T05 test `LGN-34: a host with an unknown state is not selected` expects exactly `No host can renew the login: local is not_known, account logins on`; no requirement text in LGN-33 or LGN-34 gives a multi-host sentence.
+- Status: open
+
+## M3-S8 question 10 secretHandlers has no codes for person_only and store_refused
+
+- Task: M3-S8-T06
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T06 step 7 and Gives `SecretRefusal`
+- Quote: "Map `bad_name`, `reserved_name` and `empty` to `parameter-not-valid`, `no_project` and `absent` to `object-not-known`, `not_readable` to `file-not-readable` and `not_writable` to `file-not-writable`."
+- Problem: `SecretRefusal` also contains `person_only` and `store_refused` (through `CredentialRefusal`), and the card maps neither to an `ErrorCode`. The handler must give one code for each reason of the union. LGN/PRJ requirements and table 28 of server-interface do not give this reason-to-code mapping.
+- Options: (a) `person_only` to `internal-error`, and `store_refused` to `store-not-writable` (b) `person_only` to `state-not-permitted` and `store_refused` to `internal-error`
+- Proposal: a, because a handler is always called by a person, so `person_only` is an internal fault, and the other cards of M3 (M3-S12-T03 and M3-S13-T10) map `person_only` to `internal-error` and store refusals to `store-not-writable`.
+- Evidence: M3-S8-T06 Gives `SecretRefusal = "person_only" | "bad_name" | "reserved_name" | "empty" | "no_project" | "absent" | CredentialRefusal`; M3-S7-T02 Gives `CredentialRefusal = "not_readable" | "not_writable" | "store_refused"`.
+- Status: open
+
+## M3-S8 question 11 The failure message texts of checkSecretName and openSecrets are not given
+
+- Task: M3-S8-T06
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-08.md M3-S8-T06 steps 1, 2, 5 and 7
+- Quote: "The message has the name and never the value."
+- Problem: The card gives the refusal reasons `bad_name`, `reserved_name`, `empty`, `no_project` and `absent`, and a content rule for their messages, but no exact sentence for any of them. PRJ-31, PRJ-32 and table 4 do not give the messages either, so the cause that the server shows cannot be written without a guess.
+- Options: (a) `The secret name <name> is not valid.` for `bad_name`; `The secret name <name> is reserved.` for `reserved_name`; `The secret <name> is empty.` for `empty`; `There is no project <scope>.` for `no_project`; `There is no secret <name> in that range.` for `absent` (b) another exact sentence for each reason
+- Proposal: a, because each sentence names the secret or project and never `value`, as step 7 requires, and keeps the reason words from step 1.
+- Evidence: `docs/specs/controller/projects.md` section 4.6 and requirements PRJ-31, PRJ-32, PRJ-33 contain no message text; `src/controller/caller.ts` `onlyPerson` uses its own message.
+- Status: open

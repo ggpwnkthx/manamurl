@@ -327,19 +327,21 @@ Expected: `3 pass`, `0 fail`; exit code 0.
   - `onlyPerson` in `src/controller/caller.ts`: `onlyPerson(caller: ActionCaller, action: string): Outcome<true, "person_only">` (M1-S5-T03b)
   - `ActionCaller` in `src/controller/caller.ts`: `type ActionCaller = { kind: "person" } | { kind: "agent"; workspaceId: string }` (M1-S5-T03b)
   - `Controller.projects` in `src/controller/components/start-controller.ts`: `projects: ProjectService` (M1-S5-T15)
+  - `Store.put` in `src/controller/store/store.ts`: `put<T>(kind: RecordKind<T>, value: T): Promise<Outcome<number, StoreRefusal>>` (M0-S2-T01b, source)
+  - `Store.transact` in `src/controller/store/store.ts`: `transact<R extends string>(change: (tx: Transaction) => Outcome<true, R>, options?: { requested: boolean }): Promise<Outcome<Committed, StoreRefusal | R>>` (M0-S2-T04, source)
   - `defineMethod` in `src/shared/api/method.ts`: `defineMethod(definition: MethodDefinition): MethodDefinition` (M3-S1-T03)
   - `productHandlers` in `src/controller/server-interface/state.ts`: `productHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
-  - `stateHandlers` in `src/controller/server-interface/state.ts`: `stateHandlers(controller: Controller): Map<string, Handler>` (M3-S1-T10)
-  - `Handler` in `src/controller/server-interface/call-target.ts`: `type Handler = { run(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>>; examine?(params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T08)
+  - `serveController` in `src/server/serve.ts`: `serveController(controller: Controller, options: ServeOptions): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted" | "file-not-writable">>` (M3-S1-T02)
+  - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
 
 **Goal.** A person can store a secret with a permitted name for one project or for all projects, and no client gets the value back.
 
 **Steps**
 1. In `secrets.ts`, export `checkSecretName`. A name that does not match `^[A-Za-z_][A-Za-z0-9_]*$` gives `bad_name`. Reserved are `PATH`, `HOME`, `USER`, `SHELL`, `TERM`, `BASH_ENV`, `ENV`, `DOCKER_HOST`, `CONTAINER_HOST`, `NODE_OPTIONS`, `NODE_EXTRA_CA_CERTS`, each name that starts with `LD_` or `MANAMURL_`, and `HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY` and `ALL_PROXY` in capital or small letters.
 2. Export `openSecrets`. `set` calls `onlyPerson(by, "secret.set")` first (PRJ-19), then `checkSecretName`, then `parseSecret` for the value: an empty one gives `empty` (PRJ-32). A project that does not exist gives `no_project`.
-3. The value goes into the key file under the key `secret <scope> <name>`. A scope and a name have no space, thus the key has one meaning. In `credential-store.ts`, `keys.names()` leaves out each key with a space, and `secretKeys` gives the keys that start with `secret `. Write the file first, then the record of `secretKind` with the change time; its `range` is the scope, and `all` for `*`.
+3. The value goes into the key file under the key `secret <scope> <name>`; no space occurs in a scope or name. In `credential-store.ts`, `keys.names()` leaves out each key with a space, and `secretKeys` gives keys that start with `secret `. Write the file first, then the `secretKind` record with the change time; its `range` is the scope (`all` for `*`), and its `valueRef` is this key (M0-S3-T07).
 4. `all` gives the value of each key of `secretKeys`. A value without a record has `changedAt` 0.
-5. `delete` removes the record and then the value. A secret that is not there gives `absent`.
+5. `delete` calls `onlyPerson(by, "secret.delete")` first, then removes the record and then the value. A secret that is not there gives `absent`.
 6. In `src/shared/api/secrets.ts`, define `secret.set` and `secret.delete` with the class `record`. In `secret-calls.ts`, export `secretHandlers` and add it to `productHandlers`. The caller of a handler is `{ kind: "person" }`. `workspaces` is `[]` until M3-S8-T11.
 7. Map `bad_name`, `reserved_name` and `empty` to `parameter-not-valid`, `no_project` and `absent` to `object-not-known`, `not_readable` to `file-not-readable` and `not_writable` to `file-not-writable`. The message has the name and never the value. In `state.ts`, add the list `secret` with `name`, `scope` and `at` only (PRJ-33).
 
