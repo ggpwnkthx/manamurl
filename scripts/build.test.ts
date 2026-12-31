@@ -1,10 +1,18 @@
 import { beforeAll, expect, test } from "bun:test";
-import { accessSync, constants, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  accessSync,
+  constants,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import packageJson from "../package.json";
 import { runProgram } from "../src/testing/run-program";
-import { buildProgram } from "./build";
+import { buildProgram, CONTAINER_BUN } from "./build";
 
 const root = resolve(import.meta.dir, "..");
 const binaryPath = join(root, "dist/manamurl");
@@ -81,6 +89,16 @@ test(
   },
   CHILD_TEST_LIMIT_MS,
 );
+
+test("the bun of the container program has the version of .bun-version", () => {
+  const version = readFileSync(join(root, ".bun-version"), "utf8").trim();
+  expect(packageJson.optionalDependencies).toEqual({
+    "@oven/bun-linux-aarch64": version,
+    "@oven/bun-linux-x64": version,
+  });
+  const names = Object.values(CONTAINER_BUN).map((path) => path.slice("node_modules/".length));
+  expect(names.sort()).toEqual(["@oven/bun-linux-aarch64/bin/bun", "@oven/bun-linux-x64/bin/bun"]);
+});
 
 test(
   "an unknown argument gives exit code 2",
