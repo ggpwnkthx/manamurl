@@ -23,3 +23,29 @@
 - Proposal: a, because T04 step 2 already gives this message for the `other-terminal` refusal at the same time as the reasons T01b maps; T04b later replaces the result with `refusalError`.
 - Evidence: M3-S5-T01 step 3 names `other-terminal`; M3-S5-T04 step 2 gives the message for it; M3-S5-T01b step 4 lists only `not-idle` and `terminal-closed`.
 - Status: open
+
+## M3-S5 question 3 DeliveryRecord.prune is void but must save the pruned file
+
+- Task: M3-S5-T03
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T03 Gives row `DeliveryRecord` and step 5, and test `DLV-8: the record keeps asked and new identifiers`
+- Quote: "`class DeliveryRecord { constructor(path: string, clock: Clock); lost: boolean; load(): Promise<Outcome<true, \"not-readable\">>; get(id: string): Found<DeliveryEntry>; attempt(id: string): Saved; submitted(id: string): Saved; restore(id: string): void; prune(keep: ReadonlySet<string>): void }`"
+- Problem: Step 5 says `prune` keeps the identifiers in the file, and the test reads the file after 600 calls of `submitted` and `prune` and expects 501 entries. Every save is an atomic write with mode 0600, fsync and rename that M3-S5-T02 gives the type `Saved` (`Promise<Outcome<true, "not-saved">>`), but `prune` is declared `void`, so the caller cannot await its save or learn that it failed.
+- Options: (a) change the Gives signature of `prune` to `prune(keep: ReadonlySet<string>): Saved`, and update the Uses rows of M3-S5-T05 and M3-S5-T06 to that signature; (b) keep `void` and make `prune` write the file synchronously, with no result to report a failure
+- Proposal: a, because M3-S5-T02 step 2 makes every save report `not-saved` and be complete before the next step, and the test cannot wait for a void promise.
+- Evidence: M3-S5-T02 Gives `Saved = Promise<Outcome<true, "not-saved">>` and step 2; M3-S5-T03 Gives `prune(...): void`; M3-S5-T03 test `DLV-8` reads the file after `prune`.
+- Status: open
+
+## M3-S5 question 4 Deliveries.tell has no rule for a terminal that disappeared before the second check
+
+- Task: M3-S5-T04
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: docs/build/m3-agent/sprint-05.md M3-S5-T04 step 5
+- Quote: "Call `checkInput` with new values of `deps.state()` and `deps.terminalId()` again after `attempt` and immediately before the write of `Enter` (DLV-19)."
+- Problem: `deps.terminalId()` returns `string | undefined` and step 4 now answers `not-idle` when it is `undefined` before the paste. The card does not say what the second check does when the terminal disappears between the paste and `Enter`: `checkInput` needs a `string` terminal identifier, and the card gives neither that result nor the reason for the answer.
+- Options: (a) treat `undefined` like a failure `not-idle`: do not write `Enter`, call `restore`, and answer `{ status: "refused", written: "part", reason: "not-idle" }`; (b) use the reason `terminal-closed` as for a refused `Enter` in M3-S5-T01 step 5; (c) still write `Enter` because the paste was accepted
+- Proposal: a, because step 4 already gives the reason `not-idle` for an absent terminal, and writing `Enter` without a terminal cannot reach the agent.
+- Evidence: M3-S5-T01 Gives `DeliveryDeps.terminalId(): string | undefined`; M3-S5-T04 step 4 gives `not-idle` without a terminal; M3-S5-T04 step 5 gives only the result at a `failure` of `checkInput`.
+- Status: open

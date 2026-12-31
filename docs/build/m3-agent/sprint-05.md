@@ -227,8 +227,8 @@ Expected: `1 pass`, `0 fail`; `1 pass`, `0 fail`; exit code 0.
 4. With `lost: true`, `tell` answers each request that has `retry: true` and an identifier that `get` does not find with `not-known` and `none`.
 5. In `tell`, the sequence is: `get`; an entry `submitted` answers `submitted` and `all` without a write (DLV-7); the check of the state; the paste; `attempt`; 0x0D; `submitted`; the answer.
 6. If `attempt` gives `not-saved` and `recordCheck` is `true`, do not write 0x0D, and answer `refused` with `part` and the reason `record-not-saved` (DLV-9). With `recordCheck: false`, continue with the entry in memory.
-7. If the terminal refuses 0x0D, call `restore`. It gives the entry in memory its value from before `attempt`, and saves (DLV-4). Answer `refused` with `part`.
-8. If `submitted` gives `not-saved` after 0x0D and `recordCheck` is `true`, answer `not-known` with `all` (DLV-44).
+7. If the terminal refuses 0x0D, call `restore`. It gives the entry in memory its value from before `attempt`, and saves (DLV-4). Answer `refused` with `part` and `terminal-closed`.
+8. If `submitted` gives `not-saved` after 0x0D and `recordCheck` is `true`, answer `not-known` with `all` (DLV-44). With `recordCheck: false`, answer `submitted` with `all` and keep the entry in memory.
 
 **Tests**
 
@@ -323,8 +323,8 @@ Expected: `11 pass`, `0 fail`; exit code 0.
 1. In `input-check.ts`, export `InputRefusal` and the pure function `checkInput`. `terminalId` is the identifier of the present agent terminal. A new agent run always has a new identifier.
 2. With `request.authorization`: give `success(true)` if it is equal to `terminalId`, else `failure("other-terminal", "The input authorization is for a different terminal.")`. Do not examine the state.
 3. Without it, examine `state.state`: `waiting` gives `failure("prompt-open", "The harness shows a question.")`, and `unknown` gives `failure("state-unknown", "The agent state is not known.")`. Each other state for which `isReadyForInput(state)` is `false` gives `failure("not-idle", "The agent is not idle.")`. Else give `success(true)`.
-4. In `Deliveries.tell`, remove the direct call of `isReadyForInput`. Call `checkInput(deps.state(), request, id)` immediately before the write of the paste (DLV-18), where `id` is `deps.terminalId()`. If `id` is `undefined`, or at a `failure`, answer `{ status: "refused", written: "none", reason }` with the reason of the failure, or `not-idle` without a terminal.
-5. Call `checkInput` with new values of `deps.state()` and `deps.terminalId()` again after the write of the paste ended and immediately before the write of `Enter` (DLV-19). At a `failure`, do not write `Enter`, call `deps.record.restore(request.deliveryId)`, and answer `{ status: "refused", written: "part", reason }`.
+4. In `Deliveries.tell`, remove the direct call of `isReadyForInput`. If `deps.terminalId()` is `undefined`, answer `{ status: "refused", written: "none", reason: "not-idle" }`. Else call `checkInput(deps.state(), request, id)` with that `id` immediately before the write of the paste (DLV-18); at a `failure`, answer `{ status: "refused", written: "none", reason }` with its reason.
+5. Call `checkInput` with new values of `deps.state()` and `deps.terminalId()` again after `attempt` and immediately before the write of `Enter` (DLV-19). At a `failure`, do not write `Enter`, call `deps.record.restore(request.deliveryId)`, and answer `{ status: "refused", written: "part", reason }`.
 6. Put no `await` between a call of `checkInput` and the call of `deps.write` that follows it.
 
 **Tests**
