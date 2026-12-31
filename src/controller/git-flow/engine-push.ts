@@ -27,16 +27,25 @@ function escapeExtWithPlaceholder(text: string): string {
 }
 
 function extAddress(engine: EngineAccess, input: EnginePushInput): string {
-  if (engine.route.kind === "local") {
-    const words = [engine.program, "exec", "-i", input.container, "%S", input.directory].map(
-      (word) => (word === "%S" ? "%S" : escapeExtText(word)),
-    );
-    return `ext::${words.join(" ")}`;
+  switch (engine.route.kind) {
+    case "local": {
+      const words = [engine.program, "exec", "-i", input.container, "%S", input.directory].map(
+        (word) => (word === "%S" ? "%S" : escapeExtText(word)),
+      );
+      return `ext::${words.join(" ")}`;
+    }
+    case "shell": {
+      const remoteCommand = quoteCommand([engine.program, "exec", "-i", input.container]);
+      const lastWord = `${remoteCommand} %S ${quoteCommand([input.directory])}`;
+      const words = [...engine.route.prefix.map(escapeExtText), escapeExtWithPlaceholder(lastWord)];
+      return `ext::${words.join(" ")}`;
+    }
+    case "ssh":
+      // M3-S13-T02b sends this route through ssh. Until then git fails and no program starts.
+      return "ext::false";
+    default:
+      return assertNever(engine.route);
   }
-  const remoteCommand = quoteCommand([engine.program, "exec", "-i", input.container]);
-  const lastWord = `${remoteCommand} %S ${quoteCommand([input.directory])}`;
-  const words = [...engine.route.prefix.map(escapeExtText), escapeExtWithPlaceholder(lastWord)];
-  return `ext::${words.join(" ")}`;
 }
 
 function parseRefListing(output: Uint8Array): Map<string, string> {

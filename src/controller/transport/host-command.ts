@@ -1,11 +1,19 @@
+import { assertNever } from "../../shared/bug";
 import { type Clock, systemClock } from "../../shared/clock";
 import { CAUSE_TEXT, type Outcome, success, unknown } from "../../shared/outcome";
 import { quoteCommand } from "./quote";
+import { sshArguments } from "./ssh-arguments";
+import type { SshRoute } from "./ssh-route";
 
-export type HostRoute = ({ kind: "local" } | { kind: "shell"; prefix: readonly string[] }) & {
-  env?: Readonly<Record<string, string>>;
-  withoutEnv?: readonly string[];
-};
+export type HostRoute =
+  | { kind: "local"; env?: Record<string, string>; withoutEnv?: readonly string[] }
+  | {
+      kind: "shell";
+      prefix: readonly string[];
+      env?: Record<string, string>;
+      withoutEnv?: readonly string[];
+    }
+  | SshRoute;
 
 export type HostCommand = {
   argv: readonly string[];
@@ -66,8 +74,21 @@ function environmentForRoute(route: HostRoute): Record<string, string | undefine
   };
 }
 
-function spawnArgvFor(route: HostRoute, argv: readonly string[]): string[] {
-  return route.kind === "shell" ? [...route.prefix, quoteCommand(argv)] : [...argv];
+export function routeCommand(route: HostRoute, argv: readonly string[]): Outcome<string[], string> {
+  switch (route.kind) {
+    case "local":
+      return success([...argv]);
+    case "shell":
+      return success([...route.prefix, quoteCommand(argv)]);
+    case "ssh":
+      return success([
+        "ssh",
+        ...sshArguments(route.ssh, `${route.directory}/0`, "batch"),
+        quoteCommand(argv),
+      ]);
+    default:
+      return assertNever(route);
+  }
 }
 
 export function openHostStream(route: HostRoute, argv: readonly string[]): ByteProcess {
@@ -102,16 +123,21 @@ export function openHostStream(route: HostRoute, argv: readonly string[]): ByteP
     deliverEnd(cause);
   };
 
-  try {
-    child = Bun.spawn({
-      cmd: spawnArgvFor(route, argv),
-      env: environmentForRoute(route),
-      stdin: "pipe",
-      stdout: "pipe",
-      stderr: "pipe",
-    });
-  } catch (error) {
-    finishEnd(errorText(error));
+  const routeResult = routeCommand(route, argv);
+  if (routeResult.kind !== "success") {
+    finishEnd(routeResult.message);
+  } else {
+    try {
+      child = Bun.spawn({
+        cmd: routeResult.value,
+        env: environmentForRoute(route),
+        stdin: "pipe",
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+    } catch (error) {
+      finishEnd(errorText(error));
+    }
   }
 
   if (child !== undefined) {
@@ -238,8 +264,15 @@ export async function runHostCommand(
     return unknown("interrupted", CAUSE_TEXT.interrupted, "");
   }
 
+  const routeResult = routeCommand(route, command.argv);
+  if (routeResult.kind === "unknown") {
+    return unknown(routeResult.cause, routeResult.message, routeResult.externalText);
+  }
+  if (routeResult.kind === "failure") {
+    return unknown("no_engine_program", routeResult.message, routeResult.reason);
+  }
   const env = environmentForRoute(route);
-  const spawnArgv = spawnArgvFor(route, command.argv);
+  const spawnArgv = routeResult.value;
 
   let process_: Bun.Subprocess<"ignore" | Uint8Array, "pipe", "pipe">;
   try {
@@ -392,11 +425,11 @@ export async function runHostCommand(
       finish(unknown("no_answer", CAUSE_TEXT.no_answer, errorText(streamReadError)));
       return;
     }
-    if (route.kind === "shell" && exitCode === 255) {
+    if ((route.kind === "shell" || route.kind === "ssh") && exitCode === 255) {
       finish(unknown("connection_lost", CAUSE_TEXT.connection_lost, stderrSoFar()));
       return;
     }
-    if (route.kind === "shell" && exitCode === 127) {
+    if ((route.kind === "shell" || route.kind === "ssh") && exitCode === 127) {
       finish(unknown("no_engine_program", CAUSE_TEXT.no_engine_program, stderrSoFar()));
       return;
     }

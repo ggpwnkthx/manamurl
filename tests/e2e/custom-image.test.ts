@@ -54,6 +54,8 @@ function engineWithEnvironment(
         ...engine,
         route: { kind: "shell", prefix: engine.route.prefix, env },
       };
+    case "ssh":
+      return { ...engine, route: { ...engine.route, env } };
     default:
       return assertNever(engine.route);
   }
