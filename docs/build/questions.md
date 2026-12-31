@@ -3076,3 +3076,18 @@ Answer: a. M2-S11-T02b may change `src/testing/e2e-target.ts` (only the option l
 - Status: answered
 
 Answer: a. An assumption of the orchestrator: no specification text names the case. A record of a different owner stays `not_owner`, and a read without an answer stays `unknown`. The task `first-start-control` corrects it.
+
+## Q-203 The helper container of the repository volume ignores the stop signal, so each start waits 10 seconds
+
+- Task: M2-S7-T04
+- Date: 2026-12-31
+- Kind: card cannot be done as written
+- Where: src/controller/git-flow/repository-volume.ts, the command of the helper container; src/testing/e2e-lifecycle.ts of M2-S11-T02b
+- Quote: "command: [\"sleep\", \"infinity\"]"
+- Problem: `sleep` as the first process of a container ignores SIGTERM, so `rm --force` waits the 10 seconds of the engine at each start and each refresh. `openE2eLifecycle` opens a second lifecycle with locks of its own, thus the host check of the controller continues a start of the test that takes longer than 45 seconds.
+- Options: (a) the helper runs a command that ends at SIGTERM, and the lifecycle of a test uses the locks of the controller (b) no change
+- Proposal: (a), because no behavior of the specification depends on the wait, and one controller has one set of locks.
+- Evidence: A trace of `tests/e2e/custom-start.test.ts` on the test machine: `rm --force manamurl-helper-...` took 10.1 of the 15 seconds of a start; with a build of 41 seconds, two starts of one workspace ran at the same time.
+- Status: answered
+
+Answer: a. An assumption of the orchestrator: no specification text names the case. The task `start-wait` corrects it.
