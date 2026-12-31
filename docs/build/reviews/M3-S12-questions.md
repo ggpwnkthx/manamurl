@@ -162,7 +162,7 @@ Questions of the preparation. Checked against `docs/build/questions.md` and `doc
 - Kind: card cannot be done as written
 - Where: docs/build/m3-agent/sprint-12.md M3-S12-T09 step 3; `EffectItem` in M3-S2-T09
 - Quote: "`readProjectEffect` gives one item for the project, each task, each schedule and each secret, with the kinds `project`, `task`, `schedule` and `secret` and the action `delete`."
-- Problem: The step gives the kinds and action only. Every `EffectItem` also needs `id` and `name`; the client prints both through `confirmEffect`, and the test `PRJ-412`/`PRJ-45` do not decide them.
+- Problem: The step gives the kinds and action only. Every `EffectItem` also needs `id` and `name`; the client prints both through `confirmEffect`, and the tests `PRJ-41`/`PRJ-45` do not decide them.
 - Options: (a) `id` is the record identifier (`projectId`, task `id`, schedule `id`, secret `name`) and `name` is the project name, task `name`, schedule `text`, and secret `name` (b) use only identifiers as `name` for all four kinds.
 - Proposal: (a), because `ProjectRecord.name`, `TaskRecord.name`, `ScheduleRecord.text` and `SecretRecord.name` exist in the source records and make the effect readable to a person; a secret effect item can use the secret name without its value.
 - Evidence: `src/shared/records/projects.ts` project name, `src/shared/records/tasks.ts` task name, `src/shared/records/texts.ts` schedule text, `src/shared/records/credentials.ts` secret name; M3-S2-T09b `showEffect` prints `<action>: <kind> <name>`.
@@ -261,7 +261,7 @@ Questions of the preparation. Checked against `docs/build/questions.md` and `doc
 - M3-S12-T09c step 1 needs `state` (M3-S1-T10) to select the project; it was added to Uses. Step 4 needs the message composition from question 17.
 - M3-S12-T10 needs the after-T14 code of T07 and the effect helper details of question 18; its tests need task/schedule records from M3-S11/M3-S12-T09.
 - M3-S12-T10b needs `serveTarget` (M3-S9-T01b), `manamurl ls` (M3-S2-T08b), `controllerFiles` (M0-S3-T12) and `runGit` (M1-S5-T01) to inspect the controller and mirror; they were added to Uses.
-- M3-S12-T11 need `makeSnapshotDeps` for its new test and the project/removal record kinds; they were added. Step 6 needs the `deleteRemoval` failure mapping of question 19.
+- M3-S12-T11 needs `makeSnapshotDeps` for its new test and the project/removal record kinds; they were added. Step 6 needs the `deleteRemoval` failure mapping of question 19.
 - M3-S12-T11b needs `RecordingTarget` (M3-S1-T03) and `makeCliBench` (M3-S2-T04) for the recording-target test; they were added to Uses.
 - M3-S12-T11c needs `projectRemovalDeps` (M3-S12-T09b) and the removal of a project with saved work; it was added to Uses.
 - M3-S12-T12 needs `makeSnapshotDeps` for its unit test and `projectKind`, `hostKind`, `repositoryLabels`; they were added. It needs the cleanup-record delete rule of question 20.
