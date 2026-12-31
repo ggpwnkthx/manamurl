@@ -115,6 +115,7 @@ Expected: `4 pass`, `0 fail`; exit code 0.
   - `Store` in `src/controller/store/store.ts`: `interface Store { get<T>(kind: RecordKind<T>, parts: readonly string[]): Found<T>; list<T>(kind: RecordKind<T>): readonly StoredRecord<T>[]; close(): Promise<void> } // put, transact, onWriteFailure, badRecords, deleteBadRecord and migration have member signatures` (M0-S2-T10)
   - `controllerFiles` in `src/controller/data-model/controller-files.ts`: `controllerFiles(dirs: ManamurlDirectories): ControllerFiles` (M0-S3-T12)
   - `writePrivateFile` in `src/controller/data-model/private-file.ts`: `writePrivateFile(path: string, data: string | Uint8Array): Promise<Outcome<true, "not_writable">>` (M0-S3-T12)
+  - `startController` in `src/controller/components/start-controller.ts`: `startController(options: { env: Record<string, string | undefined>; clock: Clock; ids: IdSource; programs?: EnginePrograms; agent?: AgentCommands }): Promise<Outcome<Controller, string>>` (M2-S7-T11)
   - `Logger` in `src/controller/diagnostics/logger.ts`: `interface Logger { log(input: LogInput): void; setLevel(level: LogInput["level"]): void }` (M0-S4-T04)
   - `RunningServer` in `src/server/server.ts`: `type RunningServer = { address: string; port: number; url: string; stop(): Promise<void> }` (M3-S1-T01)
   - `startServer` in `src/server/server.ts`: `startServer(options: ServerOptions): Promise<Outcome<RunningServer, "address-in-use" | "address-not-permitted">>` (M3-S1-T01)
@@ -306,6 +307,7 @@ Expected: `11 pass`, `0 fail`; exit code 0.
   - `TokenState` in `src/server/token.ts`: `type TokenState = { kind: "ready"; token: Secret } | { kind: "closed"; cause: string }` (M3-S1-T02)
   - `CallTarget` in `src/shared/api/method.ts`: `interface CallTarget { call(method: string, params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T03)
   - `RecordingTarget` in `src/testing/recording-target.ts`: `class RecordingTarget implements CallTarget` (M3-S1-T03)
+  - `refusal` in `src/server/answers.ts`: `refusal(code: ErrorCode, cause: string, request: string, details?: Record<string, unknown>): Response` (M3-S1-T04)
 
 **Goal.** A page of a different site cannot call the server or read an answer, also if it knows the port.
 
@@ -425,6 +427,7 @@ Expected: `7 pass`, `0 fail`; exit code 0.
   - `CallTarget` in `src/shared/api/method.ts`: `interface CallTarget { call(method: string, params: unknown, context: CallContext): Promise<Outcome<unknown, ErrorCode>> }` (M3-S1-T03)
   - `AddressList` in `src/server/origin.ts`: `type AddressList = () => Outcome<string[]>` (M3-S1-T05)
   - `checkOrigin` in `src/server/origin.ts`: `checkOrigin(headers: Headers, addresses: AddressList): Outcome<true, "origin-not-permitted">` (M3-S1-T05)
+  - `refusal` in `src/server/answers.ts`: `refusal(code: ErrorCode, cause: string, request: string, details?: Record<string, unknown>): Response` (M3-S1-T04)
 
 **Goal.** A WebSocket opens only with the correct token, and the token is never in the answer.
 
@@ -874,6 +877,8 @@ Expected: `5 pass`, `0 fail`; exit code 0.
   - `Controller` in `src/controller/components/start-controller.ts`: `type Controller = { directories: ManamurlDirectories; store: Store; logger: Logger; registry: SecretRegistry; problems: Problems; hosts: HostService; projects: ProjectService; refresher: Refresher; lifecycle: LifecycleDeps; clock: Clock; ids: IdSource; stop(): Promise<void> }` (M3-S1-T02)
   - `startTestController` in `src/testing/test-controller.ts`: `startTestController(options?: { home?: string; env?: Record<string, string>; clock?: Clock; ids?: IdSource; programs?: EnginePrograms; faults?: StoreFaults }): Promise<TestController>` (M3-S1-T08b)
   - `agent.seen` in `src/shared/api/state.ts`: `agent.seen({ id: string; turn: number }): { at: number }` (M3-S1-T10)
+  - `readServerContact` in `src/controller/data-model/server-contact.ts`: `readServerContact(path: string): Promise<Outcome<Found<ServerContact>, "not_readable" | "not_correct">>` (M3-S1-T02)
+  - `createApiClient` in `src/cli/api-client.ts`: `createApiClient(connection: ServerConnection, ids: IdSource, clock: Clock): ApiClient` (M3-S1-T09)
 
 **Goal.** A client gets the cause when the store cannot save, gets no answer before a migration ended, and is served when one record is bad.
 
